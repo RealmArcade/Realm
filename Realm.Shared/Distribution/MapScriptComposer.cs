@@ -1,0 +1,339 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+namespace Realm.Shared.Distribution;
+
+public sealed class ComposedScriptMap
+{
+	public string MapName { get; init; } = string.Empty;
+
+	public string Folder { get; init; } = string.Empty;
+
+	public string Namespace { get; init; } = string.Empty;
+
+	public bool DeclaresEntryScript { get; init; }
+}
+
+public static class MapScriptComposer
+{
+	public const string ComposedDirectoryName = "composed";
+
+	public const string RegistryFileName = "MapComposition.g.cs";
+
+	public const string RootNamespace = "Realm.Maps";
+
+	public const string ComposedNamespaceRoot = "Realm.Maps.Composed";
+
+	private static readonly string[] SkippedDirectoryPrefixes =
+	{
+		"bin/",
+		"obj/",
+		"lib/",
+		"wit/",
+		".vscode/",
+		".git/",
+		ComposedDirectoryName + "/"
+	};
+
+	private static readonly string[] SkippedFileNames =
+	{
+		"WasmEntryPoint.cs"
+	};
+
+	public static string GetNamespaceFor(string mapName)
+	{
+		return $"{ComposedNamespaceRoot}.{ToIdentifier(mapName)}";
+	}
+
+	public static List<ComposedScriptMap>? Compose(
+		string mapFolder,
+		IEnumerable<MapReference>? references,
+		Func<MapReference, string?>? folderLookup)
+	{
+		var composed = new List<ComposedScriptMap>();
+
+		string composedDirectory = Path.Combine(mapFolder, ComposedDirectoryName);
+
+		if (references == null)
+		{
+			DeleteDirectory(composedDirectory);
+			WriteRegistry(mapFolder, composed);
+			return composed;
+		}
+
+		var ordered = new List<MapReference>(references);
+		ordered.Sort((left, right) => string.Compare(left.MapName, right.MapName, StringComparison.OrdinalIgnoreCase));
+
+		var resolved = new List<(MapReference Reference, string Folder)>(ordered.Count);
+		foreach (MapReference reference in ordered)
+		{
+			string folder = folderLookup?.Invoke(reference);
+			if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+			{
+				return null;
+			}
+
+			resolved.Add((reference, folder));
+		}
+
+		DeleteDirectory(composedDirectory);
+
+		foreach ((MapReference reference, string folder) in resolved)
+		{
+			string mapNamespace = GetNamespaceFor(reference.MapName);
+			string destinationDirectory = Path.Combine(composedDirectory, ToIdentifier(reference.MapName));
+
+			string[] sourceFiles;
+			try
+			{
+				sourceFiles = Directory.GetFiles(folder, "*.cs", SearchOption.AllDirectories);
+			}
+			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+			{
+				continue;
+			}
+
+			bool declaresEntry = false;
+			foreach (string sourcePath in sourceFiles)
+			{
+				string relativePath = ToRelativePath(folder, sourcePath);
+				if (string.IsNullOrEmpty(relativePath) || IsSkipped(relativePath))
+				{
+					continue;
+				}
+
+				string sourceText;
+				try
+				{
+					sourceText = File.ReadAllText(sourcePath);
+				}
+				catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+				{
+					continue;
+				}
+
+				MapSourceRewriteResult rewritten = MapSourceRewriter.Rewrite(sourceText, mapNamespace);
+				if (!declaresEntry && rewritten.DeclaresEntryScript)
+				{
+					declaresEntry = true;
+				}
+
+				string destinationPath = Path.Combine(destinationDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
+				string destinationFolder = Path.GetDirectoryName(destinationPath);
+				if (!string.IsNullOrEmpty(destinationFolder))
+				{
+					Directory.CreateDirectory(destinationFolder);
+				}
+
+				MapReferenceResolver.ClearReadOnly(destinationPath);
+				WriteWhenDifferent(destinationPath, rewritten.Source);
+			}
+
+			composed.Add(new ComposedScriptMap
+			{
+				MapName = reference.MapName,
+				Folder = destinationDirectory,
+				Namespace = mapNamespace,
+				DeclaresEntryScript = declaresEntry
+			});
+		}
+
+		WriteRegistry(mapFolder, composed);
+		return composed;
+	}
+
+	public static string ToIdentifier(string mapName)
+	{
+		if (string.IsNullOrWhiteSpace(mapName))
+		{
+			return "Map";
+		}
+
+		var builder = new StringBuilder(mapName.Length);
+		bool startOfWord = true;
+		foreach (char character in mapName)
+		{
+			if (!char.IsLetterOrDigit(character))
+			{
+				startOfWord = true;
+				continue;
+			}
+
+			builder.Append(startOfWord ? char.ToUpperInvariant(character) : character);
+			startOfWord = false;
+		}
+
+		if (builder.Length == 0)
+		{
+			return "Map";
+		}
+
+		if (char.IsDigit(builder[0]))
+		{
+			builder.Insert(0, "Map");
+		}
+
+		return builder.ToString();
+	}
+
+	private static void WriteRegistry(string mapFolder, List<ComposedScriptMap> composed)
+	{
+		string registryPath = Path.Combine(mapFolder, RegistryFileName);
+		if (composed.Count == 0)
+		{
+			MapReferenceResolver.ClearReadOnly(registryPath);
+			if (File.Exists(registryPath))
+			{
+				File.Delete(registryPath);
+			}
+
+			return;
+		}
+
+		var registry = new StringBuilder();
+		registry.AppendLine("// <auto-generated>");
+		registry.AppendLine("// This code was generated by Realm MapReferenceResolver.");
+		registry.AppendLine("// Changes to this file may cause incorrect behavior and will be lost if the code is regenerated.");
+		registry.AppendLine("// </auto-generated>");
+		registry.AppendLine();
+		registry.AppendLine("#nullable enable");
+		registry.AppendLine();
+		registry.AppendLine($"namespace {RootNamespace};");
+		registry.AppendLine();
+		registry.AppendLine("using Realm.MapAPI;");
+		registry.AppendLine();
+		registry.AppendLine("public static class MapComposition");
+		registry.AppendLine("{");
+		registry.Append("    public static readonly string[] ComposedMapNames = { ");
+		registry.Append(string.Join(", ", composed.Select(map => $"\"{map.MapName.Replace("\"", "\\\"")}\"")));
+		registry.AppendLine(" };");
+		registry.AppendLine();
+
+		List<ComposedScriptMap> entries = composed.Where(map => map.DeclaresEntryScript).ToList();
+		if (entries.Count == 0)
+		{
+			registry.AppendLine("    public static IMapScript[] CreateScripts() => System.Array.Empty<IMapScript>();");
+		}
+		else
+		{
+			registry.AppendLine("    public static IMapScript[] CreateScripts()");
+			registry.AppendLine("    {");
+			registry.AppendLine("        return new IMapScript[]");
+			registry.AppendLine("        {");
+			foreach (ComposedScriptMap entry in entries)
+			{
+				string relativeNamespace = entry.Namespace.StartsWith($"{ComposedNamespaceRoot}.", StringComparison.Ordinal)
+					? entry.Namespace.Substring(ComposedNamespaceRoot.Length + 1)
+					: entry.Namespace;
+				registry.AppendLine($"            new Composed.{relativeNamespace}.MapScript(){(entries.IndexOf(entry) == entries.Count - 1 ? string.Empty : ",")}");
+			}
+
+			registry.AppendLine("        };");
+			registry.AppendLine("    }");
+		}
+
+		registry.AppendLine("}");
+
+		MapReferenceResolver.ClearReadOnly(registryPath);
+		WriteWhenDifferent(registryPath, registry.ToString());
+	}
+
+	private static bool IsSkipped(string relativePath)
+	{
+		if (MapManifest.IsGeneratedWorkspaceFile(relativePath))
+		{
+			return true;
+		}
+
+		foreach (string fileName in SkippedFileNames)
+		{
+			if (string.Equals(relativePath, fileName, StringComparison.OrdinalIgnoreCase))
+			{
+				return true;
+			}
+		}
+
+		foreach (string prefix in SkippedDirectoryPrefixes)
+		{
+			if (relativePath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	private static string ToRelativePath(string folder, string filePath)
+	{
+		string relativePath = Path.GetRelativePath(folder, filePath).Replace('\\', '/');
+		return relativePath.StartsWith("../", StringComparison.Ordinal) ? string.Empty : relativePath;
+	}
+
+	private static void WriteWhenDifferent(string path, string content)
+	{
+		if (File.Exists(path) && string.Equals(File.ReadAllText(path), content, StringComparison.Ordinal))
+		{
+			SetReadOnly(path);
+			return;
+		}
+
+		string folder = Path.GetDirectoryName(path);
+		if (!string.IsNullOrEmpty(folder))
+		{
+			Directory.CreateDirectory(folder);
+		}
+
+		if (File.Exists(path)) ClearReadOnly(path);
+		File.WriteAllText(path, content);
+		SetReadOnly(path);
+	}
+
+	private static void SetReadOnly(string path)
+	{
+		try
+		{
+			FileAttributes attributes = File.GetAttributes(path);
+			if ((attributes & FileAttributes.ReadOnly) == 0) File.SetAttributes(path, attributes | FileAttributes.ReadOnly);
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+		}
+	}
+
+	private static void ClearReadOnly(string path)
+	{
+		try
+		{
+			FileAttributes attributes = File.GetAttributes(path);
+			if ((attributes & FileAttributes.ReadOnly) != 0) File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+		}
+	}
+
+	private static void DeleteDirectory(string folder)
+	{
+		if (!Directory.Exists(folder))
+		{
+			return;
+		}
+
+		try
+		{
+			foreach (string filePath in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
+			{
+				MapReferenceResolver.ClearReadOnly(filePath);
+			}
+
+			Directory.Delete(folder, true);
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+		}
+	}
+}

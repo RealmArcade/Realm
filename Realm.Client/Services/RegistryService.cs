@@ -1,0 +1,782 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.IO;
+using Realm.Ecs;
+using Godot;
+using Realm.Client.Core;
+using Realm.Client.UI;
+using Realm.Client.UI.InGame;
+using Realm.Client.Utils;
+using Realm.Ecs.Common;
+using Realm.Ecs.Components.Combat;
+using Realm.Ecs.Components.Meta;
+using Realm.Ecs.Components.Resources;
+using Realm.Ecs.Services;
+using Realm.Shared.Abilities;
+using Realm.Shared.Metadata;
+
+namespace Realm.Client.Services;
+
+public class RegistryService
+{
+	static RegistryService() => AbilityEffectFactory.WarningSink = GD.PushWarning;
+
+	public RegistryService()
+	{
+		UnitRegistry = new PlaceableView<UnitMetadata>(Placeables, PlaceableKind.Unit);
+		BuildingRegistry = new PlaceableView<UnitMetadata>(Placeables, PlaceableKind.Building);
+		PropRegistry = new PlaceableView<PropMetadata>(Placeables, PlaceableKind.Prop);
+		ResourceRegistry = new PlaceableView<ResourceMetadata>(Placeables, PlaceableKind.Resource);
+	}
+
+	private static MapRulesCatalog Rules => GameContext.Simulation.MapRules;
+
+	public void RegisterPlacementRadius(string definitionKey, float radius) => Rules.RegisterPlacementRadius(definitionKey, radius);
+
+	public float GetPlacementRadius(string placeId, float scale) => Rules.GetPlacementRadius(placeId, scale);
+
+	public void RegisterResourceDropoffBuilding(string definitionKey) => Rules.RegisterResourceDropoffBuilding(definitionKey);
+
+	public void RegisterResourceWorkerUnit(string unitKey) => Rules.RegisterResourceWorkerUnit(unitKey);
+
+	public bool IsResourceWorkerUnit(string definitionId) => Rules.IsResourceWorkerUnit(definitionId);
+
+	public bool IsResourceDropoffBuilding(string definitionId) => Rules.IsResourceDropoffBuilding(definitionId);
+
+	public void RegisterPrimaryBuilding(string definitionId) => Rules.RegisterPrimaryBuilding(definitionId);
+
+	public bool IsPrimaryBuilding(string definitionId) => Rules.IsPrimaryBuilding(definitionId);
+
+	public void RegisterResourceNodeType(string nodeDefinitionId, string resourceType) => Rules.RegisterResourceNodeType(nodeDefinitionId, resourceType);
+
+	public string? GetResourceTypeForNode(string nodeDefinitionId) => Rules.GetResourceTypeForNode(nodeDefinitionId);
+
+	public bool UnitHasAbility(string unitId, string abilityId)
+	{
+		if (Placeables.Find<UnitMetadata>(unitId) is { Abilities: { } abilities }) return Array.Exists(abilities, ability => ability == abilityId);
+
+		return false;
+	}
+
+	public UnitMetadata? FindUnitOrBuildingMetadata(string definitionId)
+	{
+		return string.IsNullOrEmpty(definitionId) ? null : Placeables.Find<UnitMetadata>(definitionId);
+	}
+
+	public string? GetUnitTargetModel(string unitId, ref bool isBuilding)
+	{
+		if (!Placeables.TryGet(unitId, out PlaceableTemplate template)) return null;
+		if (string.IsNullOrEmpty(template.Metadata.ModelPath)) return null;
+
+		isBuilding = template.Kind == PlaceableKind.Building;
+		return template.Metadata.ModelPath;
+	}
+
+	public static IEnumerable<string> GetNormalizedAbilityIdCandidates(string abilityId)
+	{
+		if (string.IsNullOrEmpty(abilityId)) yield break;
+		yield return abilityId;
+
+		string trimmed = abilityId;
+		if (trimmed.StartsWith("ability/", StringComparison.OrdinalIgnoreCase))
+		{
+			trimmed = trimmed.Substring(8);
+			yield return trimmed;
+		}
+		else if (trimmed.StartsWith("unit/", StringComparison.OrdinalIgnoreCase))
+		{
+			trimmed = trimmed.Substring(5);
+			yield return trimmed;
+		}
+		else if (trimmed.StartsWith("building/", StringComparison.OrdinalIgnoreCase))
+		{
+			trimmed = trimmed.Substring(9);
+			yield return trimmed;
+		}
+		else
+		{
+			yield return "ability/" + trimmed;
+			yield return "unit/" + trimmed;
+			yield return "building/" + trimmed;
+		}
+	}
+
+	public void AddUnitTypeAbility(string unitTypeId, string abilityId)
+	{
+		if (string.IsNullOrEmpty(unitTypeId) || string.IsNullOrEmpty(abilityId)) return;
+
+		void AddToRegistry(PlaceableView<UnitMetadata> registry, string key)
+		{
+			if (!registry.TryGetValue((StringName)key, out var meta)) return;
+
+			var abilities = meta.Abilities != null
+				? new List<string>(meta.Abilities)
+				: new List<string>();
+			if (abilities.Contains(abilityId)) return;
+
+			abilities.Add(abilityId);
+			meta.Abilities = abilities.ToArray();
+		}
+
+		foreach (var candidateKey in GetNormalizedAbilityIdCandidates(unitTypeId))
+		{
+			AddToRegistry(UnitRegistry, candidateKey);
+			AddToRegistry(BuildingRegistry, candidateKey);
+		}
+	}
+
+	public float GetRegistryCollisionCircleRatio(string primaryKey) => RegistryLookups.GetRegistryCollisionCircleRatio(this, primaryKey);
+
+	public float GetRegistrySelectionCircle(string primaryKey) => RegistryLookups.GetRegistrySelectionCircle(this, primaryKey);
+
+	public bool TryGetRegistryBrightness(string key, out float brightness) => RegistryLookups.TryGetRegistryBrightness(this, key, out brightness);
+
+	public bool TryGetRegistryColorTint(string key, out Color color) => RegistryLookups.TryGetRegistryColorTint(this, key, out color);
+
+	public void UpdateLuminanceInRegistries(string assetKey, bool normalizeLuminance) => RegistryLookups.UpdateLuminanceInRegistries(this, assetKey, normalizeLuminance);
+
+	public bool TryGetRegistryDeathShader(string key, out string shader) => RegistryLookups.TryGetRegistryDeathShader(this, key, out shader);
+
+	public readonly PlaceableTemplates Placeables = new();
+	public readonly PlaceableView<UnitMetadata> UnitRegistry;
+	public readonly PlaceableView<UnitMetadata> BuildingRegistry;
+	public readonly PlaceableView<PropMetadata> PropRegistry;
+	public readonly PlaceableView<ResourceMetadata> ResourceRegistry;
+	public readonly Dictionary<StringName, WeaponMetadata> WeaponRegistry = new();
+	public readonly Dictionary<StringName, AttachmentMetadata> AttachmentRegistry = new();
+	public readonly Dictionary<StringName, ItemMetadata> ItemRegistry = new();
+	public readonly Dictionary<StringName, Realm.Shared.Metadata.UpgradeMetadata> UpgradeRegistry = new();
+	private readonly Dictionary<string, ItemMetadata> _itemByCard = new(StringComparer.OrdinalIgnoreCase);
+	public Dictionary<string, VfxAttachmentConfig> VfxRegistry { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+	public Dictionary<string, AbilityDefinition> AbilityDefinitions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+	public void RegisterConsumable(ItemMetadata consumable)
+	{
+		if (consumable == null || string.IsNullOrWhiteSpace(consumable.TemplateID)) return;
+
+		ItemRegistry[(StringName)consumable.TemplateID] = consumable;
+		if (consumable.TemplateID.StartsWith("consumable/", StringComparison.OrdinalIgnoreCase))
+		{
+			ItemRegistry[(StringName)consumable.TemplateID.Substring(11)] = consumable;
+		}
+
+		_itemByCard[consumable.CardId] = consumable;
+		if (consumable.CardId.StartsWith("ability/", StringComparison.OrdinalIgnoreCase))
+		{
+			_itemByCard[consumable.CardId.Substring(8)] = consumable;
+		}
+	}
+
+	public ItemMetadata? GetConsumable(string consumableId)
+	{
+		if (string.IsNullOrWhiteSpace(consumableId)) return null;
+		return ItemRegistry.TryGetValue((StringName)consumableId, out var consumable) ? consumable : null;
+	}
+
+	public ItemMetadata? GetConsumableForCard(string abilityId)
+	{
+		if (string.IsNullOrWhiteSpace(abilityId)) return null;
+		if (_itemByCard.TryGetValue(abilityId, out var consumable)) return consumable;
+
+		int slash = abilityId.LastIndexOf('/');
+		return slash >= 0 && _itemByCard.TryGetValue(abilityId[(slash + 1)..], out consumable) ? consumable : null;
+	}
+
+	public void RegisterVfxConfig(string vfxId, VfxAttachmentConfig config)
+	{
+		if (string.IsNullOrWhiteSpace(vfxId) || config == null) return;
+
+		VfxRegistry[vfxId] = config;
+
+		var (_, slug) = TemplateIDHelper.ParseTemplateID(vfxId);
+		if (!string.IsNullOrEmpty(slug))
+		{
+			VfxRegistry[slug] = config;
+		}
+	}
+
+	public void UnregisterVfxConfig(string vfxId)
+	{
+		if (string.IsNullOrWhiteSpace(vfxId)) return;
+
+		VfxRegistry.Remove(vfxId);
+
+		var (_, slug) = TemplateIDHelper.ParseTemplateID(vfxId);
+		if (!string.IsNullOrEmpty(slug))
+		{
+			VfxRegistry.Remove(slug);
+			VfxRegistry.Remove("vfx/" + slug);
+		}
+	}
+
+	public bool TryGetVfxConfig(string? vfxId, [NotNullWhen(true)] out VfxAttachmentConfig? config)
+	{
+		config = null;
+		if (string.IsNullOrWhiteSpace(vfxId)) return false;
+
+		if (VfxRegistry.TryGetValue(vfxId, out config) && config != null) return true;
+
+		string normalizedId = vfxId.StartsWith("vfx:", StringComparison.OrdinalIgnoreCase)
+			? vfxId.Substring(4)
+			: vfxId;
+
+		if (!string.Equals(normalizedId, vfxId, StringComparison.OrdinalIgnoreCase) &&
+		    VfxRegistry.TryGetValue(normalizedId, out config) && config != null)
+		{
+			return true;
+		}
+
+		var (_, slug) = TemplateIDHelper.ParseTemplateID(normalizedId);
+		if (!string.IsNullOrEmpty(slug) && VfxRegistry.TryGetValue(slug, out config) && config != null) return true;
+
+		string fullId = TemplateIDHelper.NormalizeTemplateID("vfx", normalizedId);
+		return VfxRegistry.TryGetValue(fullId, out config) && config != null;
+	}
+	public Dictionary<(int UnitUniqueId, string AbilityId), (bool Disabled, bool Hidden)> UnitAbilityStates { get; set; } = new();
+	public int AbilityStateRevision { get; private set; }
+
+	public IReadOnlyList<(string DefinitionKey, float Radius)> PlacementRadiusRules => Rules.PlacementRadiusRules;
+	public IReadOnlyList<string> ResourceDropoffBuildingKeys => Rules.ResourceDropoffBuildingKeys;
+	public IReadOnlyList<string> ResourceWorkerUnitKeys => Rules.ResourceWorkerUnitKeys;
+	public IReadOnlyList<string> PrimaryBuildingIds => Rules.PrimaryBuildingIds;
+	public IReadOnlyDictionary<string, string> ResourceNodeTypes => Rules.ResourceNodeTypes;
+
+	public void ApplyCatalogEntry(string channel, string key, string value, float number)
+	{
+		if (string.IsNullOrEmpty(key)) return;
+
+		if (channel == "string")
+		{
+			if (int.TryParse(key, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int stringId))
+			{
+				StringRegistry.RegisterRemote(stringId, value);
+			}
+
+			return;
+		}
+
+		Rules.ApplyCatalogEntry(channel, key, value, number);
+	}
+
+	public HashSet<(int UnitUniqueId, string AbilityId)> DirtyAbilityStates { get; } = new();
+	private readonly List<(int UnitUniqueId, string AbilityId)> _abilityStateKeysToClear = new();
+
+	public void ClearAbilityStateDirty()
+	{
+		DirtyAbilityStates.Clear();
+	}
+
+	public void PruneAbilityStatesForUnit(UnitId unit, ICollection<string> listedAbilityIds)
+	{
+		if (!unit.IsValid) return;
+
+		_abilityStateKeysToClear.Clear();
+		foreach (var key in UnitAbilityStates.Keys)
+		{
+			if (key.UnitUniqueId != unit.Value) continue;
+			if (listedAbilityIds.Contains(key.AbilityId)) continue;
+
+			_abilityStateKeysToClear.Add(key);
+		}
+
+		for (int index = 0; index < _abilityStateKeysToClear.Count; index++)
+		{
+			var key = _abilityStateKeysToClear[index];
+			UnitAbilityStates.Remove(key);
+			DirtyAbilityStates.Remove(key);
+		}
+
+		if (_abilityStateKeysToClear.Count > 0) AbilityStateRevision++;
+	}
+
+	public void ClearAbilityStateForUnit(UnitId unit)
+	{
+		if (!unit.IsValid) return;
+
+		_abilityStateKeysToClear.Clear();
+		foreach (var key in UnitAbilityStates.Keys)
+		{
+			if (key.UnitUniqueId == unit.Value) _abilityStateKeysToClear.Add(key);
+		}
+
+		for (int index = 0; index < _abilityStateKeysToClear.Count; index++)
+		{
+			var key = _abilityStateKeysToClear[index];
+			UnitAbilityStates.Remove(key);
+			DirtyAbilityStates.Remove(key);
+		}
+
+		if (_abilityStateKeysToClear.Count > 0) AbilityStateRevision++;
+	}
+	public Dictionary<(int UnitUniqueId, string AbilityId), float> UnitAbilityManaCosts { get; set; } = new();
+	public Dictionary<string, string> ItemTooltips { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+	public TooltipValueStore TooltipValues { get; } = new();
+
+	public bool CheckPropRegistryForMatch(string id, string cleanId, string normTarget, Func<string?, string, bool> isMatch) => RegistryKeyMatching.CheckPropRegistryForMatch(this, id, cleanId, normTarget, isMatch);
+
+	public bool MatchesUnitKey(string unitId, string? modelPath, string normTarget, Func<string?, string, bool> isMatch) => RegistryKeyMatching.MatchesUnitKey(this, unitId, modelPath, normTarget, isMatch);
+
+	public bool IsPropOrResourceKey(string key, string norm, string? resolved, Func<string, string> normalizeFunc) => RegistryKeyMatching.IsPropOrResourceKey(this, key, norm, resolved, normalizeFunc);
+
+	public bool HasMatchingPropOrResourceMetadata(string norm, Func<string, string> normalizeFunc) => RegistryKeyMatching.HasMatchingPropOrResourceMetadata(this, norm, normalizeFunc);
+
+	public bool HasMatchingPropMetadata(string norm, Func<string, string> normalizeFunc) => RegistryKeyMatching.HasMatchingPropMetadata(this, norm, normalizeFunc);
+
+	public bool HasMatchingResourceMetadata(string norm, Func<string, string> normalizeFunc) => RegistryKeyMatching.HasMatchingResourceMetadata(this, norm, normalizeFunc);
+
+	public bool MatchesPropOrResourcePathPattern(string path) => RegistryKeyMatching.MatchesPropOrResourcePathPattern(this, path);
+
+	public bool CheckBuildingRegistryForMatch(string id, string cleanId, string normTarget, Func<string?, string, bool> isMatch) => RegistryKeyMatching.CheckBuildingRegistryForMatch(this, id, cleanId, normTarget, isMatch);
+
+	public bool TryGetRegistryYOffset(string key, out float offset)
+	{
+		offset = 0f;
+		if (Placeables.Find(key) is not { } metadata || metadata.YOffset == 0f) return false;
+
+		offset = metadata.YOffset;
+		return true;
+	}
+
+	public bool TryGetRegistryScale(string key, out float scale)
+	{
+		scale = 1.0f;
+		if (Placeables.Find(key) is not { } metadata || metadata.Scale <= 0f) return false;
+
+		scale = metadata.Scale;
+		return true;
+	}
+
+	public float GetScaleFromRegistryKey(string key)
+	{
+		if (!Placeables.TryGet(key, out PlaceableTemplate template)) return -1f;
+
+		return template.Kind switch
+		{
+			PlaceableKind.Resource => 2.75f,
+			PlaceableKind.Building => 1.5f,
+			PlaceableKind.Prop => 1.25f,
+			_ => 1.0f
+		};
+	}
+
+
+	public void TryAddResourceNodeComponent(Entity entity, string propId, string cleanId, float defaultAmount, int level = 0)
+	{
+		ResourceMetadata? metadata = null;
+		if (!ResourceRegistry.TryGetValue(propId, out metadata) && !string.IsNullOrEmpty(cleanId))
+		{
+			ResourceRegistry.TryGetValue(cleanId, out metadata);
+		}
+
+		if (GameContext.World is not { } world) return;
+		PropEntityFactory.AddResourceNode(world, entity, metadata, defaultAmount, level);
+	}
+
+
+	private AbilityDefinition GetOrCreateAbilityDefinition(string abilityId)
+	{
+		AbilityDefinition? def = null;
+		foreach (var key in GetNormalizedAbilityIdCandidates(abilityId))
+		{
+			if (AbilityDefinitions.TryGetValue(key, out def) && def != null)
+			{
+				break;
+			}
+		}
+
+		if (def == null)
+		{
+			def = new AbilityDefinition { Id = abilityId };
+		}
+
+		foreach (var key in GetNormalizedAbilityIdCandidates(abilityId))
+		{
+			AbilityDefinitions[key] = def;
+		}
+
+		return def;
+	}
+
+	public bool RegisterAbility(string abilityId, string displayName, string tooltip, string iconPath, bool isInstant)
+	{
+		if (string.IsNullOrEmpty(abilityId)) return false;
+
+		var def = GetOrCreateAbilityDefinition(abilityId);
+		def.DisplayName = displayName ?? "";
+		def.TooltipTemplate = tooltip ?? "";
+		if (!string.IsNullOrEmpty(iconPath)) def.IconPath = iconPath;
+		def.IsInstant = isInstant;
+
+		return true;
+	}
+
+	public void SetAbilityInstant(string abilityId, bool isInstant)
+	{
+		if (string.IsNullOrEmpty(abilityId)) return;
+
+		var def = GetOrCreateAbilityDefinition(abilityId);
+		def.IsInstant = isInstant;
+	}
+
+	public void SetAbilityIcon(string abilityId, string iconPath)
+	{
+		if (string.IsNullOrEmpty(abilityId)) return;
+
+		var def = GetOrCreateAbilityDefinition(abilityId);
+		def.IconPath = iconPath ?? "";
+	}
+
+	public void SetAbilityHotkey(string abilityId, string hotkey)
+	{
+		if (string.IsNullOrEmpty(abilityId)) return;
+
+		var def = GetOrCreateAbilityDefinition(abilityId);
+		if (string.IsNullOrWhiteSpace(hotkey))
+		{
+			def.Hotkey = "";
+			return;
+		}
+
+		if (!HotkeySpec.TryParse(hotkey, out _, out string errorMessage))
+		{
+			GameLog.LogError($"[RegistryService] Rejected hotkey '{hotkey}' for ability '{abilityId}': {errorMessage}");
+			return;
+		}
+
+		def.Hotkey = hotkey.Trim();
+	}
+
+	public void SetAbilityState(UnitId unit, string abilityId, bool disabled, bool hidden)
+	{
+		if (!unit.IsValid || string.IsNullOrEmpty(abilityId)) return;
+		bool changed = false;
+		foreach (var key in GetNormalizedAbilityIdCandidates(abilityId))
+		{
+			var stateKey = (unit.Value, key);
+			if (UnitAbilityStates.TryGetValue(stateKey, out var existing) && existing.Disabled == disabled && existing.Hidden == hidden) continue;
+
+			UnitAbilityStates[stateKey] = (disabled, hidden);
+			DirtyAbilityStates.Add(stateKey);
+			changed = true;
+		}
+
+		if (!changed) return;
+
+		AbilityStateRevision++;
+		if (GameContext.Host != null)
+		{
+			Callable.From(() => GameContext.InGameHud?.RefreshUI(GameContext.Host.SelectedUnits)).CallDeferred();
+		}
+	}
+
+	public void SetAbilityState(Unit_WasmRuntime unit, string abilityId, bool disabled, bool hidden)
+	{
+		if (unit != null) SetAbilityState((UnitId)unit.UniqueId, abilityId, disabled, hidden);
+	}
+
+	public bool IsAbilityDisabledForUnit(UnitId unit, string abilityId)
+	{
+		if (unit.IsValid && !string.IsNullOrEmpty(abilityId))
+		{
+			foreach (var key in GetNormalizedAbilityIdCandidates(abilityId))
+			{
+				if (UnitAbilityStates.TryGetValue((unit.Value, key), out var state))
+				{
+					return state.Disabled;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	public bool IsAbilityDisabledForUnit(Unit_WasmRuntime? unit, string abilityId)
+	{
+		return unit != null && IsAbilityDisabledForUnit((UnitId)unit.UniqueId, abilityId);
+	}
+
+	public bool IsAbilityHiddenForUnit(UnitId unit, string abilityId)
+	{
+		if (unit.IsValid && !string.IsNullOrEmpty(abilityId))
+		{
+			foreach (var key in GetNormalizedAbilityIdCandidates(abilityId))
+			{
+				if (UnitAbilityStates.TryGetValue((unit.Value, key), out var state))
+				{
+					return state.Hidden;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	public bool IsAbilityHiddenForUnit(Unit_WasmRuntime unit, string abilityId)
+	{
+		return unit != null && IsAbilityHiddenForUnit((UnitId)unit.UniqueId, abilityId);
+	}
+
+	public void SetAbilityTooltip(string abilityId, string tooltip)
+	{
+		if (string.IsNullOrEmpty(abilityId)) return;
+
+		var def = GetOrCreateAbilityDefinition(abilityId);
+		def.TooltipTemplate = tooltip ?? "";
+	}
+
+	public AbilityDefinition? GetAbilityDefinition(string abilityId)
+	{
+		if (string.IsNullOrEmpty(abilityId)) return null;
+		foreach (var key in GetNormalizedAbilityIdCandidates(abilityId))
+		{
+			if (AbilityDefinitions.TryGetValue(key, out var def) && def != null)
+			{
+				return def;
+			}
+		}
+		return null;
+	}
+
+	public IReadOnlyList<string> GetUnitTypeAbilities(string unitTypeId)
+	{
+		if (string.IsNullOrEmpty(unitTypeId)) return Array.Empty<string>();
+
+		if (Placeables.Find<UnitMetadata>(unitTypeId)?.Abilities is { } abilities) return abilities;
+
+		string cleanId = Path.GetFileNameWithoutExtension(unitTypeId);
+		if (Placeables.Find<UnitMetadata>(cleanId)?.Abilities is { } cleanAbilities) return cleanAbilities;
+
+		return Array.Empty<string>();
+	}
+
+	public string GetUnitName(string unitTypeId)
+	{
+		if (string.IsNullOrEmpty(unitTypeId)) return string.Empty;
+
+		string cleanId = Path.GetFileNameWithoutExtension(unitTypeId);
+
+		if (Placeables.Find(unitTypeId)?.Name is { Length: > 0 } name) return MapText.TranslateName(name);
+		if (Placeables.Find(cleanId)?.Name is { Length: > 0 } cleanName) return MapText.TranslateName(cleanName);
+
+		return cleanId;
+	}
+
+	public string GetAbilityName(string abilityId)
+	{
+		if (string.IsNullOrEmpty(abilityId)) return string.Empty;
+
+		var def = GetAbilityDefinition(abilityId);
+		if (def != null && !string.IsNullOrWhiteSpace(def.DisplayName))
+			return MapText.TranslateName(def.DisplayName);
+
+		return Path.GetFileNameWithoutExtension(abilityId);
+	}
+
+	private static string BuildAbilityTooltip(AbilityMetadata meta)
+	{
+		string description = meta.Description ?? string.Empty;
+		return string.IsNullOrWhiteSpace(meta.Role) ? description : $"[{meta.Role.Trim()}] {description}";
+	}
+
+	public void RegisterCustomAbilities(List<AbilityMetadata> customAbilities)
+	{
+		if (customAbilities == null) return;
+		foreach (var meta in customAbilities)
+		{
+			if (string.IsNullOrEmpty(meta.TemplateID)) continue;
+			var def = new AbilityDefinition
+			{
+				Id = meta.TemplateID,
+				DisplayName = meta.Name ?? "",
+				TooltipTemplate = BuildAbilityTooltip(meta),
+				IconPath = meta.IconPath ?? "",
+				IsInstant = meta.AbilityType == AbilityType.InstantSpell,
+				IsPassive = meta.AbilityType == AbilityType.Passive,
+				TargetType = meta.TargetType,
+				AutoCastEnabled = meta.AutoCast?.Enabled ?? false,
+				AutoCastTargetRule = meta.AutoCast?.TargetRule ?? AutoCastTargetRule.NearestEnemy,
+				AutoCastAllyHealthPercentBelow = meta.AutoCast?.AllyHealthPercentBelow ?? 1f,
+				AutoCastManaReserve = meta.AutoCast?.ManaReserve ?? 0f,
+				AutoCastMinManaPercent = meta.AutoCast?.MinManaPercent ?? 0f,
+				ManaCost = meta.ManaCost,
+				CostGold = meta.CostGold,
+				CostWood = meta.CostWood,
+				CostStone = meta.CostStone,
+				Cooldown = meta.Cooldown,
+				TargetRange = meta.TargetRange,
+				AreaOfEffectRadius = meta.AreaOfEffectRadius,
+				VisualEffect = meta.VisualEffect,
+				CastSound = meta.CastSound,
+				PlacementTemplateId = meta.PlacementTemplateId,
+				GridX = meta.GridX,
+				GridY = meta.GridY,
+				Hotkey = meta.Hotkey ?? ""
+			};
+
+			def.Effects = AbilityEffectFactory.Create(meta, meta.AreaOfEffectRadius, out float maxDamage, out float maxHealing);
+			def.Damage = maxDamage;
+			def.Healing = maxHealing;
+
+			foreach (var key in GetNormalizedAbilityIdCandidates(meta.TemplateID))
+			{
+				AbilityDefinitions[key] = def;
+			}
+		}
+	}
+
+	public void SetAbilityGridPosition(string abilityId, int x, int y)
+	{
+		if (string.IsNullOrEmpty(abilityId)) return;
+
+		var def = GetOrCreateAbilityDefinition(abilityId);
+		if (def.GridX == x && def.GridY == y) return;
+
+		def.GridX = x;
+		def.GridY = y;
+
+		AbilityStateRevision++;
+	}
+
+	public void SetAbilityManaCost(UnitId unit, string abilityId, float manaCost)
+	{
+		if (string.IsNullOrEmpty(abilityId)) return;
+
+		var def = GetOrCreateAbilityDefinition(abilityId);
+		def.ManaCost = manaCost;
+		if (unit.IsValid)
+		{
+			foreach (var key in GetNormalizedAbilityIdCandidates(abilityId))
+			{
+				UnitAbilityManaCosts[(unit.Value, key)] = manaCost;
+			}
+		}
+	}
+
+	public void SetAbilityManaCost(Unit_WasmRuntime unit, string abilityId, float manaCost)
+	{
+		if (unit != null) SetAbilityManaCost((UnitId)unit.UniqueId, abilityId, manaCost);
+	}
+
+	public float GetAbilityManaCostForUnit(UnitId unit, string abilityId)
+	{
+		if (unit.IsValid && !string.IsNullOrEmpty(abilityId))
+		{
+			foreach (var key in GetNormalizedAbilityIdCandidates(abilityId))
+			{
+				if (UnitAbilityManaCosts.TryGetValue((unit.Value, key), out float cost))
+				{
+					return cost;
+				}
+			}
+		}
+
+		var def = GetAbilityDefinition(abilityId);
+		return def?.ManaCost ?? 0f;
+	}
+
+	public float GetAbilityManaCostForUnit(Unit_WasmRuntime unit, string abilityId)
+	{
+		return unit != null ? GetAbilityManaCostForUnit((UnitId)unit.UniqueId, abilityId) : 0f;
+	}
+
+	public void SetItemTooltip(string itemId, string tooltip)
+	{
+		if (string.IsNullOrEmpty(itemId)) return;
+		ItemTooltips[itemId] = tooltip ?? "";
+		if (ItemRegistry.TryGetValue(itemId, out var itemMeta))
+		{
+			itemMeta.Description = tooltip ?? "";
+		}
+	}
+
+	public void SaveUnitObjectAttachment(string unitId, HumanoidBone hand, string attachmentId, HandAttachmentOrientation orientation, string wsPath) => UnitAttachmentCommands.SaveUnitObjectAttachment(unitId, hand, attachmentId, orientation, wsPath);
+
+
+	public void SaveUnitObjectAttachment(string unitId, string socket, string attachmentId, HandAttachmentOrientation orientation, string? wsPath = null) => UnitAttachmentCommands.SaveUnitObjectAttachment(unitId, socket, attachmentId, orientation, wsPath);
+
+
+	public (string regKey, bool isBuildingMeta) ResolveRegistryKeyAndType(string unitId) => UnitAttachmentCommands.ResolveRegistryKeyAndType(unitId);
+
+
+	public (string regKey, bool isBuildingMeta) ResolveRegistryKeyByIterating(string unitId, string cleanId) => UnitAttachmentCommands.ResolveRegistryKeyByIterating(unitId, cleanId);
+
+
+	public void UpdateLocalRegistry(string regKey, bool isBuildingMeta, string socket, string attachmentId, HandAttachmentOrientation orientation) => UnitAttachmentCommands.UpdateLocalRegistry(regKey, isBuildingMeta, socket, attachmentId, orientation);
+
+
+	public void UpdateMetadataFile(string unitId, string regKey, string socket, string attachmentId, HandAttachmentOrientation orientation, string? wsPath = null) => UnitAttachmentCommands.UpdateMetadataFile(unitId, regKey, socket, attachmentId, orientation, wsPath);
+
+
+	public void ApplyAttachmentsToGameInstances(string unitId, string regKey) => UnitAttachmentCommands.ApplyAttachmentsToGameInstances(unitId, regKey);
+
+
+	public bool IsMatchingUnit(string instanceUnitId, string unitId, string regKey) => UnitAttachmentCommands.IsMatchingUnit(instanceUnitId, unitId, regKey);
+
+
+	public void SaveAllUnitObjectAttachments(string targetId, UnitObjectAttachments? attachments, Action<string, UnitObjectAttachments?> restoreCallback) => UnitAttachmentCommands.SaveAllUnitObjectAttachments(targetId, attachments, restoreCallback);
+
+	public void SaveUnitPseudoSockets(string targetId, List<PseudoSocketAnchor>? pseudoSockets, Action<string, List<PseudoSocketAnchor>?> restoreCallback) => UnitAttachmentCommands.SaveUnitPseudoSockets(targetId, pseudoSockets, restoreCallback);
+
+
+	public void SaveCustomWeaponToMetadata(string weaponId, WeaponMetadata weapon, string wsPath)
+	{
+		string metadataPath = MetadataService.ResolveMetadataPath(wsPath);
+		if (!File.Exists(metadataPath)) return;
+
+		GameContext.MetadataService.UpdateMetadata(wsPath, meta => { meta.AddOrUpdateWeapon(weapon); });
+		GameContext.EditorService.LastMetadataSyncTime = GameContext.EditorService.GetLastWriteTimeSafe(metadataPath);
+	}
+
+	public void SaveCustomVfxToMetadata(string vfxId, VfxAttachmentConfig config, string wsPath)
+	{
+		if (string.IsNullOrEmpty(vfxId) || config == null) return;
+
+		RegisterVfxConfig(vfxId, config.Clone());
+
+		string metadataPath = MetadataService.ResolveMetadataPath(wsPath);
+		if (!File.Exists(metadataPath)) return;
+
+		GameContext.MetadataService.UpdateMetadata(wsPath, meta => { meta.AddOrUpdateVfx(config); });
+		GameContext.EditorService.LastMetadataSyncTime = GameContext.EditorService.GetLastWriteTimeSafe(metadataPath);
+	}
+
+	public void RemoveCustomVfxFromMetadata(string vfxId, string wsPath)
+	{
+		if (string.IsNullOrEmpty(vfxId)) return;
+
+		if (VfxRegistry != null)
+		{
+			UnregisterVfxConfig(vfxId);
+		}
+
+		string metadataPath = MetadataService.ResolveMetadataPath(wsPath);
+		if (!File.Exists(metadataPath)) return;
+
+		GameContext.MetadataService.UpdateMetadata(wsPath, meta => { meta.RemoveVfx(vfxId); });
+		GameContext.EditorService.LastMetadataSyncTime = GameContext.EditorService.GetLastWriteTimeSafe(metadataPath);
+	}
+
+	public void ResetAbilityCatalog()
+	{
+		AbilityDefinitions.Clear();
+	}
+
+	public void ClearAll()
+	{
+		Placeables.Clear();
+		WeaponRegistry.Clear();
+		AttachmentRegistry.Clear();
+		ItemRegistry.Clear();
+		UpgradeRegistry.Clear();
+		_itemByCard.Clear();
+		VfxRegistry.Clear();
+		AbilityDefinitions.Clear();
+		UnitAbilityStates.Clear();
+		AbilityStateRevision++;
+		UnitAbilityManaCosts.Clear();
+		ItemTooltips.Clear();
+		TooltipValues.Clear();
+	}
+}

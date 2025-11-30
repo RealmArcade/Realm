@@ -1,0 +1,514 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
+using Godot;
+using Realm.Client.Animation;
+using Realm.Client.Core;
+using Realm.Client.Services.ModelOptimization;
+using Realm.Shared;
+using Realm.Shared.Distribution;
+using Realm.Shared.ModelOptimization;
+using Environment = System.Environment;
+using Realm.Client.Services;
+
+namespace Realm.Client.UI.MapEditor;
+
+[GlobalClass]
+public partial class GlbThumbnailRenderer : Node
+{
+	private static GlbThumbnailRenderer? _instance;
+	private static readonly object _instanceLock = new();
+
+	public static event Action<string, Texture2D>? ThumbnailGenerated;
+
+
+	private static readonly LinkedList<GlbRequest> _requestQueue = new();
+	private static readonly HashSet<string> _pendingPaths = new(StringComparer.OrdinalIgnoreCase);
+	private static readonly object _requestLock = new();
+
+	private SubViewport _subViewport = null!;
+	private Node3D _modelContainer = null!;
+	private Camera3D _camera = null!;
+	private DirectionalLight3D _keyLight = null!;
+	private DirectionalLight3D _fillLight = null!;
+
+	private GlbRequest? _currentRequest;
+	private int _framesRemainingForCapture;
+
+	public static void EnsureInTreeDeferred()
+	{
+		if (_instance != null && GodotObject.IsInstanceValid(_instance) && _instance.IsInsideTree())
+		{
+			return;
+		}
+
+		if (Engine.GetMainLoop() is SceneTree tree && tree.Root != null)
+		{
+			if (Environment.CurrentManagedThreadId == 1)
+			{
+				CreateInstanceInTree(tree);
+			}
+			else
+			{
+				Callable.From(() =>
+				{
+					if (Engine.GetMainLoop() is SceneTree mainTree)
+					{
+						CreateInstanceInTree(mainTree);
+					}
+				}).CallDeferred();
+			}
+		}
+		else
+		{
+			Callable.From(() =>
+			{
+				if (Engine.GetMainLoop() is SceneTree mainTree)
+				{
+					CreateInstanceInTree(mainTree);
+				}
+			}).CallDeferred();
+		}
+	}
+
+	private static void CreateInstanceInTree(SceneTree tree)
+	{
+		if (tree.Root == null) return;
+		lock (_instanceLock)
+		{
+			if (_instance == null || !GodotObject.IsInstanceValid(_instance))
+			{
+				_instance = new GlbThumbnailRenderer();
+			}
+
+			if (!_instance.IsInsideTree())
+			{
+				tree.Root.AddChild(_instance);
+			}
+		}
+	}
+
+	public GlbThumbnailRenderer()
+	{
+		Name = "GlbThumbnailRenderer";
+		SetupViewport();
+	}
+
+	public override void _Ready()
+	{
+		SetupViewport();
+		SetProcess(false);
+	}
+
+	private void SetupViewport()
+	{
+		if (_subViewport != null) return;
+
+		_subViewport = new SubViewport();
+		_subViewport.Name = "SubViewport_SubViewport";
+		_subViewport.Size = new Vector2I(128, 128);
+		_subViewport.TransparentBg = false;
+		_subViewport.OwnWorld3D = true;
+		_subViewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
+
+		var world = new World3D();
+		var env = new Godot.Environment();
+		env.BackgroundMode = Godot.Environment.BGMode.Color;
+		env.BackgroundColor = new Color(0.10f, 0.11f, 0.14f, 1.0f);
+		env.AmbientLightSource = Godot.Environment.AmbientSource.Color;
+		env.AmbientLightColor = new Color(0.40f, 0.42f, 0.48f);
+		env.AmbientLightEnergy = 1.2f;
+		world.Environment = env;
+		_subViewport.World3D = world;
+
+		_modelContainer = new Node3D();
+		_modelContainer.Name = "ModelContainer";
+		_subViewport.AddChild(_modelContainer);
+
+		_keyLight = new DirectionalLight3D();
+		_keyLight.Name = "KeyLight_DirectionalLight3D";
+		_keyLight.LightColor = new Color(1.0f, 0.96f, 0.90f);
+		_keyLight.LightEnergy = 1.5f;
+		_keyLight.RotationDegrees = new Vector3(-35, 45, 0);
+		_subViewport.AddChild(_keyLight);
+
+		_fillLight = new DirectionalLight3D();
+		_fillLight.Name = "FillLight_DirectionalLight3D";
+		_fillLight.LightColor = new Color(0.55f, 0.70f, 0.95f);
+		_fillLight.LightEnergy = 0.9f;
+		_fillLight.RotationDegrees = new Vector3(25, -135, 0);
+		_subViewport.AddChild(_fillLight);
+
+		_camera = new Camera3D();
+		_camera.Name = "Camera_Camera3D";
+		_camera.Current = true;
+		_camera.Fov = 35.0f;
+		_camera.Near = 0.01f;
+		_camera.Far = 500.0f;
+		_subViewport.AddChild(_camera);
+
+		AddChild(_subViewport);
+	}
+
+	public static bool TryGetDiskCached(string glbPath, DateTime lastModifiedUtc, out Texture2D? texture)
+	{
+		return TryGetDiskCached(glbPath, null, out texture);
+	}
+
+	public static bool TryGetDiskCached(string glbPath, string? blake3, out Texture2D? texture)
+	{
+		texture = null;
+		string normPath = ThumbnailCacheKey.NormalizePath(glbPath);
+		if (string.IsNullOrEmpty(normPath) || !File.Exists(normPath)) return false;
+
+		string hash = ThumbnailCacheKey.GetBlake3(normPath, blake3);
+		if (string.IsNullOrEmpty(hash) || hash.Length < 2) return false;
+
+		string cacheDirectory = AssetThumbnailProvider.ModelCacheDir;
+		string cachedPngPath = Path.Combine(cacheDirectory, hash.Substring(0, 2), $"{hash}.png");
+
+		if (File.Exists(cachedPngPath))
+		{
+			try
+			{
+				var img = Image.LoadFromFile(cachedPngPath);
+				if (img != null && !img.IsEmpty())
+				{
+					texture = ImageTexture.CreateFromImage(img);
+					return true;
+				}
+			}
+			catch
+			{
+			}
+		}
+
+		return false;
+	}
+
+	public static bool HasDiskCache(string glbPath, string? blake3 = null)
+	{
+		string normPath = ThumbnailCacheKey.NormalizePath(glbPath);
+		if (string.IsNullOrEmpty(normPath) || !File.Exists(normPath)) return false;
+
+		string hash = ThumbnailCacheKey.GetBlake3(normPath, blake3);
+		if (string.IsNullOrEmpty(hash) || hash.Length < 2) return false;
+
+		string cacheDirectory = AssetThumbnailProvider.ModelCacheDir;
+		string cachedPngPath = Path.Combine(cacheDirectory, hash.Substring(0, 2), $"{hash}.png");
+
+		return File.Exists(cachedPngPath);
+	}
+
+	public static void EnqueueRequest(string glbPath, DateTime lastModifiedUtc, string? blake3 = null, Action<string, Texture2D>? callback = null, bool isHighPriority = true)
+	{
+		string normPath = ThumbnailCacheKey.NormalizePath(glbPath);
+		if (string.IsNullOrEmpty(normPath) || !File.Exists(normPath)) return;
+
+		lock (_requestLock)
+		{
+			string hash = ThumbnailCacheKey.GetBlake3(normPath, blake3);
+
+			if (_pendingPaths.Contains(normPath))
+			{
+				if (isHighPriority)
+				{
+					var node = _requestQueue.First;
+					while (node != null)
+					{
+						if (string.Equals(node.Value.FilePath, normPath, StringComparison.OrdinalIgnoreCase))
+						{
+							_requestQueue.Remove(node);
+							_requestQueue.AddFirst(node.Value);
+							break;
+						}
+
+						node = node.Next;
+					}
+				}
+
+				EnsureInTreeDeferred();
+				return;
+			}
+
+			_pendingPaths.Add(normPath);
+
+			var req = new GlbRequest
+			{
+				FilePath = normPath,
+				LastModifiedUtc = lastModifiedUtc,
+				Blake3 = hash,
+				Callback = callback,
+				IsHighPriority = isHighPriority
+			};
+
+			if (isHighPriority)
+			{
+				_requestQueue.AddFirst(req);
+			}
+			else
+			{
+				_requestQueue.AddLast(req);
+			}
+		}
+
+		EnsureInTreeDeferred();
+		if (_instance != null && GodotObject.IsInstanceValid(_instance))
+		{
+			if (Environment.CurrentManagedThreadId == 1)
+			{
+				_instance.SetProcess(true);
+			}
+			else
+			{
+				Callable.From(() => _instance?.SetProcess(true)).CallDeferred();
+			}
+		}
+	}
+
+	public override void _Process(double delta)
+	{
+		if (_currentRequest != null)
+		{
+			_framesRemainingForCapture--;
+			if (_framesRemainingForCapture <= 0)
+			{
+				CaptureCurrentThumbnail();
+			}
+
+			return;
+		}
+
+		lock (_requestLock)
+		{
+			if (_requestQueue.Count > 0)
+			{
+				_currentRequest = _requestQueue.First?.Value;
+				_requestQueue.RemoveFirst();
+				if (_currentRequest != null)
+				{
+					LoadGlbForCapture(_currentRequest);
+				}
+			}
+			else
+			{
+				SetProcess(false);
+			}
+		}
+	}
+
+	private void LoadGlbForCapture(GlbRequest request)
+	{
+		SetupViewport();
+
+		foreach (var child in _modelContainer.GetChildren())
+		{
+			_modelContainer.RemoveChild(child);
+			child.QueueFree();
+		}
+
+		if (!File.Exists(request.FilePath))
+		{
+			HandleLoadFailure(request.FilePath);
+			return;
+		}
+
+		Node? scene = null;
+		try
+		{
+			GltfDocumentExtensionMsftLod.RegisterExtension();
+
+			var doc = new GltfDocument();
+			var state = new GltfState();
+
+			byte[] glbBytes = GetGlbBytes(request.FilePath, out string? chromaKey);
+
+			bool despill = GameContext.Host != null && GameContext.Host.GetModelDespillPlayerColor(request.FilePath);
+			if (despill)
+			{
+				glbBytes = GlbInMemoryColorPreprocessor.PreprocessGlbInMemory(glbBytes, chromaKey);
+			}
+
+			Error err = doc.AppendFromBuffer(glbBytes, "", state);
+			if (err != Error.Ok)
+			{
+				HandleLoadFailure(request.FilePath);
+				return;
+			}
+
+			scene = doc.GenerateScene(state);
+			if (scene == null)
+			{
+				HandleLoadFailure(request.FilePath);
+				return;
+			}
+
+			GltfDocumentExtensionMsftLod.ProcessImportedScene(state, scene);
+			StopAnimations(scene);
+
+			_modelContainer.AddChild(scene);
+
+			AnimationRetargetingService.TryApplyRiggedIdlePose(scene);
+
+			PositionCameraForScene(scene);
+
+			_framesRemainingForCapture = 2;
+		}
+		catch (Exception ex)
+		{
+			GameLog.LogError($"[GlbThumbnailRenderer] Error preparing {request.FilePath}: {ex.Message}");
+			if (scene != null && scene.GetParent() == null)
+			{
+				scene.QueueFree();
+			}
+			CleanupCurrentCapture();
+			HandleLoadFailure(request.FilePath);
+		}
+	}
+
+	private void HandleLoadFailure(string filePath)
+	{
+		lock (_requestLock)
+		{
+			_pendingPaths.Remove(filePath);
+		}
+
+		_currentRequest = null;
+	}
+
+	private static byte[] GetGlbBytes(string filePath, out string? chromaKey)
+	{
+		byte[] fileBytes = File.ReadAllBytes(filePath);
+		if (RmeshFile.IsRmeshBytes(fileBytes))
+		{
+			var (meta, glbPayload, _) = RmeshFile.Parse(fileBytes);
+			chromaKey = RealmMetadataHelper.ExtractChromaKeyFromMetadataJson(meta);
+			return glbPayload;
+		}
+
+		chromaKey = RealmMetadataHelper.ExtractChromaKey(filePath);
+		return fileBytes;
+	}
+
+	private void PositionCameraForScene(Node scene)
+	{
+		Aabb aabb = ModelPreviewFraming.ComputeVisibleBounds(scene);
+		if (!ModelPreviewFraming.HasUsableBounds(aabb))
+		{
+			aabb = new Aabb(new Vector3(-0.5f, 0, -0.5f), new Vector3(1f, 1f, 1f));
+		}
+
+		Vector3 center = ModelPreviewFraming.ComputeFramedCenter(aabb);
+		float aspectRatio = _subViewport.Size.Y > 0 ? (float)_subViewport.Size.X / _subViewport.Size.Y : 1.0f;
+		float dist = ModelPreviewFraming.ComputeCameraDistance(aabb, _camera.Fov, aspectRatio);
+		Vector3 eyePos = ModelPreviewFraming.ComputeFramedEyePosition(center, dist);
+
+		if (eyePos.DistanceSquaredTo(center) > 0.0001f)
+		{
+			Vector3 dir = (center - eyePos).Normalized();
+			Vector3 up = Mathf.Abs(dir.Dot(Vector3.Up)) > 0.99f ? Vector3.Forward : Vector3.Up;
+			_camera.LookAtFromPosition(eyePos, center, up);
+		}
+
+		_camera.Current = true;
+	}
+
+	private void CaptureCurrentThumbnail()
+	{
+		if (_currentRequest == null) return;
+
+		try
+		{
+			var tex = _subViewport.GetTexture();
+			if (tex == null) return;
+
+			var img = tex.GetImage();
+			if (img == null || img.IsEmpty()) return;
+
+			if (img.GetFormat() != Image.Format.Rgba8)
+			{
+				img.Convert(Image.Format.Rgba8);
+			}
+
+			SaveThumbnailToCache(img, _currentRequest);
+
+			var imgTex = ImageTexture.CreateFromImage(img);
+			_currentRequest.Callback?.Invoke(_currentRequest.FilePath, imgTex);
+			ThumbnailGenerated?.Invoke(_currentRequest.FilePath, imgTex);
+		}
+		catch (Exception ex)
+		{
+			GameLog.LogError($"[GlbThumbnailRenderer] Capture failed: {ex.Message}");
+		}
+		finally
+		{
+			CleanupCurrentCapture();
+		}
+	}
+
+	private void SaveThumbnailToCache(Image img, GlbRequest request)
+	{
+		string cacheDirectory = AssetThumbnailProvider.ModelCacheDir;
+		string hash = !string.IsNullOrEmpty(request.Blake3)
+			? request.Blake3
+			: ThumbnailCacheKey.GetBlake3(request.FilePath, null);
+
+		if (string.IsNullOrEmpty(hash) || hash.Length < 2) return;
+
+		string cachedPngPath = Path.Combine(cacheDirectory, hash.Substring(0, 2), $"{hash}.png");
+		AssetThumbnailProvider.SaveThumbnailAtomic(img, cachedPngPath);
+	}
+
+	private void CleanupCurrentCapture()
+	{
+		foreach (var child in _modelContainer.GetChildren())
+		{
+			_modelContainer.RemoveChild(child);
+			child.QueueFree();
+		}
+
+		lock (_requestLock)
+		{
+			if (_currentRequest != null)
+			{
+				_pendingPaths.Remove(_currentRequest.FilePath);
+			}
+		}
+
+		_currentRequest = null;
+	}
+
+	private static void StopAnimations(Node node)
+	{
+		if (node is AnimationPlayer ap)
+		{
+			ap.Stop();
+			ap.ProcessMode = ProcessModeEnum.Disabled;
+		}
+
+		int count = node.GetChildCount();
+		for (int i = 0; i < count; i++)
+		{
+			StopAnimations(node.GetChild(i));
+		}
+	}
+
+	private static void TryApplyRiggedIdlePose(Node scene)
+	{
+		AnimationRetargetingService.TryApplyRiggedIdlePose(scene);
+	}
+
+	private static RealmAnimationData? GetIdleAnimationData()
+	{
+		return AnimationRetargetingService.GetIdleAnimationData();
+	}
+
+	public override void _ExitTree()
+	{
+		CleanupCurrentCapture();
+		base._ExitTree();
+	}
+}

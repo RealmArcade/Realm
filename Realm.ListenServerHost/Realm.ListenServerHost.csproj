@@ -1,0 +1,25 @@
+<Project Sdk="Godot.NET.Sdk/4.7.0">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>Realm.ListenServerHost</RootNamespace>
+    <AssemblyName>Realm.ListenServerHost</AssemblyName>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Realm.ListenServer\Realm.ListenServer.csproj" />
+    <PackageReference Include="Steamworks.NET" Version="2024.8.0" GeneratePathProperty="true" />
+  </ItemGroup>
+  <Target Name="PlaceSteamworksNativeLibrary" AfterTargets="Build" Condition="Exists('$(MSBuildThisFileDirectory)..\ThirdPartyBinaries\steam_api64.dll')">
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)..\ThirdPartyBinaries\steam_api64.dll" DestinationFolder="$(MSBuildThisFileDirectory)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="PlaceSteamworksManagedLibrary" AfterTargets="Build">
+    <Copy SourceFiles="$(PkgSteamworks_NET)\runtimes\win-x64\lib\netstandard2.1\Steamworks.NET.dll" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" />
+  </Target>
+  <ItemGroup>
+    <None Include="..\Realm.Client\locale\*.json" Link="locale\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,16 @@
+{
+  "Width": 128,
+  "Depth": 128,
+  "Units": [],
+  "Props": [],
+  "Decals": [],
+  "Items": [],
+  "Vfx": [],
+  "CameraBoundsLeft": -128,
+  "CameraBoundsRight": 128,
+  "CameraBoundsTop": -128,
+  "CameraBoundsBottom": 128,
+  "SkyboxPath": "Assets/skyboxes/atlantic_evening.rtex",
+  "Coordinates": [],
+  "SpawnAnchors": []
+}

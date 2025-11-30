@@ -1,0 +1,513 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using Realm.Ecs;
+using Godot;
+using Realm.Client.Animation;
+using Realm.Client.Core;
+using Realm.Client.Services;
+using Realm.Client.Services.ModelOptimization;
+using Realm.Ecs.Common;
+using Realm.Ecs.Components.Core;
+using Realm.Ecs.Components.Resources;
+using Realm.Ecs.Services;
+
+namespace Realm.Client;
+
+[GlobalClass]
+public partial class Prop3D : Node3D
+{
+	public Entity Entity { get; set; }
+
+	private Vector3 _velocity = Vector3.Zero;
+	public bool HasProceduralAnimation { get; set; }
+
+	public Vector3 Velocity
+	{
+		get => _velocity;
+		set
+		{
+			if (_velocity != value)
+			{
+				_velocity = value;
+				if (HasProceduralAnimation)
+				{
+					ModelShaderManager.SetProceduralAnimationVelocity(this, value);
+				}
+			}
+		}
+	}
+
+	private float _impulseStrength = 0f;
+	private float _impulseDuration = 0.5f;
+	private float _impulseTime = 0f;
+	private float _impulseFrequency = 12.0f;
+
+	public virtual void TriggerImpulse(float strength = 1.0f, float duration = 0.5f, float frequency = 12.0f)
+	{
+		if (!HasProceduralAnimation) return;
+		_impulseStrength = strength;
+		_impulseDuration = duration <= 0.001f ? 0.001f : duration;
+		_impulseTime = _impulseDuration;
+		_impulseFrequency = frequency;
+		SetProcess(true);
+	}
+
+	private string _objectId = string.Empty;
+
+	[Export]
+	public virtual string TemplateID
+	{
+		get
+		{
+			var world = GameContext.World;
+			if (GameContext.Host != null && world != null && world.IsAlive(Entity)
+			                              && world.Has<PropIdentity>(Entity))
+				return world.Get<PropIdentity>(Entity).PropId;
+			return _objectId;
+		}
+		set
+		{
+			_objectId = value;
+			_cachedResolvedModelPath = null;
+			var world = GameContext.World;
+			if (GameContext.Host != null && world != null && world.IsAlive(Entity))
+			{
+				world.SetOrAdd(Entity, new PropIdentity(value));
+			}
+		}
+	}
+
+	public virtual string PropId
+	{
+		get => TemplateID;
+		set => TemplateID = value;
+	}
+
+	private string? _cachedResolvedModelPath;
+
+	public string ModelAssetPath
+	{
+		get
+		{
+			if (_cachedResolvedModelPath == null)
+			{
+				_cachedResolvedModelPath = PropModelPathResolver.Resolve(PropId);
+			}
+
+			return _cachedResolvedModelPath;
+		}
+	}
+
+	public float ResourceAmount
+	{
+		get
+		{
+			var world = GameContext.World;
+			if (GameContext.Host == null || world == null || !world.IsAlive(Entity)) return 0f;
+			if (world.Has<ResourceNode>(Entity))
+				return world.Get<ResourceNode>(Entity).Amount;
+			return 0f;
+		}
+		set
+		{
+			var world = GameContext.World;
+			if (GameContext.Host == null || world == null || !world.IsAlive(Entity)) return;
+			if (world.Has<ResourceNode>(Entity))
+			{
+				var existing = world.Get<ResourceNode>(Entity);
+				if (value < existing.Amount)
+				{
+					TriggerImpulse(0.35f, 0.45f);
+				}
+
+				world.Set(Entity, new ResourceNode(existing.ResourceTypeId, value));
+			}
+			else
+			{
+				world.Add(Entity, new ResourceNode(Guid.Empty, value));
+			}
+		}
+	}
+
+	private bool _isResource;
+
+	public virtual bool IsResource
+	{
+		get
+		{
+			if (GameContext.Host != null && GameContext.World != null && Entity != default && GameContext.World.IsAlive(Entity))
+			{
+				if (GameContext.World.Has<ResourceNode>(Entity))
+					return true;
+			}
+
+			if (GameHost.ResourceRegistry != null && !string.IsNullOrEmpty(PropId))
+			{
+				if (GameHost.ResourceRegistry.ContainsKey(PropId)) return true;
+				string cleanId = Path.GetFileNameWithoutExtension(PropId);
+				if (!string.IsNullOrEmpty(cleanId) && GameHost.ResourceRegistry.ContainsKey(cleanId)) return true;
+			}
+
+			return _isResource;
+		}
+		set { _isResource = value; }
+	}
+
+	private MeshInstance3D _selectionRing = null!;
+	private bool _isSelected = false;
+
+	private MeshInstance3D _hoverRing = null!;
+	private bool _isHovered = false;
+
+	public virtual float GetBaseObstacleRadius()
+	{
+		if (GameContext.Host != null)
+		{
+			return GameContext.Host.ResolveEntityBodyRadius(Entity, PropId);
+		}
+
+		return 1.4f;
+	}
+
+	public virtual float GetSelectionRadius()
+	{
+		if (GameContext.Host != null)
+		{
+			return GameContext.Host.ResolveEntitySelectionRadius(Entity, PropId);
+		}
+
+		return 1.4f;
+	}
+
+	private void UpdateSelectionRingTransform()
+	{
+		Realm.Client.Utils.VisualSelectionHelper.UpdateSelectionRing(this, _selectionRing, _hoverRing, Scale, GetSelectionRadius());
+	}
+
+	public bool IsHovered
+	{
+		get => _isHovered;
+		set
+		{
+			_isHovered = value;
+			if (_hoverRing == null && _isHovered)
+			{
+				CreateHoverRing();
+			}
+
+			if (_hoverRing != null)
+			{
+				if (_isHovered)
+				{
+					UpdateSelectionRingTransform();
+				}
+
+				_hoverRing.Visible = _isHovered && !IsSelected;
+			}
+		}
+	}
+
+	private void CreateHoverRing()
+	{
+		if (_hoverRing != null) return;
+		_hoverRing = new MeshInstance3D
+		{
+			Name = "_hover_ring",
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+			GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+			MaterialOverride = Realm.Client.Utils.SharedMaterials.GetOrCreateHoverMaterial(),
+			Visible = _isHovered && !IsSelected
+		};
+		AddChild(_hoverRing);
+		UpdateSelectionRingTransform();
+	}
+
+	public virtual void UpdateCollisionCircleScale(float ratio)
+	{
+		UpdateSelectionRingTransform();
+		if (_selectionRing != null)
+		{
+			_selectionRing.Visible = _isSelected;
+		}
+
+		if (_hoverRing != null)
+		{
+			_hoverRing.Visible = _isHovered && !_isSelected;
+		}
+	}
+
+	public virtual bool IsSelected
+	{
+		get => _isSelected;
+		set
+		{
+			_isSelected = value;
+			if (_selectionRing == null && _isSelected)
+			{
+				CreateSelectionRing();
+			}
+
+			if (_selectionRing != null)
+			{
+				if (_isSelected)
+				{
+					UpdateSelectionRingTransform();
+				}
+
+				_selectionRing.Visible = _isSelected;
+			}
+
+			if (_hoverRing != null)
+			{
+				_hoverRing.Visible = _isHovered && !_isSelected;
+			}
+		}
+	}
+
+	public virtual void SetTemporarySelectionHighlight(bool highlight)
+	{
+		if (_selectionRing == null && highlight)
+		{
+			CreateSelectionRing();
+		}
+
+		if (_selectionRing != null)
+		{
+			if (highlight || _isSelected)
+			{
+				UpdateSelectionRingTransform();
+			}
+
+			_selectionRing.Visible = highlight || _isSelected;
+		}
+	}
+
+	protected virtual Color GetSelectionRingColor()
+	{
+		return new Color(0.22f, 0.54f, 0.26f);
+	}
+
+	protected virtual void CreateSelectionRing()
+	{
+		if (_selectionRing != null) return;
+		_selectionRing = new MeshInstance3D
+		{
+			Name = "_selection_ring",
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+			GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+			MaterialOverride = Realm.Client.Utils.SharedMaterials.GetOrCreateSelectionMaterial(GetSelectionRingColor()),
+			Visible = _isSelected
+		};
+		AddChild(_selectionRing);
+		UpdateSelectionRingTransform();
+	}
+
+	public bool IsPreview { get; set; } = false;
+
+	public Color? PreviewHologramColor { get; set; }
+
+	public void ApplyPreviewHologram()
+	{
+		if (!PreviewHologramColor.HasValue) return;
+		Realm.Client.Utils.PreviewHologram.Apply(this, PreviewHologramColor.Value);
+	}
+
+	public override void _Ready()
+	{
+		Name = $"Prop_{PropId}_{Guid.NewGuid().ToString().Substring(0, 4)}";
+
+		SetNotifyTransform(true);
+
+		CreatePropVisual();
+		SetProcess(false);
+	}
+
+	public override void _Process(double delta)
+	{
+		if (_impulseTime > 0f)
+		{
+			_impulseTime -= (float)delta;
+			float currentStrength = _impulseStrength * MathF.Max(0f, _impulseTime / _impulseDuration);
+			ModelShaderManager.SetProceduralAnimationImpulse(this, currentStrength, _impulseFrequency, _impulseTime);
+			if (_impulseTime <= 0f)
+			{
+				_impulseTime = 0f;
+				ModelShaderManager.SetProceduralAnimationImpulse(this, 0f, 0f, 0f);
+				if (!IsSelected)
+				{
+					SetProcess(false);
+				}
+			}
+		}
+		else if (!IsSelected)
+		{
+			SetProcess(false);
+		}
+	}
+
+	public virtual void UpdateVisualYOffset(float yOffset)
+	{
+		var visual = GetNodeOrNull<Node3D>("VisualModel");
+		if (visual != null)
+		{
+			visual.Position = new Vector3(visual.Position.X, yOffset, visual.Position.Z);
+		}
+	}
+
+	public virtual void UpdateVisualScale(float globalScale)
+	{
+		var visual = GetNodeOrNull<Node3D>("VisualModel");
+		if (visual != null && GodotObject.IsInstanceValid(visual))
+		{
+			float safeScale = globalScale <= 0.001f ? 1.0f : globalScale;
+			visual.Scale = new Vector3(safeScale, safeScale, safeScale);
+			UpdateLodVisibility();
+		}
+	}
+
+	public void RefreshPropVisual()
+	{
+		var visual = GetNodeOrNull<Node3D>("VisualModel");
+		if (visual != null && GodotObject.IsInstanceValid(visual))
+		{
+			RemoveChild(visual);
+			visual.QueueFree();
+		}
+
+		CreatePropVisual();
+	}
+
+	public virtual bool IsSlopeAligned
+	{
+		get
+		{
+			if (!GameHost.Placeables.TryGet(PropId, out PlaceableTemplate template)) return false;
+
+			return string.Equals(template.Metadata.VisualMode, "SlopeAlignedQuad", StringComparison.OrdinalIgnoreCase);
+		}
+	}
+
+	public virtual void UpdateSlopeAlignment()
+	{
+		var visual = GetNodeOrNull<Node3D>("VisualModel");
+		Realm.Client.Utils.ModelExtensions.ApplySlopeAlignment(this, visual, IsSlopeAligned);
+	}
+
+	private void CreatePropVisual()
+	{
+		string modelPath = PropModelPathResolver.Resolve(PropId);
+
+		if (IsPreview || GameContext.SessionState.IsMapEditorMode == true)
+		{
+			EnsureVisualModelExists(modelPath);
+		}
+
+		if (!IsPreview)
+		{
+			GameContext.PropMultiMesh?.MarkDirty(PropId);
+		}
+	}
+
+	private void EnsureVisualModelExists(string modelPath)
+	{
+		var visual = GetNodeOrNull<Node3D>("VisualModel");
+		if (visual != null)
+			return;
+
+		visual = new Node3D();
+		visual.Name = "VisualModel";
+		string assetKey = GameContext.Host != null ? GameContext.Host.GetModelAssetKey(PropId) : "";
+		float yOffset = GameContext.Host != null ? GameContext.Host.GetModelYOffset(assetKey) : 0f;
+		float globalScale = GameContext.Host != null ? GameContext.Host.GetModelScale(this) : 1.0f;
+		float safeScale = globalScale <= 0.001f ? 1.0f : globalScale;
+		visual.Position = new Vector3(0, yOffset, 0);
+		visual.Scale = new Vector3(safeScale, safeScale, safeScale);
+		AddChild(visual);
+
+		TryLoadAndAttachModel(visual, modelPath);
+
+		UpdateLodVisibility();
+		UpdateSlopeAlignment();
+		ApplyPreviewHologram();
+	}
+
+	private void TryLoadAndAttachModel(Node3D visual, string modelPath)
+	{
+		if (string.IsNullOrEmpty(modelPath))
+			return;
+
+		Node? node = null;
+		try
+		{
+			node = ModelCache.GetModel(modelPath);
+			if (node == null)
+				return;
+
+			visual.AddChild(node);
+			AnimationRetargetingService.TryApplyRiggedIdlePose(node, PropId);
+			if (!IsPreview)
+			{
+				GameContext.Host?.ApplyAllGlobalOverridesToObject(this);
+			}
+
+			ModelShaderManager.SetHideInShroud(node, true);
+		}
+		catch (Exception ex)
+		{
+			GameLog.LogError($"Failed to load prop visual for '{PropId}' ({modelPath}): {ex.Message}");
+			if (node != null && node.GetParent() == null)
+			{
+				node.QueueFree();
+			}
+		}
+	}
+
+	private Vector3 _lastNotifiedScale = new Vector3(-1f, -1f, -1f);
+	private float _lastEffectiveLodScale = -1f;
+
+	public override void _Notification(int what)
+	{
+		if (what == NotificationTransformChanged)
+		{
+			Vector3 currentScale = Scale;
+			if (!currentScale.IsEqualApprox(_lastNotifiedScale))
+			{
+				_lastNotifiedScale = currentScale;
+				UpdateLodVisibility();
+				UpdateSelectionRingTransform();
+			}
+		}
+	}
+
+	public void RefreshLodVisibilityDistances()
+	{
+		_lastEffectiveLodScale = -1f;
+		UpdateLodVisibility();
+	}
+
+	public virtual void UpdateLodVisibility()
+	{
+		var visual = GetNodeOrNull<Node3D>("VisualModel");
+		if (visual != null && GodotObject.IsInstanceValid(visual))
+		{
+			float effectiveScale = Math.Max(0.01f, Scale.Y * visual.Scale.Y);
+			if (MathF.Abs(effectiveScale - _lastEffectiveLodScale) > 0.0005f)
+			{
+				_lastEffectiveLodScale = effectiveScale;
+				GltfDocumentExtensionMsftLod.UpdateLodVisibilityRanges(visual, effectiveScale);
+			}
+		}
+	}
+
+	public static void InvalidateModelPathCache(string propId) => PropModelPathResolver.Invalidate(propId);
+
+	public static void ClearModelPathCache()
+	{
+		PropModelPathResolver.Clear();
+		Realm.Client.Utils.VisualSelectionHelper.ClearCache();
+	}
+
+	public static void ClearCache() => ClearModelPathCache();
+}

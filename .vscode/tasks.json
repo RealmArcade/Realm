@@ -1,0 +1,68 @@
+﻿{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build Client and Authority",
+      "type": "shell",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "${workspaceFolder}/Realm.slnx"
+      ],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Run Realm Client",
+      "type": "shell",
+      "command": "${env:GODOT_BIN}",
+      "args": [
+        "--path",
+        "${workspaceFolder}/Realm.Client"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Open in Godot Editor",
+      "type": "shell",
+      "command": "${env:GODOT_BIN}",
+      "args": [
+        "-e",
+        "--path",
+        "${workspaceFolder}/Realm.Client"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Run Simulation Tests",
+      "type": "shell",
+      "command": "dotnet",
+      "args": [
+        "test",
+        "${workspaceFolder}/Realm.Client.Tests/Realm.Client.Tests.csproj",
+        "--filter",
+        "FullyQualifiedName~SimulationTests"
+      ],
+      "options": {
+        "env": {
+          "GODOT_BIN": "${env:GODOT_BIN}"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Run All Tests",
+      "type": "shell",
+      "command": "dotnet",
+      "args": [
+        "test",
+        "${workspaceFolder}/Realm.Client.Tests/Realm.Client.Tests.csproj"
+      ],
+      "options": {
+        "env": {
+          "GODOT_BIN": "${env:GODOT_BIN}"
+        }
+      },
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+     <TargetFramework>net10.0</TargetFramework>
+     <ImplicitUsings>enable</ImplicitUsings>
+     <Nullable>enable</Nullable>
+     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+     <WasmComponentWorld>game-client</WasmComponentWorld>
+     <NoWarn>$(NoWarn);1591</NoWarn>
+     <WitGeneratedFilesRoot>obj\$(Configuration)\$(TargetFramework)\wit_bindgen\</WitGeneratedFilesRoot>
+   </PropertyGroup>
+ 
+   <ItemGroup>
+     <Wit Remove="wit\game.wit" />
+     <Wit Remove="wit\game.g.wit" />
+     <Wit Include="wit\game.g.wit" World="game-client" />
+   </ItemGroup>
+
+   <ItemGroup>
+     <Compile Remove="MapTemplate\**" />
+   </ItemGroup>
+
+   <ItemGroup>
+     <CompilerVisibleProperty Include="RealmMapApiSurfaceBaselineOut" />
+   </ItemGroup>
+ 
+   <ItemGroup>
+     <PackageReference Include="BytecodeAlliance.Componentize.DotNet.WitBindgen" Version="0.8.0-preview00011" />
+   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Realm.WasmBindgen\Realm.WasmBindgen.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\Realm.Ecs\Realm.Ecs.csproj" />
+  </ItemGroup>
+
+  <Target Name="CopyToMapTemplate" AfterTargets="Build">
+    <ItemGroup>
+      <_MapApiOutput Include="$(TargetDir)$(TargetName).dll" />
+      <_MapApiOutput Include="$(TargetDir)$(TargetName).pdb" Condition="Exists('$(TargetDir)$(TargetName).pdb')" />
+      <_MapApiOutput Include="$(TargetDir)$(TargetName).xml" Condition="Exists('$(TargetDir)$(TargetName).xml')" />
+      <_MapApiOutput Include="$(TargetDir)Realm.Ecs.dll" Condition="Exists('$(TargetDir)Realm.Ecs.dll')" />
+      <_MapApiOutput Include="$(TargetDir)Realm.Ecs.pdb" Condition="Exists('$(TargetDir)Realm.Ecs.pdb')" />
+      <_MapApiOutput Include="$(TargetDir)Realm.Ecs.xml" Condition="Exists('$(TargetDir)Realm.Ecs.xml')" />
+      <_MapApiWit Include="$(MSBuildProjectDirectory)\wit\game.g.wit" Condition="Exists('$(MSBuildProjectDirectory)\wit\game.g.wit')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_MapApiOutput)" DestinationFolder="$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)\..\MapTemplate\lib'))\" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_MapApiWit)" DestinationFolder="$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)\..\MapTemplate\wit'))\" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <Version>0.0.1-Alpha</Version>
+    <FileVersion>0.0.1.0</FileVersion>
+    <InformationalVersion>0.0.1_Alpha</InformationalVersion>
+  </PropertyGroup>
+</Project>

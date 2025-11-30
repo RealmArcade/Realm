@@ -1,0 +1,97 @@
+using Godot;
+using Realm.Client.Utils;
+
+namespace Realm.Client.UI.InGame;
+
+public sealed record SelectionStatsNodes(
+	HBoxContainer Container,
+	UnitStatsPanel StatsPanel,
+	VBoxContainer ProductionBox,
+	Label ProductionTitle,
+	Label ProductionCapacity,
+	ProgressBar ProductionProgress,
+	Label ProductionQueueLabel,
+	HBoxContainer QueueSlots);
+
+public static class SelectionStatsBuilder
+{
+	public static SelectionStatsNodes Create(Control selectionFrame)
+	{
+		var container = new HBoxContainer();
+		container.Name = "StatsContainer_HBoxContainer";
+		container.LayoutMode = 2;
+		container.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+		container.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+		container.CustomMinimumSize = new Vector2(0, 0);
+		container.ClipContents = true;
+		container.AddThemeConstantOverride("separation", 20);
+		selectionFrame.AddChild(container);
+		container.Visible = false;
+
+		var statsScroll = new ScrollContainer();
+		statsScroll.Name = "StatsScroll";
+		statsScroll.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+		statsScroll.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+		statsScroll.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled;
+		statsScroll.VerticalScrollMode = ScrollContainer.ScrollMode.Auto;
+		container.AddChild(statsScroll);
+
+		var statsVBox = new VBoxContainer();
+		statsVBox.Name = "StatsVBox_VBoxContainer";
+		statsVBox.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+		statsVBox.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin;
+		statsScroll.AddChild(statsVBox);
+
+		var statsPanel = new UnitStatsPanel();
+		statsVBox.AddChild(statsPanel.Root);
+
+		UIStyle.ApplyScrollBar(statsScroll.GetVScrollBar(), 6f, 3, UIStyle.ColorBronze, 0.5f);
+
+		var productionBox = new VBoxContainer();
+		productionBox.Name = "ProductionBox_VBoxContainer";
+		productionBox.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+		productionBox.Alignment = BoxContainer.AlignmentMode.Center;
+		container.AddChild(productionBox);
+		productionBox.Visible = false;
+
+		var productionTitle = new Label();
+		productionTitle.Name = "ProductionTitle_Label";
+		productionTitle.Text = TranslationServer.Translate("PRODUCTION");
+		UIStyle.ApplyTitle(productionTitle, TranslationServer.Translate("PRODUCTION"), 12);
+		productionTitle.AddThemeColorOverride("font_color", UIStyle.ColorBronze);
+		productionBox.AddChild(productionTitle);
+
+		var productionCapacity = new Label();
+		productionCapacity.Name = "ProductionCapacity_Label";
+		productionCapacity.HorizontalAlignment = HorizontalAlignment.Center;
+		productionCapacity.AddThemeFontSizeOverride("font_size", 11);
+		productionCapacity.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
+		productionCapacity.Visible = false;
+		productionBox.AddChild(productionCapacity);
+
+		var productionProgress = new ProgressBar();
+		productionProgress.Name = "ProductionProgress_ProgressBar";
+		productionProgress.CustomMinimumSize = new Vector2(120, 16);
+		productionProgress.ShowPercentage = true;
+		UIStyle.ApplyProgressBar(productionProgress);
+		productionBox.AddChild(productionProgress);
+
+		var productionQueueLabel = new Label();
+		productionQueueLabel.Name = "ProductionQueueLabel_Label";
+		productionQueueLabel.Text = string.Format(TranslationServer.Translate("Queue: {0}"), 0);
+		productionQueueLabel.HorizontalAlignment = HorizontalAlignment.Center;
+		productionQueueLabel.AddThemeFontSizeOverride("font_size", 11);
+		productionQueueLabel.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
+		productionBox.AddChild(productionQueueLabel);
+
+		var queueSlots = new HBoxContainer();
+		queueSlots.Name = "QueueSlotsContainer_HBoxContainer";
+		queueSlots.Alignment = BoxContainer.AlignmentMode.Center;
+		queueSlots.AddThemeConstantOverride("separation", 6);
+		productionBox.AddChild(queueSlots);
+
+		return new SelectionStatsNodes(container, statsPanel, productionBox, productionTitle, productionCapacity,
+			productionProgress, productionQueueLabel, queueSlots);
+	}
+
+}

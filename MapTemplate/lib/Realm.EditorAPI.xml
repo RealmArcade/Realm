@@ -1,0 +1,860 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Realm.EditorAPI</name>
+    </assembly>
+    <members>
+        <member name="T:Realm.EditorAPI.Asset">
+            <summary>
+            Represents an indexed asset in the project index or content addressable storage.
+            </summary>
+        </member>
+        <member name="P:Realm.EditorAPI.Asset.FilePath">
+            <summary>
+            Gets or sets the file path of the asset.
+            </summary>
+        </member>
+        <member name="P:Realm.EditorAPI.Asset.FileName">
+            <summary>
+            Gets or sets the file name including extension.
+            </summary>
+        </member>
+        <member name="P:Realm.EditorAPI.Asset.Extension">
+            <summary>
+            Gets or sets the file extension with leading dot.
+            </summary>
+        </member>
+        <member name="P:Realm.EditorAPI.Asset.Blake3">
+            <summary>
+            Gets or sets the BLAKE3 hash identifier of the asset content.
+            </summary>
+        </member>
+        <member name="P:Realm.EditorAPI.Asset.AssetType">
+            <summary>
+            Gets or sets the categorized asset type.
+            </summary>
+        </member>
+        <member name="P:Realm.EditorAPI.Asset.Tags">
+            <summary>
+            Gets or sets the descriptive tags associated with this asset.
+            </summary>
+        </member>
+        <member name="M:Realm.EditorAPI.Asset.#ctor">
+            <summary>
+            Initializes a new instance of the <see cref="T:Realm.EditorAPI.Asset"/> class.
+            </summary>
+        </member>
+        <member name="M:Realm.EditorAPI.Asset.#ctor(System.String,System.String,System.String,System.String,Realm.EditorAPI.AssetType,System.Collections.Generic.List{System.String})">
+            <summary>
+            Initializes a new instance of the <see cref="T:Realm.EditorAPI.Asset"/> class with properties.
+            </summary>
+            <param name="filePath">File path of the asset.</param>
+            <param name="fileName">File name of the asset.</param>
+            <param name="extension">File extension of the asset.</param>
+            <param name="blake3">BLAKE3 hash of the asset.</param>
+            <param name="assetType">Asset type category.</param>
+            <param name="tags">Descriptive tags for the asset.</param>
+        </member>
+        <member name="T:Realm.EditorAPI.AssetType">
+            <summary>
+            Specifies the classification type of an asset.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.AssetType.Character">
+            <summary>
+            3D character or unit model asset.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.AssetType.Building">
+            <summary>
+            3D building or structure model asset.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.AssetType.Prop">
+            <summary>
+            3D prop or environmental model asset.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.AssetType.Item">
+            <summary>
+            3D item, weapon, or projectile model asset.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.AssetType.Decal">
+            <summary>
+            2D decal texture asset.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.AssetType.Icon">
+            <summary>
+            2D user interface icon asset.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.AssetType.Noise">
+            <summary>
+            2D noise texture asset.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.AssetType.Ribbon">
+            <summary>
+            2D ribbon trail texture asset.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.AssetType.Skybox">
+            <summary>
+            Panoramic skybox texture asset.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.AssetType.Spritesheet">
+            <summary>
+            Visual effects animated sprite sheet texture asset.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.AssetType.Terrain">
+            <summary>
+            Ground terrain splat texture asset.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.AssetType.VfxRadial">
+            <summary>
+            Radial visual effects texture asset.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.AssetType.VfxVertical">
+            <summary>
+            Vertical visual effects texture asset.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.AssetType.Animation">
+            <summary>
+            Skeletal or node animation asset.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.AssetType.Music">
+            <summary>
+            Background music audio track asset.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.AssetType.SoundEffect">
+            <summary>
+            Sound effect audio clip asset.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.AssetType.Shader">
+            <summary>
+            Visual shader script asset.
+            </summary>
+        </member>
+        <member name="T:Realm.EditorAPI.AssetTypeExtensions">
+            <summary>
+            Provides extension and utility methods for parsing and converting <see cref="T:Realm.EditorAPI.AssetType"/> values.
+            </summary>
+        </member>
+        <member name="M:Realm.EditorAPI.AssetTypeExtensions.ToCanonicalString(Realm.EditorAPI.AssetType)">
+            <summary>
+            Converts the asset type to its canonical string representation used in metadata JSON.
+            </summary>
+            <param name="assetType">The asset classification type.</param>
+            <returns>The canonical string matching asset metadata specifications.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.AssetTypeExtensions.TryParse(System.String,Realm.EditorAPI.AssetType@)">
+            <summary>
+            Attempts to parse a raw string representation into an <see cref="T:Realm.EditorAPI.AssetType"/> enum value.
+            Handles standard names, lowercase, underscores, and normalized variants.
+            </summary>
+            <param name="raw">The raw string to parse.</param>
+            <param name="assetType">When this method returns, contains the parsed asset type if successful; otherwise default.</param>
+            <returns><see langword="true"/> if successfully parsed; otherwise <see langword="false"/>.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.AssetTypeExtensions.Parse(System.String,Realm.EditorAPI.AssetType)">
+            <summary>
+            Parses a raw string representation into an <see cref="T:Realm.EditorAPI.AssetType"/> enum value, returning a fallback if parsing fails.
+            </summary>
+            <param name="raw">The raw string to parse.</param>
+            <param name="fallback">The fallback value to return if parsing fails.</param>
+            <returns>The parsed <see cref="T:Realm.EditorAPI.AssetType"/> or the specified fallback value.</returns>
+        </member>
+        <member name="T:Realm.EditorAPI.EditorOperationResult">
+            <summary>
+            What became of one editor operation. An operation is asked for by something that may not be able to see the
+            editor's screen — a tool, a script, or a second process over the editor's API — so a refusal is reported to the
+            caller rather than shown only as a line of feedback in the editor.
+            </summary>
+        </member>
+        <member name="M:Realm.EditorAPI.EditorOperationResult.#ctor(System.Boolean,System.String)">
+            <summary>
+            What became of one editor operation. An operation is asked for by something that may not be able to see the
+            editor's screen — a tool, a script, or a second process over the editor's API — so a refusal is reported to the
+            caller rather than shown only as a line of feedback in the editor.
+            </summary>
+        </member>
+        <member name="M:Realm.EditorAPI.EditorOperationResult.Succeeded">
+            <summary>An operation that did what it was asked to do.</summary>
+        </member>
+        <member name="M:Realm.EditorAPI.EditorOperationResult.Failed(System.String)">
+            <summary>An operation that was refused, and why, in words the caller can act on.</summary>
+        </member>
+        <member name="T:Realm.EditorAPI.IEditorAPI">
+            <summary>
+            Provides domain service capabilities for map editing operations.
+            </summary>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.CommitCoordinate(System.String,System.Int32,System.Int32,System.Int32,System.Int32)">
+            <summary>
+            Creates or updates a named map coordinate trigger region with grid extents.
+            </summary>
+            <param name="name">Unique name identifier of the coordinate.</param>
+            <param name="minCellX">West grid cell coordinate boundary.</param>
+            <param name="minCellZ">South grid cell coordinate boundary.</param>
+            <param name="maxCellX">East grid cell coordinate boundary.</param>
+            <param name="maxCellZ">North grid cell coordinate boundary.</param>
+            <returns>True if coordinate was successfully created or updated; otherwise false.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.DeleteCoordinate(System.String)">
+            <summary>
+            Deletes a named map coordinate trigger region by name.
+            </summary>
+            <param name="name">Unique name identifier of the coordinate to delete.</param>
+            <returns>True if the coordinate existed and was deleted; otherwise false.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.SelectCoordinate(System.String)">
+            <summary>
+            Selects a named map coordinate trigger region and highlights its outline on the terrain.
+            </summary>
+            <param name="name">Unique name identifier of the coordinate to select, or empty string to clear selection.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.CommitSpawnAnchor(System.Int32,System.String)">
+            <summary>
+            Seats a player in a named coordinate, which is where that seat begins a match on this board.
+            </summary>
+            <remarks>
+            An anchor is a region, not a spot: the board states the coordinate a seat starts inside and the authority picks a
+            point within it when the match begins, so one board can seat players where their ground is and never twice on the
+            same step. The editor keeps one anchor per player, so seating a player who already has one moves it rather than
+            adding a second. Anchors are written to the board's terrain file beside its coordinates, which is where the
+            authority reads them and where a rules script finds them through <c>IGameAPI.GetSpawnAnchor</c>.
+            </remarks>
+            <param name="player">The zero-based player index the anchor seats, as the board's placement player picker states it.</param>
+            <param name="coordinateName">The name of an authored coordinate, or empty to remove the player's anchor.</param>
+            <returns>A result stating whether the anchor was placed, and why not when it was not.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.DeleteSpawnAnchor(System.Int32)">
+            <summary>
+            Removes the spawn anchor of a player, so that player is not seated in a coordinate of this board.
+            </summary>
+            <param name="player">The player whose anchor is removed.</param>
+            <returns>A result stating whether an anchor was removed, and why not when it was not.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.SelectSpawnAnchor(System.Int32)">
+            <summary>
+            Selects the spawn anchor of a player and shows the coordinate it seats that player in.
+            </summary>
+            <param name="player">The player whose anchor is selected.</param>
+            <returns>A result stating whether the anchor exists to be selected, and why not when it does not.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.SearchAssets(Realm.EditorAPI.AssetType[],System.String,System.Int32)">
+            <summary>
+            Searches indexed assets across the specified asset types matching terms in the query, ranking by matching term count.
+            </summary>
+            <param name="assetTypes">Array of asset categories to filter on, or empty to search all categories.</param>
+            <param name="query">Space or delimiter separated search string.</param>
+            <param name="limit">Maximum number of assets to return.</param>
+            <returns>List of matching assets ordered descending by the number of matching terms.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.ExtractSearchQuery(System.String)">
+            <summary>
+            Extracts distinct indexed keywords associated with a template in metadata.json to form a reusable search query.
+            </summary>
+            <param name="templateSlug">Slug or template ID of the object in metadata.</param>
+            <returns>A space-separated string of validated search terms indexed in asset storage.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.ImportAssets(System.Collections.Generic.List{Realm.EditorAPI.Asset})">
+            <summary>
+            Imports the specified assets into the map workspace if they exist in content addressable storage but are not yet registered in manifest.json.
+            </summary>
+            <param name="assets">List of assets to import.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.AssignRandomAssetsToTemplate(System.String,System.Boolean)">
+            <summary>
+            Replaces asset fields on a metadata template with randomly chosen matching assets found via extracted keywords.
+            </summary>
+            <param name="templateSlug">Slug or template ID of the object in metadata.</param>
+            <param name="overwriteExisting">True to overwrite existing non-empty asset fields; false to only populate empty ones.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.AssignRandomAssetsToTemplates(Realm.EditorAPI.TemplateType[],System.Boolean)">
+            <summary>
+            Assigns random assets to all templates matching the given template types.
+            </summary>
+            <param name="templateTypes">Array of template categories to process.</param>
+            <param name="overwriteExisting">True to overwrite existing non-empty asset fields; false to only populate empty ones.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.AssignRandomAssetsToTemplates(System.Boolean)">
+            <summary>
+            Assigns random assets to all templates across all template categories.
+            </summary>
+            <param name="overwriteExisting">True to overwrite existing non-empty asset fields; false to only populate empty ones.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.GetTerrainGridInfo">
+            <summary>
+            Reads the authoritative terrain grid dimensions and spacing.
+            </summary>
+            <returns>The current terrain grid description.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.GetTerrainMaterialPalette">
+            <summary>
+            Resolves the terrain material swatch indices used when writing generated splat maps.
+            The returned indices always point at valid swatch slots for the attached map.
+            </summary>
+            <returns>The resolved water, ground, rock and cliff material indices.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.GetSelectedCliffTextureIndex">
+            <summary>
+            Reads the cliff texture swatch currently selected in the editor paint controls.
+            </summary>
+            <returns>A valid cliff splat map swatch index.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.ResetMapToBlank">
+            <summary>
+            Discards the entire current map (entities, terrain, selection, history and camera bounds)
+            and rebuilds a clean blank grid, resetting the workspace file-watch timestamps afterwards.
+            </summary>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.ApplyGeneratedTerrain(System.Int32,System.Int32,System.ReadOnlySpan{System.SByte},System.ReadOnlySpan{System.Int32},System.Int32)">
+            <summary>
+            Replaces every terrain cell, splat map entry and pathing code with generated heights and rebuilds
+            the terrain mesh, water, collision and pathing overlay in one authoritative commit. Water is not
+            written here: negative tiers become dry basins, so call <see cref="M:Realm.EditorAPI.IEditorAPI.FillWaterPoolAtCell(System.Int32,System.Int32,System.Single)"/> afterwards
+            to flood each basin through the same cliff-bounded search the editor water tool uses. Adjacent cell
+            corners are welded to a single height per grid node so the rebuilt surface stays connected.
+            </summary>
+            <param name="width">Grid width in cells; must match <see cref="M:Realm.EditorAPI.IEditorAPI.GetTerrainGridInfo"/>.</param>
+            <param name="depth">Grid depth in cells; must match <see cref="M:Realm.EditorAPI.IEditorAPI.GetTerrainGridInfo"/>.</param>
+            <param name="tiers">Row-major tier per cell (X fastest). Negative tiers are basins below ground level, zero is flat ground and positive tiers are raised land.</param>
+            <param name="groundMaterials">Row-major ground material swatch index per cell, matching the tier array layout.</param>
+            <param name="cliffMaterialIndex">Swatch index written as a solid weight across the cliff splat map.</param>
+            <returns>True when the layout matched the live grid and was committed; otherwise false.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.ApplyReconstructedTerrain(System.Int32,System.Int32,System.ReadOnlySpan{System.Single},System.ReadOnlySpan{System.Int32},System.ReadOnlySpan{System.Int32},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Single},System.Int32)">
+            <summary>
+            Replaces the whole terrain with reconstructed data that already carries its own heights, per-node
+            texture swatches, water bodies and pathing: the shape an image-to-map reconstructor produces, rather
+            than the coarse tier bands <see cref="M:Realm.EditorAPI.IEditorAPI.ApplyGeneratedTerrain(System.Int32,System.Int32,System.ReadOnlySpan{System.SByte},System.ReadOnlySpan{System.Int32},System.Int32)"/> accepts.
+            </summary>
+            <remarks>
+            Every node height is written as authored, so a reconstruction keeps its relief instead of snapping to
+            whole tiers; the cell's macro tier follows from the corner heights exactly as it does when a height is
+            painted by hand. Water is written per cell with its own surface, and pathing codes are derived from the
+            water mode the same way the water tool derives them.
+            </remarks>
+            <param name="width">Grid width in cells; must match <see cref="M:Realm.EditorAPI.IEditorAPI.GetTerrainGridInfo"/>.</param>
+            <param name="depth">Grid depth in cells; must match <see cref="M:Realm.EditorAPI.IEditorAPI.GetTerrainGridInfo"/>.</param>
+            <param name="nodeHeights">Row-major world-space height per grid node, (width + 1) * (depth + 1) values, X fastest.</param>
+            <param name="groundMaterials">Row-major ground swatch index per grid node, matching the node height layout.</param>
+            <param name="cliffMaterials">Row-major cliff swatch index per grid node, matching the node height layout.</param>
+            <param name="waterModes">Row-major water mode per cell (0 none, 1 shallow, 2 deep), matching the cell layout.</param>
+            <param name="waterSurfaces">Row-major world-space water surface per cell; ignored where the mode is none.</param>
+            <param name="waterProfileIndex">Water profile every reconstructed body uses.</param>
+            <returns>True when the layout matched the live grid and was committed; otherwise false.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.ApplyReconstructedTerrain(System.Int32,System.Int32,System.ReadOnlySpan{System.Single},System.ReadOnlySpan{System.Int32},System.ReadOnlySpan{System.Int32},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Single},System.ReadOnlySpan{System.Byte})">
+            <summary>
+            Replaces the whole terrain with reconstructed data exactly as <see cref="M:Realm.EditorAPI.IEditorAPI.ApplyReconstructedTerrain(System.Int32,System.Int32,System.ReadOnlySpan{System.Single},System.ReadOnlySpan{System.Int32},System.ReadOnlySpan{System.Int32},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Single},System.Int32)"/>
+            does, but gives every cell its own water profile, so one map can carry unrelated liquids at once — a sea of
+            water in one basin and a pool of lava in another — in the single commit the terrain rebuild costs.
+            </summary>
+            <param name="width">Grid width in cells; must match <see cref="M:Realm.EditorAPI.IEditorAPI.GetTerrainGridInfo"/>.</param>
+            <param name="depth">Grid depth in cells; must match <see cref="M:Realm.EditorAPI.IEditorAPI.GetTerrainGridInfo"/>.</param>
+            <param name="nodeHeights">Row-major world-space height per grid node, (width + 1) * (depth + 1) values, X fastest.</param>
+            <param name="groundMaterials">Row-major ground swatch index per grid node, matching the node height layout.</param>
+            <param name="cliffMaterials">Row-major cliff swatch index per grid node, matching the node height layout.</param>
+            <param name="waterModes">Row-major water mode per cell (0 none, 1 shallow, 2 deep), matching the cell layout.</param>
+            <param name="waterSurfaces">Row-major world-space water surface per cell; ignored where the mode is none.</param>
+            <param name="waterProfiles">Row-major water profile index per cell, matching the cell layout; read only where the mode is not none.</param>
+            <returns>True when the layout matched the live grid and was committed; otherwise false.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.ApplyReconstructedTerrainPreview(System.Int32,System.Int32,System.ReadOnlySpan{System.Single},System.ReadOnlySpan{System.Int32},System.ReadOnlySpan{System.Int32},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Single},System.ReadOnlySpan{System.Byte})">
+            <summary>
+            Replaces the whole terrain with reconstructed data exactly as <see cref="M:Realm.EditorAPI.IEditorAPI.ApplyReconstructedTerrain(System.Int32,System.Int32,System.ReadOnlySpan{System.Single},System.ReadOnlySpan{System.Int32},System.ReadOnlySpan{System.Int32},System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Single},System.ReadOnlySpan{System.Byte})"/>
+            does, but leaves collision, navigation and the pathing overlay exactly as they were, so a caller can repaint the
+            map repeatedly while it decides what the final terrain should be.
+            </summary>
+            <remarks>
+            The visual mesh is still rebuilt, because that is the only way the caller sees what it is previewing. Physics
+            and navigation are rebuilt only by the full apply, and <see cref="M:Realm.EditorAPI.IEditorAPI.ApplyAutomaticPathing"/> is left for the caller
+            to run once it commits, so a preview costs neither a solids rebuild nor a pathing pass per change.
+            </remarks>
+            <param name="width">Grid width in cells; must match <see cref="M:Realm.EditorAPI.IEditorAPI.GetTerrainGridInfo"/>.</param>
+            <param name="depth">Grid depth in cells; must match <see cref="M:Realm.EditorAPI.IEditorAPI.GetTerrainGridInfo"/>.</param>
+            <param name="nodeHeights">Row-major world-space height per grid node, (width + 1) * (depth + 1) values, X fastest.</param>
+            <param name="groundMaterials">Row-major ground swatch index per grid node, matching the node height layout.</param>
+            <param name="cliffMaterials">Row-major cliff swatch index per grid node, matching the node height layout.</param>
+            <param name="waterModes">Row-major water mode per cell (0 none, 1 shallow, 2 deep), matching the cell layout.</param>
+            <param name="waterSurfaces">Row-major world-space water surface per cell; ignored where the mode is none.</param>
+            <param name="waterProfiles">Row-major water profile index per cell, matching the cell layout; read only where the mode is not none.</param>
+            <returns>Success, or a refusal when the layout does not match the live grid.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.ApplyAutomaticPathing">
+            <summary>
+            Derives every cell's pathing code from its water state in one pass, so terrain a generator produced carries
+            the default traversal set: a dry cell allows ground, buildings and flying, while a liquid cell allows shallow
+            water, deep water and flying. Any pathing painted by hand is overwritten.
+            </summary>
+            <returns>Success, or a refusal when the editor has no terrain to derive pathing from.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.GetTerrainTextureInfo">
+            <summary>
+            Reports every terrain texture swatch slot of the open workspace, including the ones left empty, so an
+            image-to-map reconstructor can match an image colour against the textures this map can be painted with.
+            </summary>
+            <returns>One entry per swatch slot, in splat index order.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.GetWaterProfiles">
+            <summary>
+            Reports every liquid profile of the open workspace with the colours it is drawn in, so an image-to-map
+            reconstructor can tell a lava pool from a lake instead of falling back to one profile for every body.
+            </summary>
+            <returns>One entry per profile the water tool offers, ordered by profile index.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.RebuildTerrain">
+            <summary>
+            Rebuilds the terrain mesh and collision from the authoritative terrain state.
+            </summary>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.RefreshEditorAfterTerrainChange(System.Boolean)">
+            <summary>
+            Refreshes editor visuals that depend on terrain geometry after a destructive rebuild.
+            </summary>
+            <param name="regenerateMinimap">True to regenerate the editor minimap from the new terrain.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.MarkDocumentModified">
+            <summary>
+            Marks the current map document as modified so the editor prompts to save it.
+            </summary>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.ResetWorkspaceFileWatchTimestamps">
+            <summary>
+            Resets the workspace file-watch timestamps so a destructive internal rebuild is not later
+            reported as an external modification.
+            </summary>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.ClearPlacedEntities">
+            <summary>
+            Removes every placed unit, prop, decal, effect and drop from the map while leaving the terrain, camera bounds,
+            coordinates, selection and undo history untouched, so a caller can rebuild the placements of an existing map
+            without discarding the rest of it.
+            </summary>
+            <returns>Success, or a refusal when the editor has no map open.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.PlaceProp(System.String,System.Single,System.Single,System.Single,System.Single,System.Single)">
+            <summary>
+            Spawns a prop or resource node in the editor at a terrain-snapped world position.
+            </summary>
+            <param name="propId">Registry id of the prop or resource template.</param>
+            <param name="x">World X position.</param>
+            <param name="y">Requested world Y position; the service snaps it to the terrain surface.</param>
+            <param name="z">World Z position.</param>
+            <param name="rotationY">Yaw in degrees.</param>
+            <param name="scale">Uniform scale multiplier.</param>
+            <returns>True when the prop was spawned; otherwise false.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.PlaceItem(System.String,System.Single,System.Single,System.Single)">
+            <summary>
+            Places an item template on the ground as a drop a unit can be sent to collect. The item is saved in
+            terrain.json and spawned as ground loot when the map is played, so it is the map's item and not a prop.
+            </summary>
+            <param name="itemId">Item template id the drop holds.</param>
+            <param name="x">World X position.</param>
+            <param name="y">World Y position of the drop.</param>
+            <param name="z">World Z position.</param>
+            <returns>True when the drop was placed; otherwise false, which is what an unknown item template reports.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.ResolvePropAssetIds(System.String[],System.Boolean)">
+            <summary>
+            Resolves prop and resource template ids whose id, display name or model path matches any keyword.
+            </summary>
+            <param name="keywords">Case-insensitive keywords to match, for example "tree" or "palm".</param>
+            <param name="includeResources">True to also search the resource registry (trees and ore nodes live there).</param>
+            <returns>Matching template ids, or an empty list when nothing matches.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.GetPropModelPath(System.String)">
+            <summary>
+            Resolves the model file a prop or resource template is drawn with, so an image-to-map reconstructor can read
+            the colours the asset itself shows instead of guessing them from its template name.
+            </summary>
+            <param name="templateId">Registry id of the prop or resource template.</param>
+            <returns>An absolute path to the model file, or an empty string when the template has no model on disk.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.GetPropAssetIds">
+            <summary>
+            Every prop and resource template the open workspace offers, so an image-to-map reconstructor can compare its
+            colours against every asset a re-import could place instead of against a keyword subset fixed in its own source.
+            </summary>
+            <returns>Template ids of every prop and resource, ordered by id.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.ApplyActiveTerrainToolAt(System.Single,System.Single,System.Single,System.Single,System.Boolean)">
+            <summary>
+            Applies the active terrain-brush tool at a world position, including mirror copies and the deferred
+            mesh, collision and pathing flush.
+            </summary>
+            <param name="worldX">World X position of the brush centre.</param>
+            <param name="worldY">World Y position of the brush centre.</param>
+            <param name="worldZ">World Z position of the brush centre.</param>
+            <param name="delta">Frame delta driving continuous brush strength.</param>
+            <param name="isFirstClick">True on the initial press so the first stroke flushes immediately.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.FloodFillTerrainAt(System.Single,System.Single,System.Single,System.Int32,System.Boolean)">
+            <summary>
+            Flood-fills ground or cliff textures from a world position using the active mirror mode.
+            </summary>
+            <param name="worldX">World X position of the fill origin.</param>
+            <param name="worldY">World Y position of the fill origin.</param>
+            <param name="worldZ">World Z position of the fill origin.</param>
+            <param name="textureIndex">Ground texture swatch index to paint.</param>
+            <param name="cliff">True to fill the cliff splat map instead of the ground splat map.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.FloodFillPathingAt(System.Single,System.Single,System.Single,System.Int32,System.Boolean)">
+            <summary>
+            Flood-fills pathing flags from a world position using the active mirror mode.
+            </summary>
+            <param name="worldX">World X position of the fill origin.</param>
+            <param name="worldY">World Y position of the fill origin.</param>
+            <param name="worldZ">World Z position of the fill origin.</param>
+            <param name="pathingMask">Bitmask of pathing flags to add or remove.</param>
+            <param name="addPathing">True to add flags; false to remove them.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.FillWaterPoolAtCell(System.Int32,System.Int32,System.Single)">
+            <summary>
+            Flood-fills a water pool from a single terrain cell using the same cliff-bounded search as the
+            editor water tool, and writes a flat water surface at the requested world height. Each filled cell
+            stores the surface offset for its own tier, so the pool reads as one level body of water and the
+            water pathing codes and procedural decals match a pool painted by hand.
+            </summary>
+            <param name="cellX">Grid X of the seed cell, normally the deepest cell of a basin.</param>
+            <param name="cellZ">Grid Z of the seed cell.</param>
+            <param name="waterSurfaceY">World Y of the water surface; the fill stops at terrain that rises above it.</param>
+            <returns>True when at least one cell was filled; false when the seed is outside the grid, already wet or cannot spread.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.FloodFillWaterAt(System.Single,System.Single,System.Single,System.Boolean)">
+            <summary>
+            Flood-fills or clears water from a world position using the active water profile and mirror mode.
+            </summary>
+            <param name="worldX">World X position of the fill origin.</param>
+            <param name="worldY">World Y position of the fill origin.</param>
+            <param name="worldZ">World Z position of the fill origin.</param>
+            <param name="removeWater">True to remove water; false to add it.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.CopySelectedArea">
+            <summary>
+            Copies the current rectangular selection into the editor clipboard.
+            </summary>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.CutSelectedArea">
+            <summary>
+            Copies the current rectangular selection and erases it from the map.
+            </summary>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.EraseSelectedArea">
+            <summary>
+            Erases terrain, pathing and entities inside the current rectangular selection.
+            </summary>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.RotateSelectedObject(System.Single)">
+            <summary>
+            Rotates the selected editor object around its Y axis.
+            </summary>
+            <param name="degrees">Rotation delta in degrees.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.ScaleSelectedObject(System.Single)">
+            <summary>
+            Scales the selected editor object by a multiplier.
+            </summary>
+            <param name="multiplier">Scale delta to apply.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.ResetSelectedObjectScale">
+            <summary>
+            Restores the selected editor object to its unscaled size.
+            </summary>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.DeleteSelectedObject">
+            <summary>
+            Deletes the currently selected editor object.
+            </summary>
+            <returns>Whether something was deleted, and why not when nothing was.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.ClearMap">
+            <summary>
+            Discards everything currently in the map and leaves a blank grid of the same size.
+            </summary>
+            <returns>Whether the map was cleared, and why not when it was not.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.ResizeMap(System.Int32,System.Int32)">
+            <summary>
+            Resizes the map grid, keeping the terrain and entities that still fit.
+            The requested size is rounded to the editor's grid multiple and clamped to its supported range,
+            so the committed size may differ from the requested one; read it back with <see cref="M:Realm.EditorAPI.IEditorAPI.GetTerrainGridInfo"/>.
+            </summary>
+            <param name="width">Requested width in cells.</param>
+            <param name="depth">Requested depth in cells.</param>
+            <returns>Whether the map was resized, and why not when it was not.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.SetModelYOffset(System.String,System.Single)">
+            <summary>Sets how far a model is lifted above the terrain when it is placed.</summary>
+            <param name="assetKey">Map asset key the model belongs to.</param>
+            <param name="offset">Vertical offset in world units.</param>
+            <returns>Whether the change was recorded.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.SetModelScale(System.String,System.Single)">
+            <summary>Sets the uniform size a model is drawn at when it is placed.</summary>
+            <param name="assetKey">Map asset key the model belongs to.</param>
+            <param name="scale">Uniform scale multiplier.</param>
+            <returns>Whether the change was recorded.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.SetModelCollisionCircleRatio(System.String,System.Single)">
+            <summary>Sets the collision radius of a model as a fraction of its drawn radius.</summary>
+            <param name="assetKey">Map asset key the model belongs to.</param>
+            <param name="ratio">Collision radius divided by drawn radius.</param>
+            <returns>Whether the change was recorded.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.SetModelBrightness(System.String,System.Single)">
+            <summary>Sets the brightness multiplier a model is drawn with.</summary>
+            <param name="assetKey">Map asset key the model belongs to.</param>
+            <param name="brightness">Brightness multiplier.</param>
+            <returns>Whether the change was recorded.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.SetModelColorTint(System.String,System.Single,System.Single,System.Single,System.Single)">
+            <summary>Sets the colour tint a model is multiplied by when it is drawn.</summary>
+            <param name="assetKey">Map asset key the model belongs to.</param>
+            <param name="red">Red channel, 0 to 1.</param>
+            <param name="green">Green channel, 0 to 1.</param>
+            <param name="blue">Blue channel, 0 to 1.</param>
+            <param name="alpha">Alpha channel, 0 to 1.</param>
+            <returns>Whether the change was recorded.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.SetModelIgnorePlayerColor(System.String,System.Boolean)">
+            <summary>Whether a model keeps its own colours instead of being tinted by the owner's player colour.</summary>
+            <param name="assetKey">Map asset key the model belongs to.</param>
+            <param name="ignorePlayerColor">True to keep the model's own colours.</param>
+            <returns>Whether the change was recorded.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.SetModelDespillPlayerColor(System.String,System.Boolean)">
+            <summary>Whether a model removes the player colour already painted into its textures.</summary>
+            <param name="assetKey">Map asset key the model belongs to.</param>
+            <param name="despillPlayerColor">True to remove the painted player colour.</param>
+            <returns>Whether the change was recorded.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.SetModelNormalizeLuminance(System.String,System.Boolean)">
+            <summary>Whether a model's colour is normalised so lighting differences between assets do not show.</summary>
+            <param name="assetKey">Map asset key the model belongs to.</param>
+            <param name="normalizeLuminance">True to normalise luminance.</param>
+            <returns>Whether the change was recorded.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.SetModelSpawnShader(System.String,System.String)">
+            <summary>Sets the effect played when a model is created.</summary>
+            <param name="assetKey">Map asset key the model belongs to.</param>
+            <param name="shaderKey">Registered shader key, or empty for none.</param>
+            <returns>Whether the change was recorded.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.SetModelDeathShader(System.String,System.String)">
+            <summary>Sets the effect played when a model is destroyed.</summary>
+            <param name="assetKey">Map asset key the model belongs to.</param>
+            <param name="shaderKey">Registered shader key, or empty for none.</param>
+            <returns>Whether the change was recorded.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.SetModelEnableProceduralAnimation(System.String,System.Boolean)">
+            <summary>Whether a model plays a procedural animation instead of a baked one.</summary>
+            <param name="assetKey">Map asset key the model belongs to.</param>
+            <param name="enable">True to enable the procedural animation.</param>
+            <returns>Whether the change was recorded.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.SetModelProceduralAnimation(System.String,System.String)">
+            <summary>Selects which procedural animation a model plays.</summary>
+            <param name="assetKey">Map asset key the model belongs to.</param>
+            <param name="animationId">Registered procedural animation id.</param>
+            <returns>Whether the change was recorded.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.RefreshPlacedObjectModels(System.String)">
+            <summary>Redraws every placed object of an asset so a change to how it looks is visible at once.</summary>
+            <param name="assetKey">Map asset key to redraw, or empty to redraw every placed object.</param>
+            <returns>Whether anything was redrawn.</returns>
+        </member>
+        <member name="T:Realm.EditorAPI.TemplateType">
+            <summary>
+            Specifies the template category type in map metadata.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.TemplateType.Units">
+            <summary>
+            Unit entities.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.TemplateType.Buildings">
+            <summary>
+            Building structures.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.TemplateType.Resources">
+            <summary>
+            Harvestable or harvest-related resource nodes.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.TemplateType.Props">
+            <summary>
+            Environmental and decorative props.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.TemplateType.Abilities">
+            <summary>
+            Unit and hero abilities.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.TemplateType.Weapons">
+            <summary>
+            Combat weapons and projectile definitions.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.TemplateType.Upgrades">
+            <summary>
+            Tech tree and unit upgrades.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.TemplateType.Items">
+            <summary>
+            Inventory items and consumables.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.TemplateType.Attachments">
+            <summary>
+            Visual model attachments and socket mounts.
+            </summary>
+        </member>
+        <member name="F:Realm.EditorAPI.TemplateType.Vfx">
+            <summary>
+            Visual effect configurations.
+            </summary>
+        </member>
+        <member name="T:Realm.EditorAPI.TerrainGridInfo">
+            <summary>
+            Describes the authoritative terrain grid dimensions and spacing used by map manipulation operations.
+            </summary>
+            <param name="Width">Number of terrain cells along the X axis.</param>
+            <param name="Depth">Number of terrain cells along the Z axis.</param>
+            <param name="QuadSize">World-unit size of one terrain cell.</param>
+            <param name="CellSize">Authoring cell size used when snapping editor placements.</param>
+            <param name="TierHeight">World-unit height of one integer height tier.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.TerrainGridInfo.#ctor(System.Int32,System.Int32,System.Single,System.Single,System.Single)">
+            <summary>
+            Describes the authoritative terrain grid dimensions and spacing used by map manipulation operations.
+            </summary>
+            <param name="Width">Number of terrain cells along the X axis.</param>
+            <param name="Depth">Number of terrain cells along the Z axis.</param>
+            <param name="QuadSize">World-unit size of one terrain cell.</param>
+            <param name="CellSize">Authoring cell size used when snapping editor placements.</param>
+            <param name="TierHeight">World-unit height of one integer height tier.</param>
+        </member>
+        <member name="P:Realm.EditorAPI.TerrainGridInfo.Width">
+            <summary>Number of terrain cells along the X axis.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.TerrainGridInfo.Depth">
+            <summary>Number of terrain cells along the Z axis.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.TerrainGridInfo.QuadSize">
+            <summary>World-unit size of one terrain cell.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.TerrainGridInfo.CellSize">
+            <summary>Authoring cell size used when snapping editor placements.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.TerrainGridInfo.TierHeight">
+            <summary>World-unit height of one integer height tier.</summary>
+        </member>
+        <member name="T:Realm.EditorAPI.TerrainMaterialPalette">
+            <summary>
+            Identifies the terrain texture swatch indices used for each generated terrain band.
+            </summary>
+            <param name="Water">Swatch index applied to cells below the water line.</param>
+            <param name="Ground">Swatch index applied to flat and lowland ground.</param>
+            <param name="Rock">Swatch index applied to raised rock bands.</param>
+            <param name="Cliff">Swatch index applied to high cliff bands and to the cliff splat map.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.TerrainMaterialPalette.#ctor(System.Int32,System.Int32,System.Int32,System.Int32)">
+            <summary>
+            Identifies the terrain texture swatch indices used for each generated terrain band.
+            </summary>
+            <param name="Water">Swatch index applied to cells below the water line.</param>
+            <param name="Ground">Swatch index applied to flat and lowland ground.</param>
+            <param name="Rock">Swatch index applied to raised rock bands.</param>
+            <param name="Cliff">Swatch index applied to high cliff bands and to the cliff splat map.</param>
+        </member>
+        <member name="P:Realm.EditorAPI.TerrainMaterialPalette.Water">
+            <summary>Swatch index applied to cells below the water line.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.TerrainMaterialPalette.Ground">
+            <summary>Swatch index applied to flat and lowland ground.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.TerrainMaterialPalette.Rock">
+            <summary>Swatch index applied to raised rock bands.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.TerrainMaterialPalette.Cliff">
+            <summary>Swatch index applied to high cliff bands and to the cliff splat map.</summary>
+        </member>
+        <member name="T:Realm.EditorAPI.TerrainTextureInfo">
+            <summary>
+            Describes one terrain texture swatch slot of the open workspace, so a generator can compare an
+            image colour against the textures the map can actually be painted with.
+            </summary>
+            <param name="SwatchIndex">Index the splat maps and painting tools use for this texture.</param>
+            <param name="Name">Display name of the swatch, which still follows the source file name.</param>
+            <param name="TexturePath">Absolute path of the swatch texture on disk, or an empty string for an empty slot.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.TerrainTextureInfo.#ctor(System.Int32,System.String,System.String)">
+            <summary>
+            Describes one terrain texture swatch slot of the open workspace, so a generator can compare an
+            image colour against the textures the map can actually be painted with.
+            </summary>
+            <param name="SwatchIndex">Index the splat maps and painting tools use for this texture.</param>
+            <param name="Name">Display name of the swatch, which still follows the source file name.</param>
+            <param name="TexturePath">Absolute path of the swatch texture on disk, or an empty string for an empty slot.</param>
+        </member>
+        <member name="P:Realm.EditorAPI.TerrainTextureInfo.SwatchIndex">
+            <summary>Index the splat maps and painting tools use for this texture.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.TerrainTextureInfo.Name">
+            <summary>Display name of the swatch, which still follows the source file name.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.TerrainTextureInfo.TexturePath">
+            <summary>Absolute path of the swatch texture on disk, or an empty string for an empty slot.</summary>
+        </member>
+        <member name="T:Realm.EditorAPI.WaterProfileInfo">
+            <summary>
+            Describes one liquid profile the open workspace can paint water with, so an image-to-map
+            reconstructor can compare an image colour against the liquids this map actually owns.
+            </summary>
+            <param name="ProfileIndex">Index the water tool writes into a terrain cell's water profile slot.</param>
+            <param name="Name">Name the profile shows in the editor, which is what the author recognises.</param>
+            <param name="ShallowColorHex">Shader colour of shallow water in the profile, as an #RRGGBBAA hex string.</param>
+            <param name="DeepColorHex">Shader colour of deep water in the profile, as an #RRGGBBAA hex string.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.WaterProfileInfo.#ctor(System.Byte,System.String,System.String,System.String)">
+            <summary>
+            Describes one liquid profile the open workspace can paint water with, so an image-to-map
+            reconstructor can compare an image colour against the liquids this map actually owns.
+            </summary>
+            <param name="ProfileIndex">Index the water tool writes into a terrain cell's water profile slot.</param>
+            <param name="Name">Name the profile shows in the editor, which is what the author recognises.</param>
+            <param name="ShallowColorHex">Shader colour of shallow water in the profile, as an #RRGGBBAA hex string.</param>
+            <param name="DeepColorHex">Shader colour of deep water in the profile, as an #RRGGBBAA hex string.</param>
+        </member>
+        <member name="P:Realm.EditorAPI.WaterProfileInfo.ProfileIndex">
+            <summary>Index the water tool writes into a terrain cell's water profile slot.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.WaterProfileInfo.Name">
+            <summary>Name the profile shows in the editor, which is what the author recognises.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.WaterProfileInfo.ShallowColorHex">
+            <summary>Shader colour of shallow water in the profile, as an #RRGGBBAA hex string.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.WaterProfileInfo.DeepColorHex">
+            <summary>Shader colour of deep water in the profile, as an #RRGGBBAA hex string.</summary>
+        </member>
+    </members>
+</doc>

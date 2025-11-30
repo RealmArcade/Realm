@@ -1,0 +1,104 @@
+[gd_scene format=3 uid="uid://btcnvnkjpuns1"]
+
+[ext_resource type="Script" uid="uid://d14011hvmktj7" path="res://Core/GameHost.cs" id="1_gamehost"]
+[ext_resource type="Script" uid="uid://b3hh010yxpawb" path="res://CameraControl.cs" id="3_cm0pq"]
+[ext_resource type="Script" uid="uid://b35pafpw8dx0u" path="res://FPSCounter.cs" id="3_r0du0"]
+[ext_resource type="PackedScene" path="res://UI/UIManager.tscn" id="4_ui"]
+[ext_resource type="Script" uid="uid://cm0g1lx0tis2w" path="res://PingCounter.cs" id="5_ping"]
+[ext_resource type="Shader" uid="uid://vjih32qwrbmg" path="res://Assets/shaders/map_panorama.gdshader" id="6_daylight"]
+
+[sub_resource type="ShaderMaterial" id="SkyMaterial_daylight"]
+shader = ExtResource("6_daylight")
+shader_parameter/use_panorama = false
+shader_parameter/sky_horizon_color = Color(0.44, 0.56, 0.67, 1)
+shader_parameter/sky_zenith_color = Color(0.07, 0.21, 0.42, 1)
+shader_parameter/sky_gradient_height = 0.94
+shader_parameter/sky_cloud_coverage = 0.49
+shader_parameter/sky_cloud_softness = 0.2
+shader_parameter/sky_cloud_opacity = 0.87
+shader_parameter/sky_cloud_scale = 2.1
+shader_parameter/sky_cloud_speed = 1.0
+shader_parameter/sky_cloud_shadow_color = Color(0.22, 0.29, 0.37, 1)
+shader_parameter/sky_cloud_color = Color(0.57, 0.57, 0.57, 1)
+shader_parameter/sky_cloud_sun_tint = 0.13
+shader_parameter/sky_sun_glow = 1.0
+shader_parameter/sky_sun_halo = 0.35
+shader_parameter/sky_haze_color = Color(0.13, 0.3, 0.46, 1)
+shader_parameter/sky_haze_strength = 1.0
+
+[sub_resource type="Sky" id="Sky_fos0i"]
+sky_material = SubResource("SkyMaterial_daylight")
+process_mode = 2
+radiance_size = 1
+
+[sub_resource type="Environment" id="Environment_3dxm6"]
+background_mode = 2
+sky = SubResource("Sky_fos0i")
+ambient_light_source = 2
+ambient_light_color = Color(0.478431, 0.576471, 0.737255, 1)
+ambient_light_energy = 0.7
+tonemap_mode = 3
+tonemap_exposure = 1.08
+ssao_enabled = true
+ssao_radius = 1.2
+ssao_intensity = 0.35
+glow_enabled = true
+glow_intensity = 0.15
+fog_light_color = Color(0.08, 0.1, 0.15, 1)
+fog_density = 0.008
+adjustment_enabled = true
+adjustment_contrast = 1.04
+adjustment_saturation = 1.06
+
+[node name="Main" type="Node3D" unique_id=648672385]
+script = ExtResource("1_gamehost")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1286803203]
+transform = Transform3D(-0.8660254, -0.30783078, 0.39400545, 0, 0.7880108, 0.6156615, -0.50000006, 0.5331785, -0.68243736, 0, 0, 0)
+light_color = Color(1, 0.945098, 0.858824, 1)
+light_energy = 1.65
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=323284250]
+script = ExtResource("3_cm0pq")
+
+[node name="CharacterFillLight" type="DirectionalLight3D" parent="Camera3D" unique_id=1847392014]
+transform = Transform3D(0.9659258, -0.088521324, 0.24321035, 0, 0.9396926, 0.34202012, -0.25881904, -0.33036608, 0.90767336, 0, 0, 0)
+light_color = Color(0.604, 0.722, 0.91, 1)
+light_energy = 0.35
+light_indirect_energy = 0.0
+light_cull_mask = 2
+sky_mode = 1
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1056005627]
+
+[node name="FPS" type="Label" parent="CanvasLayer" unique_id=1722011162]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -160.0
+offset_top = 10.0
+offset_right = -10.0
+offset_bottom = 40.0
+grow_horizontal = 0
+text = "FPS: 60"
+horizontal_alignment = 2
+script = ExtResource("3_r0du0")
+
+[node name="Ping" type="Label" parent="CanvasLayer" unique_id=1722011163]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -160.0
+offset_top = 40.0
+offset_right = -10.0
+offset_bottom = 70.0
+grow_horizontal = 0
+text = "Ping: 0 ms"
+horizontal_alignment = 2
+script = ExtResource("5_ping")
+
+[node name="UIManager" parent="CanvasLayer" unique_id=941517973 instance=ExtResource("4_ui")]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=941781935]
+environment = SubResource("Environment_3dxm6")

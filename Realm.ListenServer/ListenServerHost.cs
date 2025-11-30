@@ -1,0 +1,226 @@
+using System.Buffers;
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using MemoryPack;
+using Realm.Ecs;
+using Realm.Ecs.Replication;
+using Realm.Ecs.Services;
+using Realm.Shared;
+using Realm.Shared.Diagnostics;
+using Realm.Shared.Maps;
+using Realm.Shared.Metadata;
+using Realm.Shared.Network;
+using Realm.Shared.Simulation;
+
+namespace Realm.ListenServer;
+
+public partial class ListenServerHost : IServerTransportSink
+	{
+	private readonly ServerArguments _arguments;
+	private readonly ServerLog _log;
+	private readonly IServerTransport _transport;
+	private readonly Dictionary<int, int> _seatedPeers = new();
+	private readonly Dictionary<int, int> _commandsThisTick = new();
+
+	private readonly Dictionary<int, string> _pendingChallenges = new();
+
+	private ServerSimulation? _simulation;
+
+	private ServerLobby? _lobby;
+
+	private ServerMapShares? _mapShares;
+
+	private LoadedMap? _preparedLobbyWorld;
+
+	private ServerLobbyScript? _lobbyScript;
+
+	private ServerLobbyRoster? _mapLobbyRoster;
+	private MatchRosterSeatTable? _mapSeatTable;
+
+	private bool _preparedLobbyWorldAttempted;
+
+	private readonly HashSet<int> _connectedPeers = new();
+
+	private readonly Dictionary<int, string> _peerLanguages = new();
+
+	private readonly Dictionary<ulong, int> _steamIdSlots = new();
+
+	private double _lastTickSeconds;
+	private double _nextTickTime;
+	private readonly Dictionary<int, long> _lastLoggedAckSequencePerPeer = new();
+	private readonly Dictionary<int, int> _firstSnapshotSequencePerPeer = new();
+
+	private readonly Dictionary<int, long> _lastBaselineRequestTickPerPeer = new();
+	private readonly Dictionary<int, long> _lastAcknowledgedProgressTickPerPeer = new();
+
+	private readonly Dictionary<int, long> _seatedAtTickPerPeer = new();
+
+	private readonly Dictionary<int, int> _unacknowledgedPublicationsPerPeer = new();
+
+	private readonly Dictionary<int, int> _acknowledgedSequencePerPeer = new();
+
+	private readonly Dictionary<int, int> _roundTripMillisecondsPerPeer = new();
+
+	private const int SnapshotRefreshStallTicks = MatchTiming.SimulationTickRateHz * 10;
+	private readonly Dictionary<int, int> _obstacleSignaturePerPeer = new();
+	private readonly int[] _seatedPeerIds = new int[EcsWorld.MAX_PLAYERS];
+	private readonly int[] _peersOwedObstacleVolumes = new int[EcsWorld.MAX_PLAYERS];
+	private readonly List<PresentationMessage> _statePresentationBatch = new();
+	private readonly List<PresentationMessage> _momentPresentationBatch = new();
+	private readonly WorldSnapshot[] _publishedSnapshots = new WorldSnapshot[EcsWorld.MAX_PLAYERS];
+	private readonly byte[][] _publishedFrames = new byte[EcsWorld.MAX_PLAYERS][];
+	private readonly bool[] _pendingBaselineRequests = new bool[EcsWorld.MAX_PLAYERS];
+	private readonly bool[] _pendingDescribeInFull = new bool[EcsWorld.MAX_PLAYERS];
+	private readonly bool[] _pendingStatementRefresh = new bool[EcsWorld.MAX_PLAYERS];
+	private readonly bool[] _pendingSkippedPeers = new bool[EcsWorld.MAX_PLAYERS];
+	private PublishLaneWorkers? _publishLaneWorkers;
+	private readonly Dictionary<int, SnapshotFrameRing> _frameRings = new();
+
+	private readonly HashSet<int> _peersThatLoseDescriptions = new();
+
+	private readonly Dictionary<int, int> _descriptionsLostByPeer = new();
+
+	private readonly Dictionary<int, long> _lossWindowStartedTickPerPeer = new();
+
+	private readonly Dictionary<int, long> _lastLossNamedTickPerPeer = new();
+
+	private int _startupSettlesAtSequence;
+
+	private const long LossyPeerMemoryTicks = MatchTiming.SimulationTickRateHz * 5;
+
+	private const int LossyPeerMinimumLostDescriptions = 3;
+	private readonly SnapshotFragmentBuffer[] _fragmentBuffers = CreateFragmentBuffers();
+	private readonly SnapshotBaselineReason[] _pendingBaselineReasons = new SnapshotBaselineReason[EcsWorld.MAX_PLAYERS];
+	private readonly int[] _publishedSerializedBytes = new int[EcsWorld.MAX_PLAYERS];
+	private readonly double[] _publishedFramingMilliseconds = new double[EcsWorld.MAX_PLAYERS];
+
+	private readonly ArrayBufferWriter<byte>[] _serializationWriters = CreateSerializationWriters();
+
+	private static ArrayBufferWriter<byte>[] CreateSerializationWriters()
+	{
+		var writers = new ArrayBufferWriter<byte>[EcsWorld.MAX_PLAYERS];
+		for (int index = 0; index < writers.Length; index++) writers[index] = new ArrayBufferWriter<byte>(4096);
+		return writers;
+	}
+
+	private static SnapshotFragmentBuffer[] CreateFragmentBuffers()
+	{
+		var buffers = new SnapshotFragmentBuffer[EcsWorld.MAX_PLAYERS];
+		for (int index = 0; index < buffers.Length; index++) buffers[index] = new SnapshotFragmentBuffer();
+		return buffers;
+	}
+
+	private readonly SnapshotCompressor?[] _publishCompressors = new SnapshotCompressor?[SnapshotFanOut.MaximumWorkerCount];
+
+	private Action<int>? _describeOneLane;
+	private int _publishPeerCount;
+	private int _publishLaneCount;
+	private int _publishSequence;
+	private bool _readyAnnounced;
+	private bool _disposed;
+	private bool _paused;
+	private int _pausedByPlayerSlot = -1;
+	private double _nextObstacleCheckTime;
+	private string _mapHash = string.Empty;
+
+	private readonly Stopwatch _startClock = new();
+
+	private void MarkStartStage(string stage)
+	{
+		_log.Write($"match start: {stage} at {_startClock.Elapsed.TotalMilliseconds:F0} ms");
+	}
+
+	private void PrepareLobbyWorldIfDue()
+	{
+		if (_preparedLobbyWorld != null || _preparedLobbyWorldAttempted) return;
+
+		ServerLobby? lobby = _lobby;
+		if (lobby == null || _simulation != null || !lobby.HasHumanSeat) return;
+
+		_preparedLobbyWorldAttempted = true;
+		Stopwatch clock = Stopwatch.StartNew();
+		try
+		{
+			_preparedLobbyWorld = MapWorldLoader.LoadShell(_arguments.MapPath);
+			MapStringTable.Install(_preparedLobbyWorld.Metadata.Strings);
+			_log.Write($"the map's world is prepared while this lobby is open ({clock.Elapsed.TotalMilliseconds:F0} ms); the match starts on its seats");
+			StartLobbyScript(_preparedLobbyWorld);
+		}
+		catch (Exception exception)
+		{
+			_preparedLobbyWorld = null;
+			_log.Write($"the map's world could not be prepared, so the match will load it when it starts: {exception.Message}");
+		}
+	}
+
+	private string? DescribeLobbyStartWarning()
+	{
+		ServerLobbyScript? script = _lobbyScript;
+		if (script == null) return null;
+
+		return script.TryGetStartWarning(out string warning) ? warning : null;
+	}
+
+	private void StartLobbyScript(LoadedMap world)
+	{
+		ServerLobbyRoster? roster = _lobby?.Roster;
+		if (roster == null) return;
+
+		roster.BindBoardCoordinates(world.SaveData.Coordinates);
+
+		var paths = ServerMatchPaths.From(_arguments);
+		_lobbyScript = ServerLobbyScript.Start(world, paths, _log, roster, _arguments.WasmDebug, _arguments.WorkspacePath);
+	}
+
+	private LoadedMap TakePreparedLobbyWorldOrLoad(IReadOnlyList<MatchRosterSeat> roster)
+	{
+		LoadedMap? prepared = _preparedLobbyWorld;
+		_preparedLobbyWorld = null;
+
+		if (prepared != null && !Directory.Exists(_arguments.MapPath))
+		{
+			prepared.Dispose();
+			prepared = null;
+		}
+
+		if (prepared == null)
+		{
+			LoadedMap loaded = MapWorldLoader.Load(_arguments.MapPath, roster);
+			MapStringTable.Install(loaded.Metadata.Strings);
+			return loaded;
+		}
+
+		try
+		{
+			MapWorldLoader.Seat(prepared, roster);
+			return prepared;
+		}
+		catch
+		{
+			prepared.Dispose();
+			throw;
+		}
+	}
+
+	private readonly Dictionary<ulong, int> _lobbySessionSlots = new();
+	private long _deliveredPresentationCount;
+	private int _rateLimitedCommandCount;
+	private long _nextRateLimitReportTicks;
+	private Action<string>? _scriptLogSink;
+	private AuthoritySyncRecorder? _syncRecorder;
+	private SnapshotTrafficRecorder? _trafficRecorder;
+	private ServerReportWriter? _reportWriter;
+
+	private void QueueTrafficReport(bool includeSequenceCoverage = false)
+	{
+		SnapshotTrafficRecorder? recorder = _trafficRecorder;
+		ServerReportWriter? writer = _reportWriter;
+		if (recorder == null || writer == null) return;
+
+		double recordedSeconds = (_simulation?.TickCount ?? 0) * MatchTiming.FixedTickSeconds;
+		writer.Enqueue(_arguments.RecordAuthorityPath, recorder.BuildReport(recordedSeconds, MatchTiming.SimulationTickRateHz, includeSequenceCoverage));
+	}
+
+	private const int TrafficReportIntervalSequences = MatchTiming.SnapshotRateHz * 10;
+}

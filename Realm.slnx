@@ -1,0 +1,26 @@
+<Solution>
+  <Project Path="Realm.Shared/Realm.Shared.csproj" />
+  <Project Path="Realm.Ecs.Tests/Realm.Ecs.Tests.csproj" />
+  <Project Path="Realm.Client.Tests/Realm.Client.Tests.csproj">
+    <BuildType Solution="Release|*" Project="ExportDebug" />
+  </Project>
+  <Project Path="Realm.Client/Realm.Client.csproj">
+    <BuildType Solution="Release|*" Project="ExportDebug" />
+  </Project>
+  <Project Path="Realm.Distribution.Tests/Realm.Distribution.Tests.csproj" />
+  <Project Path="Realm.Ecs/Realm.Ecs.csproj" />
+  <Project Path="Realm.ListenServer/Realm.ListenServer.csproj" />
+  <Project Path="Realm.ListenServerHost/Realm.ListenServerHost.csproj" />
+  <Project Path="Realm.EditorAPI/Realm.EditorAPI.csproj" />
+  <Project Path="Realm.MapAPI/Realm.MapAPI.csproj" />
+  <Project Path="Realm.MapGeneration/Realm.MapGeneration.csproj" />
+  <Project Path="Realm.MapEditorExtension/Realm.MapEditorExtension.csproj" />
+  <Project Path="Realm.ReplicationVerifier/Realm.ReplicationVerifier.csproj" />
+  <Project Path="Realm.Tools.MatchRunner/Realm.Tools.MatchRunner.csproj" />
+  <Project Path="Realm.Tools.BalanceOptimizer/Realm.Tools.BalanceOptimizer.csproj" />
+  <Project Path="Realm.Tools.Cli/Realm.Tools.Cli.csproj" />
+  <Project Path="Realm.Benchmarks/Realm.Benchmarks.csproj" />
+  <Project Path="Realm.LocalizationGenerator/Realm.LocalizationGenerator.csproj" />
+  <Project Path="Realm.TranslationTool/Realm.TranslationTool.csproj" />
+  <Project Path="Realm.WasmBindgen/Realm.WasmBindgen.csproj" />
+</Solution>

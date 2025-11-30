@@ -1,0 +1,103 @@
+﻿using System;
+using System.IO;
+using Realm.Client.Animation;
+using Realm.Client.Utils;
+using Realm.Shared.Metadata;
+
+namespace Realm.Client.Services;
+
+public static class WorkspaceMetadataBootstrapper
+{
+	private const string UgcLicenseSummaryText = @"REALM USER-GENERATED CONTENT (UGC) LICENSE, VERSION 2.0
+
+This map and its custom assets are User-Generated Content created for Realm.
+
+You own this content. Publishing it grants the publisher of the official game a 
+perpetual, royalty-free licence to host, mirror, archive, distribute and display 
+it, and grants every lawful holder the right to mirror, fork and maintain it for 
+use with the official game, under attribution and the same terms.
+
+The full licence is the one this map's metadata points at:
+https://www.realm-game.com/RealmPlatform_UGC_License.txt
+
+Assets imported from another creator may not be exported into a standalone 
+product without that creator's separate written permission.
+";
+
+	public static void EnsureMetadata(string directory, string? templateMetadataPath)
+	{
+		string metadataPath = MetadataService.ResolveMetadataPath(directory);
+		if (!File.Exists(metadataPath) || new FileInfo(metadataPath).Length == 0)
+		{
+			string templateMeta = templateMetadataPath ?? string.Empty;
+			if (File.Exists(templateMeta))
+			{
+				File.Copy(templateMeta, metadataPath, true);
+			}
+			else
+			{
+				GameContext.MetadataService.SaveMetadata(metadataPath, new MapMetadata());
+			}
+		}
+
+		if (File.Exists(metadataPath))
+		{
+			try
+			{
+				GameContext.MetadataService.UpdateMetadata(directory, meta =>
+				{
+					meta.MapProperties ??= new MapInfoMetadata();
+					if (string.IsNullOrWhiteSpace(meta.MapProperties.MapName))
+					{
+						meta.MapProperties.MapName = MapNaming.CreateUntitledMapName();
+					}
+
+					GameContext.MetadataService.CleanMetadata(meta);
+				});
+			}
+			catch (Exception ex)
+			{
+				GameLog.LogError($"[MapWorkspaceService] Failed to ensure license in metadata.json: {ex.Message}");
+			}
+		}
+
+		RealmDefaultAnimations.EnsureDefaultTemplateAnimations(Path.Combine(directory, "Assets"));
+		EnsureLicenseFile(directory);
+	}
+
+	public static void EnsureLicenseFile(string directory)
+	{
+		if (string.IsNullOrEmpty(directory)) return;
+
+		try
+		{
+			Directory.CreateDirectory(directory);
+			string targetLicensePath = Path.Combine(directory, "LICENSE.md");
+			string[] candidateSourcePaths = new[]
+			{
+				PathUtils.FindPath("MapTemplate/LICENSE.md"),
+				Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "MapTemplate", "LICENSE.md")
+			};
+
+			bool copied = false;
+			foreach (var candidate in candidateSourcePaths)
+			{
+				if (!string.IsNullOrEmpty(candidate) && File.Exists(candidate))
+				{
+					File.Copy(candidate, targetLicensePath, overwrite: true);
+					copied = true;
+					break;
+				}
+			}
+
+			if (!copied)
+			{
+				File.WriteAllText(targetLicensePath, UgcLicenseSummaryText);
+			}
+		}
+		catch (Exception ex)
+		{
+			GameLog.LogError($"[MapWorkspaceService] Failed to copy LICENSE.md to {directory}: {ex.Message}");
+		}
+	}
+}

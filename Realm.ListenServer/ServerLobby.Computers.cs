@@ -1,0 +1,117 @@
+﻿using System.Numerics;
+using System.Security.Cryptography;
+using MemoryPack;
+using Realm.Ecs;
+using Realm.Shared.Distribution;
+using Realm.Shared.Maps;
+using Realm.Shared.Network;
+using Realm.Shared.Players;
+using Realm.Shared.Services;
+
+namespace Realm.ListenServer;
+
+public partial class ServerLobby
+	{
+	private void AddComputer(int requestedSlot)
+	{
+		if (requestedSlot > 0 && (!IsSlotOpen(requestedSlot) || _seats.ContainsKey(requestedSlot)))
+		{
+			AddSystemChat($"Cannot seat an AI player in player slot {requestedSlot}: it is not an open, empty slot.");
+			return;
+		}
+
+		int slot = requestedSlot > 0 ? requestedSlot : FindFreePlayingSlot(0);
+		if (slot <= 0)
+		{
+			AddSystemChat($"Cannot add an AI player: all {_openSlotCount} open player seats are taken.");
+			return;
+		}
+
+		var computer = new LobbySeat
+		{
+			PeerId = -100 - _nextComputerNumber,
+			Slot = slot,
+			Name = "AI Bot",
+			Faction = LobbyLimits.RandomFactionName,
+			TeamName = ResolveJoinTeamName(),
+			ColorRgba = ResolveJoinColorRgba(slot),
+			IsComputer = true,
+			Difficulty = (int)LobbyBotDifficultyRules.Default,
+			IsMapReady = true,
+			IsLoadReady = true,
+			MapDownloadPercent = 100,
+			LatencyMilliseconds = 0,
+			JitterMilliseconds = 0,
+			PacketLossPercent = 0f
+		};
+		computer.Team = ResolveTeamNumber(computer.TeamName, slot);
+
+		_nextComputerNumber++;
+		_seats[slot] = computer;
+		_log.Write($"lobby seat {slot} is a computer player ('{computer.Name}')");
+
+		AddSystemChat($"{computer.Name} added to the lobby.");
+		BroadcastState();
+	}
+
+	private void SetComputerDifficulty(int targetPeerId, int difficulty)
+	{
+		if (!TryGetComputerSeat(targetPeerId, out LobbySeat computer)) return;
+
+		LobbyBotDifficulty resolved = LobbyBotDifficultyRules.Clamp(difficulty);
+		if (LobbyBotDifficultyRules.Clamp(computer.Difficulty) == resolved) return;
+
+		computer.Difficulty = (int)resolved;
+		_seats[computer.Slot] = computer;
+		_log.Write($"lobby seat {computer.Slot} ('{computer.Name}') now plays on the '{resolved}' difficulty");
+		BroadcastState();
+	}
+
+	private void Kick(int targetPeerId)
+	{
+		if (targetPeerId <= 0)
+		{
+			if (!TryGetComputerSeat(targetPeerId, out LobbySeat computer)) return;
+			RemoveSeat(computer.PeerId, $"{computer.Name} removed from the lobby.");
+			return;
+		}
+
+		if (targetPeerId == _adminPeerId) return;
+		if (!TryFindSeat(targetPeerId, out LobbySeat target))
+		{
+			_log.Write($"the administrator asked to remove peer {targetPeerId}, which holds no seat in this lobby");
+			return;
+		}
+
+		_log.Write($"peer {targetPeerId} ('{target.Name}') was removed from the lobby by its administrator");
+		if (target.SteamId != 0) _refusedSteamIds.Add(target.SteamId);
+		bool stillConnected = _slotByPeer.ContainsKey(target.PeerId);
+		RemoveSeat(target.PeerId, $"{target.Name} was removed from the lobby.");
+
+		if (!stillConnected) return;
+
+		var kicked = new LobbyKickedMessage { Reason = "Kicked by Host" };
+		_send(target.PeerId, NetworkFrameKind.LobbyKicked, MemoryPackSerializer.Serialize(kicked), FrameDelivery.Reliable);
+		_disconnect(target.PeerId);
+	}
+
+	private void RemoveSeat(int peerId, string message)
+	{
+		if (!TryFindSeat(peerId, out LobbySeat seat)) return;
+
+		_seats.Remove(seat.Slot);
+		_slotByPeer.Remove(peerId);
+		_log.Write($"lobby seat {seat.Slot} ('{seat.Name}') is gone");
+
+		if (peerId == _adminPeerId)
+		{
+			AddSystemChat(message);
+			_lobbyAbandoned();
+			return;
+		}
+
+		AddSystemChat(message);
+		BroadcastState();
+	}
+
+}
