@@ -172,6 +172,30 @@ public static partial class ModelShaderManager
 		SetUnitReadabilityRecursive(rootNode, isUnitOrBuilding ? 0.10f : 0.0f, isUnitOrBuilding ? 0.25f : 0.0f);
 	}
 
+	/// <summary>
+	///     Sets how strongly the model reads against the ground, which is the same per-instance reading the readability
+	///     pass uses. Raising it for a moment is how a hit is shown on the unit that took it, without a material of its
+	///     own and without changing the model's size.
+	/// </summary>
+	/// <param name="rootNode">The model root the reading belongs to.</param>
+	/// <param name="ambientBoost">The instance reading, where zero is the model as authored.</param>
+	public static void SetUnitHitFlash(Node rootNode, float ambientBoost)
+	{
+		if (rootNode == null || !GodotObject.IsInstanceValid(rootNode)) return;
+		SetUnitAmbientBoostRecursive(rootNode, ambientBoost);
+	}
+
+	private static void SetUnitAmbientBoostRecursive(Node node, float ambientBoost)
+	{
+		if (node is GeometryInstance3D geometryInstance)
+		{
+			geometryInstance.SetInstanceShaderParameter(_paramUnitAmbientBoost, ambientBoost);
+		}
+
+		int childCount = node.GetChildCount();
+		for (int index = 0; index < childCount; index++) SetUnitAmbientBoostRecursive(node.GetChild(index), ambientBoost);
+	}
+
 	public static void SetRuinSilhouette(Node rootNode, bool enabled)
 	{
 		if (rootNode == null || !GodotObject.IsInstanceValid(rootNode)) return;

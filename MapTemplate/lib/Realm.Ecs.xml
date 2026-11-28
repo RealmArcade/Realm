@@ -438,6 +438,21 @@
             Defines sight range, acquisition range, stealth detection, and target filtering intelligence for an entity.
             </summary>
         </member>
+        <member name="T:Realm.Ecs.Components.Combat.UnitDisplacement">
+            <summary>Holds a unit that is being pushed or pulled over a moment instead of being moved in one step.</summary>
+        </member>
+        <member name="F:Realm.Ecs.Components.Combat.UnitDisplacement.From">
+            <summary>Where the unit stood when the displacement began.</summary>
+        </member>
+        <member name="F:Realm.Ecs.Components.Combat.UnitDisplacement.To">
+            <summary>Where the displacement ends.</summary>
+        </member>
+        <member name="F:Realm.Ecs.Components.Combat.UnitDisplacement.Elapsed">
+            <summary>How much of the displacement has been drawn, in seconds.</summary>
+        </member>
+        <member name="F:Realm.Ecs.Components.Combat.UnitDisplacement.Duration">
+            <summary>How long the displacement lasts, in seconds.</summary>
+        </member>
         <member name="T:Realm.Ecs.Components.Combat.Weapon">
             <summary>
             Defines combat weapon properties including damage delivery, projectile speed, bursts, and cooldowns.

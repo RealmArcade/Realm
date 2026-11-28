@@ -92,6 +92,22 @@ public partial class GameHost
 				PresentTargetIndicator(position, color);
 				break;
 
+			case PresentationKind.CombatHit:
+				PresentCombatHit(message);
+				break;
+
+			case PresentationKind.WorldVfxSpawned:
+				PresentWorldVfxSpawned(message);
+				break;
+
+			case PresentationKind.WorldVfxDestroyed:
+				PresentWorldVfxDestroyed(message);
+				break;
+
+			case PresentationKind.CastTelegraph:
+				PresentCastTelegraph(message);
+				break;
+
 			case PresentationKind.PlayerDefeated:
 				clientRpc.TriggerDefeat(message.PlayerIndex, message.Text);
 				break;

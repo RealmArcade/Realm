@@ -43,6 +43,88 @@ public partial class GameHost
 			message.Duration > 0f ? message.Duration : 1.5f);
 	}
 
+	/// <summary>
+	///     Draws a hit on the unit that took it. Everything is taken from the node this screen is drawing rather than from
+	///     the point in the message, because the message describes the authority's moment and the node is where the unit is
+	///     actually seen; a unit this screen is not drawing yet is simply not drawn, never drawn at a wrong place.
+	/// </summary>
+	/// <param name="message">The authority's statement of the hit.</param>
+	private void PresentCombatHit(PresentationMessage message)
+	{
+		if (!TryPresentUnit(message.Handle, out Unit3D? unit3D)) return;
+		if (!GodotObject.IsInstanceValid(unit3D)) return;
+
+		int tier = Math.Clamp((int)message.Radius, 0, 2);
+		float damage = message.Value;
+
+		Callable.From(() =>
+		{
+			if (!GodotObject.IsInstanceValid(unit3D)) return;
+
+			unit3D.PlayHitFlash();
+			GameContext.FXService.SpawnImpactSpark(this, unit3D.GlobalPosition + new Vector3(0f, 1.1f, 0f), tier);
+
+			if (damage >= 1f) GameContext.FXService.SpawnDamageNumber(this, unit3D.GlobalPosition, damage, tier == 2);
+		}).CallDeferred();
+	}
+
+	/// <summary>
+	///     Draws an effect the authority says is standing in the world. It is drawn where the authority says it is, not
+	///     under any unit, because the point of it is that it is a thing in the arena rather than a moment on a body.
+	/// </summary>
+	/// <param name="message">The authority's statement of the effect.</param>
+	private void PresentWorldVfxSpawned(PresentationMessage message)
+	{
+		if (string.IsNullOrWhiteSpace(message.Key)) return;
+
+		int handle = message.Handle;
+		var position = new Vector3(message.Position.X, message.Position.Y, message.Position.Z);
+		var size = new Vector3(message.Secondary.X, message.Secondary.Y, message.Secondary.Z);
+		float rotation = message.Value;
+		float duration = message.Duration > 0f ? message.Duration : 60f;
+
+		Callable.From(() =>
+		{
+			if (!GodotObject.IsInstanceValid(this)) return;
+			GameContext.FXService.SpawnWorldVfx3D(this, handle, position, size, rotation, duration);
+		}).CallDeferred();
+	}
+
+	/// <summary>Takes down an effect the authority says has ended.</summary>
+	/// <param name="message">The authority's statement.</param>
+	private void PresentWorldVfxDestroyed(PresentationMessage message)
+	{
+		int handle = message.Handle;
+
+		Callable.From(() =>
+		{
+			if (!GodotObject.IsInstanceValid(this)) return;
+			GameContext.FXService.DestroyWorldVfx3D(handle);
+		}).CallDeferred();
+	}
+
+	/// <summary>
+	///     Draws the area a cast is about to land on, so the player can see it before it lands rather than only once it
+	///     has. The area is drawn where the authority says the cast is aimed, not under the cursor.
+	/// </summary>
+	/// <param name="message">The authority's statement of the cast.</param>
+	private void PresentCastTelegraph(PresentationMessage message)
+	{
+		int shape = message.Count;
+		var origin = new Vector3(message.Position.X, message.Position.Y, message.Position.Z);
+		var target = new Vector3(message.Secondary.X, message.Secondary.Y, message.Secondary.Z);
+		float width = message.Value > 0f ? message.Value : 1f;
+		float duration = message.Duration > 0f ? message.Duration : 0.6f;
+		var color = new Color(message.Color.X, message.Color.Y, message.Color.Z);
+		if (color.R + color.G + color.B <= 0.01f) color = new Color(1f, 0.35f, 0.2f);
+
+		Callable.From(() =>
+		{
+			if (!GodotObject.IsInstanceValid(this)) return;
+			GameContext.FXService.SpawnCastTelegraph(this, shape, origin, target, width, duration, color);
+		}).CallDeferred();
+	}
+
 	private void PresentTargetIndicator(System.Numerics.Vector3 position, System.Numerics.Vector3 color)
 	{
 		SpawnTargetIndicator(new Vector3(position.X, position.Y, position.Z), new Color(color.X, color.Y, color.Z));
@@ -86,7 +168,19 @@ public partial class GameHost
 		float duration = message.Duration > 0f ? message.Duration : 1f;
 		var waveColor = new Color(message.Color.X, message.Color.Y, message.Color.Z);
 
-		Callable.From(() => GroundShockwave3D.Create(this, center, type, maxRadius, speed, duration, waveColor)).CallDeferred();
+		// A wave that carries a direction travels forwards along it instead of spreading from a point, which is what tells
+		// a player where a slam is going and lets them step out of it.
+		var direction = new Vector3(message.Secondary.X, message.Secondary.Y, message.Secondary.Z);
+		bool hasDirection = direction.LengthSquared() > 0.0001f;
+		if (hasDirection && type == ShockwaveType.ExpandingGroundRing) type = ShockwaveType.PlanarWave;
+
+		Callable.From(() =>
+		{
+			if (!GodotObject.IsInstanceValid(this)) return;
+
+			GroundShockwave3D wave = GroundShockwave3D.Create(this, center, type, maxRadius, speed, duration, waveColor);
+			if (hasDirection) wave.Direction = direction.Normalized();
+		}).CallDeferred();
 	}
 
 	private void PresentTerrainLine(PresentationMessage message)

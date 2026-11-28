@@ -193,6 +193,15 @@
             Gets the default AI bot profile configuration.
             </summary>
         </member>
+        <member name="T:Realm.MapAPI.CastTelegraphShape">
+            <summary>States the area a cast will land on, so a player can see where it is about to land before it does.</summary>
+        </member>
+        <member name="F:Realm.MapAPI.CastTelegraphShape.Line">
+            <summary>A band that starts at the caster and runs to the aim point: a skillshot, a dash or a line of fire.</summary>
+        </member>
+        <member name="F:Realm.MapAPI.CastTelegraphShape.Circle">
+            <summary>A circle centred on the aim point: a blast, a field or a rain of something.</summary>
+        </member>
         <member name="T:Realm.MapAPI.Coordinate">
             <summary>
             Represents a 3D bounding region defined by a minimum and maximum coordinate.
@@ -1769,6 +1778,17 @@
             <param name="duration">Total lifespan in seconds before fading out.</param>
             <param name="color">Optional RGB color tint for the shockwave.</param>
         </member>
+        <member name="M:Realm.MapAPI.IGameAPI.SpawnDirectionalGroundWave(System.Numerics.Vector3,System.Numerics.Vector3,System.Single,System.Single,System.Single,System.Numerics.Vector3)">
+            <summary>
+            Spawns a moving planar ground shockwave along a directional vector, in a fixed colour.
+            </summary>
+            <param name="position">The starting center position in 3D world space.</param>
+            <param name="direction">The direction vector along which the shockwave advances.</param>
+            <param name="maxRadius">The maximum forward travel distance / radius.</param>
+            <param name="speed">The speed of propagation in units per second.</param>
+            <param name="duration">Total lifespan in seconds before fading out.</param>
+            <param name="color">RGB color tint for the shockwave.</param>
+        </member>
         <member name="M:Realm.MapAPI.IGameAPI.SpawnExpandingGroundRing(System.Numerics.Vector3,System.Single,System.Single,System.Single,System.Nullable{System.Numerics.Vector3})">
             <summary>
             Spawns an expanding ground ring / crack visual effect that conforms to terrain contours.
@@ -1818,6 +1838,48 @@
             <param name="start">The starting 3D coordinates.</param>
             <param name="target">The ending 3D coordinates.</param>
             <param name="speed">The speed of the projectile in units per second.</param>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.DrawCastTelegraph(Realm.MapAPI.CastTelegraphShape,System.Numerics.Vector3,System.Numerics.Vector3,System.Single,System.Single,System.Numerics.Vector3)">
+            <summary>
+            Shows the area a cast is about to land on, before it lands. A player who can see the band of a skillshot can step
+            out of it, which is the difference between a hit they can dodge and one that simply happened to them.
+            </summary>
+            <param name="shape">The area to show: a band from the caster, or a circle on the aim point.</param>
+            <param name="origin">Where the cast comes from, in world space.</param>
+            <param name="target">The point aimed at, in world space. For a circle it is the centre.</param>
+            <param name="width">The band's width in metres, or the circle's radius.</param>
+            <param name="duration">How long the area is shown, in seconds. It fades away over the last quarter second.</param>
+            <param name="color">The colour the area is drawn in.</param>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.SpawnWorldVfx(System.String,System.Numerics.Vector3,System.Numerics.Vector3,System.Single,System.Single)">
+            <summary>
+            Places an effect that stays in the world for a while, such as a wall raised on the ground, and hands back a handle
+            to take it down with. The effect is drawn from the state the authority holds, so a screen that joins late still sees
+            it standing where it was raised.
+            </summary>
+            <param name="vfxId">The effect to place, named by the map.</param>
+            <param name="position">The centre of the effect, in world space.</param>
+            <param name="size">The effect's extents in metres: length, height and thickness, before the rotation.</param>
+            <param name="rotationDegrees">How far the effect is turned around the vertical axis.</param>
+            <param name="duration">How long it stays in the world, in seconds.</param>
+            <returns>A handle that takes the effect down, or zero when it could not be placed.</returns>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.DestroyWorldVfx(System.Int32)">
+            <summary>
+            Takes down an effect placed with <see cref="M:Realm.MapAPI.IGameAPI.SpawnWorldVfx(System.String,System.Numerics.Vector3,System.Numerics.Vector3,System.Single,System.Single)"/>. A handle that is no longer standing does nothing.
+            </summary>
+            <param name="handle">The handle the effect was placed with.</param>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.PushUnit(Realm.Ecs.UnitId,System.Numerics.Vector3,System.Single,System.Single,Realm.MapAPI.PushPathMode)">
+            <summary>
+            Pushes or pulls a unit over a moment instead of placing it at the end of the movement in one tick. A knockback is
+            seen to travel and stop, which is what gives the hit that caused it weight; the unit lands where its distance says.
+            </summary>
+            <param name="unit">The unit to move.</param>
+            <param name="from">The point the push comes from. The unit is moved away from it, or towards it when the distance is negative.</param>
+            <param name="distance">How far to move the unit in metres, or how far to pull it when negative.</param>
+            <param name="duration">How long the movement takes, in seconds.</param>
+            <param name="pathMode">Whether ground the unit could not walk over stops the push.</param>
         </member>
         <member name="M:Realm.MapAPI.IGameAPI.TriggerMeshImpulse(Realm.Ecs.UnitId,System.Single,System.Single,System.Single)">
             <summary>
@@ -5548,6 +5610,24 @@
             Sets the total number of enemy unit kills credited to this player.
             </summary>
             <param name="kills">The new kill count.</param>
+        </member>
+        <member name="T:Realm.MapAPI.PushPathMode">
+            <summary>
+                States whether a push is allowed to carry a unit across ground it could not walk over. A push that ignores
+                pathing lands exactly where its distance says, which is what lets a knockback throw a unit over the arena's edge;
+                a push that stops at an obstacle is held on the last ground it could stand on.
+            </summary>
+        </member>
+        <member name="F:Realm.MapAPI.PushPathMode.IgnorePathing">
+            <summary>
+                The push lands on the point its distance names, whatever it crosses. This is the behaviour every existing push
+                already had, and the one a map wants when the arena's edge is the point.
+            </summary>
+        </member>
+        <member name="F:Realm.MapAPI.PushPathMode.StopAtObstacle">
+            <summary>
+                The push stops on the last ground short of the point its distance names, so a wall or a cliff stops it.
+            </summary>
         </member>
         <member name="T:Realm.MapAPI.QueryResultBuffer">
             <summary>

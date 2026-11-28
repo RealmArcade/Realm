@@ -81,6 +81,12 @@ public class FXService
 
 		Color indicatorColor = def.Healing > 0f ? new Color(0.2f, 0.9f, 0.3f) : new Color(0.9f, 0.3f, 0.1f);
 
+		// A sprite drawn six metres across for a spell that covers two buries the fight in light: additive overdraw is
+		// the cost that dominates effects, and a wall of it is what makes a busy fight unreadable. The sprite is sized by
+		// the ground the spell actually covers instead, between a couple of metres and three and a half.
+		float spriteMetres = def.AreaOfEffectRadius > 0.1f ? def.AreaOfEffectRadius * 1.4f : 2.2f;
+		spriteMetres = Mathf.Clamp(spriteMetres * Mathf.Clamp(scale, 0.6f, 1.6f), 1.6f, 3.6f);
+
 		if (!string.IsNullOrEmpty(def.VisualEffect))
 		{
 			string visual = def.VisualEffect;
@@ -88,11 +94,11 @@ public class FXService
 			    visual.EndsWith(".rtex", StringComparison.OrdinalIgnoreCase) ||
 			    visual.Contains('/'))
 			{
-				SpawnSpritesheetEffect(parent, visual, position + new Vector3(0, 0.5f, 0), 4, 4, 0.04f, scale * 6f);
+				SpawnSpritesheetEffect(parent, visual, position + new Vector3(0, 0.5f, 0), 4, 4, 0.04f, spriteMetres);
 			}
 			else
 			{
-				SpawnSpritesheetEffect(parent, $"Assets/vfx/{visual}_sheet.png", position + new Vector3(0, 0.5f, 0), 4, 4, 0.04f, scale * 6f);
+				SpawnSpritesheetEffect(parent, $"Assets/vfx/{visual}_sheet.png", position + new Vector3(0, 0.5f, 0), 4, 4, 0.04f, spriteMetres);
 			}
 		}
 
@@ -422,6 +428,159 @@ public class FXService
 		}));
 	}
 
+	private readonly Stack<(MeshInstance3D Mesh, StandardMaterial3D Material)> _impactSparkPool = new();
+	private int _activeImpactSparksCount = 0;
+	private const int MaxActiveImpactSparks = 24;
+
+	private static SphereMesh? _sharedImpactSparkMesh;
+
+	/// <summary>
+	///     Puts a short burst of light where a hit landed. The sparks are pooled and capped so a fight between several
+	///     units cannot turn into a wall of light, and every spark owns its material so fading one does not fade the rest.
+	/// </summary>
+	/// <param name="parent">The node the spark is drawn under.</param>
+	/// <param name="position">The point that was struck, in world space.</param>
+	/// <param name="tier">How hard the hit was: zero is a light hit, two is a heavy one.</param>
+	public void SpawnImpactSpark(Node3D parent, Vector3 position, int tier)
+	{
+		if (parent == null || !GodotObject.IsInstanceValid(parent)) return;
+		if (_activeImpactSparksCount >= MaxActiveImpactSparks) return;
+
+		_sharedImpactSparkMesh ??= new SphereMesh { Radius = 0.16f, Height = 0.32f };
+
+		MeshInstance3D? meshInstance = null;
+		StandardMaterial3D? material = null;
+		while (_impactSparkPool.Count > 0)
+		{
+			var candidate = _impactSparkPool.Pop();
+			if (candidate.Mesh != null && GodotObject.IsInstanceValid(candidate.Mesh) && candidate.Material != null && GodotObject.IsInstanceValid(candidate.Material))
+			{
+				meshInstance = candidate.Mesh;
+				material = candidate.Material;
+				break;
+			}
+		}
+
+		if (meshInstance == null || material == null)
+		{
+			material = new StandardMaterial3D
+			{
+				EmissionEnabled = true,
+				ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+				Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+				BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+				DisableReceiveShadows = true
+			};
+			meshInstance = new MeshInstance3D
+			{
+				Name = "ImpactSpark_MeshInstance3D",
+				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+				GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+				Mesh = _sharedImpactSparkMesh,
+				MaterialOverride = material
+			};
+		}
+
+		Color sparkColor = tier >= 2 ? new Color(1f, 0.55f, 0.2f) : tier == 1 ? new Color(1f, 0.72f, 0.35f) : new Color(1f, 0.86f, 0.6f);
+		float startScale = tier >= 2 ? 1.5f : tier == 1 ? 1.1f : 0.8f;
+
+		_activeImpactSparksCount++;
+		material.AlbedoColor = sparkColor;
+		material.Emission = sparkColor;
+		meshInstance.Scale = Vector3.One * startScale;
+		meshInstance.Position = position;
+		meshInstance.Visible = true;
+
+		if (meshInstance.GetParent() != parent)
+		{
+			if (meshInstance.GetParent() != null) meshInstance.GetParent().RemoveChild(meshInstance);
+			parent.AddChild(meshInstance);
+		}
+
+		var capturedMesh = meshInstance;
+		var capturedMaterial = material;
+		var tween = parent.CreateTween();
+		tween.SetParallel(true);
+		tween.TweenProperty(capturedMesh, "scale", Vector3.One * (startScale * 2.1f), 0.18f);
+		tween.TweenProperty(capturedMaterial, "albedo_color:a", 0f, 0.18f);
+		tween.TweenProperty(capturedMaterial, "emission:a", 0f, 0.18f);
+		tween.Chain().TweenCallback(Callable.From(() =>
+		{
+			_activeImpactSparksCount = Math.Max(0, _activeImpactSparksCount - 1);
+			if (GodotObject.IsInstanceValid(capturedMesh))
+			{
+				capturedMesh.Visible = false;
+				_impactSparkPool.Push((capturedMesh, capturedMaterial));
+			}
+		}));
+	}
+
+	private readonly Dictionary<int, WorldVfx3D> _worldVfxByHandle = new();
+	private const int MaxActiveWorldVfx = 24;
+
+	/// <summary>
+	///     Draws an effect that stands in the world, keyed by the handle the authority knows it by. An effect already drawn
+	///     under the same handle is replaced, so a screen told twice about the same wall still draws one wall.
+	/// </summary>
+	/// <param name="parent">The node the effect is drawn under.</param>
+	/// <param name="handle">The handle the authority knows the effect by.</param>
+	/// <param name="position">The centre of the effect, in world space.</param>
+	/// <param name="size">The effect's extents in metres, before rotation.</param>
+	/// <param name="rotationDegrees">How far the effect is turned around the vertical axis.</param>
+	/// <param name="durationSeconds">How long the effect stands, in seconds.</param>
+	public void SpawnWorldVfx3D(Node3D parent, int handle, Vector3 position, Vector3 size, float rotationDegrees, float durationSeconds)
+	{
+		if (parent == null || !GodotObject.IsInstanceValid(parent)) return;
+		if (handle <= 0) return;
+
+		if (_worldVfxByHandle.TryGetValue(handle, out WorldVfx3D? existing))
+		{
+			if (GodotObject.IsInstanceValid(existing)) existing.QueueFree();
+			_worldVfxByHandle.Remove(handle);
+		}
+
+		if (_worldVfxByHandle.Count >= MaxActiveWorldVfx) return;
+
+		WorldVfx3D vfx = WorldVfx3D.Create(parent, handle, position, size, rotationDegrees, durationSeconds);
+		vfx.Finished = ForgetWorldVfx;
+		_worldVfxByHandle[handle] = vfx;
+	}
+
+	/// <summary>Takes down the effect drawn under a handle, fading it out.</summary>
+	/// <param name="handle">The handle the authority knows the effect by.</param>
+	public void DestroyWorldVfx3D(int handle)
+	{
+		if (handle <= 0) return;
+		if (!_worldVfxByHandle.Remove(handle, out WorldVfx3D? vfx)) return;
+		if (GodotObject.IsInstanceValid(vfx)) vfx.Leave();
+	}
+
+	private void ForgetWorldVfx(int handle) => _worldVfxByHandle.Remove(handle);
+
+	private int _activeCastTelegraphsCount;
+	private const int MaxActiveCastTelegraphs = 16;
+
+	/// <summary>
+	///     Draws the area a cast is about to land on. Telegraphs are capped so a map that telegraphs every tick cannot bury
+	///     the arena in overlapping bands; the newest ones simply win once the cap is reached.
+	/// </summary>
+	/// <param name="parent">The node the area is drawn under.</param>
+	/// <param name="shape">Zero for a band from the caster, one for a circle on the aim point.</param>
+	/// <param name="origin">Where the cast comes from, in world space.</param>
+	/// <param name="target">The point aimed at, in world space.</param>
+	/// <param name="width">The band's width in metres, or the circle's radius.</param>
+	/// <param name="durationSeconds">How long the area is shown, in seconds.</param>
+	/// <param name="color">The colour the area is drawn in.</param>
+	public void SpawnCastTelegraph(Node3D parent, int shape, Vector3 origin, Vector3 target, float width, float durationSeconds, Color color)
+	{
+		if (parent == null || !GodotObject.IsInstanceValid(parent)) return;
+		if (_activeCastTelegraphsCount >= MaxActiveCastTelegraphs) return;
+
+		_activeCastTelegraphsCount++;
+		CastTelegraph3D telegraph = CastTelegraph3D.Create(parent, shape, origin, target, width, durationSeconds, color);
+		telegraph.TreeExiting += () => _activeCastTelegraphsCount = Math.Max(0, _activeCastTelegraphsCount - 1);
+	}
+
 	public void SpawnPing3DEffect(Node3D parent, Vector3 position)
 	{
 		var meshInstance = new MeshInstance3D();
@@ -528,6 +687,8 @@ public class FXService
 				MaterialOverride = material
 			};
 		}
+
+		color = new Color(Mathf.Clamp(color.R, 0f, 1f), Mathf.Clamp(color.G, 0f, 1f), Mathf.Clamp(color.B, 0f, 1f), Mathf.Clamp(color.A, 0f, 1f));
 
 		_activeTargetIndicatorsCount++;
 		material.AlbedoColor = color;

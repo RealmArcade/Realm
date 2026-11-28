@@ -151,7 +151,29 @@ public enum PresentationKind : byte
 	PlayerKeyBindingSet,
 
 	/// <summary>States that the keys a map bound for one player's screen are no longer bound.</summary>
-	PlayerKeyBindingsCleared
+	PlayerKeyBindingsCleared,
+
+	/// <summary>
+	///     States that a unit took damage, so the screen seated in that match can flash the unit, spark at the point it was
+	///     struck and show the number. The authority owns this moment because a screen does not run combat: without it a
+	///     hit from a map script or from the simulation itself reached the player as nothing at all.
+	/// </summary>
+	CombatHit,
+
+	/// <summary>
+	///     States that a persistent world effect the map named began at a point, with its rotation, scale and lifetime. It
+	///     is state rather than a moment: a wall that blocks movement has to be drawn for as long as it stands.
+	/// </summary>
+	WorldVfxSpawned,
+
+	/// <summary>States that a world effect the map spawned is over, so its screen can stop drawing it.</summary>
+	WorldVfxDestroyed,
+
+	/// <summary>
+	///     States the shape, reach and duration of a cast that is about to land. It travels on the stream that cannot lose
+	///     it, because a telegraph a screen is allowed to miss is a cast nobody can dodge.
+	/// </summary>
+	CastTelegraph
 }
 
 [MemoryPackable]

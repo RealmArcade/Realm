@@ -40,6 +40,7 @@ public partial struct PresentationBatch
 			PresentationKind.TerrainLine => false,
 			PresentationKind.PersistentAura => false,
 			PresentationKind.Projectile => false,
+			PresentationKind.CombatHit => false,
 			PresentationKind.CameraShaken => false,
 			PresentationKind.WarningSound => false,
 			PresentationKind.ClickSound => false,

@@ -28,6 +28,7 @@ public class ServerSimulation : IDisposable
 	private readonly ConstructionTick _construction;
 	private readonly BuildingRepairTick _repair;
 	private readonly ServerSimulationEvents _events;
+	private readonly UnitDisplacementService _displacements = new();
 	private readonly ServerPresentationQueue _presentation = new();
 	private readonly ServerMapScript _script;
 	private readonly NeutralRespawnService _neutralRespawns;
@@ -170,6 +171,7 @@ public class ServerSimulation : IDisposable
 		float deltaSeconds = (float)MatchTiming.FixedTickSeconds;
 		_matchTick.AdvanceCooldowns(deltaSeconds);
 		_map.Simulation.MovementPathfindingService.StepMovement(deltaSeconds);
+		_displacements.Step(_map.World, deltaSeconds);
 		_map.Simulation.CombatDamageService.StepCombat(deltaSeconds, _map.Simulation.MovementPathfindingService);
 		_map.Simulation.ResourceEconomyService.StepEconomy(deltaSeconds);
 		_production.Step(deltaSeconds);
@@ -189,7 +191,72 @@ public class ServerSimulation : IDisposable
 		_matchTick.AdvanceRegeneration(deltaSeconds);
 
 		_events.Step();
+		_script.Api.StepWorldVfx(deltaSeconds);
+		FlushCombatHits();
 		DestroyExpiredKilledUnits();
+	}
+
+	private const int CombatHitWindowTicks = 3;
+	private const int MaximumCombatHitsPerTick = 32;
+
+	private readonly float[] _combatHitDamage = new float[EcsSharedMemory.MAX_ENTITIES];
+	private readonly int[] _combatHitTier = new int[EcsSharedMemory.MAX_ENTITIES];
+	private readonly int[] _combatHitAttacker = new int[EcsSharedMemory.MAX_ENTITIES];
+	private readonly int[] _combatHitTick = new int[EcsSharedMemory.MAX_ENTITIES];
+	private readonly List<int> _combatHitEntities = new(64);
+
+	/// <summary>
+	///     Records damage on the unit that took it, to be told to its screen once the window it belongs to closes. A unit
+	///     under a burning ground effect or a volley takes several hits in a few ticks, and each of them drawing its own
+	///     flash and number would bury the fight in light: the window folds them into one reading per unit.
+	/// </summary>
+	/// <param name="targetId">The entity that took the damage.</param>
+	/// <param name="attackerId">The entity that dealt it, or zero.</param>
+	/// <param name="damage">How much was dealt, before mitigation.</param>
+	private void AccumulateCombatHit(int targetId, int attackerId, float damage)
+	{
+		if (targetId <= 0 || targetId >= EcsSharedMemory.MAX_ENTITIES) return;
+		if (damage <= 0f) return;
+
+		if (_combatHitDamage[targetId] <= 0f) _combatHitEntities.Add(targetId);
+
+		_combatHitDamage[targetId] += damage;
+		_combatHitAttacker[targetId] = attackerId;
+		_combatHitTick[targetId] = (int)TickCount;
+
+		float maximumHealth = _map.World.TryGet(new Entity(targetId), out Health health) ? health.Max : 0f;
+		int tier = maximumHealth > 0.01f
+			? damage >= maximumHealth * 0.15f ? 2 : damage >= maximumHealth * 0.05f ? 1 : 0
+			: 0;
+		if (tier > _combatHitTier[targetId]) _combatHitTier[targetId] = tier;
+	}
+
+	/// <summary>
+	///     Hands each screen the hits whose window has closed, up to a fixed number per tick so a busy fight cannot spend
+	///     the tick writing presentation. The rest keep accumulating and are told on the next tick.
+	/// </summary>
+	private void FlushCombatHits()
+	{
+		int sent = 0;
+		for (int index = _combatHitEntities.Count - 1; index >= 0 && sent < MaximumCombatHitsPerTick; index--)
+		{
+			int entityId = _combatHitEntities[index];
+			if ((int)TickCount - _combatHitTick[entityId] < CombatHitWindowTicks) continue;
+
+			_combatHitEntities.RemoveAt(index);
+
+			float damage = _combatHitDamage[entityId];
+			int tier = _combatHitTier[entityId];
+			int attackerId = _combatHitAttacker[entityId];
+
+			_combatHitDamage[entityId] = 0f;
+			_combatHitTier[entityId] = 0;
+
+			if (damage <= 0f) continue;
+
+			_script.Api.NotifyCombatHit(new Entity(entityId), new Entity(attackerId), damage, tier);
+			sent++;
+		}
 	}
 
 	private const int PopulationRecomputeIntervalTicks = 5;
@@ -233,6 +300,7 @@ public class ServerSimulation : IDisposable
 			}
 
 			_script.Api.RaiseUnitDamaged(target.Id, attacker.Id, damage, damageBeforeMitigation);
+			AccumulateCombatHit(target.Id, attacker.Id, damage);
 		};
 		simulation.CombatDamageService.OnUnitAttackedCallback = (attacker, target) =>
 			_script.Api.RaiseUnitAttacked(attacker.Id, target.Id);
@@ -467,6 +535,7 @@ public class ServerSimulation : IDisposable
 		var description = new List<ServerPresentationEvent>(declared.Length + 16);
 		description.AddRange(declared);
 		_script.Api.AppendStaticTextDescription(description);
+		_script.Api.AppendActiveWorldVfxDescription(description);
 
 		return description.Count == 0 ? Array.Empty<ServerPresentationEvent>() : description.ToArray();
 	}

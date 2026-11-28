@@ -158,7 +158,9 @@ public class AbilityEffectRunner
 		float pushed = distance * (1f - Math.Clamp(resistance, 0f, 1f));
 		if (pushed <= 0.0001f) return;
 
-		MoveUnitWithoutWalking(target, targetPosition + (delta / length * pushed));
+		// The same end point the step this replaced placed the unit at, drawn over a moment: a knockback that teleports
+		// reads as a unit blinking, and the hit that caused it has no weight.
+		UnitDisplacementService.Begin(world, target, targetPosition + (delta / length * pushed), 0.25f);
 	}
 
 	private void ApplySummon(Entity casterEntity, AbilityEffectDefinition effect, Vector3 targetPosition)

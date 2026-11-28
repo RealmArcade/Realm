@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using Realm.Client.Services;
 
@@ -26,9 +27,24 @@ public partial class GroundShockwave3D : Node3D
 	private float _currentRadius;
 	private readonly Random _rng = new();
 
+	private const int MaximumActiveWaves = 12;
+
+	private static readonly Queue<GroundShockwave3D> ActiveWaves = new();
+
+	/// <summary>
+	///     Creates a wave. Waves are capped: past the cap the oldest one is taken away instead of piling another on top
+	///     of it, so a fight that slams repeatedly stays readable and its cost stays flat.
+	/// </summary>
 	public static GroundShockwave3D Create(Node parent, Vector3 center, ShockwaveType type, float maxRadius = 8.0f, float speed = 12.0f, float duration = 1.0f, Color? color = null)
 	{
+		while (ActiveWaves.Count >= MaximumActiveWaves)
+		{
+			GroundShockwave3D oldest = ActiveWaves.Dequeue();
+			if (GodotObject.IsInstanceValid(oldest)) oldest.QueueFree();
+		}
+
 		var shockwave = new GroundShockwave3D();
+		ActiveWaves.Enqueue(shockwave);
 		shockwave.Name = "GroundShockwave3D";
 		shockwave.CenterPosition = center;
 		shockwave.WaveType = type;
@@ -40,6 +56,20 @@ public partial class GroundShockwave3D : Node3D
 		parent.AddChild(shockwave);
 		shockwave.GlobalPosition = center;
 		return shockwave;
+	}
+
+	public override void _ExitTree()
+	{
+		if (ActiveWaves.Count == 0) return;
+
+		var remaining = new Queue<GroundShockwave3D>(ActiveWaves.Count);
+		while (ActiveWaves.Count > 0)
+		{
+			GroundShockwave3D wave = ActiveWaves.Dequeue();
+			if (!ReferenceEquals(wave, this)) remaining.Enqueue(wave);
+		}
+
+		while (remaining.Count > 0) ActiveWaves.Enqueue(remaining.Dequeue());
 	}
 
 	public override void _Ready()

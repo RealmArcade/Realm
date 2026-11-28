@@ -1,4 +1,5 @@
 // Extracted from IGameAPI.cs (task 6 decomposition).
+using System;
 using System.Numerics;
 
 
@@ -49,6 +50,29 @@ public partial interface IGameAPI
 	/// <param name="color">Optional RGB tint for the beam emission color.</param>
 	void SpawnChainBeam(string effectTypeId, Vector3[] points, float jumpDelay = 0.05f, int forkCount = 0, float fadeLifetime = 0.4f, float width = 0.35f, Vector3? color = null)
 	{
+		// The points travel as a list, which is not something the map's side of the boundary can hand to the engine, so the
+		// chain is drawn here out of the requests that do cross: a line on the ground for each jump and a burst where it
+		// lands. A chain therefore reads as a chain in every map without a new way for a map to talk to the engine.
+		if (points == null || points.Length < 2) return;
+
+		Vector3 beamColor = color ?? new Vector3(0.7f, 0.85f, 1f);
+		float lifetime = MathF.Max(0.05f, fadeLifetime);
+
+		for (int index = 1; index < points.Length; index++)
+		{
+			Vector3 from = points[index - 1];
+			Vector3 to = points[index];
+
+			DrawLineOnTerrain(new Vector2(from.X, from.Z), new Vector2(to.X, to.Z), beamColor, lifetime, width);
+			SpawnExpandingBurstSphere(to, MathF.Max(0.6f, width * 2.4f), 9f, lifetime, beamColor);
+
+			for (int fork = 0; fork < forkCount; fork++)
+			{
+				float angle = (MathF.Tau / MathF.Max(1, forkCount)) * fork;
+				var offset = new Vector3(MathF.Cos(angle), 0f, MathF.Sin(angle)) * 1.2f;
+				DrawLineOnTerrain(new Vector2(to.X, to.Z), new Vector2(to.X + offset.X, to.Z + offset.Z), beamColor, lifetime, width * 0.6f);
+			}
+		}
 	}
 
 	/// <summary>
@@ -62,7 +86,21 @@ public partial interface IGameAPI
 	/// <param name="color">Optional RGB color tint for the shockwave.</param>
 	void SpawnGroundShockwave(Vector3 position, Vector3 direction, float maxRadius = 8.0f, float speed = 12.0f, float duration = 1.0f, Vector3? color = null)
 	{
+		// The colour is optional, and a value that may be absent is not something the map's side of the boundary can hand
+		// to the engine, so it is settled here and the wave itself is one call with a colour that always has a value.
+		SpawnDirectionalGroundWave(position, direction, maxRadius, speed, duration, color ?? Vector3.One);
 	}
+
+	/// <summary>
+	/// Spawns a moving planar ground shockwave along a directional vector, in a fixed colour.
+	/// </summary>
+	/// <param name="position">The starting center position in 3D world space.</param>
+	/// <param name="direction">The direction vector along which the shockwave advances.</param>
+	/// <param name="maxRadius">The maximum forward travel distance / radius.</param>
+	/// <param name="speed">The speed of propagation in units per second.</param>
+	/// <param name="duration">Total lifespan in seconds before fading out.</param>
+	/// <param name="color">RGB color tint for the shockwave.</param>
+	void SpawnDirectionalGroundWave(Vector3 position, Vector3 direction, float maxRadius, float speed, float duration, Vector3 color);
 
 	/// <summary>
 	/// Spawns an expanding ground ring / crack visual effect that conforms to terrain contours.
@@ -113,6 +151,48 @@ public partial interface IGameAPI
 	/// <param name="target">The ending 3D coordinates.</param>
 	/// <param name="speed">The speed of the projectile in units per second.</param>
 	void SpawnProjectile(string projectileTypeId, Vector3 start, Vector3 target, float speed);
+
+	/// <summary>
+	/// Shows the area a cast is about to land on, before it lands. A player who can see the band of a skillshot can step
+	/// out of it, which is the difference between a hit they can dodge and one that simply happened to them.
+	/// </summary>
+	/// <param name="shape">The area to show: a band from the caster, or a circle on the aim point.</param>
+	/// <param name="origin">Where the cast comes from, in world space.</param>
+	/// <param name="target">The point aimed at, in world space. For a circle it is the centre.</param>
+	/// <param name="width">The band's width in metres, or the circle's radius.</param>
+	/// <param name="duration">How long the area is shown, in seconds. It fades away over the last quarter second.</param>
+	/// <param name="color">The colour the area is drawn in.</param>
+	void DrawCastTelegraph(CastTelegraphShape shape, Vector3 origin, Vector3 target, float width, float duration, Vector3 color);
+
+	/// <summary>
+	/// Places an effect that stays in the world for a while, such as a wall raised on the ground, and hands back a handle
+	/// to take it down with. The effect is drawn from the state the authority holds, so a screen that joins late still sees
+	/// it standing where it was raised.
+	/// </summary>
+	/// <param name="vfxId">The effect to place, named by the map.</param>
+	/// <param name="position">The centre of the effect, in world space.</param>
+	/// <param name="size">The effect's extents in metres: length, height and thickness, before the rotation.</param>
+	/// <param name="rotationDegrees">How far the effect is turned around the vertical axis.</param>
+	/// <param name="duration">How long it stays in the world, in seconds.</param>
+	/// <returns>A handle that takes the effect down, or zero when it could not be placed.</returns>
+	int SpawnWorldVfx(string vfxId, Vector3 position, Vector3 size, float rotationDegrees, float duration);
+
+	/// <summary>
+	/// Takes down an effect placed with <see cref="SpawnWorldVfx"/>. A handle that is no longer standing does nothing.
+	/// </summary>
+	/// <param name="handle">The handle the effect was placed with.</param>
+	void DestroyWorldVfx(int handle);
+
+	/// <summary>
+	/// Pushes or pulls a unit over a moment instead of placing it at the end of the movement in one tick. A knockback is
+	/// seen to travel and stop, which is what gives the hit that caused it weight; the unit lands where its distance says.
+	/// </summary>
+	/// <param name="unit">The unit to move.</param>
+	/// <param name="from">The point the push comes from. The unit is moved away from it, or towards it when the distance is negative.</param>
+	/// <param name="distance">How far to move the unit in metres, or how far to pull it when negative.</param>
+	/// <param name="duration">How long the movement takes, in seconds.</param>
+	/// <param name="pathMode">Whether ground the unit could not walk over stops the push.</param>
+	void PushUnit(UnitId unit, Vector3 from, float distance, float duration, PushPathMode pathMode = PushPathMode.IgnorePathing);
 
 	/// <summary>
 	/// Triggers a transient mesh deformation or hit impulse on a unit.

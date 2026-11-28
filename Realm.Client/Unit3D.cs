@@ -222,6 +222,30 @@ public partial class Unit3D : Node3D
 		}
 	}
 
+	/// <summary>
+	///     Brightens the unit for a moment so a hit is seen on the unit that took it. It raises the instance's ambient
+	///     boost, which is the reading the model shader already exposes, and puts it back afterwards: nothing is scaled and
+	///     no material is duplicated, so a hit cannot move or tint the model or reach a neighbour that shares its material.
+	/// </summary>
+	public void PlayHitFlash()
+	{
+		if (!GodotObject.IsInstanceValid(this) || !Visible) return;
+
+		Node root = (_modelNode != null && GodotObject.IsInstanceValid(_modelNode)) ? _modelNode : this;
+		ModelShaderManager.SetUnitHitFlash(root, HitFlashAmbientBoost);
+
+		SceneTreeTimer timer = GetTree().CreateTimer(HitFlashSeconds);
+		timer.Timeout += () =>
+		{
+			if (!GodotObject.IsInstanceValid(this)) return;
+			ModelShaderManager.SetUnitHitFlash(root, UnitAmbientBoost);
+		};
+	}
+
+	private const float HitFlashSeconds = 0.08f;
+	private const float HitFlashAmbientBoost = 0.85f;
+	private const float UnitAmbientBoost = 0.10f;
+
 	private string _objectId = "unit/worker";
 
 	[Export]
