@@ -61,14 +61,27 @@ public partial class WorldVfx3D : Node3D
 
 	public override void _Ready()
 	{
-		float ground = GlobalPosition.Y;
+		float backHeight = GlobalPosition.Y;
+		float frontHeight = GlobalPosition.Y;
+		float pitchDegrees = 0f;
+
 		if (GameContext.Terrain != null)
 		{
-			GameContext.Terrain.GetHeightAndNormal(GlobalPosition.X, GlobalPosition.Z, out float height, out Vector3 _);
-			ground = height;
+			// The length runs along local +Z, so both ends are sampled: the centre alone leaves one end floating on a slope.
+			float yawRadians = Mathf.DegToRad(RotationDegrees.Y);
+			float halfLength = _size.Z * 0.5f;
+			float axisX = MathF.Sin(yawRadians);
+			float axisZ = MathF.Cos(yawRadians);
+			float centreX = GlobalPosition.X;
+			float centreZ = GlobalPosition.Z;
+
+			GameContext.Terrain.GetHeightAndNormal(centreX - axisX * halfLength, centreZ - axisZ * halfLength, out backHeight, out Vector3 _);
+			GameContext.Terrain.GetHeightAndNormal(centreX + axisX * halfLength, centreZ + axisZ * halfLength, out frontHeight, out Vector3 _);
+			pitchDegrees = Mathf.RadToDeg(MathF.Atan2(backHeight - frontHeight, _size.Z));
 		}
 
-		GlobalPosition = new Vector3(GlobalPosition.X, ground, GlobalPosition.Z);
+		GlobalPosition = new Vector3(GlobalPosition.X, (backHeight + frontHeight) * 0.5f, GlobalPosition.Z);
+		RotationDegrees = new Vector3(pitchDegrees, RotationDegrees.Y, 0f);
 
 		_material = new StandardMaterial3D
 		{
