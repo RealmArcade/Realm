@@ -14,6 +14,8 @@ public partial class WorldVfx3D : Node3D
 {
 	private const float FadeInSeconds = 0.15f;
 	private const float FadeOutSeconds = 0.3f;
+	private const float ExpiryPulseSeconds = 0.9f;
+	private const float BaseEmissionEnergy = 0.55f;
 	private const float MaximumAlpha = 0.94f;
 
 	private MeshInstance3D _meshInstance = null!;
@@ -24,6 +26,7 @@ public partial class WorldVfx3D : Node3D
 	private float _elapsedSeconds;
 	private bool _leaving;
 	private float _lastAlpha = -1f;
+	private float _lastEmissionEnergy = -1f;
 
 	/// <summary>The handle the authority knows this effect by, so it can be taken down by name.</summary>
 	public int Handle { get; private set; }
@@ -91,7 +94,7 @@ public partial class WorldVfx3D : Node3D
 			AlbedoColor = new Color(0.32f, 0.16f, 0.11f, 0f),
 			EmissionEnabled = true,
 			Emission = new Color(1f, 0.45f, 0.12f),
-			EmissionEnergyMultiplier = 0.55f,
+			EmissionEnergyMultiplier = BaseEmissionEnergy,
 			DisableReceiveShadows = true
 		};
 
@@ -119,6 +122,8 @@ public partial class WorldVfx3D : Node3D
 			return;
 		}
 
+		UpdateExpiryPulse();
+
 		float alpha = FadeInSeconds <= 0f ? MaximumAlpha : Mathf.Min(MaximumAlpha, MaximumAlpha * (_elapsedSeconds / FadeInSeconds));
 		if (_remainingSeconds < FadeOutSeconds) alpha = Mathf.Min(alpha, MaximumAlpha * (_remainingSeconds / FadeOutSeconds));
 
@@ -126,6 +131,27 @@ public partial class WorldVfx3D : Node3D
 
 		_lastAlpha = alpha;
 		_material.AlbedoColor = new Color(_material.AlbedoColor.R, _material.AlbedoColor.G, _material.AlbedoColor.B, alpha);
+	}
+
+	/// <summary>
+	///     Brightens and blinks the effect over its last second, so the ground it closes is seen to be about to open again
+	///     instead of disappearing under a unit mid-turn. Nothing is rebuilt: only the emission multiplier of the material
+	///     already on screen moves.
+	/// </summary>
+	private void UpdateExpiryPulse()
+	{
+		float emissionEnergy = BaseEmissionEnergy;
+		if (_remainingSeconds < ExpiryPulseSeconds)
+		{
+			float urgency = 1f - Mathf.Clamp(_remainingSeconds / ExpiryPulseSeconds, 0f, 1f);
+			float rate = Mathf.Lerp(6f, 18f, urgency);
+			emissionEnergy += MathF.Abs(MathF.Sin(_elapsedSeconds * rate)) * Mathf.Lerp(1f, 2.2f, urgency);
+		}
+
+		if (Mathf.Abs(emissionEnergy - _lastEmissionEnergy) < 0.03f) return;
+
+		_lastEmissionEnergy = emissionEnergy;
+		_material.EmissionEnergyMultiplier = emissionEnergy;
 	}
 
 	/// <summary>
