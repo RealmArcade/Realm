@@ -29,22 +29,17 @@ public partial class GroundShockwave3D : Node3D
 
 	private const int MaximumActiveWaves = 12;
 
-	private static readonly Queue<GroundShockwave3D> ActiveWaves = new();
+	private static readonly GroundShockwave3D?[] ActiveWaves = new GroundShockwave3D?[MaximumActiveWaves];
+	private static int _nextWaveSlot;
 
 	/// <summary>
-	///     Creates a wave. Waves are capped: past the cap the oldest one is taken away instead of piling another on top
-	///     of it, so a fight that slams repeatedly stays readable and its cost stays flat.
+	///     Creates a wave. A wave re-samples the terrain on every frame it lives, so the live ones are capped and a new
+	///     one takes the place of the oldest, which is what keeps a fight that slams in a loop from spending the frame on
+	///     rings nobody can tell apart.
 	/// </summary>
 	public static GroundShockwave3D Create(Node parent, Vector3 center, ShockwaveType type, float maxRadius = 8.0f, float speed = 12.0f, float duration = 1.0f, Color? color = null)
 	{
-		while (ActiveWaves.Count >= MaximumActiveWaves)
-		{
-			GroundShockwave3D oldest = ActiveWaves.Dequeue();
-			if (GodotObject.IsInstanceValid(oldest)) oldest.QueueFree();
-		}
-
 		var shockwave = new GroundShockwave3D();
-		ActiveWaves.Enqueue(shockwave);
 		shockwave.Name = "GroundShockwave3D";
 		shockwave.CenterPosition = center;
 		shockwave.WaveType = type;
@@ -53,23 +48,14 @@ public partial class GroundShockwave3D : Node3D
 		shockwave.Duration = duration;
 		if (color.HasValue) shockwave.WaveColor = color.Value;
 
+		GroundShockwave3D? oldest = ActiveWaves[_nextWaveSlot];
+		if (oldest != null && GodotObject.IsInstanceValid(oldest)) oldest.QueueFree();
+		ActiveWaves[_nextWaveSlot] = shockwave;
+		_nextWaveSlot = (_nextWaveSlot + 1) % MaximumActiveWaves;
+
 		parent.AddChild(shockwave);
 		shockwave.GlobalPosition = center;
 		return shockwave;
-	}
-
-	public override void _ExitTree()
-	{
-		if (ActiveWaves.Count == 0) return;
-
-		var remaining = new Queue<GroundShockwave3D>(ActiveWaves.Count);
-		while (ActiveWaves.Count > 0)
-		{
-			GroundShockwave3D wave = ActiveWaves.Dequeue();
-			if (!ReferenceEquals(wave, this)) remaining.Enqueue(wave);
-		}
-
-		while (remaining.Count > 0) ActiveWaves.Enqueue(remaining.Dequeue());
 	}
 
 	public override void _Ready()

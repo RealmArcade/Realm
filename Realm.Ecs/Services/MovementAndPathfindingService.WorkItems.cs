@@ -7,6 +7,7 @@ using Realm.Ecs;
 using DotRecast.Core.Numerics;
 using DotRecast.Detour;
 using Realm.Ecs.Common;
+using Realm.Ecs.Components.Combat;
 using Realm.Ecs.Components.Core;
 using Realm.Ecs.Components.Meta;
 using Realm.Ecs.Components.Movement;
@@ -45,6 +46,9 @@ namespace Realm.Ecs.Services
 
 			if (_context.World.Has<CommandsFrozen>(entity)) return;
 
+			// A unit that is being thrown is not walking: its position belongs to the displacement until it lands.
+			if (_context.World.Has<UnitDisplacement>(entity)) return;
+
 			if (!TryGetMovementContext(entity, pos.Value, moveTo.Target, out ushort pathingFlags, out bool isFlying, out bool hasPf, out PathFollow pf)) return;
 
 			if (_movementWorkCount >= _movementWorkItems.Length)
@@ -79,6 +83,8 @@ namespace Realm.Ecs.Services
 			if (!ShouldSimulateEntity(entity)) return;
 
 			if (_context.World.Has<CommandsFrozen>(entity)) return;
+
+			if (_context.World.Has<UnitDisplacement>(entity)) return;
 
 			if (!TryGetMovementContext(entity, pos.Value, previewMoveTo.Target, out ushort pathingFlags, out bool isFlying, out bool hasPf, out PathFollow pf)) return;
 

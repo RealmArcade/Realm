@@ -21,11 +21,8 @@ public partial class AimPreview3D : Node3D
 	private MeshInstance3D _aimDisc = null!;
 	private TorusMesh _ringMesh = null!;
 	private CylinderMesh _discMesh = null!;
-	private StandardMaterial3D _ringMaterial = null!;
-	private StandardMaterial3D _discMaterial = null!;
-
-	private Color _ringColor = new(0.45f, 0.8f, 1f);
-	private Color _discColor = new(1f, 0.72f, 0.3f);
+	private static readonly Color RingColor = new(0.45f, 0.8f, 1f);
+	private static readonly Color DiscColor = new(1f, 0.72f, 0.3f);
 
 	/// <summary>Creates the preview and puts it under the given node, out of sight until a cast is aimed.</summary>
 	/// <param name="parent">The node the preview is drawn under.</param>
@@ -39,15 +36,15 @@ public partial class AimPreview3D : Node3D
 
 	public override void _Ready()
 	{
-		_ringMaterial = CreateMaterial(_ringColor, RingAlpha);
-		_discMaterial = CreateMaterial(_discColor, DiscAlpha);
+		StandardMaterial3D ringMaterial = CreateMaterial(RingColor, RingAlpha);
+		StandardMaterial3D discMaterial = CreateMaterial(DiscColor, DiscAlpha);
 
 		_ringMesh = new TorusMesh { InnerRadius = 0.5f, OuterRadius = 0.58f, Rings = 64, RingSegments = 4 };
 		_rangeRing = new MeshInstance3D
 		{
 			Name = "AimPreview3D_Range",
 			Mesh = _ringMesh,
-			MaterialOverride = _ringMaterial,
+			MaterialOverride = ringMaterial,
 			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
 			GIMode = GeometryInstance3D.GIModeEnum.Disabled
 		};
@@ -57,7 +54,7 @@ public partial class AimPreview3D : Node3D
 		{
 			Name = "AimPreview3D_Area",
 			Mesh = _discMesh,
-			MaterialOverride = _discMaterial,
+			MaterialOverride = discMaterial,
 			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
 			GIMode = GeometryInstance3D.GIModeEnum.Disabled
 		};
@@ -90,7 +87,6 @@ public partial class AimPreview3D : Node3D
 		}
 
 		_aimDisc.GlobalPosition = new Vector3(aimPoint.X, SampleGround(aimPoint) + 0.07f, aimPoint.Z);
-		_aimDisc.Visible = true;
 
 		float radius = MathF.Max(MinimumDiscRadius, areaRadius);
 		_discMesh.TopRadius = radius;

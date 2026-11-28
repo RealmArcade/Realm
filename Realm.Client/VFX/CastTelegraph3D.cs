@@ -16,7 +16,6 @@ public partial class CastTelegraph3D : Node3D
 	private const float FadeOutSeconds = 0.25f;
 	private const float SweepSeconds = 0.12f;
 
-	private MeshInstance3D _meshInstance = null!;
 	private StandardMaterial3D _material = null!;
 
 	private int _shape;
@@ -85,16 +84,14 @@ public partial class CastTelegraph3D : Node3D
 
 		GlobalPosition = new Vector3(_target.X, ground + 0.06f, _target.Z);
 
-		_meshInstance = new MeshInstance3D
+		AddChild(new MeshInstance3D
 		{
 			Name = "CastTelegraph3D_Disc",
 			Mesh = new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = 0.02f },
 			MaterialOverride = _material,
 			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
 			GIMode = GeometryInstance3D.GIModeEnum.Disabled
-		};
-
-		AddChild(_meshInstance);
+		});
 	}
 
 	private void BuildLine()
@@ -107,7 +104,7 @@ public partial class CastTelegraph3D : Node3D
 		GlobalPosition = new Vector3(_origin.X, ground + 0.06f, _origin.Z);
 		Rotation = new Vector3(0f, Mathf.Atan2(deltaX, deltaZ), 0f);
 
-		_meshInstance = new MeshInstance3D
+		AddChild(new MeshInstance3D
 		{
 			Name = "CastTelegraph3D_Band",
 			Mesh = new PlaneMesh { Size = new Vector2(_width, length) },
@@ -115,9 +112,7 @@ public partial class CastTelegraph3D : Node3D
 			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
 			GIMode = GeometryInstance3D.GIModeEnum.Disabled,
 			Position = new Vector3(0f, 0f, length * 0.5f)
-		};
-
-		AddChild(_meshInstance);
+		});
 
 		// The band grows from the caster outwards, so the eye reads where the cast starts before it reads where it ends.
 		Scale = new Vector3(1f, 1f, 0.08f);

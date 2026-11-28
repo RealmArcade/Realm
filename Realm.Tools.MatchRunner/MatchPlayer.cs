@@ -2,6 +2,7 @@ using System.Text.Json;
 using Realm.Ecs.AI.Policy;
 using Realm.Ecs.AI.Simulation;
 using Realm.ListenServer;
+using Realm.Shared.Diagnostics;
 using Realm.Shared.Maps;
 using Realm.Shared.Network;
 
@@ -34,12 +35,31 @@ public static class MatchPlayer
 
 		ApplyPolicies(simulation, options);
 
+		var chats = options.Chats.OrderBy(chat => chat.AtSeconds).ToArray();
+		int nextChat = 0;
+
 		long maximumTicks = (long)Math.Ceiling(options.MaxSeconds * MatchTiming.SimulationTickRateHz);
 		long ticks = 0;
 		while (!simulation.IsGameOver && ticks < maximumTicks)
 		{
+			while (nextChat < chats.Length && chats[nextChat].AtSeconds <= (float)simulation.MatchSeconds)
+			{
+				MatchRunOptions.ChatLine chat = chats[nextChat++];
+				simulation.ScriptApi.RaisePlayerChatMessage(chat.Slot, chat.Message);
+			}
+
+			long stepStarted = LagProbe.IsEnabled ? LagProbe.Timestamp() : 0L;
+			long allocatedBefore = LagProbe.IsEnabled ? GC.GetAllocatedBytesForCurrentThread() : 0L;
+
 			simulation.Step();
 			ticks++;
+
+			// The same two readings the authority reports when a match is probed, taken around the one call a headless
+			// match spends its time in. Without them a headless run can say what a match produced but not what a tick cost.
+			if (stepStarted == 0L) continue;
+
+			LagProbe.Add(LagStage.AuthoritySimulateMilliseconds, LagProbe.ElapsedMilliseconds(stepStarted));
+			LagProbe.Add(LagStage.AuthorityAllocatedKilobytesPerTick, (GC.GetAllocatedBytesForCurrentThread() - allocatedBefore) / 1024d);
 		}
 
 		string endReason = simulation.IsGameOver ? "victory" : "max-seconds";

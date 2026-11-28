@@ -4,6 +4,9 @@ using System.Numerics;
 using Realm.Ecs;
 using Realm.Ecs.Components.Combat;
 using Realm.Ecs.Components.Core;
+using Realm.Ecs.Components.Movement;
+using Realm.Ecs.Components.Tags;
+using Realm.Ecs.Services;
 
 namespace Realm.ListenServer;
 
@@ -18,8 +21,9 @@ public class UnitDisplacementService
 	private readonly List<Entity> _finished = new(32);
 
 	/// <summary>
-	///     Starts a displacement for a unit. A second push while one is running replaces it from wherever the unit has
-	///     reached, so a unit struck twice is not dragged backwards to the first push's origin.
+	///     Starts a displacement for a unit and takes the unit's position away from its orders for as long as it lasts. A
+	///     second push while one is running replaces it from wherever the unit has reached, so a unit struck twice is not
+	///     dragged backwards to the first push's origin.
 	/// </summary>
 	/// <param name="world">The world the unit lives in.</param>
 	/// <param name="entity">The unit to move.</param>
@@ -33,6 +37,11 @@ public class UnitDisplacementService
 		Vector3 origin = world.Get<Position>(entity).Value;
 		if (Vector3.DistanceSquared(origin, destination) <= 0.0001f) return;
 
+		// A unit walking somewhere of its own accord and a unit being thrown somewhere are two writers of one position.
+		// The throw wins while it lasts: the order is dropped, movement stops planning the unit, and the displacement is
+		// the only thing writing where it stands until it lands.
+		CancelOrders(world, entity);
+
 		world.SetOrAdd(entity, new UnitDisplacement
 		{
 			From = origin,
@@ -40,6 +49,19 @@ public class UnitDisplacementService
 			Elapsed = 0f,
 			Duration = MathF.Max(0.05f, durationSeconds)
 		});
+	}
+
+	private static void CancelOrders(EcsWorld world, Entity entity)
+	{
+		if (world.Has<MoveTo>(entity)) world.Remove<MoveTo>(entity);
+		if (world.Has<PathFollow>(entity)) world.Remove<PathFollow>(entity);
+		if (world.Has<HoldPosition>(entity)) world.Remove<HoldPosition>(entity);
+		if (world.Has<WaypointQueue>(entity)) world.Remove<WaypointQueue>(entity);
+		if (world.Has<Follow>(entity)) world.Remove<Follow>(entity);
+		if (world.Has<AttackTarget>(entity)) world.Remove<AttackTarget>(entity);
+		if (world.Has<AttackMove>(entity)) world.Remove<AttackMove>(entity);
+		if (world.Has<Patrol>(entity)) world.Remove<Patrol>(entity);
+		if (world.Has<Velocity>(entity)) world.SetOrAdd(entity, new Velocity(Vector3.Zero));
 	}
 
 	/// <summary>
