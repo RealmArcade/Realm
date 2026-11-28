@@ -59,8 +59,10 @@ public class ServerTechLevels
 
 	public IReadOnlyList<(int PlayerIndex, string TechId, int Level)> ConsumeChanges()
 	{
+		var changes = new (int PlayerIndex, string TechId, int Level)[_changes.Count];
+		_changes.CopyTo(changes);
 		_changes.Clear();
-		return _changes;
+		return changes;
 	}
 
 	public void AppendDescription(List<CatalogEntry> entries)
