@@ -9,8 +9,6 @@ namespace Realm.ListenServer;
 
 public partial class ServerGameAPI
 {
-	private readonly List<RegionPathingOverride> _regionPathingOverrides = new();
-
 	private IReadOnlyList<CoordinateSaveData> DeclaredCoordinates => _map.SaveData.Coordinates ?? (IReadOnlyList<CoordinateSaveData>)Array.Empty<CoordinateSaveData>();
 
 	public bool HasCoordinate(string coordinateName) => FindCoordinate(coordinateName) != null;
@@ -80,7 +78,16 @@ public partial class ServerGameAPI
 	public void SetRegionPathing(float minX, float minZ, float maxX, float maxZ, PathingFlags pathingFlags, bool blocked)
 	{
 		ApplyRegionPathing(minX, minZ, maxX, maxZ, (int)pathingFlags, blocked);
-		_regionPathingOverrides.Add(new RegionPathingOverride(minX, minZ, maxX, maxZ, (int)pathingFlags, blocked));
+	}
+
+	public void SetOrientedRegionPathing(float centreX, float centreZ, float halfLength, float halfWidth, float yawDegrees, PathingFlags pathingFlags, bool blocked)
+	{
+		Entity worldEntity = _context.WorldEntity;
+		if (worldEntity == Entity.Null || !_context.World.IsAlive(worldEntity)) return;
+		if (!_context.World.Has<TerrainState>(worldEntity)) return;
+
+		ref TerrainState terrain = ref _context.World.Get<TerrainState>(worldEntity);
+		_context.TerrainNavMeshService.SetOrientedRegionPathing(ref terrain, centreX, centreZ, halfLength, halfWidth, yawDegrees, (int)pathingFlags, blocked);
 	}
 
 	public void SetRegionPathing(string coordinateName, PathingFlags pathingFlags, bool blocked)
@@ -124,8 +131,6 @@ public partial class ServerGameAPI
 			MathF.Max(coordinate.MinZ, coordinate.MaxZ));
 	}
 
-	public IReadOnlyList<RegionPathingOverride> RegionPathingOverrides => _regionPathingOverrides;
-
 	private void ApplyRegionPathing(float minX, float minZ, float maxX, float maxZ, int flags, bool blocked)
 	{
 		Entity worldEntity = _context.WorldEntity;
@@ -150,5 +155,3 @@ public partial class ServerGameAPI
 		return null;
 	}
 }
-
-public readonly record struct RegionPathingOverride(float MinX, float MinZ, float MaxX, float MaxZ, int PathingFlags, bool Blocked);

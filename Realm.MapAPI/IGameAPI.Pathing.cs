@@ -22,6 +22,23 @@ public partial interface IGameAPI
 	void SetRegionPathing(float minX, float minZ, float maxX, float maxZ, PathingFlags pathingFlags, bool blocked);
 
 	/// <summary>
+	/// Dynamically alters the movement-type pathing flags for a region that is turned away from the grid, such as a wall
+	/// raised across the ground at an angle. The region is a rectangle of the given half extents, centred on the given
+	/// point and rotated about the vertical axis, and it is resolved at the resolution of the terrain grid: a cell changes
+	/// when its centre falls inside the turned rectangle. A map that wants a region aligned to the axes keeps using
+	/// <see cref="SetRegionPathing(float, float, float, float, PathingFlags, bool)"/>, which covers the whole of every cell
+	/// the rectangle touches.
+	/// </summary>
+	/// <param name="centreX">The X coordinate of the region's centre, in world space.</param>
+	/// <param name="centreZ">The Z coordinate of the region's centre, in world space.</param>
+	/// <param name="halfLength">Half of the region's length, measured along the direction it is turned to.</param>
+	/// <param name="halfWidth">Half of the region's width, measured across that direction.</param>
+	/// <param name="yawDegrees">How far the region is turned about the vertical axis, in degrees, measured the way a unit's facing is.</param>
+	/// <param name="pathingFlags">The movement-type pathing flags to allow or block (e.g. Ground, Flying, ShallowWater).</param>
+	/// <param name="blocked">True to block/remove the specified pathing flags; false to allow/restore them.</param>
+	void SetOrientedRegionPathing(float centreX, float centreZ, float halfLength, float halfWidth, float yawDegrees, PathingFlags pathingFlags, bool blocked);
+
+	/// <summary>
 	/// Dynamically alters the movement-type pathing flags for a named coordinate region.
 	/// </summary>
 	/// <param name="coordinateName">The name of the coordinate region defined in the map editor.</param>

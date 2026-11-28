@@ -86,6 +86,86 @@ public partial class TerrainNavMeshService
 		InvalidateIntersectingPaths(new Vector3(cx, 0, cz), maxDim + quadSize * 2f);
 	}
 
+	public void SetOrientedRegionPathing(ref TerrainState state, float centreX, float centreZ, float halfLength, float halfWidth, float yawDegrees, int flags, bool blocked)
+	{
+		if (state.PathingCodes == null) return;
+
+		int width = state.Width;
+		int depth = state.Depth;
+		float quadSize = state.QuadSize;
+		float halfW = width / 2.0f * quadSize;
+		float halfD = depth / 2.0f * quadSize;
+
+		float yawRadians = yawDegrees * (MathF.PI / 180f);
+		float axisLengthX = MathF.Sin(yawRadians);
+		float axisLengthZ = MathF.Cos(yawRadians);
+		float axisWidthX = MathF.Cos(yawRadians);
+		float axisWidthZ = -MathF.Sin(yawRadians);
+
+		float extentX = MathF.Abs(axisLengthX) * halfLength + MathF.Abs(axisWidthX) * halfWidth;
+		float extentZ = MathF.Abs(axisLengthZ) * halfLength + MathF.Abs(axisWidthZ) * halfWidth;
+
+		float x1 = centreX - extentX;
+		float x2 = centreX + extentX;
+		float z1 = centreZ - extentZ;
+		float z2 = centreZ + extentZ;
+
+		int startX = Math.Clamp((int)Math.Floor((x1 + halfW) / quadSize), 0, width - 1);
+		int endX = Math.Clamp((int)Math.Ceiling((x2 + halfW) / quadSize), 0, width - 1);
+		int startZ = Math.Clamp((int)Math.Floor((z1 + halfD) / quadSize), 0, depth - 1);
+		int endZ = Math.Clamp((int)Math.Ceiling((z2 + halfD) / quadSize), 0, depth - 1);
+
+		for (int z = startZ; z <= endZ; z++)
+		{
+			float cellOffsetZ = (z + 0.5f) * quadSize - halfD - centreZ;
+			for (int x = startX; x <= endX; x++)
+			{
+				float cellOffsetX = (x + 0.5f) * quadSize - halfW - centreX;
+				float alongLength = cellOffsetX * axisLengthX + cellOffsetZ * axisLengthZ;
+				if (MathF.Abs(alongLength) > halfLength) continue;
+				float alongWidth = cellOffsetX * axisWidthX + cellOffsetZ * axisWidthZ;
+				if (MathF.Abs(alongWidth) > halfWidth) continue;
+
+				if (blocked)
+				{
+					state.PathingCodes[x, z] &= ~flags;
+				}
+				else
+				{
+					state.PathingCodes[x, z] |= flags;
+				}
+			}
+		}
+
+		DtNavMesh? regionNavMesh = state.NavMesh;
+		if (regionNavMesh != null)
+		{
+			float pad = quadSize * 0.5f;
+			float lengthLimit = halfLength + pad;
+			float widthLimit = halfWidth + pad;
+			IterateNavMeshPolys(ref state, regionNavMesh, (ref TerrainState s, DtMeshTile tile, DtPoly poly, long polyRefBase, int p) =>
+			{
+				GetPolyCenter(tile, poly, out float avgX, out float avgZ);
+
+				float offsetX = avgX - centreX;
+				float offsetZ = avgZ - centreZ;
+				if (MathF.Abs(offsetX * axisLengthX + offsetZ * axisLengthZ) > lengthLimit) return;
+				if (MathF.Abs(offsetX * axisWidthX + offsetZ * axisWidthZ) > widthLimit) return;
+
+				Span<Vector2> polygonVertices = stackalloc Vector2[poly.vertCount];
+				int vertexCount = CollectPolygonVertices(tile, poly, polygonVertices);
+				int cellFlags = ClassifyPolygonPathingFlags(s.PathingCodes, width, depth, quadSize, polygonVertices[..vertexCount]);
+
+				long polyRef = polyRefBase | (long)p;
+				regionNavMesh.SetPolyFlags(polyRef, cellFlags);
+				bool isWalkable = (cellFlags & (int)TerrainPathingFlags.Ground) != 0;
+				regionNavMesh.SetPolyArea(polyRef, isWalkable ? (char)1 : (char)0);
+			});
+		}
+
+		InvalidateIntersectingPaths(new Vector3(centreX, 0, centreZ), MathF.Max(extentX, extentZ) + quadSize * 2f);
+	}
+
 	public int GetRegionPathing(in TerrainState state, float minX, float minZ, float maxX, float maxZ)
 	{
 		if (state.PathingCodes == null) return (int)(TerrainPathingFlags.Ground | TerrainPathingFlags.Buildable | TerrainPathingFlags.Flying);

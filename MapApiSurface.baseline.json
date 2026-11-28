@@ -206,6 +206,7 @@
     "set-leaderboard-board-group": "func(board-id: string, group-player-index: s32, group-title: string)",
     "set-leaderboard-value": "func(label: string, value: string)",
     "set-leaderboard-visible": "func(title: string, visible: bool)",
+    "set-oriented-region-pathing": "func(centre-x: f32, centre-z: f32, half-length: f32, half-width: f32, yaw-degrees: f32, pathing-flags: s32, blocked: bool)",
     "set-player-active": "func(player-index: s32, active: bool)",
     "set-player-bot-genre": "func(player-index: s32, genre-name: string, config-json: string)",
     "set-player-bot-profile": "func(player-index: s32, profile-json: string)",
