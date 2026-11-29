@@ -41,7 +41,13 @@ public class ReconstructedTerrain
 
 	public List<GeneratedProp> Props { get; } = new();
 
-	public int WaterProfileIndex { get; set; }
+	public byte[] WaterProfileIndices { get; set; } = Array.Empty<byte>();
+
+	public int MatchedCellCount { get; set; }
+
+	public int PoorlyMatchedCellCount { get; set; }
+
+	public float WorstMatchDistance { get; set; }
 
 	public int VertexIndex(int x, int z)
 	{

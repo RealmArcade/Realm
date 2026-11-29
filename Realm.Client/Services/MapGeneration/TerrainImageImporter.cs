@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Godot;
 using Realm.EditorAPI;
@@ -12,11 +12,16 @@ public class TerrainImageImportResult
 
 	public string Message { get; init; } = string.Empty;
 
+	public string Warning { get; init; } = string.Empty;
+
 	public int PropCount { get; init; }
 }
 
 public class TerrainImageImporter
 {
+	private const float LiquidDeepColourWeight = 0.4f;
+	private const float PoorMatchWarningShare = 0.01f;
+
 	private static readonly string[] TreeKeywords = { "tree", "palm", "conifer", "oak", "pine", "bush" };
 	private static readonly string[] NatureKeywords = { "fern", "flower", "mushroom", "grass", "reed", "bamboo", "vine" };
 	private static readonly string[] RockKeywords = { "rock", "boulder", "stone", "crystal", "ore", "rubble" };
@@ -62,7 +67,7 @@ public class TerrainImageImporter
 			    terrain.CliffSplatIndices,
 			    terrain.WaterModes,
 			    terrain.WaterSurfaceHeights,
-			    terrain.WaterProfileIndex))
+			    terrain.WaterProfileIndices))
 		{
 			return new TerrainImageImportResult { Success = false, Message = TranslationServer.Translate("The imported terrain did not match the editor grid.") };
 		}
@@ -78,7 +83,34 @@ public class TerrainImageImporter
 		editorApi.RefreshEditorAfterTerrainChange(true);
 		editorApi.MarkDocumentModified();
 
-		return new TerrainImageImportResult { Success = true, Message = "Terrain imported from minimap image successfully!", PropCount = propCount };
+		string warning = BuildMatchWarning(terrain);
+		string successMessage = TranslationServer.Translate("Terrain imported from minimap image successfully!");
+		return new TerrainImageImportResult
+		{
+			Success = true,
+			Message = string.IsNullOrEmpty(warning) ? successMessage : successMessage + " " + warning,
+			Warning = warning,
+			PropCount = propCount
+		};
+	}
+
+	private static string BuildMatchWarning(ReconstructedTerrain terrain)
+	{
+		if (terrain.MatchedCellCount <= 0 || terrain.PoorlyMatchedCellCount <= 0)
+		{
+			return string.Empty;
+		}
+
+		float share = terrain.PoorlyMatchedCellCount / (float)terrain.MatchedCellCount;
+		if (share < PoorMatchWarningShare)
+		{
+			return string.Empty;
+		}
+
+		int percent = Math.Clamp((int)MathF.Round(share * 100f), 1, 100);
+		return string.Format(
+			TranslationServer.Translate("About {0}% of the imported area has no closely matching texture or liquid profile, so it was painted with the nearest colour available. Import more terrain textures or liquid profiles, then import the image again for a closer result."),
+			percent);
 	}
 
 	private static int PlaceProps(IEditorAPI editorApi, ReconstructedTerrain terrain)
@@ -112,6 +144,20 @@ public class TerrainImageImporter
 			var source = new MapTextureSource(texture.SwatchIndex, texture.Name, texture.TexturePath, 4f, 1f, 1f, 1f, 1f, 0);
 			MinimapTexture sampled = library.Get(source);
 			palette.Add(texture.SwatchIndex, texture.Name, 0, sampled.AverageRed, sampled.AverageGreen, sampled.AverageBlue);
+		}
+
+		WaterProfileInfo[] profiles = editorApi.GetWaterProfiles();
+		for (int profileIndex = 0; profileIndex < profiles.Length; profileIndex++)
+		{
+			WaterProfileInfo profile = profiles[profileIndex];
+			(float shallowRed, float shallowGreen, float shallowBlue) = MapTextureSource.ParseTint(profile.ShallowColorHex);
+			(float deepRed, float deepGreen, float deepBlue) = MapTextureSource.ParseTint(profile.DeepColorHex);
+			palette.AddLiquid(
+				profile.ProfileIndex,
+				profile.Name,
+				shallowRed * (1f - LiquidDeepColourWeight) + deepRed * LiquidDeepColourWeight,
+				shallowGreen * (1f - LiquidDeepColourWeight) + deepGreen * LiquidDeepColourWeight,
+				shallowBlue * (1f - LiquidDeepColourWeight) + deepBlue * LiquidDeepColourWeight);
 		}
 
 		return palette;

@@ -142,6 +142,28 @@ namespace Realm.Client.Core
 			return false;
 		}
 
+		public void SelectWholeMapArea()
+		{
+			var ground = GroundTerrain;
+			if (ground?.Cells == null)
+			{
+				GameContext.MapEditorHud?.ShowFeedbackExternal(TranslationServer.Translate("There is no terrain to select"));
+				return;
+			}
+
+			int maxX = ground.Width - 1;
+			int maxZ = ground.Depth - 1;
+			var interaction = GameContext.EditorService.Interaction;
+			interaction.SetSelectionStart(Vector2I.Zero);
+			interaction.SetSelectionEnd(new Vector2I(maxX, maxZ));
+			interaction.SetIsSelectingArea(false);
+
+			CreateSelectionHighlight();
+			InvalidateSelectionHighlightMesh();
+			RebuildSelectionHighlightMesh(0, 0, maxX, maxZ);
+			GameContext.MapEditorHud?.ShowFeedbackExternal(TranslationServer.Translate("Selected the whole map"));
+		}
+
 		private void HandleSelectAreaHit(Vector3 hitPos)
 		{
 			var (cx, cz) = EditorGridSnapping.WorldPosToCellCoords(hitPos);

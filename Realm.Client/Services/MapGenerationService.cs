@@ -172,7 +172,10 @@ public class MapGenerationService
 			TerrainImageImportResult result = importer.Import(GameContext.IEditorAPI, imagePath);
 			if (result.Success)
 			{
-				GameContext.MapEditorHud?.ShowFeedback(TranslationServer.Translate("Terrain imported from minimap image successfully!"));
+				string message = string.IsNullOrWhiteSpace(result.Message)
+					? TranslationServer.Translate("Terrain imported from minimap image successfully!")
+					: result.Message;
+				GameContext.MapEditorHud?.ShowFeedback(message);
 			}
 			else if (!string.IsNullOrWhiteSpace(result.Message))
 			{

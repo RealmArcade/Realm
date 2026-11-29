@@ -121,6 +121,7 @@ public partial class MapEditorHUD : Control
 	private Control _camBoundsBox { get; set; } = null!;
 
 	private WaterProfileDialog _waterProfileDialog { get; set; } = null!;
+	private ReplaceWaterProfileDialog _replaceWaterProfileDialog { get; set; } = null!;
 	private EnvironmentConfigDialog _environmentConfigDialog { get; set; } = null!;
 	private EntityVisualEditDialog _entityVisualEditDialog { get; set; } = null!;
 	private AnimationPreviewDialog _animationPreviewDialog { get; set; } = null!;

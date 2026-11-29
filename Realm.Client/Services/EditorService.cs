@@ -594,10 +594,11 @@ public partial class EditorService : IEditorAPI
 		bool pasteTextures,
 		bool pasteEntities,
 		bool pastePathing,
+		bool pasteWater,
 		MirrorMode mirrorMode,
 		float rotationDegrees,
 		PasteReflection pasteReflection = PasteReflection.None) =>
-		_paste.Build(startX, startZ, pasteHeights, pasteTextures, pasteEntities, pastePathing, mirrorMode, rotationDegrees, pasteReflection, Symmetry.Pivot, Symmetry.Folds);
+		_paste.Build(startX, startZ, pasteHeights, pasteTextures, pasteEntities, pastePathing, pasteWater, mirrorMode, rotationDegrees, pasteReflection, Symmetry.Pivot, Symmetry.Folds);
 
 
 	public (float[,]? Heights, TerrainSplatWeights[,]? SplatMap, bool IsCliff) PerformFloodFill(

@@ -119,6 +119,7 @@ public sealed class EditorTerrainSurface
 		bool pasteTextures,
 		bool pasteEntities,
 		bool pastePathing,
+		bool eraseWater,
 		ReadOnlySpan<Godot.Vector3> candidatePositions,
 		bool isSquare = true)
 	{
@@ -132,16 +133,18 @@ public sealed class EditorTerrainSurface
 		int selDepth = maxZ - minZ + 1;
 		bool terrainModified = false;
 		bool pathingModified = false;
+		bool waterModified = false;
 
-		if (pasteHeights || pasteTextures || (pastePathing && terrain.PathingCodes != null))
+		if (pasteHeights || pasteTextures || eraseWater || (pastePathing && terrain.PathingCodes != null))
 		{
-			ProcessTerrainErase(ref terrain, minX, minZ, maxX, maxZ, selWidth, selDepth, isSquare, pasteHeights, pasteTextures, pastePathing, ref terrainModified, ref pathingModified, SplatMap, CliffSplatMap);
+			ProcessTerrainErase(ref terrain, minX, minZ, maxX, maxZ, selWidth, selDepth, isSquare, pasteHeights, pasteTextures, pastePathing, eraseWater, ref terrainModified, ref pathingModified, ref waterModified, SplatMap, CliffSplatMap);
 			if (terrainModified && pasteTextures) AlignSplatMapSlots(minX - 2, minZ - 2, maxX + 2, maxZ + 2);
 		}
 
 		result.TerrainModified = terrainModified;
 		result.HeightsModified = pasteHeights && terrainModified;
 		result.PathingModified = pathingModified;
+		result.WaterModified = waterModified;
 
 		if (pasteEntities)
 		{
@@ -151,7 +154,7 @@ public sealed class EditorTerrainSurface
 		return result;
 	}
 
-	public static void ProcessTerrainErase(ref TerrainState terrain, int minX, int minZ, int maxX, int maxZ, int selWidth, int selDepth, bool isSquare, bool pasteHeights, bool pasteTextures, bool pastePathing, ref bool terrainModified, ref bool pathingModified, TerrainSplatWeights[,]? splatMap, TerrainSplatWeights[,]? cliffSplatMap)
+	public static void ProcessTerrainErase(ref TerrainState terrain, int minX, int minZ, int maxX, int maxZ, int selWidth, int selDepth, bool isSquare, bool pasteHeights, bool pasteTextures, bool pastePathing, bool eraseWater, ref bool terrainModified, ref bool pathingModified, ref bool waterModified, TerrainSplatWeights[,]? splatMap, TerrainSplatWeights[,]? cliffSplatMap)
 	{
 		float selCenterX = (minX + maxX) * 0.5f;
 		float selCenterZ = (minZ + maxZ) * 0.5f;
@@ -163,14 +166,14 @@ public sealed class EditorTerrainSurface
 			for (int sx = 0; sx < selWidth; sx++)
 			{
 				if (!IsPointInEllipse(minX + sx + 0.5f, minZ + sz + 0.5f, selCenterX, selCenterZ, rx, rz, isSquare, 1.05f)) continue;
-				ProcessSingleEraseCell(ref terrain, minX + sx, minZ + sz, pasteHeights, pasteTextures, pastePathing, ref terrainModified, ref pathingModified, splatMap, cliffSplatMap);
+				ProcessSingleEraseCell(ref terrain, minX + sx, minZ + sz, pasteHeights, pasteTextures, pastePathing, eraseWater, ref terrainModified, ref pathingModified, ref waterModified, splatMap, cliffSplatMap);
 			}
 		}
 
 		if (terrainModified && pasteHeights) EditorGridSnapping.SanitizeCornerHeights(ref terrain);
 	}
 
-	public static void ProcessSingleEraseCell(ref TerrainState terrain, int targetX, int targetZ, bool pasteHeights, bool pasteTextures, bool pastePathing, ref bool terrainModified, ref bool pathingModified, TerrainSplatWeights[,]? splatMap, TerrainSplatWeights[,]? cliffSplatMap)
+	public static void ProcessSingleEraseCell(ref TerrainState terrain, int targetX, int targetZ, bool pasteHeights, bool pasteTextures, bool pastePathing, bool eraseWater, ref bool terrainModified, ref bool pathingModified, ref bool waterModified, TerrainSplatWeights[,]? splatMap, TerrainSplatWeights[,]? cliffSplatMap)
 	{
 		if (targetX < 0 || targetX >= terrain.Width || targetZ < 0 || targetZ >= terrain.Depth) return;
 
@@ -181,7 +184,26 @@ public sealed class EditorTerrainSurface
 			EditorTerrainGeometry.SetGridNodeHeight(ref terrain, targetX + 1, targetZ, 0f);
 			EditorTerrainGeometry.SetGridNodeHeight(ref terrain, targetX + 1, targetZ + 1, 0f);
 			EditorTerrainGeometry.SetGridNodeHeight(ref terrain, targetX, targetZ + 1, 0f);
-			targetCells[targetX, targetZ] = default;
+			var current = targetCells[targetX, targetZ];
+			if (eraseWater)
+			{
+				if (current.WaterMode != WaterType.None) waterModified = true;
+				targetCells[targetX, targetZ] = new TerrainCell(0f);
+			}
+			else
+			{
+				targetCells[targetX, targetZ] = new TerrainCell(0f, current.WaterMode, current.WaterProfileIndex, current.WaterHeight);
+			}
+		}
+		else if (eraseWater && terrain.Cells != null)
+		{
+			var targetCells = terrain.Cells;
+			var current = targetCells[targetX, targetZ];
+			if (current.WaterMode != WaterType.None)
+			{
+				targetCells[targetX, targetZ] = new TerrainCell(current.Y_NW, current.Y_NE, current.Y_SE, current.Y_SW);
+				waterModified = true;
+			}
 		}
 
 		if (pasteTextures)

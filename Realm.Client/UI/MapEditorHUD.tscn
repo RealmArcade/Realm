@@ -771,6 +771,12 @@ focus_mode = 0
 button_pressed = true
 text = "HeightMap"
 
+[node name="ChkPasteWater" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox"]
+layout_mode = 2
+focus_mode = 0
+button_pressed = true
+text = "Water"
+
 [node name="ChkPasteTextures" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox"]
 layout_mode = 2
 focus_mode = 0

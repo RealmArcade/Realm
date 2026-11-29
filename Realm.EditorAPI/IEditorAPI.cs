@@ -166,6 +166,22 @@ public interface IEditorAPI
 	bool ApplyReconstructedTerrain(int width, int depth, ReadOnlySpan<float> nodeHeights, ReadOnlySpan<int> groundMaterials, ReadOnlySpan<int> cliffMaterials, ReadOnlySpan<byte> waterModes, ReadOnlySpan<float> waterSurfaces, int waterProfileIndex);
 
 	/// <summary>
+	/// Replaces the whole terrain with reconstructed data exactly as <see cref="ApplyReconstructedTerrain(int,int,ReadOnlySpan{float},ReadOnlySpan{int},ReadOnlySpan{int},ReadOnlySpan{byte},ReadOnlySpan{float},int)"/>
+	/// does, but gives every cell its own water profile, so one map can carry unrelated liquids at once — a sea of
+	/// water in one basin and a pool of lava in another — in the single commit the terrain rebuild costs.
+	/// </summary>
+	/// <param name="width">Grid width in cells; must match <see cref="GetTerrainGridInfo"/>.</param>
+	/// <param name="depth">Grid depth in cells; must match <see cref="GetTerrainGridInfo"/>.</param>
+	/// <param name="nodeHeights">Row-major world-space height per grid node, (width + 1) * (depth + 1) values, X fastest.</param>
+	/// <param name="groundMaterials">Row-major ground swatch index per grid node, matching the node height layout.</param>
+	/// <param name="cliffMaterials">Row-major cliff swatch index per grid node, matching the node height layout.</param>
+	/// <param name="waterModes">Row-major water mode per cell (0 none, 1 shallow, 2 deep), matching the cell layout.</param>
+	/// <param name="waterSurfaces">Row-major world-space water surface per cell; ignored where the mode is none.</param>
+	/// <param name="waterProfiles">Row-major water profile index per cell, matching the cell layout; read only where the mode is not none.</param>
+	/// <returns>True when the layout matched the live grid and was committed; otherwise false.</returns>
+	bool ApplyReconstructedTerrain(int width, int depth, ReadOnlySpan<float> nodeHeights, ReadOnlySpan<int> groundMaterials, ReadOnlySpan<int> cliffMaterials, ReadOnlySpan<byte> waterModes, ReadOnlySpan<float> waterSurfaces, ReadOnlySpan<byte> waterProfiles);
+
+	/// <summary>
 	/// Derives every cell's pathing code from its water state in one pass, so terrain a generator produced carries
 	/// the default traversal set: a dry cell allows ground, buildings and flying, while a liquid cell allows shallow
 	/// water, deep water and flying. Any pathing painted by hand is overwritten.
@@ -179,6 +195,13 @@ public interface IEditorAPI
 	/// </summary>
 	/// <returns>One entry per swatch slot, in splat index order.</returns>
 	TerrainTextureInfo[] GetTerrainTextureInfo();
+
+	/// <summary>
+	/// Reports every liquid profile of the open workspace with the colours it is drawn in, so an image-to-map
+	/// reconstructor can tell a lava pool from a lake instead of falling back to one profile for every body.
+	/// </summary>
+	/// <returns>One entry per profile the water tool offers, ordered by profile index.</returns>
+	WaterProfileInfo[] GetWaterProfiles();
 
 	/// <summary>
 	/// Rebuilds the terrain mesh and collision from the authoritative terrain state.

@@ -245,6 +245,7 @@ namespace Realm.Client.Core
 				mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
 				mat.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
 				mat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+				mat.RenderPriority = HighlightRenderPriority;
 				meshInst.MaterialOverride = mat;
 				AddChild(meshInst);
 				meshInst.Visible = false;
@@ -253,6 +254,8 @@ namespace Realm.Client.Core
 
 			return _symmetryHighlightMeshes[index];
 		}
+
+		private const int HighlightRenderPriority = 1;
 
 		private void CreateSelectionHighlight()
 		{
@@ -264,6 +267,7 @@ namespace Realm.Client.Core
 			mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
 			mat.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
 			mat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+			mat.RenderPriority = HighlightRenderPriority;
 			_selectionHighlightMesh.MaterialOverride = mat;
 			AddChild(_selectionHighlightMesh);
 			_selectionHighlightMesh.Visible = false;

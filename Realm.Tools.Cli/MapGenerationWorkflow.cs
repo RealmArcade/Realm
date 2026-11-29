@@ -61,7 +61,7 @@ public static class MapGenerationWorkflow
 			SplatIndices = terrain.SplatIndices,
 			CliffSplatIndices = terrain.SplatIndices,
 			PathingCodes = terrain.PathingCodes,
-			WaterProfileIndex = 0
+			WaterProfileIndices = new byte[terrain.Width * terrain.Depth]
 		};
 		for (int index = 0; index < terrain.Props.Count; index++)
 		{

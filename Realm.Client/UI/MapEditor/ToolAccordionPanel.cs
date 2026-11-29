@@ -60,10 +60,12 @@ public sealed class ToolAccordionPanel
 	public Button TextureBrushButton { get; private set; } = null!;
 	public Button FloodFillButton { get; private set; } = null!;
 	public Button SelectAreaButton { get; private set; } = null!;
+	public Button SelectAllButton { get; private set; } = null!;
 	public Button CutButton { get; private set; } = null!;
 	public Button CopyButton { get; private set; } = null!;
 	public Button PasteButton { get; private set; } = null!;
 	public Button EraseAreaButton { get; private set; } = null!;
+	public Button MapFiltersButton { get; private set; } = null!;
 	public Button PathingBrushButton { get; private set; } = null!;
 	public Button FloodFillPathingButton { get; private set; } = null!;
 	public Button SelectMoveButton { get; private set; } = null!;
@@ -104,6 +106,8 @@ public sealed class ToolAccordionPanel
 		PasteButton = CreateToolCard(hooks, clipGrid, "BtnPaste", UnicodeIcons.PASTE, "Paste", () => hooks.SelectTool(EditorTool.PasteArea, PasteButton), "Paste clipboard contents onto terrain (Ctrl+V)");
 
 		EraseAreaButton = CreateToolCard(hooks, clipGrid, "BtnEraseArea", UnicodeIcons.TRASH, "Erase Area", () => GameContext.EditorService.EraseSelectedArea(), "Erase heights, textures and objects within selection (Delete)");
+
+		MapFiltersButton = CreateToolCard(hooks, clipGrid, "BtnMapFilters", UnicodeIcons.WAND_SPARKLES, TranslationServer.Translate("Map Filters"), () => GameContext.MapEditorHud?.OpenMapRefactorDialog(), TranslationServer.Translate("Reshape the selected area's heights, water, textures and pathing (Clipboard module, F6)"));
 	}
 
 	private void BuildAccordion(ToolAccordionHooks hooks)
@@ -146,6 +150,12 @@ public sealed class ToolAccordionPanel
 	private void BuildAreaAndPathingToolCards(ToolAccordionHooks hooks, GridContainer clipGrid, GridContainer pathGrid)
 	{
 		SelectAreaButton = CreateToolCard(hooks, clipGrid, "BtnSelectArea", UnicodeIcons.EXPAND_ARROWS, "Select Area", () => hooks.SelectTool(EditorTool.SelectArea, SelectAreaButton), "Select rectangular area");
+
+		SelectAllButton = CreateToolCard(hooks, clipGrid, "BtnSelectAll", UnicodeIcons.VECTOR_SQUARE, TranslationServer.Translate("Select All"), () =>
+		{
+			hooks.SelectTool(EditorTool.SelectArea, SelectAllButton);
+			GameContext.Host?.SelectWholeMapArea();
+		}, TranslationServer.Translate("Select the whole map as the clipboard area"));
 
 		PathingBrushButton = CreateToolCard(hooks, pathGrid, "BtnPathingBrush", UnicodeIcons.BRUSH_ALT, "Brush", () => hooks.SelectTool(EditorTool.PaintPathing, PathingBrushButton), "Paint pathing attributes onto the terrain map");
 

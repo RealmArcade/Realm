@@ -17,15 +17,13 @@ public partial class MapEditorHUD
 	private void SetupRandomGenerationMenu()
 	{
 		_btnRandomGen = GetNode<Button>("LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxGenOps/FileGrid2_GridContainer/BtnRandomGen");
-		SetupOptionButton(_btnRandomGen, $"{UnicodeIcons.DICE} " + TranslationServer.Translate("Random Gen"), ShowRandomGenerationPopup, 13, "Generate a new map from a seed, import terrain from a reference image, or reshape the open map's terrain with filters");
+		SetupOptionButton(_btnRandomGen, $"{UnicodeIcons.DICE} " + TranslationServer.Translate("Random Gen"), ShowRandomGenerationPopup, 13, "Generate a new map from a seed or import terrain from a reference image");
 
 		_popupRandomGen = new PopupMenu { Name = "PopupRandomGen" };
 		_popupRandomGen.AddItem($"{UnicodeIcons.DICE} " + TranslationServer.Translate("Procedural"), 0);
 		_popupRandomGen.SetItemTooltip(0, TranslationServer.Translate("Generate a new map from a seed and terrain sliders"));
 		_popupRandomGen.AddItem($"{UnicodeIcons.MAP_IMAGE} " + TranslationServer.Translate("From Image"), 1);
 		_popupRandomGen.SetItemTooltip(1, TranslationServer.Translate("Replace the map with terrain classified from a reference image"));
-		_popupRandomGen.AddItem($"{UnicodeIcons.WAND_SPARKLES} " + TranslationServer.Translate("Map Filters"), 2);
-		_popupRandomGen.SetItemTooltip(2, TranslationServer.Translate("Reshape the existing terrain's heights and textures"));
 		StylePopupMenu(_popupRandomGen);
 		_popupRandomGen.IdPressed += OnRandomGenerationMenuItemPressed;
 		AddChild(_popupRandomGen);
@@ -53,9 +51,6 @@ public partial class MapEditorHUD
 				break;
 			case 1:
 				ImportTerrainFromImageAction();
-				break;
-			case 2:
-				OpenMapRefactorDialog();
 				break;
 		}
 	}
@@ -126,10 +121,6 @@ public partial class MapEditorHUD
 		string? directory = Path.GetDirectoryName(imagePath);
 		GameContext.MapGenerationService.LastTerrainImageFolder = !string.IsNullOrWhiteSpace(directory) ? directory : fallbackFolder;
 
-		TerrainImageImportResult result = GameContext.MapGenerationService.ImportTerrainFromImage(imagePath);
-		if (result.Success)
-		{
-			OpenMapRefactorDialog();
-		}
+		GameContext.MapGenerationService.ImportTerrainFromImage(imagePath);
 	}
 }

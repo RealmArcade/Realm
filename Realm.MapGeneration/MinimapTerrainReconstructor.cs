@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Realm.Ecs.Components.Terrain;
 
@@ -6,6 +6,8 @@ namespace Realm.MapGeneration;
 
 public static class MinimapTerrainReconstructor
 {
+	public const float CloseMatchSquaredDistance = 0.02f;
+
 	public static ReconstructedTerrain Reconstruct(MinimapImage image, MapGenerationPalette palette, PropCatalog catalog, TerrainReconstructionOptions options)
 	{
 		int width = Math.Max(8, options.Width);
@@ -13,14 +15,36 @@ public static class MinimapTerrainReconstructor
 		int cellCount = width * depth;
 
 		var grid = new MinimapFeatureGrid(image, width, depth);
-		bool[] waterMask = BuildWaterMask(grid, width, depth, options);
-		MinimapTerrainSegments segments = MinimapTerrainSegmenter.Build(grid, waterMask, width, depth);
-		int[] groundSwatches = ChooseGroundSwatches(grid, segments, palette);
+		bool[] detectedWater = BuildWaterMask(grid, width, depth, options);
+		MinimapTerrainSegments segments = MinimapTerrainSegmenter.Build(grid, detectedWater, width, depth);
+		SegmentStyles styles = ChooseSegmentStyles(grid, segments, palette);
+		bool[] waterMask = MergeLiquidSegments(detectedWater, segments.Labels, styles);
+		(byte[] waterProfiles, float[] liquidMatchDistances) = BuildLiquidProfiles(grid, segments.Labels, styles, waterMask, palette);
+		UnifyLiquidBodies(waterProfiles, waterMask, width, depth);
 		TerrainSurfaceKind[] kinds = BuildCellKinds(segments, waterMask);
 		float[] cellHeights = BuildCellHeights(segments.Cells, kinds, waterMask, width, depth, options);
 		(float[] waterSurface, byte[] waterModes) = BuildWater(cellHeights, waterMask, width, depth, options);
 		float[] vertexHeights = BuildVertexHeights(cellHeights, width, depth);
 		float[] forestMask = BuildForestMask(segments.Cells, kinds, waterMask, width, depth);
+
+		int matchedCells = 0;
+		int poorlyMatchedCells = 0;
+		float worstMatchDistance = 0f;
+		for (int index = 0; index < cellCount; index++)
+		{
+			int label = segments.Labels[index];
+			float distance = label > 0 ? styles.DistanceByLabel[label] : liquidMatchDistances[index];
+			matchedCells++;
+			if (distance > worstMatchDistance)
+			{
+				worstMatchDistance = distance;
+			}
+
+			if (distance > CloseMatchSquaredDistance)
+			{
+				poorlyMatchedCells++;
+			}
+		}
 
 		var terrain = new ReconstructedTerrain
 		{
@@ -41,7 +65,10 @@ public static class MinimapTerrainReconstructor
 			FeatureColours = BuildFeatureColours(grid),
 			RegionColours = BuildRegionColours(grid, segments),
 			SegmentLabels = segments.Labels,
-			WaterProfileIndex = palette.WaterProfileIndex
+			WaterProfileIndices = waterProfiles,
+			MatchedCellCount = matchedCells,
+			PoorlyMatchedCellCount = poorlyMatchedCells,
+			WorstMatchDistance = worstMatchDistance
 		};
 
 		for (int index = 0; index < cellCount; index++)
@@ -49,8 +76,9 @@ public static class MinimapTerrainReconstructor
 			terrain.ForestMask[index] = forestMask[index] > 0.5f;
 		}
 
-		AssignSplats(terrain, segments.Labels, groundSwatches, palette, options);
+		AssignSplats(terrain, segments.Labels, styles.GroundSwatchByLabel, palette);
 		AssignPathing(terrain);
+
 		if (options.PlaceProps)
 		{
 			List<GeneratedProp> detectedProps = MinimapObjectDetector.Detect(image, segments.Cells, waterMask, width, depth, options.QuadSize, catalog, options);
@@ -63,6 +91,157 @@ public static class MinimapTerrainReconstructor
 		}
 
 		return terrain;
+	}
+
+	private class SegmentStyles
+	{
+		public SegmentStyles(int segmentCount)
+		{
+			GroundSwatchByLabel = new int[segmentCount + 1];
+			LiquidProfileByLabel = new int[segmentCount + 1];
+			DistanceByLabel = new float[segmentCount + 1];
+			Array.Fill(GroundSwatchByLabel, -1);
+			Array.Fill(LiquidProfileByLabel, -1);
+		}
+
+		public int[] GroundSwatchByLabel { get; }
+
+		public int[] LiquidProfileByLabel { get; }
+
+		public float[] DistanceByLabel { get; }
+	}
+
+	private static SegmentStyles ChooseSegmentStyles(MinimapFeatureGrid grid, MinimapTerrainSegments segments, MapGenerationPalette palette)
+	{
+		var styles = new SegmentStyles(segments.SegmentCount);
+		if (segments.SegmentCount == 0 || palette.IsEmpty)
+		{
+			return styles;
+		}
+
+		var counts = new int[segments.SegmentCount + 1];
+		var sumRed = new double[segments.SegmentCount + 1];
+		var sumGreen = new double[segments.SegmentCount + 1];
+		var sumBlue = new double[segments.SegmentCount + 1];
+		for (int index = 0; index < segments.Labels.Length; index++)
+		{
+			int label = segments.Labels[index];
+			if (label <= 0)
+			{
+				continue;
+			}
+
+			MinimapCellFeatures cell = grid.Cells[index];
+			counts[label]++;
+			sumRed[label] += cell.Red;
+			sumGreen[label] += cell.Green;
+			sumBlue[label] += cell.Blue;
+		}
+
+		for (int label = 1; label <= segments.SegmentCount; label++)
+		{
+			int count = counts[label];
+			if (count <= 0)
+			{
+				continue;
+			}
+
+			float red = (float)(sumRed[label] / count);
+			float green = (float)(sumGreen[label] / count);
+			float blue = (float)(sumBlue[label] / count);
+			if (!palette.TryFindBestMatch(red, green, blue, out TerrainSwatch match, out bool isLiquid, out float distance))
+			{
+				continue;
+			}
+
+			styles.DistanceByLabel[label] = distance;
+			if (isLiquid)
+			{
+				styles.LiquidProfileByLabel[label] = Math.Clamp(match.Index, 0, 255);
+				continue;
+			}
+
+			styles.GroundSwatchByLabel[label] = match.Index;
+		}
+
+		return styles;
+	}
+
+	private static bool[] MergeLiquidSegments(bool[] detectedWater, int[] segmentLabels, SegmentStyles styles)
+	{
+		var mask = new bool[segmentLabels.Length];
+		Array.Copy(detectedWater, mask, Math.Min(detectedWater.Length, mask.Length));
+		for (int index = 0; index < segmentLabels.Length; index++)
+		{
+			int label = segmentLabels[index];
+			if (label > 0 && label < styles.LiquidProfileByLabel.Length && styles.LiquidProfileByLabel[label] >= 0)
+			{
+				mask[index] = true;
+			}
+		}
+
+		return mask;
+	}
+
+	private static (byte[] Profiles, float[] Distances) BuildLiquidProfiles(MinimapFeatureGrid grid, int[] segmentLabels, SegmentStyles styles, bool[] waterMask, MapGenerationPalette palette)
+	{
+		var profiles = new byte[waterMask.Length];
+		var distances = new float[waterMask.Length];
+		for (int index = 0; index < waterMask.Length; index++)
+		{
+			if (!waterMask[index])
+			{
+				continue;
+			}
+
+			int label = segmentLabels[index];
+			if (label > 0 && label < styles.LiquidProfileByLabel.Length && styles.LiquidProfileByLabel[label] >= 0)
+			{
+				profiles[index] = (byte)styles.LiquidProfileByLabel[label];
+				distances[index] = styles.DistanceByLabel[label];
+				continue;
+			}
+
+			MinimapCellFeatures cell = grid.Cells[index];
+			if (!palette.TryFindLiquid(cell.Red, cell.Green, cell.Blue, out TerrainSwatch liquid, out float distance))
+			{
+				continue;
+			}
+
+			profiles[index] = (byte)Math.Clamp(liquid.Index, 0, 255);
+			distances[index] = distance;
+		}
+
+		return (profiles, distances);
+	}
+
+	private static void UnifyLiquidBodies(byte[] waterProfiles, bool[] waterMask, int width, int depth)
+	{
+		List<List<int>> bodies = MinimapMaskOperations.LabelComponents(waterMask, width, depth, 1);
+		var votes = new int[256];
+		for (int bodyIndex = 0; bodyIndex < bodies.Count; bodyIndex++)
+		{
+			List<int> cells = bodies[bodyIndex];
+			Array.Clear(votes);
+			for (int cellIndex = 0; cellIndex < cells.Count; cellIndex++)
+			{
+				votes[waterProfiles[cells[cellIndex]]]++;
+			}
+
+			int winningProfile = waterProfiles[cells[0]];
+			for (int profileIndex = 0; profileIndex < votes.Length; profileIndex++)
+			{
+				if (votes[profileIndex] > votes[winningProfile])
+				{
+					winningProfile = profileIndex;
+				}
+			}
+
+			for (int cellIndex = 0; cellIndex < cells.Count; cellIndex++)
+			{
+				waterProfiles[cells[cellIndex]] = (byte)winningProfile;
+			}
+		}
 	}
 
 	private static TerrainSurfaceKind[] BuildCellKinds(MinimapTerrainSegments segments, bool[] waterMask)
@@ -129,7 +308,7 @@ public static class MinimapTerrainReconstructor
 				contrastSum += grid.Cells[cells[cellIndex]].LocalContrast;
 			}
 
-						if (detailSum / Math.Max(1, cells.Count) > 0.05f || contrastSum / Math.Max(1, cells.Count) > 0.06f)
+			if (detailSum / Math.Max(1, cells.Count) > 0.05f || contrastSum / Math.Max(1, cells.Count) > 0.06f)
 			{
 				continue;
 			}
@@ -510,11 +689,11 @@ public static class MinimapTerrainReconstructor
 		return result;
 	}
 
-	private static void AssignSplats(ReconstructedTerrain terrain, int[] segmentLabels, int[] groundSwatches, MapGenerationPalette palette, TerrainReconstructionOptions options)
+	private static void AssignSplats(ReconstructedTerrain terrain, int[] segmentLabels, int[] groundSwatches, MapGenerationPalette palette)
 	{
 		int width = terrain.Width;
 		int depth = terrain.Depth;
-		int[] cliffSwatches = ChooseCliffSwatches(terrain, segmentLabels, palette);
+		int[] cliffSwatches = ChooseCliffSwatches(terrain, segmentLabels, groundSwatches, palette);
 		for (int z = 0; z <= depth; z++)
 		{
 			for (int x = 0; x <= width; x++)
@@ -523,14 +702,12 @@ public static class MinimapTerrainReconstructor
 				int nodeIndex = z * (width + 1) + x;
 				if (terrain.WaterMask[cellIndex])
 				{
-					float depthValue = terrain.WaterSurfaceHeights[cellIndex] - terrain.CellHeights[cellIndex];
-					TerrainSurfaceKind kind = depthValue < options.TierHeight * 0.6f ? TerrainSurfaceKind.Sand : TerrainSurfaceKind.Rock;
 					float red = terrain.RegionColours[cellIndex * 3];
 					float green = terrain.RegionColours[cellIndex * 3 + 1];
 					float blue = terrain.RegionColours[cellIndex * 3 + 2];
-					TerrainSwatch swatch = palette.FindForKind(kind, 0, red, green, blue, true);
-					terrain.SplatIndices[nodeIndex] = swatch.Index;
-					terrain.CliffSplatIndices[nodeIndex] = swatch.Index;
+					TerrainSwatch bed = palette.FindNearestColour(red, green, blue);
+					terrain.SplatIndices[nodeIndex] = bed.Index;
+					terrain.CliffSplatIndices[nodeIndex] = bed.Index;
 					continue;
 				}
 
@@ -545,119 +722,14 @@ public static class MinimapTerrainReconstructor
 				float fallbackRed = terrain.RegionColours[cellIndex * 3];
 				float fallbackGreen = terrain.RegionColours[cellIndex * 3 + 1];
 				float fallbackBlue = terrain.RegionColours[cellIndex * 3 + 2];
-				TerrainSwatch fallback = palette.FindClosest(terrain.CellKinds[cellIndex], fallbackRed, fallbackGreen, fallbackBlue, 0);
+				TerrainSwatch fallback = palette.FindNearestColour(fallbackRed, fallbackGreen, fallbackBlue);
 				terrain.SplatIndices[nodeIndex] = fallback.Index;
 				terrain.CliffSplatIndices[nodeIndex] = fallback.Index;
 			}
 		}
 	}
 
-	private static int[] ChooseGroundSwatches(MinimapFeatureGrid grid, MinimapTerrainSegments segments, MapGenerationPalette palette)
-	{
-		int segmentCount = segments.SegmentCount;
-		var chosen = new int[segmentCount + 1];
-		Array.Fill(chosen, -1);
-		if (segmentCount == 0 || palette.Swatches.Count == 0)
-		{
-			return chosen;
-		}
-
-		List<int>[] segmentCells = BuildSegmentCellLists(segments);
-		List<int>[] neighbours = BuildSegmentNeighbours(segments.Labels, segments.Width, segments.Depth, segmentCount);
-		var order = new int[segmentCount];
-		int orderCount = 0;
-		for (int label = 1; label <= segmentCount; label++)
-		{
-			if (segmentCells[label].Count > 0)
-			{
-				order[orderCount++] = label;
-			}
-		}
-
-		Array.Sort(order, 0, orderCount, Comparer<int>.Create((left, right) => segmentCells[right].Count.CompareTo(segmentCells[left].Count)));
-		for (int orderIndex = 0; orderIndex < orderCount; orderIndex++)
-		{
-			int label = order[orderIndex];
-			List<int> cells = segmentCells[label];
-			var votes = new Dictionary<int, int>();
-			for (int cellIndex = 0; cellIndex < cells.Count; cellIndex++)
-			{
-				MinimapCellFeatures cell = grid.Cells[cells[cellIndex]];
-				TerrainSwatch nearest = palette.FindNearestColourOfKind(segments.Kinds[label], cell.Red, cell.Green, cell.Blue);
-				votes.TryGetValue(nearest.Index, out int count);
-				votes[nearest.Index] = count + 1;
-			}
-
-			List<TerrainSwatch> candidates = OrderByVotes(votes, palette);
-			chosen[label] = SelectDistinctSwatch(candidates, chosen, neighbours[label], palette);
-		}
-
-		return chosen;
-	}
-
-	private static List<int>[] BuildSegmentCellLists(MinimapTerrainSegments segments)
-	{
-		var cells = new List<int>[segments.SegmentCount + 1];
-		for (int label = 1; label <= segments.SegmentCount; label++)
-		{
-			cells[label] = new List<int>();
-		}
-
-		for (int index = 0; index < segments.Labels.Length; index++)
-		{
-			int label = segments.Labels[index];
-			if (label > 0)
-			{
-				cells[label].Add(index);
-			}
-		}
-
-		return cells;
-	}
-
-	private static List<TerrainSwatch> OrderByVotes(Dictionary<int, int> votes, MapGenerationPalette palette)
-	{
-		var candidates = new List<TerrainSwatch>(votes.Count);
-		foreach (KeyValuePair<int, int> vote in votes)
-		{
-			candidates.Add(palette.FindByIndex(vote.Key));
-		}
-
-		candidates.Sort((left, right) => votes[right.Index].CompareTo(votes[left.Index]));
-		return candidates;
-	}
-
-	private static int SelectDistinctSwatch(List<TerrainSwatch> candidates, int[] chosen, List<int> neighbours, MapGenerationPalette palette)
-	{
-		for (int candidateIndex = 0; candidateIndex < candidates.Count; candidateIndex++)
-		{
-			TerrainSwatch candidate = candidates[candidateIndex];
-			bool taken = false;
-			for (int neighbourIndex = 0; neighbourIndex < neighbours.Count; neighbourIndex++)
-			{
-				int neighbourSwatch = chosen[neighbours[neighbourIndex]];
-				if (neighbourSwatch < 0 || neighbourSwatch != candidate.Index)
-				{
-					continue;
-				}
-
-				if (palette.FindByIndex(neighbourSwatch).Kind == candidate.Kind)
-				{
-					taken = true;
-					break;
-				}
-			}
-
-			if (!taken)
-			{
-				return candidate.Index;
-			}
-		}
-
-		return candidates.Count > 0 ? candidates[0].Index : -1;
-	}
-
-	private static int[] ChooseCliffSwatches(ReconstructedTerrain terrain, int[] segmentLabels, MapGenerationPalette palette)
+	private static int[] ChooseCliffSwatches(ReconstructedTerrain terrain, int[] segmentLabels, int[] groundSwatches, MapGenerationPalette palette)
 	{
 		int segmentCount = 0;
 		for (int index = 0; index < segmentLabels.Length; index++)
@@ -671,7 +743,7 @@ public static class MinimapTerrainReconstructor
 		for (int index = 0; index < segmentLabels.Length; index++)
 		{
 			int label = segmentLabels[index];
-			if (label <= 0 || seen[label])
+			if (label <= 0 || seen[label] || label >= groundSwatches.Length || groundSwatches[label] < 0)
 			{
 				continue;
 			}
@@ -680,65 +752,10 @@ public static class MinimapTerrainReconstructor
 			float red = terrain.RegionColours[index * 3];
 			float green = terrain.RegionColours[index * 3 + 1];
 			float blue = terrain.RegionColours[index * 3 + 2];
-			IReadOnlyList<TerrainSwatch> ranked = palette.RankForKind(TerrainSurfaceKind.Rock, red, green, blue);
-			if (ranked.Count > 0)
-			{
-				chosen[label] = ranked[0].Index;
-			}
+			chosen[label] = palette.FindNearestColour(red, green, blue).Index;
 		}
 
 		return chosen;
-	}
-
-	private static List<int>[] BuildSegmentNeighbours(int[] segmentLabels, int width, int depth, int segmentCount)
-	{
-		var neighbours = new List<int>[segmentCount + 1];
-		for (int label = 1; label <= segmentCount; label++)
-		{
-			neighbours[label] = new List<int>();
-		}
-
-		for (int z = 0; z < depth; z++)
-		{
-			for (int x = 0; x < width; x++)
-			{
-				int label = segmentLabels[z * width + x];
-				if (label <= 0)
-				{
-					continue;
-				}
-
-				if (x + 1 < width)
-				{
-					LinkNeighbours(neighbours, label, segmentLabels[z * width + x + 1]);
-				}
-
-				if (z + 1 < depth)
-				{
-					LinkNeighbours(neighbours, label, segmentLabels[(z + 1) * width + x]);
-				}
-			}
-		}
-
-		return neighbours;
-	}
-
-	private static void LinkNeighbours(List<int>[] neighbours, int label, int otherLabel)
-	{
-		if (otherLabel <= 0 || otherLabel == label || otherLabel >= neighbours.Length)
-		{
-			return;
-		}
-
-		if (!neighbours[label].Contains(otherLabel))
-		{
-			neighbours[label].Add(otherLabel);
-		}
-
-		if (!neighbours[otherLabel].Contains(label))
-		{
-			neighbours[otherLabel].Add(label);
-		}
 	}
 
 	private static int DominantVertexCell(ReconstructedTerrain terrain, int vertexX, int vertexZ)
@@ -812,5 +829,4 @@ public static class MinimapTerrainReconstructor
 		int cellZ = Math.Clamp((int)(prop.Z / quadSize + depth * 0.5f), 0, depth - 1);
 		return cellZ * width + cellX;
 	}
-
 }

@@ -28,9 +28,9 @@ public sealed class EditorPasteWriter
 		int sx, int sz, int pasteWidth, int pasteDepth, int targetWidth, int targetDepth,
 		int blockStartX, int blockStartZ,
 		int rotSteps, PasteReflection pasteReflection, MirrorMode symmetryMirror, int foldRotSteps,
-		int width, int depth, bool pasteHeights, bool pasteTextures, bool pastePathing,
+		int width, int depth, bool pasteHeights, bool pasteTextures, bool pastePathing, bool pasteWater,
 		TerrainCell[,]? srcCells, TerrainCell[,]? cells,
-		ref TerrainState terrain, ref bool modified, ref bool pathingModified)
+		ref TerrainState terrain, ref bool modified, ref bool pathingModified, ref bool waterModified)
 	{
 		int srcX = pasteReflection == PasteReflection.Horizontal ? pasteWidth - 1 - sx : sx;
 		int srcZ = pasteReflection == PasteReflection.Vertical ? pasteDepth - 1 - sz : sz;
@@ -56,7 +56,8 @@ public sealed class EditorPasteWriter
 		}
 
 		TerrainCell curCell = default;
-		if (pasteHeights && srcCells != null && srcX < pasteWidth && srcZ < pasteDepth)
+		bool hasSourceCell = (pasteHeights || pasteWater) && srcCells != null && srcX < pasteWidth && srcZ < pasteDepth;
+		if (hasSourceCell)
 		{
 			curCell = srcCells[srcX, srcZ];
 			if (pasteReflection == PasteReflection.Horizontal) curCell = EditorTerrainGeometry.MirrorCell(in curCell, MirrorMode.Horizontal);
@@ -150,15 +151,20 @@ public sealed class EditorPasteWriter
 
 		if (targetX >= 0 && targetX < width && targetZ >= 0 && targetZ < depth)
 		{
-			if (pasteHeights && srcCells != null && cells != null)
+			if (pasteHeights && hasSourceCell && cells != null)
 			{
 				EditorTerrainGeometry.SetGridNodeHeight(ref terrain, targetX, targetZ, curCell.Y_NW);
 				EditorTerrainGeometry.SetGridNodeHeight(ref terrain, targetX + 1, targetZ, curCell.Y_NE);
 				EditorTerrainGeometry.SetGridNodeHeight(ref terrain, targetX + 1, targetZ + 1, curCell.Y_SE);
 				EditorTerrainGeometry.SetGridNodeHeight(ref terrain, targetX, targetZ + 1, curCell.Y_SW);
+			}
+
+			if (pasteWater && hasSourceCell && cells != null)
+			{
 				cells[targetX, targetZ].WaterMode = curCell.WaterMode;
 				cells[targetX, targetZ].WaterProfileIndex = curCell.WaterProfileIndex;
 				cells[targetX, targetZ].WaterHeight = curCell.WaterHeight;
+				waterModified = true;
 			}
 
 			if (pasteTextures)
@@ -185,10 +191,11 @@ public sealed class EditorPasteWriter
 		MirrorMode symmetryMirror,
 		int foldRotSteps,
 		int width, int depth,
-		bool pasteHeights, bool pasteTextures, bool pastePathing,
+		bool pasteHeights, bool pasteTextures, bool pastePathing, bool pasteWater,
 		ref TerrainState terrain,
 		ref bool modified,
-		ref bool pathingModified)
+		ref bool pathingModified,
+		ref bool waterModified)
 	{
 		int pasteWidth = copiedArea.Width;
 		int pasteDepth = copiedArea.Depth;
@@ -202,7 +209,7 @@ public sealed class EditorPasteWriter
 		{
 			for (int sx = 0; sx < pasteWidth; sx++)
 			{
-				ProcessCell(copiedArea, sx, sz, pasteWidth, pasteDepth, targetWidth, targetDepth, blockStartX, blockStartZ, rotSteps, pasteReflection, symmetryMirror, foldRotSteps, width, depth, pasteHeights, pasteTextures, pastePathing, srcCells, cells, ref terrain, ref modified, ref pathingModified);
+				ProcessCell(copiedArea, sx, sz, pasteWidth, pasteDepth, targetWidth, targetDepth, blockStartX, blockStartZ, rotSteps, pasteReflection, symmetryMirror, foldRotSteps, width, depth, pasteHeights, pasteTextures, pastePathing, pasteWater, srcCells, cells, ref terrain, ref modified, ref pathingModified, ref waterModified);
 			}
 		}
 	}
@@ -214,6 +221,7 @@ public sealed class EditorPasteWriter
 		bool pasteTextures,
 		bool pasteEntities,
 		bool pastePathing,
+		bool pasteWater,
 		MirrorMode mirrorMode,
 		float rotationDegrees,
 		PasteReflection pasteReflection,
@@ -247,6 +255,7 @@ public sealed class EditorPasteWriter
 		int pasteDepth = copiedArea.Depth;
 		bool modified = false;
 		bool pathingModified = false;
+		bool waterModified = false;
 
 		float r = rotationDegrees % 360.0f;
 		if (r < 0) r += 360.0f;
@@ -254,7 +263,7 @@ public sealed class EditorPasteWriter
 		int targetWidth = (rotSteps == 1 || rotSteps == 3) ? pasteDepth : pasteWidth;
 		int targetDepth = (rotSteps == 1 || rotSteps == 3) ? pasteWidth : pasteDepth;
 
-		PasteBlock(copiedArea, startX, startZ, rotSteps, pasteReflection, MirrorMode.None, 0, width, depth, pasteHeights, pasteTextures, pastePathing, ref terrain, ref modified, ref pathingModified);
+		PasteBlock(copiedArea, startX, startZ, rotSteps, pasteReflection, MirrorMode.None, 0, width, depth, pasteHeights, pasteTextures, pastePathing, pasteWater, ref terrain, ref modified, ref pathingModified, ref waterModified);
 
 		if (mirrorMode != MirrorMode.None)
 		{
@@ -267,7 +276,7 @@ public sealed class EditorPasteWriter
 					var (rcx, rcz) = EditorGridSnapping.WorldPosToCellCoords(transforms[0].Position);
 					int rStartX = rcx - targetWidth / 2;
 					int rStartZ = rcz - targetDepth / 2;
-					PasteBlock(copiedArea, rStartX, rStartZ, rotSteps, pasteReflection, MirrorMode.Horizontal, 0, width, depth, pasteHeights, pasteTextures, pastePathing, ref terrain, ref modified, ref pathingModified);
+					PasteBlock(copiedArea, rStartX, rStartZ, rotSteps, pasteReflection, MirrorMode.Horizontal, 0, width, depth, pasteHeights, pasteTextures, pastePathing, pasteWater, ref terrain, ref modified, ref pathingModified, ref waterModified);
 				}
 			}
 			else if (mirrorMode == MirrorMode.Vertical)
@@ -277,7 +286,7 @@ public sealed class EditorPasteWriter
 					var (rcx, rcz) = EditorGridSnapping.WorldPosToCellCoords(transforms[0].Position);
 					int rStartX = rcx - targetWidth / 2;
 					int rStartZ = rcz - targetDepth / 2;
-					PasteBlock(copiedArea, rStartX, rStartZ, rotSteps, pasteReflection, MirrorMode.Vertical, 0, width, depth, pasteHeights, pasteTextures, pastePathing, ref terrain, ref modified, ref pathingModified);
+					PasteBlock(copiedArea, rStartX, rStartZ, rotSteps, pasteReflection, MirrorMode.Vertical, 0, width, depth, pasteHeights, pasteTextures, pastePathing, pasteWater, ref terrain, ref modified, ref pathingModified, ref waterModified);
 				}
 			}
 			else if (mirrorMode == MirrorMode.Both)
@@ -287,17 +296,17 @@ public sealed class EditorPasteWriter
 					var (rcx0, rcz0) = EditorGridSnapping.WorldPosToCellCoords(transforms[0].Position);
 					int rStartX0 = rcx0 - targetWidth / 2;
 					int rStartZ0 = rcz0 - targetDepth / 2;
-					PasteBlock(copiedArea, rStartX0, rStartZ0, rotSteps, pasteReflection, MirrorMode.Horizontal, 0, width, depth, pasteHeights, pasteTextures, pastePathing, ref terrain, ref modified, ref pathingModified);
+					PasteBlock(copiedArea, rStartX0, rStartZ0, rotSteps, pasteReflection, MirrorMode.Horizontal, 0, width, depth, pasteHeights, pasteTextures, pastePathing, pasteWater, ref terrain, ref modified, ref pathingModified, ref waterModified);
 
 					var (rcx1, rcz1) = EditorGridSnapping.WorldPosToCellCoords(transforms[1].Position);
 					int rStartX1 = rcx1 - targetWidth / 2;
 					int rStartZ1 = rcz1 - targetDepth / 2;
-					PasteBlock(copiedArea, rStartX1, rStartZ1, rotSteps, pasteReflection, MirrorMode.Vertical, 0, width, depth, pasteHeights, pasteTextures, pastePathing, ref terrain, ref modified, ref pathingModified);
+					PasteBlock(copiedArea, rStartX1, rStartZ1, rotSteps, pasteReflection, MirrorMode.Vertical, 0, width, depth, pasteHeights, pasteTextures, pastePathing, pasteWater, ref terrain, ref modified, ref pathingModified, ref waterModified);
 
 					var (rcx2, rcz2) = EditorGridSnapping.WorldPosToCellCoords(transforms[2].Position);
 					int rStartX2 = rcx2 - targetWidth / 2;
 					int rStartZ2 = rcz2 - targetDepth / 2;
-					PasteBlock(copiedArea, rStartX2, rStartZ2, rotSteps, pasteReflection, MirrorMode.Both, 0, width, depth, pasteHeights, pasteTextures, pastePathing, ref terrain, ref modified, ref pathingModified);
+					PasteBlock(copiedArea, rStartX2, rStartZ2, rotSteps, pasteReflection, MirrorMode.Both, 0, width, depth, pasteHeights, pasteTextures, pastePathing, pasteWater, ref terrain, ref modified, ref pathingModified, ref waterModified);
 				}
 			}
 			else if (mirrorMode == MirrorMode.Rotational)
@@ -310,7 +319,7 @@ public sealed class EditorPasteWriter
 					var (rcx, rcz) = EditorGridSnapping.WorldPosToCellCoords(t.Position);
 					int rStartX = rcx - curTargetWidth / 2;
 					int rStartZ = rcz - curTargetDepth / 2;
-					PasteBlock(copiedArea, rStartX, rStartZ, rotSteps, pasteReflection, MirrorMode.None, rotKSteps, width, depth, pasteHeights, pasteTextures, pastePathing, ref terrain, ref modified, ref pathingModified);
+					PasteBlock(copiedArea, rStartX, rStartZ, rotSteps, pasteReflection, MirrorMode.None, rotKSteps, width, depth, pasteHeights, pasteTextures, pastePathing, pasteWater, ref terrain, ref modified, ref pathingModified, ref waterModified);
 				}
 			}
 		}
@@ -328,6 +337,7 @@ public sealed class EditorPasteWriter
 		result.TerrainModified = modified;
 		result.HeightsModified = pasteHeights && modified;
 		result.PathingModified = pathingModified;
+		result.WaterModified = pasteWater && waterModified;
 
 		if (pasteEntities)
 		{

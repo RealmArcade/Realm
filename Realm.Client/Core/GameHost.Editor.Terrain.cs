@@ -478,7 +478,9 @@ namespace Realm.Client.Core
 			GameContext.MapEditorHud?.ShowFeedbackExternal(statusMsg);
 		}
 
-		private Vector3[] GenerateGridMeshVertices(int minX, int minZ, int selWidth, int selDepth, float yOffset)
+		private const float HighlightWaterClearance = 0.15f;
+
+		private Vector3[] GenerateGridMeshVertices(int minX, int minZ, int selWidth, int selDepth, float yOffset, bool aboveWater = false)
 		{
 			int vertexCount = selWidth * selDepth;
 			var vertices = new Vector3[vertexCount];
@@ -499,8 +501,13 @@ namespace Realm.Client.Core
 				{
 					int mapX = minX + sx;
 					float lx = (mapX - halfW) * quadSize;
-					float h = EditableTerrain.GetGridNodeHeight(mapX, mapZ, cells, width, depth);
-					vertices[rowOffset + sx] = new Vector3(lx, h + yOffset, lz);
+					float h = EditableTerrain.GetGridNodeHeight(mapX, mapZ, cells, width, depth) + yOffset;
+					if (aboveWater)
+					{
+						h = MathF.Max(h, GetWaterSurfaceAtNode(mapX, mapZ, cells, width, depth) + HighlightWaterClearance);
+					}
+
+					vertices[rowOffset + sx] = new Vector3(lx, h, lz);
 				}
 			}
 
@@ -509,7 +516,27 @@ namespace Realm.Client.Core
 
 		private Vector3[] BuildHighlightMeshVertices(int selWidth, int selDepth, int minX, int minZ)
 		{
-			return GenerateGridMeshVertices(minX, minZ, selWidth, selDepth, 0.05f);
+			return GenerateGridMeshVertices(minX, minZ, selWidth, selDepth, 0.05f, aboveWater: true);
+		}
+
+		private static float GetWaterSurfaceAtNode(int nodeX, int nodeZ, TerrainCell[,] cells, int width, int depth)
+		{
+			float surface = float.NegativeInfinity;
+			for (int dz = -1; dz <= 0; dz++)
+			{
+				for (int dx = -1; dx <= 0; dx++)
+				{
+					int cellX = Math.Clamp(nodeX + dx, 0, width - 1);
+					int cellZ = Math.Clamp(nodeZ + dz, 0, depth - 1);
+					var cell = cells[cellX, cellZ];
+					if (cell.WaterMode == WaterType.None) continue;
+
+					float waterHeight = cell.WaterHeight > 0.001f ? cell.WaterHeight : RuntimeTerrain.WATER_DELTA;
+					surface = MathF.Max(surface, cell.MacroTier * TerrainCell.TIER_HEIGHT + waterHeight);
+				}
+			}
+
+			return surface;
 		}
 
 		private void AddQuadIndices(int[] indices, ref int iIdx, int row0, int row1, int sx)
@@ -794,7 +821,7 @@ namespace Realm.Client.Core
 
 			var eraseResult = GameContext.EditorService.Surface.EraseArea(
 				bounds.Item1, bounds.Item2, bounds.Item3, bounds.Item4,
-				GameContext.EditorService.Tools.PasteHeights, GameContext.EditorService.Tools.PasteTextures, GameContext.EditorService.Tools.PasteEntities, PasteOptionPathing,
+				GameContext.EditorService.Tools.PasteHeights, GameContext.EditorService.Tools.PasteTextures, GameContext.EditorService.Tools.PasteEntities, PasteOptionPathing, GameContext.EditorService.Tools.PasteWater,
 				CollectionsMarshal.AsSpan(candidatePositions), EditorBrushIsSquare);
 
 			ApplyEraseResultTerrainModifications(eraseResult, bounds.Item1, bounds.Item2, bounds.Item3, bounds.Item4);
@@ -839,7 +866,7 @@ namespace Realm.Client.Core
 				AlignAllEntitiesToTerrain(affected);
 			}
 
-			RequireGroundTerrain().UpdateMeshAndPhysics(eraseResult.HeightsModified, false, affected, eraseResult.HeightsModified);
+			RequireGroundTerrain().UpdateMeshAndPhysics(eraseResult.HeightsModified, false, affected, eraseResult.HeightsModified || eraseResult.WaterModified);
 			if (eraseResult.PathingModified)
 			{
 				UpdatePathingOverlay();

@@ -58,6 +58,7 @@ public sealed class EditorToolSettings
 
 	public bool PasteTextures { get; set; } = true;
 	public bool PasteHeights { get; set; } = true;
+	public bool PasteWater { get; set; } = true;
 	public bool PasteEntities { get; set; } = true;
 	public bool PastePathing { get; set; } = true;
 	public float PasteRotation { get; set; } = 0.0f;
