@@ -104,15 +104,39 @@ public static class MinimapTerrainReconstructor
 		return terrain;
 	}
 
+	private const int ColourCacheBits = 5;
+	private const int ColourCacheLevels = 1 << ColourCacheBits;
+	private const int ColourCacheSize = 1 << (ColourCacheBits * 3);
+
 	private static TerrainSwatch[] PaintSwatches(MinimapFeatureGrid grid, MapGenerationPalette palette, out int poorlyMatchedCells, out float worstMatchDistance)
 	{
 		var swatches = new TerrainSwatch[grid.Cells.Length];
+		var cachedMatches = new TerrainSwatch[ColourCacheSize];
+		var cachedDistances = new float[ColourCacheSize];
+		var cachedKnown = new bool[ColourCacheSize];
 		poorlyMatchedCells = 0;
 		worstMatchDistance = 0f;
 		for (int index = 0; index < grid.Cells.Length; index++)
 		{
 			MinimapCellFeatures cell = grid.Cells[index];
-			if (!palette.TryFindGroundMatch(cell.Red, cell.Green, cell.Blue, out TerrainSwatch swatch, out float distance))
+			int cacheSlot = QuantizeColour(cell.Red, cell.Green, cell.Blue);
+			if (!cachedKnown[cacheSlot])
+			{
+				cachedKnown[cacheSlot] = true;
+				if (palette.TryFindGroundMatch(cell.Red, cell.Green, cell.Blue, out TerrainSwatch cached, out float cachedDistance))
+				{
+					cachedMatches[cacheSlot] = cached;
+					cachedDistances[cacheSlot] = cachedDistance;
+				}
+				else
+				{
+					cachedMatches[cacheSlot] = TerrainSwatch.Empty(0);
+					cachedDistances[cacheSlot] = float.MaxValue;
+				}
+			}
+
+			TerrainSwatch swatch = cachedMatches[cacheSlot];
+			if (!swatch.HasColour)
 			{
 				swatches[index] = TerrainSwatch.Empty(0);
 				poorlyMatchedCells++;
@@ -120,6 +144,7 @@ public static class MinimapTerrainReconstructor
 			}
 
 			swatches[index] = swatch;
+			float distance = cachedDistances[cacheSlot];
 			float squaredDistance = distance * distance * TerrainSwatch.SquaredDistanceScale;
 			if (squaredDistance > worstMatchDistance)
 			{
@@ -133,6 +158,14 @@ public static class MinimapTerrainReconstructor
 		}
 
 		return swatches;
+	}
+
+	private static int QuantizeColour(float red, float green, float blue)
+	{
+		int quantizedRed = (int)(Math.Clamp(red, 0f, 1f) * (ColourCacheLevels - 1) + 0.5f);
+		int quantizedGreen = (int)(Math.Clamp(green, 0f, 1f) * (ColourCacheLevels - 1) + 0.5f);
+		int quantizedBlue = (int)(Math.Clamp(blue, 0f, 1f) * (ColourCacheLevels - 1) + 0.5f);
+		return (quantizedRed << (ColourCacheBits * 2)) | (quantizedGreen << ColourCacheBits) | quantizedBlue;
 	}
 
 	private static Dictionary<int, int> RankSwatches(MinimapFeatureGrid grid, MapGenerationPalette palette, TerrainSwatch[] swatches, int maximumSteps)

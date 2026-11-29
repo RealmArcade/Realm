@@ -106,49 +106,141 @@ public static class MinimapImageFilters
 
 	private static void MedianDenoise(MinimapImage image, int radius)
 	{
-		int width = image.Width;
-		int height = image.Height;
-		int windowSize = (radius * 2 + 1) * (radius * 2 + 1);
-		var window = new float[windowSize];
-		var red = (float[])image.Red.Clone();
-		var green = (float[])image.Green.Clone();
-		var blue = (float[])image.Blue.Clone();
-		for (int y = 0; y < height; y++)
-		{
-			for (int x = 0; x < width; x++)
-			{
-				int count = FillWindow(red, width, height, x, y, radius, window);
-				Array.Sort(window, 0, count);
-				image.Red[y * width + x] = window[count / 2];
-
-				count = FillWindow(green, width, height, x, y, radius, window);
-				Array.Sort(window, 0, count);
-				image.Green[y * width + x] = window[count / 2];
-
-				count = FillWindow(blue, width, height, x, y, radius, window);
-				Array.Sort(window, 0, count);
-				image.Blue[y * width + x] = window[count / 2];
-			}
-		}
+		Array.Copy(SlidingMedian(image.Red, image.Width, image.Height, radius), image.Red, image.Red.Length);
+		Array.Copy(SlidingMedian(image.Green, image.Width, image.Height, radius), image.Green, image.Green.Length);
+		Array.Copy(SlidingMedian(image.Blue, image.Width, image.Height, radius), image.Blue, image.Blue.Length);
 	}
 
-	private static int FillWindow(float[] channel, int width, int height, int x, int y, int radius, float[] window)
+	private static float[] SlidingMedian(float[] channel, int width, int height, int radius)
 	{
-		int count = 0;
-		int minY = Math.Max(0, y - radius);
-		int maxY = Math.Min(height - 1, y + radius);
-		int minX = Math.Max(0, x - radius);
-		int maxX = Math.Min(width - 1, x + radius);
-		for (int sampleY = minY; sampleY <= maxY; sampleY++)
+		var result = new float[channel.Length];
+		int windowSize = (radius * 2 + 1) * (radius * 2 + 1);
+		int half = windowSize / 2;
+		var histogram = new int[256];
+		for (int y = 0; y < height; y++)
 		{
-			int row = sampleY * width;
-			for (int sampleX = minX; sampleX <= maxX; sampleX++)
+			Array.Clear(histogram);
+			for (int offsetY = -radius; offsetY <= radius; offsetY++)
 			{
-				window[count++] = channel[row + sampleX];
+				int row = Math.Clamp(y + offsetY, 0, height - 1) * width;
+				for (int offsetX = -radius; offsetX <= radius; offsetX++)
+				{
+					histogram[ToHistogramBin(channel[row + Math.Clamp(offsetX, 0, width - 1)])]++;
+				}
+			}
+
+			int medianBin = FindMedianBin(histogram, half, out int belowCount);
+			result[y * width] = medianBin * (1f / 255f);
+			for (int x = 1; x < width; x++)
+			{
+				int removeColumn = Math.Clamp(x - 1 - radius, 0, width - 1);
+				int addColumn = Math.Clamp(x + radius, 0, width - 1);
+				for (int offsetY = -radius; offsetY <= radius; offsetY++)
+				{
+					int row = Math.Clamp(y + offsetY, 0, height - 1) * width;
+					int removed = ToHistogramBin(channel[row + removeColumn]);
+					histogram[removed]--;
+					if (removed < medianBin)
+					{
+						belowCount--;
+					}
+
+					int added = ToHistogramBin(channel[row + addColumn]);
+					histogram[added]++;
+					if (added < medianBin)
+					{
+						belowCount++;
+					}
+				}
+
+				medianBin = AdjustMedianBin(histogram, medianBin, half, ref belowCount);
+				result[y * width + x] = medianBin * (1f / 255f);
 			}
 		}
 
-		return count;
+		return result;
+	}
+
+	private static int ToHistogramBin(float value)
+	{
+		return (int)(Math.Clamp(value, 0f, 1f) * 255f + 0.5f);
+	}
+
+	private static int FindMedianBin(int[] histogram, int half, out int belowCount)
+	{
+		int cumulative = 0;
+		for (int bin = 0; bin < histogram.Length; bin++)
+		{
+			int next = cumulative + histogram[bin];
+			if (next > half)
+			{
+				belowCount = cumulative;
+				return bin;
+			}
+
+			cumulative = next;
+		}
+
+		belowCount = cumulative;
+		return histogram.Length - 1;
+	}
+
+	private static int AdjustMedianBin(int[] histogram, int medianBin, int half, ref int belowCount)
+	{
+		int bin = medianBin;
+		while (bin < histogram.Length - 1 && belowCount + histogram[bin] <= half)
+		{
+			belowCount += histogram[bin];
+			bin++;
+		}
+
+		while (bin > 0 && belowCount > half)
+		{
+			bin--;
+			belowCount -= histogram[bin];
+		}
+
+		return bin;
+	}
+
+	private static float[] BoxBlurChannel(float[] channel, int width, int height, int radius)
+	{
+		if (radius <= 0)
+		{
+			return (float[])channel.Clone();
+		}
+
+		var integral = new double[(width + 1) * (height + 1)];
+		for (int y = 0; y < height; y++)
+		{
+			double rowSum = 0;
+			int sourceRow = y * width;
+			int integralRow = (y + 1) * (width + 1);
+			int previousRow = y * (width + 1);
+			for (int x = 0; x < width; x++)
+			{
+				rowSum += channel[sourceRow + x];
+				integral[integralRow + x + 1] = integral[previousRow + x + 1] + rowSum;
+			}
+		}
+
+		var result = new float[channel.Length];
+		for (int y = 0; y < height; y++)
+		{
+			int top = Math.Max(0, y - radius);
+			int bottom = Math.Min(height, y + radius + 1);
+			int topRow = top * (width + 1);
+			int bottomRow = bottom * (width + 1);
+			for (int x = 0; x < width; x++)
+			{
+				int left = Math.Max(0, x - radius);
+				int right = Math.Min(width, x + radius + 1);
+				double sum = integral[bottomRow + right] - integral[topRow + right] - integral[bottomRow + left] + integral[topRow + left];
+				result[y * width + x] = (float)(sum / ((bottom - top) * (right - left)));
+			}
+		}
+
+		return result;
 	}
 
 	private static float[] BlurChannel(float[] channel, int width, int height, float radius)
@@ -209,9 +301,20 @@ public static class MinimapImageFilters
 
 	private static void ApplyBlur(MinimapImage image, float radius)
 	{
-		Array.Copy(BlurChannel(image.Red, image.Width, image.Height, radius), image.Red, image.Red.Length);
-		Array.Copy(BlurChannel(image.Green, image.Width, image.Height, radius), image.Green, image.Green.Length);
-		Array.Copy(BlurChannel(image.Blue, image.Width, image.Height, radius), image.Blue, image.Blue.Length);
+		int boxRadius = Math.Max(1, (int)MathF.Round(radius));
+		float[] red = image.Red;
+		float[] green = image.Green;
+		float[] blue = image.Blue;
+		for (int pass = 0; pass < 3; pass++)
+		{
+			red = BoxBlurChannel(red, image.Width, image.Height, boxRadius);
+			green = BoxBlurChannel(green, image.Width, image.Height, boxRadius);
+			blue = BoxBlurChannel(blue, image.Width, image.Height, boxRadius);
+		}
+
+		Array.Copy(red, image.Red, image.Red.Length);
+		Array.Copy(green, image.Green, image.Green.Length);
+		Array.Copy(blue, image.Blue, image.Blue.Length);
 	}
 
 	private static void AutoLevels(MinimapImage image)
@@ -324,7 +427,7 @@ public static class MinimapImageFilters
 	{
 		int radius = Math.Max(6, Math.Min(image.Width, image.Height) / 24);
 		float[] luminance = image.BuildLuminance();
-		float[] blurred = BlurChannel(luminance, image.Width, image.Height, radius);
+		float[] blurred = BoxBlurChannel(luminance, image.Width, image.Height, radius);
 		for (int index = 0; index < image.Red.Length; index++)
 		{
 			float detail = (luminance[index] - blurred[index]) * amount;

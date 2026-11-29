@@ -127,7 +127,6 @@ public class TerrainImageImporter
 		}
 
 		int propCount = PlaceProps(editorApi, terrain);
-		editorApi.RefreshEditorAfterTerrainChange(false);
 
 		string warning = BuildMatchWarning(terrain);
 		return new TerrainImageImportResult

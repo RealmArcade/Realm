@@ -11,7 +11,7 @@ namespace Realm.Client.UI.MapEditor;
 public partial class TerrainImageImportDialog : FloatingDialogBase
 {
 	private const int PreviewIntervalMilliseconds = 150;
-	private const int MaximumWorkingEdge = 512;
+	private const int MaximumWorkingEdge = 320;
 
 	private readonly string _imagePath;
 	private readonly MinimapImageFilterSettings _filters = new();
