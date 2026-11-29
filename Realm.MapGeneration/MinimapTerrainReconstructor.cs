@@ -550,6 +550,9 @@ public static class MinimapTerrainReconstructor
 			float surface = label > 0 && label <= componentSurfaces.Length ? componentSurfaces[label - 1] : -options.WaterSurfaceDrop;
 			float normalisedDepth = Math.Clamp(distanceToLand[index] / maximumDistance, 0f, 1f);
 			float bottom = surface - (options.TierHeight * 0.35f + normalisedDepth * options.TierHeight * 1.1f);
+			float surfaceTierFloor = MathF.Floor(surface / options.TierHeight) * options.TierHeight;
+			float deepestHoldableBottom = surfaceTierFloor - options.TierHeight * 0.75f;
+			if (bottom > deepestHoldableBottom) bottom = deepestHoldableBottom;
 			cellHeights[index] = bottom;
 			surfaceHeights[index] = surface;
 			modes[index] = normalisedDepth > 0.45f ? (byte)2 : (byte)1;

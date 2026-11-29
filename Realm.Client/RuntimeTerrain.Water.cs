@@ -330,11 +330,10 @@ public partial class RuntimeTerrain
 			return ((cell.MacroTier * TerrainCell.TIER_HEIGHT) + delta, cell.WaterMode, cell.WaterProfileIndex);
 		}
 
-		float maxCornerH = Math.Max(Math.Max(cell.Y_NW, cell.Y_NE), Math.Max(cell.Y_SE, cell.Y_SW));
-		return FindAdjacentWaterInfo(x, z, cell, maxCornerH, cells, w, d);
+		return FindAdjacentWaterInfo(x, z, cell, cells, w, d);
 	}
 
-	private (float waterY, WaterType waterMode, byte waterProfileIndex) FindAdjacentWaterInfo(int x, int z, TerrainCell cell, float maxCornerH, TerrainCell[,] cells, int w, int d)
+	private (float waterY, WaterType waterMode, byte waterProfileIndex) FindAdjacentWaterInfo(int x, int z, TerrainCell cell, TerrainCell[,] cells, int w, int d)
 	{
 		float bestWaterY = float.MaxValue;
 		WaterType bestWaterMode = WaterType.None;
@@ -344,14 +343,14 @@ public partial class RuntimeTerrain
 		{
 			for (int dx = -1; dx <= 1; dx++)
 			{
-				EvaluateAdjacentWaterCell(x, z, dx, dz, cell, maxCornerH, cells, w, d, ref bestWaterY, ref bestWaterMode, ref bestProfileIndex);
+				EvaluateAdjacentWaterCell(x, z, dx, dz, cell, cells, w, d, ref bestWaterY, ref bestWaterMode, ref bestProfileIndex);
 			}
 		}
 
 		return bestWaterMode != WaterType.None ? (bestWaterY, bestWaterMode, bestProfileIndex) : (0f, WaterType.None, (byte)0);
 	}
 
-	private void EvaluateAdjacentWaterCell(int x, int z, int dx, int dz, TerrainCell cell, float maxCornerH, TerrainCell[,] cells, int w, int d, ref float bestWaterY, ref WaterType bestWaterMode, ref byte bestProfileIndex)
+	private void EvaluateAdjacentWaterCell(int x, int z, int dx, int dz, TerrainCell cell, TerrainCell[,] cells, int w, int d, ref float bestWaterY, ref WaterType bestWaterMode, ref byte bestProfileIndex)
 	{
 		if (dx == 0 && dz == 0) return;
 
@@ -365,7 +364,7 @@ public partial class RuntimeTerrain
 		float nWaterY = CalculateNeighborWaterY(nCell);
 		float sharedMinH = GetSharedMinHeight(cell, dx, dz);
 
-		if (ShouldSkipWaterEvaluation(sharedMinH, maxCornerH, nWaterY, bestWaterY)) return;
+		if (ShouldSkipWaterEvaluation(sharedMinH, nWaterY, bestWaterY)) return;
 
 		bestWaterY = nWaterY;
 		bestWaterMode = nCell.WaterMode;
@@ -380,9 +379,9 @@ public partial class RuntimeTerrain
 	}
 
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
-	private static bool ShouldSkipWaterEvaluation(float sharedMinH, float maxCornerH, float nWaterY, float bestWaterY)
+	private static bool ShouldSkipWaterEvaluation(float sharedMinH, float nWaterY, float bestWaterY)
 	{
-		return sharedMinH > nWaterY || maxCornerH <= nWaterY || nWaterY >= bestWaterY;
+		return sharedMinH > nWaterY || nWaterY >= bestWaterY;
 	}
 
 	private float GetSharedMinHeight(TerrainCell cell, int dx, int dz)
