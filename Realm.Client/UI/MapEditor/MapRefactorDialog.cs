@@ -225,7 +225,14 @@ public partial class MapRefactorDialog : FloatingDialogBase
 
 		_lblLayers.Text = BuildLayerSummary();
 
+		Hud?.SetEditorOverlaySuppression(true);
 		base.OpenDialog();
+	}
+
+	public override void CloseDialog()
+	{
+		Hud?.SetEditorOverlaySuppression(false);
+		base.CloseDialog();
 	}
 
 	private bool TryCaptureSelection(RuntimeTerrain terrain)

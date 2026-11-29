@@ -124,12 +124,12 @@ public partial class MapEditorHUD
 		onSelected(imagePath);
 	}
 
-	public bool IsTerrainImagePreviewActive { get; private set; }
+	public bool IsEditorOverlaySuppressed { get; private set; }
 
-	public void SetTerrainImagePreviewActive(bool active)
+	public void SetEditorOverlaySuppression(bool active)
 	{
-		IsTerrainImagePreviewActive = active;
-		GameContext.Host?.SetTerrainImagePreviewActive(active);
+		IsEditorOverlaySuppressed = active;
+		GameContext.Host?.SetEditorOverlaySuppression(active);
 	}
 
 	private void OpenTerrainImageImportDialog(string imagePath)

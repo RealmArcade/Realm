@@ -153,17 +153,22 @@ public partial class GameHost
 		}
 	}
 
-	public bool TerrainImagePreviewActive { get; private set; }
+	public bool EditorOverlaySuppressionActive { get; private set; }
 
-	public void SetTerrainImagePreviewActive(bool active)
+	public void SetEditorOverlaySuppression(bool active)
 	{
-		if (TerrainImagePreviewActive == active) return;
+		if (EditorOverlaySuppressionActive == active) return;
 
-		TerrainImagePreviewActive = active;
+		EditorOverlaySuppressionActive = active;
 		GroundTerrain?.SetTerrainOverlaySuppressed(active);
 		if (active)
 		{
-			HideSelectionHighlight();
+			HideSelectionHighlightMeshes();
+		}
+		else if (GameContext.EditorService?.Interaction is { SelectionStart: not null, SelectionEnd: not null } interaction)
+		{
+			var (minimumX, minimumZ, maximumX, maximumZ) = interaction.GetSelectionBounds();
+			RebuildSelectionHighlightMeshExternal(minimumX, minimumZ, maximumX, maximumZ);
 		}
 
 		UpdateGridOverlayVisibility();

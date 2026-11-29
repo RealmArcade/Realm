@@ -57,7 +57,7 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 	{
 		if (Hud != null && GodotObject.IsInstanceValid(Hud))
 		{
-			Hud.SetTerrainImagePreviewActive(active);
+			Hud.SetEditorOverlaySuppression(active);
 		}
 	}
 
