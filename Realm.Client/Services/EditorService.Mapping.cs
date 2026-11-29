@@ -254,6 +254,10 @@ public partial class EditorService
 			terrain.UpdatePathingTexture();
 			GameContext.Host?.UpdatePathingOverlay();
 		}
+		else
+		{
+			terrain.SetPathingVisible(false);
+		}
 
 		EditorWorkspaceWatcher.UpdateWatchedFileTimestamps();
 		return true;

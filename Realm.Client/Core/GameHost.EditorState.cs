@@ -160,11 +160,13 @@ public partial class GameHost
 		if (TerrainImagePreviewActive == active) return;
 
 		TerrainImagePreviewActive = active;
+		GroundTerrain?.SetTerrainOverlaySuppressed(active);
 		if (active)
 		{
 			HideSelectionHighlight();
 		}
 
+		UpdateGridOverlayVisibility();
 		UpdatePathingOverlay();
 	}
 
