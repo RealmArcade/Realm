@@ -611,11 +611,11 @@ public partial class EditorService : IEditorAPI
 
 	public (TerrainCell[,]? BeforeCells, TerrainCell[,]? AfterCells, TerrainSplatWeights[,]? BeforeSplatMap, TerrainSplatWeights[,]? AfterSplatMap, TerrainSplatWeights[,]? BeforeCliffSplatMap, TerrainSplatWeights[,]? AfterCliffSplatMap) PerformHeightFill(
 		Godot.Vector3 clickPos,
-		float targetHeight,
+		float heightDelta,
 		int groundTextureIndex,
 		int cliffTextureIndex,
 		MirrorMode mirrorMode) =>
-		_surface.PerformHeightFill(clickPos, targetHeight, groundTextureIndex, cliffTextureIndex, mirrorMode, Symmetry.Pivot, Symmetry.Folds);
+		_surface.PerformHeightFill(clickPos, heightDelta, groundTextureIndex, cliffTextureIndex, mirrorMode, Symmetry.Pivot, Symmetry.Folds);
 
 	public (int[,]? Before, int[,]? After) PerformFloodFillPathing(Godot.Vector3 clickPos, int pathingMask, bool pathingAdd, MirrorMode mirrorMode) =>
 		_surface.PerformPathingFloodFill(clickPos, pathingMask, pathingAdd, mirrorMode, Symmetry.Pivot, Symmetry.Folds);

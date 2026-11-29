@@ -144,7 +144,7 @@ public sealed class ToolAccordionPanel
 
 		WaterButton = CreateToolCard(hooks, terrainGrid, "BtnWater", UnicodeIcons.WATER, "Water", () => hooks.SelectTool(EditorTool.Water, WaterButton), "Flood fill water mesh bounded by cliff walls (0)");
 
-		HeightFillButton = CreateToolCard(hooks, terrainGrid, "BtnHeightFill", UnicodeIcons.FILL_DRIP, "Height Fill", () => hooks.SelectTool(EditorTool.HeightFill, HeightFillButton), "Flood fill one height and texture across an area sharing the same texture");
+		HeightFillButton = CreateToolCard(hooks, terrainGrid, "BtnHeightFill", UnicodeIcons.FILL_DRIP, "Height Fill", () => hooks.SelectTool(EditorTool.HeightFill, HeightFillButton), "Raise or lower a flooded texture area by one metre per click");
 	}
 
 	private void BuildAreaAndPathingToolCards(ToolAccordionHooks hooks, GridContainer clipGrid, GridContainer pathGrid)

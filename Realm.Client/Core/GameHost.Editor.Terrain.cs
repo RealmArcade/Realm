@@ -439,9 +439,10 @@ namespace Realm.Client.Core
 				GroundTerrain.CliffSplatMap = new TerrainSplatWeights[GroundTerrain.Width + 1, GroundTerrain.Depth + 1];
 			}
 
+			bool raises = GameContext.EditorService.Tools.HeightFillRaises;
 			var result = GameContext.EditorService.PerformHeightFill(
 				clickPos,
-				EditorExactHeight,
+				raises ? EditorToolSettings.HeightFillStep : -EditorToolSettings.HeightFillStep,
 				GameContext.EditorService.Tools.PaintTextureIndex,
 				GameContext.EditorService.Tools.CliffPaintTextureIndex,
 				EditorMirrorMode);
@@ -454,7 +455,9 @@ namespace Realm.Client.Core
 			var action = new TerrainModifyAction(result.BeforeCells, result.AfterCells, result.BeforeSplatMap, result.AfterSplatMap, null, null, result.BeforeCliffSplatMap, result.AfterCliffSplatMap);
 			EditorHistoryManager.RecordAction(action);
 			EditorHasUnsavedChanges = true;
-			GameContext.MapEditorHud?.ShowFeedbackExternal("Height filled texture area");
+			GameContext.MapEditorHud?.ShowFeedbackExternal(raises
+				? TranslationServer.Translate("Raised texture area by 1m")
+				: TranslationServer.Translate("Lowered texture area by 1m"));
 		}
 
 		public void PerformWaterFloodFill(Vector3 clickPos, bool isRemoveAction = false)

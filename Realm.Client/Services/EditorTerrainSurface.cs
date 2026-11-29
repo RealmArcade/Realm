@@ -820,7 +820,7 @@ public sealed class EditorTerrainSurface
 
 	public (TerrainCell[,]? BeforeCells, TerrainCell[,]? AfterCells, TerrainSplatWeights[,]? BeforeSplatMap, TerrainSplatWeights[,]? AfterSplatMap, TerrainSplatWeights[,]? BeforeCliffSplatMap, TerrainSplatWeights[,]? AfterCliffSplatMap) PerformHeightFill(
 		Godot.Vector3 clickPos,
-		float targetHeight,
+		float heightDelta,
 		int groundTextureIndex,
 		int cliffTextureIndex,
 		MirrorMode mirrorMode,
@@ -857,15 +857,27 @@ public sealed class EditorTerrainSurface
 			filledNodes[node.X, node.Y] = true;
 		}
 
-		float height = Math.Clamp(targetHeight, TerrainCell.MIN_Y, TerrainCell.MAX_Y);
 		foreach (var node in nodes)
 		{
-			EditorTerrainGeometry.SetGridNodeHeight(ref terrain, node.X, node.Y, height);
 			SplatMap[node.X, node.Y] = TerrainSplatWeights.CreateSolid(groundTextureIndex);
 
 			if (CliffSplatMap != null && node.X < CliffSplatMap.GetLength(0) && node.Y < CliffSplatMap.GetLength(1))
 			{
 				CliffSplatMap[node.X, node.Y] = TerrainSplatWeights.CreateSolid(cliffTextureIndex);
+			}
+		}
+
+		for (int nodeZ = 0; nodeZ < splatDepth; nodeZ++)
+		{
+			for (int nodeX = 0; nodeX < splatWidth; nodeX++)
+			{
+				if (!filledNodes[nodeX, nodeZ])
+				{
+					continue;
+				}
+
+				float height = Math.Clamp(EditorTerrainGeometry.GetGridNodeHeight(terrain, nodeX, nodeZ) + heightDelta, TerrainCell.MIN_Y, TerrainCell.MAX_Y);
+				EditorTerrainGeometry.SetGridNodeHeight(ref terrain, nodeX, nodeZ, height);
 			}
 		}
 
