@@ -8,6 +8,8 @@ public static class MinimapTerrainReconstructor
 {
 	public const float CloseMatchSquaredDistance = 0.02f;
 
+	private const float WaterGreenOverRedFloor = 0.92f;
+
 	public static ReconstructedTerrain Reconstruct(MinimapImage image, MapGenerationPalette palette, PropCatalog catalog, TerrainReconstructionOptions options)
 	{
 		int width = Math.Max(8, options.Width);
@@ -352,18 +354,19 @@ public static class MinimapTerrainReconstructor
 
 	private static bool IsWaterColor(MinimapCellFeatures cell)
 	{
+		bool blueOverRed = cell.Green >= cell.Red * WaterGreenOverRedFloor;
 		bool blueHue = cell.Hue >= 165f && cell.Hue <= 265f;
-		if (blueHue && cell.Saturation >= 0.16f && cell.Value > 0.06f)
+		if (blueHue && blueOverRed && cell.Saturation >= 0.16f && cell.Value > 0.06f)
 		{
 			return true;
 		}
 
-		if (cell.Blue > cell.Red * 1.10f && cell.Blue > cell.Green * 0.98f && cell.Blue - cell.Red > 0.05f)
+		if (cell.Blue > cell.Red * 1.10f && cell.Blue > cell.Green * 0.98f && cell.Blue - cell.Red > 0.05f && blueOverRed)
 		{
 			return true;
 		}
 
-		if (cell.Saturation < 0.14f && cell.Value < 0.34f && cell.Blue > cell.Red * 1.06f)
+		if (cell.Saturation < 0.14f && cell.Value < 0.34f && cell.Blue > cell.Red * 1.06f && blueOverRed)
 		{
 			return true;
 		}

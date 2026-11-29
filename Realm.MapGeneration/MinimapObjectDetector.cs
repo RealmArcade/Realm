@@ -6,7 +6,8 @@ namespace Realm.MapGeneration;
 public static class MinimapObjectDetector
 {
 	private const float DeviationThreshold = 0.055f;
-	private const int MinimumComponentPixels = 14;
+	private const float MinimumComponentAreaSquareMetres = 3.5f;
+	private const int MinimumComponentPixelFloor = 4;
 
 	public static List<GeneratedProp> Detect(
 		MinimapImage image,
@@ -80,7 +81,8 @@ public static class MinimapObjectDetector
 		float metresPerPixelY = depth * quadSize / imageHeight;
 		float squareMetresPerPixel = metresPerPixelX * metresPerPixelY;
 
-		List<Component> components = LabelComponents(mask, image, imageWidth, imageHeight, MinimumComponentPixels);
+		int minimumComponentPixels = Math.Max(MinimumComponentPixelFloor, (int)MathF.Round(MinimumComponentAreaSquareMetres / squareMetresPerPixel));
+		List<Component> components = LabelComponents(mask, image, imageWidth, imageHeight, minimumComponentPixels);
 		for (int componentIndex = 0; componentIndex < components.Count; componentIndex++)
 		{
 			Component component = components[componentIndex];
