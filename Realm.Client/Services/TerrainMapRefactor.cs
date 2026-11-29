@@ -20,7 +20,7 @@ public enum TerrainMapLayers
 /// The settings one run of the map filters applies. Every value has a neutral default: a height scale of 1, a
 /// strength of 0 and a step count of 0 leave that filter off, so an untouched dialog is a no-op.
 /// </summary>
-public sealed class TerrainMapFilters
+public class TerrainMapFilters
 {
 	public TerrainMapLayers Layers = TerrainMapLayers.All;
 	public float HeightScale = 1f;

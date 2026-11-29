@@ -8,12 +8,13 @@ using Realm.MapGeneration;
 
 namespace Realm.Client.UI.MapEditor;
 
+[GlobalClass]
 public partial class TerrainImageImportDialog : FloatingDialogBase
 {
 	private const int PreviewIntervalMilliseconds = 150;
 	private const int MaximumWorkingEdge = 320;
 
-	private string _imagePath;
+	private string _imagePath = string.Empty;
 	private readonly MinimapImageFilterSettings _filters = new();
 	private readonly List<(HSlider Slider, float InitialValue)> _sliderDefaults = new();
 	private readonly List<Control> _filterControls = new();
@@ -29,6 +30,10 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 	private bool _isGenerating;
 	private ulong _previewFrame;
 	private ulong _lastPreviewTicks;
+
+	public TerrainImageImportDialog() : base()
+	{
+	}
 
 	public TerrainImageImportDialog(MapEditorHUD hud, string imagePath)
 		: base(hud, TranslationServer.Translate("Import Terrain From Image"), new Vector2(560, 700))
@@ -118,7 +123,7 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 		try
 		{
 			MinimapImage filtered = MinimapImageFilters.Apply(_sourceImage, _filters);
-			result = GameContext.MapGenerationService.ImportTerrainImage(_importer, filtered, _imagePath, true);
+			result = GameContext.MapGenerationService.ImportTerrainImage(_importer, filtered, _imagePath, false);
 		}
 		finally
 		{
@@ -139,7 +144,10 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 		}
 
 		_undoSnapshot = null;
-		GameContext.MapEditorHud?.ShowFeedback(TranslationServer.Translate("Terrain imported from minimap image successfully!"));
+		string message = string.IsNullOrWhiteSpace(result.Message)
+			? TranslationServer.Translate("Terrain imported from minimap image successfully!")
+			: result.Message;
+		GameContext.MapEditorHud?.ShowFeedback(message);
 		CloseDialog();
 	}
 
