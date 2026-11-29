@@ -191,6 +191,89 @@ public class MinimapImage
 		return variance;
 	}
 
+	public byte[] ToRgbaBytes()
+	{
+		var pixels = new byte[Width * Height * 4];
+		for (int index = 0; index < Width * Height; index++)
+		{
+			int target = index * 4;
+			pixels[target] = (byte)Math.Clamp((int)(Red[index] * 255f), 0, 255);
+			pixels[target + 1] = (byte)Math.Clamp((int)(Green[index] * 255f), 0, 255);
+			pixels[target + 2] = (byte)Math.Clamp((int)(Blue[index] * 255f), 0, 255);
+			pixels[target + 3] = 255;
+		}
+
+		return pixels;
+	}
+
+	public MinimapImage Downsample(int maxEdge)
+	{
+		int longestEdge = Math.Max(Width, Height);
+		if (maxEdge <= 0 || longestEdge <= maxEdge)
+		{
+			return this;
+		}
+
+		float scale = maxEdge / (float)longestEdge;
+		int targetWidth = Math.Max(1, (int)MathF.Round(Width * scale));
+		int targetHeight = Math.Max(1, (int)MathF.Round(Height * scale));
+		var result = new MinimapImage(targetWidth, targetHeight);
+		for (int y = 0; y < targetHeight; y++)
+		{
+			float sourceTop = y * (float)Height / targetHeight;
+			float sourceBottom = (y + 1) * (float)Height / targetHeight;
+			for (int x = 0; x < targetWidth; x++)
+			{
+				float sourceLeft = x * (float)Width / targetWidth;
+				float sourceRight = (x + 1) * (float)Width / targetWidth;
+				double red = 0;
+				double green = 0;
+				double blue = 0;
+				double weight = 0;
+				int firstRow = Math.Clamp((int)MathF.Floor(sourceTop), 0, Height - 1);
+				int lastRow = Math.Clamp((int)MathF.Ceiling(sourceBottom) - 1, 0, Height - 1);
+				int firstColumn = Math.Clamp((int)MathF.Floor(sourceLeft), 0, Width - 1);
+				int lastColumn = Math.Clamp((int)MathF.Ceiling(sourceRight) - 1, 0, Width - 1);
+				for (int sourceY = firstRow; sourceY <= lastRow; sourceY++)
+				{
+					float vertical = MathF.Min(sourceBottom, sourceY + 1) - MathF.Max(sourceTop, sourceY);
+					if (vertical <= 0f)
+					{
+						continue;
+					}
+
+					int row = sourceY * Width;
+					for (int sourceX = firstColumn; sourceX <= lastColumn; sourceX++)
+					{
+						float horizontal = MathF.Min(sourceRight, sourceX + 1) - MathF.Max(sourceLeft, sourceX);
+						if (horizontal <= 0f)
+						{
+							continue;
+						}
+
+						float cellWeight = horizontal * vertical;
+						red += Red[row + sourceX] * cellWeight;
+						green += Green[row + sourceX] * cellWeight;
+						blue += Blue[row + sourceX] * cellWeight;
+						weight += cellWeight;
+					}
+				}
+
+				int target = y * targetWidth + x;
+				if (weight <= 0)
+				{
+					continue;
+				}
+
+				result.Red[target] = (float)(red / weight);
+				result.Green[target] = (float)(green / weight);
+				result.Blue[target] = (float)(blue / weight);
+			}
+		}
+
+		return result;
+	}
+
 	public void SavePng(string path)
 	{
 		using var bitmap = new SKBitmap(Width, Height, SKColorType.Rgba8888, SKAlphaType.Opaque);

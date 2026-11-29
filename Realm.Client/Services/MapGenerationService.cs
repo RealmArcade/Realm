@@ -2,6 +2,7 @@ using System;
 using Godot;
 using Realm.Client.Services.MapGeneration;
 using Realm.EditorAPI;
+using Realm.MapGeneration;
 
 namespace Realm.Client.Services;
 
@@ -162,24 +163,27 @@ public class MapGenerationService
 		_previewSnapshot = null;
 	}
 
-	public TerrainImageImportResult ImportTerrainFromImage(string imagePath)
+	public TerrainImageImportResult ImportTerrainImage(MinimapImage image, string sourcePath, bool showFeedback)
 	{
 		DiscardRun();
 
 		try
 		{
 			var importer = new TerrainImageImporter();
-			TerrainImageImportResult result = importer.Import(GameContext.IEditorAPI, imagePath);
-			if (result.Success)
+			TerrainImageImportResult result = importer.Import(GameContext.IEditorAPI, image, sourcePath);
+			if (showFeedback)
 			{
-				string message = string.IsNullOrWhiteSpace(result.Message)
-					? TranslationServer.Translate("Terrain imported from minimap image successfully!")
-					: result.Message;
-				GameContext.MapEditorHud?.ShowFeedback(message);
-			}
-			else if (!string.IsNullOrWhiteSpace(result.Message))
-			{
-				GameContext.MapEditorHud?.ShowFeedback(result.Message);
+				if (result.Success)
+				{
+					string message = string.IsNullOrWhiteSpace(result.Message)
+						? TranslationServer.Translate("Terrain imported from minimap image successfully!")
+						: result.Message;
+					GameContext.MapEditorHud?.ShowFeedback(message);
+				}
+				else if (!string.IsNullOrWhiteSpace(result.Message))
+				{
+					GameContext.MapEditorHud?.ShowFeedback(result.Message);
+				}
 			}
 
 			return result;
@@ -187,9 +191,12 @@ public class MapGenerationService
 		catch (Exception exception)
 		{
 			GameLog.LogError($"[MapGenerationService] Terrain image import failed: {exception}");
-			GameContext.IEditorAPI.ResetMapToBlank();
 			string message = string.Format(TranslationServer.Translate("Terrain import failed: {0}"), exception.Message);
-			GameContext.MapEditorHud?.ShowFeedback(message);
+			if (showFeedback)
+			{
+				GameContext.MapEditorHud?.ShowFeedback(message);
+			}
+
 			return new TerrainImageImportResult { Success = false, Message = message };
 		}
 	}

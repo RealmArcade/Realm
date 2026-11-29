@@ -24,11 +24,16 @@ public class TerrainImageImporter
 
 	public TerrainImageImportResult Import(IEditorAPI editorApi, string imagePath)
 	{
-		if (!TryLoadImage(imagePath, out MinimapImage? image, out string decodeError))
+		if (!TryLoad(imagePath, out MinimapImage? image, out string decodeError) || image == null)
 		{
 			return new TerrainImageImportResult { Success = false, Message = decodeError };
 		}
 
+		return Import(editorApi, image, imagePath);
+	}
+
+	public TerrainImageImportResult Import(IEditorAPI editorApi, MinimapImage image, string sourceKey)
+	{
 		MapGenerationPalette palette = BuildPalette(editorApi);
 		if (palette.IsEmpty)
 		{
@@ -50,7 +55,7 @@ public class TerrainImageImporter
 			Depth = gridInfo.Depth,
 			QuadSize = gridInfo.QuadSize,
 			TierHeight = 1f,
-			Seed = DeterministicSeed.HashText(imagePath)
+			Seed = DeterministicSeed.HashText(sourceKey)
 		};
 
 		ReconstructedTerrain terrain = MinimapTerrainReconstructor.Reconstruct(image, palette, catalog, options);
@@ -184,7 +189,7 @@ public class TerrainImageImporter
 		}
 	}
 
-	private static bool TryLoadImage(string imagePath, out MinimapImage? image, out string error)
+	public static bool TryLoad(string imagePath, out MinimapImage? image, out string error)
 	{
 		image = null;
 		error = string.Empty;

@@ -13,6 +13,7 @@ public partial class MapEditorHUD
 	private PopupMenu _popupRandomGen { get; set; } = null!;
 	private MapGenerationDialog _mapGenerationDialog { get; set; } = null!;
 	private MapRefactorDialog _mapRefactorDialog { get; set; } = null!;
+	private TerrainImageImportDialog _terrainImageImportDialog { get; set; } = null!;
 
 	private void SetupRandomGenerationMenu()
 	{
@@ -23,7 +24,7 @@ public partial class MapEditorHUD
 		_popupRandomGen.AddItem($"{UnicodeIcons.DICE} " + TranslationServer.Translate("Procedural"), 0);
 		_popupRandomGen.SetItemTooltip(0, TranslationServer.Translate("Generate a new map from a seed and terrain sliders"));
 		_popupRandomGen.AddItem($"{UnicodeIcons.MAP_IMAGE} " + TranslationServer.Translate("From Image"), 1);
-		_popupRandomGen.SetItemTooltip(1, TranslationServer.Translate("Replace the map with terrain classified from a reference image"));
+		_popupRandomGen.SetItemTooltip(1, TranslationServer.Translate("Preview terrain classified from a reference image, with image filters"));
 		StylePopupMenu(_popupRandomGen);
 		_popupRandomGen.IdPressed += OnRandomGenerationMenuItemPressed;
 		AddChild(_popupRandomGen);
@@ -70,7 +71,7 @@ public partial class MapEditorHUD
 	private void ImportTerrainFromImageAction()
 	{
 		ShowConfirmationDialog(
-			TranslationServer.Translate("Are you sure you want to replace the entire map with terrain imported from an image? This will delete all placed entities and overwrite the terrain."),
+			TranslationServer.Translate("Import terrain from a reference image? A preview dialog will open and rebuild the map from the filtered image. Nothing is kept until you click Apply; Cancel restores the map you started with."),
 			OpenTerrainImagePicker);
 	}
 
@@ -121,6 +122,18 @@ public partial class MapEditorHUD
 		string? directory = Path.GetDirectoryName(imagePath);
 		GameContext.MapGenerationService.LastTerrainImageFolder = !string.IsNullOrWhiteSpace(directory) ? directory : fallbackFolder;
 
-		GameContext.MapGenerationService.ImportTerrainFromImage(imagePath);
+		OpenTerrainImageImportDialog(imagePath);
+	}
+
+	private void OpenTerrainImageImportDialog(string imagePath)
+	{
+		if (_terrainImageImportDialog != null && GodotObject.IsInstanceValid(_terrainImageImportDialog))
+		{
+			_terrainImageImportDialog.CancelAndClose();
+			_terrainImageImportDialog.QueueFree();
+		}
+
+		_terrainImageImportDialog = new TerrainImageImportDialog(this, imagePath);
+		_terrainImageImportDialog.OpenDialog();
 	}
 }
