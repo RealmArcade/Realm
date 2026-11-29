@@ -35,6 +35,7 @@ public static class MinimapTerrainSegmenter
 	private const int MinimumIsolatedCells = 3;
 	private const float MergeColourTolerance = 0.10f;
 	private const int MergePasses = 4;
+	private const float SegmentColourTolerance = 8f;
 
 	public static MinimapTerrainSegments Build(MinimapFeatureGrid grid, bool[] waterMask, int width, int depth)
 	{
@@ -54,17 +55,24 @@ public static class MinimapTerrainSegmenter
 			}
 		}
 
+		var colours = new LabColour[cellCount];
+		for (int index = 0; index < cellCount; index++)
+		{
+			MinimapCellFeatures cell = grid.Cells[index];
+			colours[index] = LabColour.FromSrgb(cell.Red, cell.Green, cell.Blue);
+		}
+
 		var labels = new int[cellCount];
 		var segmentKinds = new List<TerrainSurfaceKind>();
 		var segmentCells = new List<List<int>>();
-		LabelSegments(kinds, waterMask, width, depth, labels, segmentKinds, segmentCells);
+		LabelSegments(kinds, waterMask, colours, width, depth, labels, segmentKinds, segmentCells);
 		MergeSmallSegments(grid, width, depth, labels, segmentCells);
 		int[] compactLabels = CompactLabels(labels, segmentKinds.Count, segmentKinds, out TerrainSurfaceKind[] compactKinds, out int segmentCount);
 		MinimapCellFeatures[] cells = BuildCellFeatures(grid, compactLabels, segmentCount, waterMask);
 		return new MinimapTerrainSegments(width, depth, segmentCount, compactLabels, compactKinds, cells);
 	}
 
-	private static void LabelSegments(TerrainSurfaceKind[] kinds, bool[] waterMask, int width, int depth, int[] labels, List<TerrainSurfaceKind> segmentKinds, List<List<int>> segmentCells)
+	private static void LabelSegments(TerrainSurfaceKind[] kinds, bool[] waterMask, LabColour[] colours, int width, int depth, int[] labels, List<TerrainSurfaceKind> segmentKinds, List<List<int>> segmentCells)
 	{
 		var queue = new Queue<int>();
 		for (int start = 0; start < labels.Length; start++)
@@ -76,28 +84,46 @@ public static class MinimapTerrainSegmenter
 
 			int label = segmentKinds.Count + 1;
 			TerrainSurfaceKind kind = kinds[start];
-			var cells = new List<int>();
-			labels[start] = label;
-			queue.Enqueue(start);
-			while (queue.Count > 0)
-			{
-				int cell = queue.Dequeue();
-				cells.Add(cell);
-				int cellX = cell % width;
-				int cellZ = cell / width;
-				Visit(cellX - 1, cellZ, kind, label);
-				Visit(cellX + 1, cellZ, kind, label);
-				Visit(cellX, cellZ - 1, kind, label);
-				Visit(cellX, cellZ + 1, kind, label);
-			}
-
+			List<int> cells = GrowSegment(start, kind, label, queue, kinds, waterMask, colours, width, depth, labels);
 			segmentKinds.Add(kind);
 			segmentCells.Add(cells);
 		}
+	}
 
-		return;
+	private static List<int> GrowSegment(int start, TerrainSurfaceKind kind, int label, Queue<int> queue, TerrainSurfaceKind[] kinds, bool[] waterMask, LabColour[] colours, int width, int depth, int[] labels)
+	{
+		var cells = new List<int>();
+		float sumLightness = 0f;
+		float sumGreenRed = 0f;
+		float sumBlueYellow = 0f;
+		int cellCount = 0;
+		Add(start);
+		while (queue.Count > 0)
+		{
+			int cell = queue.Dequeue();
+			cells.Add(cell);
+			int cellX = cell % width;
+			int cellZ = cell / width;
+			Visit(cellX - 1, cellZ);
+			Visit(cellX + 1, cellZ);
+			Visit(cellX, cellZ - 1);
+			Visit(cellX, cellZ + 1);
+		}
 
-		void Visit(int x, int z, TerrainSurfaceKind kind, int label)
+		return cells;
+
+		void Add(int index)
+		{
+			LabColour colour = colours[index];
+			labels[index] = label;
+			queue.Enqueue(index);
+			cellCount++;
+			sumLightness += colour.L;
+			sumGreenRed += colour.A;
+			sumBlueYellow += colour.B;
+		}
+
+		void Visit(int x, int z)
 		{
 			if (x < 0 || x >= width || z < 0 || z >= depth)
 			{
@@ -110,8 +136,13 @@ public static class MinimapTerrainSegmenter
 				return;
 			}
 
-			labels[index] = label;
-			queue.Enqueue(index);
+			var runningColour = new LabColour(sumLightness / cellCount, sumGreenRed / cellCount, sumBlueYellow / cellCount);
+			if (colours[index].DeltaE2000(runningColour) > SegmentColourTolerance)
+			{
+				return;
+			}
+
+			Add(index);
 		}
 	}
 
