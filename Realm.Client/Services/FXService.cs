@@ -516,7 +516,7 @@ public class FXService
 	}
 
 	private readonly Dictionary<int, WorldVfx3D> _worldVfxByHandle = new();
-	private const int MaxActiveWorldVfx = 24;
+	private const int MaximumMirroredWorldVfx = 96;
 
 	/// <summary>
 	///     Draws an effect that stands in the world, keyed by the handle the authority knows it by. An effect already drawn
@@ -528,7 +528,30 @@ public class FXService
 	/// <param name="size">The effect's extents in metres, before rotation.</param>
 	/// <param name="rotationDegrees">How far the effect is turned around the vertical axis.</param>
 	/// <param name="durationSeconds">How long the effect stands, in seconds.</param>
-	public void SpawnWorldVfx3D(Node3D parent, int handle, Vector3 position, Vector3 size, float rotationDegrees, float durationSeconds)
+	public void SpawnWorldVfx3D(Node3D parent, int handle, Vector3 position, Vector3 size, float rotationDegrees, float durationSeconds) =>
+		SpawnWorldVfx3D(parent, handle, position, size, rotationDegrees, durationSeconds, null);
+
+	/// <summary>
+	///     Draws a world effect the map named, dressed by the visual effect the map registered under that id. An id this
+	///     build knows nothing about is drawn with the default look, so a map that registers no effect is unchanged.
+	/// </summary>
+	/// <param name="parent">The node the effect is drawn under.</param>
+	/// <param name="handle">The handle the authority knows the effect by.</param>
+	/// <param name="vfxId">The effect the map named when it placed it.</param>
+	/// <param name="position">The centre of the effect, in world space.</param>
+	/// <param name="size">The effect's extents in metres, before rotation.</param>
+	/// <param name="rotationDegrees">How far the effect is turned around the vertical axis.</param>
+	/// <param name="durationSeconds">How long the effect stands, in seconds.</param>
+	public void SpawnWorldVfx3D(Node3D parent, int handle, string vfxId, Vector3 position, Vector3 size, float rotationDegrees, float durationSeconds)
+	{
+		VfxAttachmentConfig? appearance = null;
+		var registry = GameContext.RegistryService?.VfxRegistry;
+		if (registry != null && !string.IsNullOrWhiteSpace(vfxId)) registry.TryGetValue(vfxId, out appearance);
+
+		SpawnWorldVfx3D(parent, handle, position, size, rotationDegrees, durationSeconds, appearance);
+	}
+
+	private void SpawnWorldVfx3D(Node3D parent, int handle, Vector3 position, Vector3 size, float rotationDegrees, float durationSeconds, VfxAttachmentConfig? appearance)
 	{
 		if (parent == null || !GodotObject.IsInstanceValid(parent)) return;
 		if (handle <= 0) return;
@@ -539,9 +562,9 @@ public class FXService
 			_worldVfxByHandle.Remove(handle);
 		}
 
-		if (_worldVfxByHandle.Count >= MaxActiveWorldVfx) return;
+		if (_worldVfxByHandle.Count >= MaximumMirroredWorldVfx) return;
 
-		WorldVfx3D vfx = WorldVfx3D.Create(parent, handle, position, size, rotationDegrees, durationSeconds);
+		WorldVfx3D vfx = WorldVfx3D.Create(parent, handle, position, size, rotationDegrees, durationSeconds, appearance);
 		vfx.Finished = ForgetWorldVfx;
 		_worldVfxByHandle[handle] = vfx;
 	}

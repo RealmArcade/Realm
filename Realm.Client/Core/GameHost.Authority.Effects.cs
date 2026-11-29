@@ -81,12 +81,12 @@ public partial class GameHost
 		var position = new Vector3(message.Position.X, message.Position.Y, message.Position.Z);
 		var size = new Vector3(message.Secondary.X, message.Secondary.Y, message.Secondary.Z);
 		float rotation = message.Value;
-		float duration = message.Duration > 0f ? message.Duration : 60f;
+		float duration = message.Duration;
 
 		Callable.From(() =>
 		{
 			if (!GodotObject.IsInstanceValid(this)) return;
-			GameContext.FXService.SpawnWorldVfx3D(this, handle, position, size, rotation, duration);
+			GameContext.FXService.SpawnWorldVfx3D(this, handle, message.Key, position, size, rotation, duration);
 		}).CallDeferred();
 	}
 

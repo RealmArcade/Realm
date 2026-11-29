@@ -26,7 +26,10 @@ public partial class ServerGameAPI
 	/// <param name="position">The centre of the effect, in world space.</param>
 	/// <param name="size">The effect's extents in metres: length, height and thickness, before the rotation.</param>
 	/// <param name="rotationDegrees">How far the effect is turned around the vertical axis.</param>
-	/// <param name="duration">How long it stays in the world, in seconds.</param>
+	/// <param name="duration">
+	///     How long it stays in the world, in seconds. Zero leaves it standing until the map takes it down, which is how a
+	///     wall under the map's own clock is drawn.
+	/// </param>
 	/// <returns>A handle that takes the effect down, or zero when it could not be placed.</returns>
 	public int SpawnWorldVfx(string vfxId, Vector3 position, Vector3 size, float rotationDegrees, float duration)
 	{
@@ -36,7 +39,8 @@ public partial class ServerGameAPI
 		int handle = _nextWorldVfxHandle++;
 		if (_nextWorldVfxHandle <= 0) _nextWorldVfxHandle = 1;
 
-		var vfx = new ScriptWorldVfx(vfxId, position, size, rotationDegrees, MathF.Max(0.1f, duration));
+		float lifetimeSeconds = duration <= 0f ? 0f : MathF.Max(0.1f, duration);
+		var vfx = new ScriptWorldVfx(vfxId, position, size, rotationDegrees, lifetimeSeconds);
 		_worldVfx[handle] = vfx;
 
 		_presentation.Write(PresentationKind.WorldVfxSpawned, AllPlayers, handle, vfxId, string.Empty, string.Empty, string.Empty, null,
@@ -68,6 +72,8 @@ public partial class ServerGameAPI
 		foreach (KeyValuePair<int, ScriptWorldVfx> entry in _worldVfx)
 		{
 			ScriptWorldVfx vfx = entry.Value;
+			if (vfx.RemainingSeconds <= 0f) continue;
+
 			float remaining = vfx.RemainingSeconds - deltaSeconds;
 
 			if (remaining <= 0f)
