@@ -428,6 +428,12 @@ namespace Realm.Client.Core
 		private bool CanRebuildSelectionHighlightMesh(int minX, int minZ, int maxX, int maxZ)
 		{
 			if (_selectionHighlightMesh == null) return false;
+			if (TerrainImagePreviewActive)
+			{
+				_selectionHighlightMesh.Visible = false;
+				return false;
+			}
+
 			if (GroundTerrain == null) return false;
 			if (GroundTerrain.Cells == null) return false;
 

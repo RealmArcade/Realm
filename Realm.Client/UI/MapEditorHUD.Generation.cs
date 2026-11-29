@@ -129,15 +129,7 @@ public partial class MapEditorHUD
 	public void SetTerrainImagePreviewActive(bool active)
 	{
 		IsTerrainImagePreviewActive = active;
-		if (GameContext.Host != null)
-		{
-			UpdateSidebarMorph(GameContext.Host.ActiveEditorTool);
-		}
-
-		if (active)
-		{
-			GameContext.Host?.HideSelectionHighlight();
-		}
+		GameContext.Host?.SetTerrainImagePreviewActive(active);
 	}
 
 	private void OpenTerrainImageImportDialog(string imagePath)

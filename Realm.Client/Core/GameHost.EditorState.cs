@@ -153,6 +153,21 @@ public partial class GameHost
 		}
 	}
 
+	public bool TerrainImagePreviewActive { get; private set; }
+
+	public void SetTerrainImagePreviewActive(bool active)
+	{
+		if (TerrainImagePreviewActive == active) return;
+
+		TerrainImagePreviewActive = active;
+		if (active)
+		{
+			HideSelectionHighlight();
+		}
+
+		UpdatePathingOverlay();
+	}
+
 	public EditorTool ActiveEditorTool
 	{
 		get => GameContext.EditorService.Tools.ActiveTool;

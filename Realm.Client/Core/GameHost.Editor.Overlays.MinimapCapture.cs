@@ -31,7 +31,7 @@ namespace Realm.Client.Core
 			bool isPathingTool = ActiveEditorTool == EditorTool.PaintPathing || ActiveEditorTool == EditorTool.FloodFillPathing;
 			bool isClipboardTool = ActiveEditorTool == EditorTool.SelectArea || ActiveEditorTool == EditorTool.PasteArea;
 
-			bool shouldBeVisible = GameContext.SessionState.IsMapEditorMode && PathingOverlayVisible && (isPathingTool || (isClipboardTool && PasteOptionPathing));
+			bool shouldBeVisible = GameContext.SessionState.IsMapEditorMode && !TerrainImagePreviewActive && PathingOverlayVisible && (isPathingTool || (isClipboardTool && PasteOptionPathing));
 
 			if (GroundTerrain != null)
 			{

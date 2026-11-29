@@ -226,7 +226,6 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 			UpdatePreviewTexture(filtered);
 
 			TerrainImageImportResult result = GameContext.MapGenerationService.PreviewTerrainImage(_importer, filtered, _imagePath);
-			GameContext.Host?.HideSelectionHighlight();
 			SetStatus(string.IsNullOrWhiteSpace(result.Message) ? TranslationServer.Translate("Preview updated.") : result.Message);
 		}
 		finally
