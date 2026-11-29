@@ -1853,6 +1853,7 @@
   "Referenced map:": "Referenced map:",
   "Refraction & Caustics": "Refraction & Caustics",
   "Refraction Index:": "Refraction Index:",
+  "Regenerating the map...": "Regenerating the map...",
   "Region Box affects only vertices inside this local-space volume (e.g. the cape). Mask Lower Bound acts as the edge feather width and a negative Falloff Power inverts the selection.": "Region Box affects only vertices inside this local-space volume (e.g. the cape). Mask Lower Bound acts as the edge feather width and a negative Falloff Power inverts the selection.",
   "Region Feather (%):": "Region Feather (%):",
   "Region Lower Edge (%):": "Region Lower Edge (%):",

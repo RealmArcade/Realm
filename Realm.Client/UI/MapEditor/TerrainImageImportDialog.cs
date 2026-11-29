@@ -16,13 +16,17 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 	private readonly string _imagePath;
 	private readonly MinimapImageFilterSettings _filters = new();
 	private readonly List<(HSlider Slider, float InitialValue)> _sliderDefaults = new();
+	private readonly List<Control> _filterControls = new();
 	private MinimapImage? _sourceImage;
 	private MapStateSnapshot? _undoSnapshot;
 	private TextureRect _previewTexture = null!;
 	private Label _statusLabel = null!;
 	private CheckBox _autoLevelsCheck = null!;
 	private bool _previewPending;
+	private bool _previewScheduled;
+	private bool _isGenerating;
 	private bool _lastPreviewSucceeded;
+	private ulong _previewFrame;
 	private ulong _lastPreviewTicks;
 
 	public TerrainImageImportDialog(MapEditorHUD hud, string imagePath)
@@ -38,12 +42,29 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 	{
 		base.OpenDialog();
 		SetProcess(true);
-		RunPendingPreview();
+		SchedulePreview();
 	}
 
 	public override void _Process(double delta)
 	{
-		if (!IsOpen || !_previewPending)
+		if (!IsOpen || _sourceImage == null || _isGenerating)
+		{
+			return;
+		}
+
+		if (_previewScheduled)
+		{
+			if (Engine.GetProcessFrames() < _previewFrame)
+			{
+				return;
+			}
+
+			_previewScheduled = false;
+			RunPreview();
+			return;
+		}
+
+		if (!_previewPending)
 		{
 			return;
 		}
@@ -53,14 +74,21 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 			return;
 		}
 
-		RunPendingPreview();
+		_previewPending = false;
+		_previewScheduled = true;
+		_previewFrame = Engine.GetProcessFrames() + 1;
+		SetBusy(true);
+		SetStatus(TranslationServer.Translate("Regenerating the map..."));
 	}
 
 	public override void ApplyAndClose()
 	{
-		if (_previewPending)
+		if (_previewPending || _previewScheduled)
 		{
-			RunPendingPreview();
+			_previewPending = false;
+			_previewScheduled = false;
+			SetBusy(true);
+			RunPreview();
 		}
 
 		if (!_lastPreviewSucceeded)
@@ -104,6 +132,7 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 		{
 			_lastPreviewSucceeded = false;
 			_previewPending = false;
+			ApplyButton.Disabled = true;
 			SetStatus(error);
 			return;
 		}
@@ -112,36 +141,69 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 		UpdatePreviewTexture(_sourceImage);
 	}
 
-	private void RunPendingPreview()
+	private void RunPreview()
 	{
-		_previewPending = false;
+		_isGenerating = true;
 		_lastPreviewTicks = Time.GetTicksMsec();
+		try
+		{
+			if (_sourceImage == null)
+			{
+				return;
+			}
+
+			if (_undoSnapshot == null)
+			{
+				_undoSnapshot = MapStateSnapshot.CreateSnapshot();
+				if (_undoSnapshot == null)
+				{
+					_lastPreviewSucceeded = false;
+					SetStatus(TranslationServer.Translate("The editor has no map open to import into."));
+					return;
+				}
+			}
+
+			MinimapImage filtered = MinimapImageFilters.Apply(_sourceImage, _filters);
+			UpdatePreviewTexture(filtered);
+
+			TerrainImageImportResult result = GameContext.MapGenerationService.ImportTerrainImage(filtered, _imagePath, false);
+			_lastPreviewSucceeded = result.Success;
+			SetStatus(string.IsNullOrWhiteSpace(result.Message) ? TranslationServer.Translate("Preview updated.") : result.Message);
+		}
+		finally
+		{
+			_isGenerating = false;
+			SetBusy(false);
+		}
+	}
+
+	private void SchedulePreview()
+	{
 		if (_sourceImage == null)
 		{
 			return;
 		}
 
-		if (_undoSnapshot == null)
+		_previewPending = true;
+	}
+
+	private void SetBusy(bool busy)
+	{
+		foreach (Control control in _filterControls)
 		{
-			_undoSnapshot = MapStateSnapshot.CreateSnapshot();
-			if (_undoSnapshot == null)
+			switch (control)
 			{
-				SetStatus(TranslationServer.Translate("The editor has no map open to import into."));
-				return;
+				case HSlider slider:
+					slider.Editable = !busy;
+					slider.MouseFilter = busy ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop;
+					break;
+				case BaseButton button:
+					button.Disabled = busy;
+					break;
 			}
 		}
 
-		MinimapImage filtered = MinimapImageFilters.Apply(_sourceImage, _filters);
-		UpdatePreviewTexture(filtered);
-
-		TerrainImageImportResult result = GameContext.MapGenerationService.ImportTerrainImage(filtered, _imagePath, false);
-		_lastPreviewSucceeded = result.Success;
-		SetStatus(string.IsNullOrWhiteSpace(result.Message) ? TranslationServer.Translate("Preview updated.") : result.Message);
-	}
-
-	private void SchedulePreview()
-	{
-		_previewPending = true;
+		ApplyButton.Disabled = busy;
 	}
 
 	private void UpdatePreviewTexture(MinimapImage image)
@@ -295,13 +357,15 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 			SchedulePreview();
 		}, "0");
 
-		AddButton(content, UnicodeIcons.UNDO + " " + TranslationServer.Translate("Reset Filters"), ResetFilters);
+		Button resetButton = AddButton(content, UnicodeIcons.UNDO + " " + TranslationServer.Translate("Reset Filters"), ResetFilters);
+		_filterControls.Add(resetButton);
 	}
 
 	private void AddFilterSlider(VBoxContainer parent, string labelText, float min, float max, float step, float initialValue, Action<float> onChanged, string format = "0.00")
 	{
 		(HSlider slider, _) = AddSlider(parent, labelText, min, max, step, initialValue, onChanged, format);
 		_sliderDefaults.Add((slider, initialValue));
+		_filterControls.Add(slider);
 	}
 
 	private CheckBox AddCheckBox(Control parent, string text, bool initialValue, Action<bool> onToggled)
@@ -321,6 +385,7 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 		check.Toggled += pressed => onToggled(pressed);
 		row.AddChild(check);
 		parent.AddChild(row);
+		_filterControls.Add(check);
 		return check;
 	}
 }
