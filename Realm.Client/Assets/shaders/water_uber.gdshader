@@ -47,6 +47,9 @@ uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
 
+const float surface_lift = 0.06;
+const float surface_lift_speed = 1.0;
+
 vec2 hash22(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
 	p3 += dot(p3, p3.yzx + 33.33);
@@ -171,10 +174,9 @@ void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 
-	float is_flat = smoothstep(0.4, 0.8, abs(v_world_normal.y));
-	float w1 = sin(v_world_pos.x * 0.4 + TIME * wave_speed * 1.8);
-	float w2 = cos(v_world_pos.z * 0.4 + TIME * wave_speed * 1.4);
-	VERTEX.y += (w1 + w2) * wave_strength * is_flat;
+	float w1 = sin(v_world_pos.x * 0.4 + TIME * surface_lift_speed * 1.8);
+	float w2 = cos(v_world_pos.z * 0.4 + TIME * surface_lift_speed * 1.4);
+	VERTEX.y += (w1 + w2) * surface_lift;
 }
 
 void fragment() {

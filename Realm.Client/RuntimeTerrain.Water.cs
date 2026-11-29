@@ -23,6 +23,7 @@ namespace Realm.Client;
 public partial class RuntimeTerrain
 {
 	public const int CHUNK_SIZE = 16;
+	private const float BOUNDARY_SKIRT_INSET = 0.25f;
 	protected int _chunkedWidth = 0;
 	protected int _chunkedDepth = 0;
 
@@ -448,6 +449,23 @@ public partial class RuntimeTerrain
 		var (waterY1, activeWaterMode1, activeWaterProfile1) = GetCellWaterInfo(x, z, cells, w, d);
 		if (activeWaterMode1 == WaterType.None) return;
 
+		TerrainCell cell = cells[x, z];
+
+		bool westHasWater = HasWaterQuad(cells, w, d, x - 1, z);
+		bool eastHasWater = HasWaterQuad(cells, w, d, x + 1, z);
+		bool northHasWater = HasWaterQuad(cells, w, d, x, z - 1);
+		bool southHasWater = HasWaterQuad(cells, w, d, x, z + 1);
+
+		float westGround = GetWestEdgeGround(cell, cells, x, z);
+		float eastGround = GetEastEdgeGround(cell, cells, x, z, w);
+		float northGround = GetNorthEdgeGround(cell, cells, x, z);
+		float southGround = GetSouthEdgeGround(cell, cells, x, z, d);
+
+		bool westSkirt = !westHasWater && HasGroundDrop(waterY1, westGround);
+		bool eastSkirt = !eastHasWater && HasGroundDrop(waterY1, eastGround);
+		bool northSkirt = !northHasWater && HasGroundDrop(waterY1, northGround);
+		bool southSkirt = !southHasWater && HasGroundDrop(waterY1, southGround);
+
 		AddWaterQuad(x, z, waterY1, activeWaterProfile1, quadSize, halfWQuadSize, halfDQuadSize, profileVerts, profileNorms, profileUvs, profileIndices);
 
 		if (x + 1 < w)
@@ -459,6 +477,85 @@ public partial class RuntimeTerrain
 		{
 			AddWaterWall(x, z, waterY1, activeWaterProfile1, cells, w, d, quadSize, halfWQuadSize, halfDQuadSize, profileVerts, profileNorms, profileUvs, profileIndices, false);
 		}
+
+		if (westSkirt)
+		{
+			AddWaterEdgeWall(activeWaterProfile1, waterY1, westGround, new Vector3(x * quadSize - halfWQuadSize, 0f, z * quadSize - halfDQuadSize), new Vector3(x * quadSize - halfWQuadSize, 0f, (z + 1) * quadSize - halfDQuadSize), Vector3.Left, x > 0 ? 0f : BOUNDARY_SKIRT_INSET, profileVerts, profileNorms, profileUvs, profileIndices);
+		}
+
+		if (eastSkirt)
+		{
+			AddWaterEdgeWall(activeWaterProfile1, waterY1, eastGround, new Vector3((x + 1) * quadSize - halfWQuadSize, 0f, z * quadSize - halfDQuadSize), new Vector3((x + 1) * quadSize - halfWQuadSize, 0f, (z + 1) * quadSize - halfDQuadSize), Vector3.Right, x + 1 < w ? 0f : BOUNDARY_SKIRT_INSET, profileVerts, profileNorms, profileUvs, profileIndices);
+		}
+
+		if (northSkirt)
+		{
+			AddWaterEdgeWall(activeWaterProfile1, waterY1, northGround, new Vector3(x * quadSize - halfWQuadSize, 0f, z * quadSize - halfDQuadSize), new Vector3((x + 1) * quadSize - halfWQuadSize, 0f, z * quadSize - halfDQuadSize), Vector3.Forward, z > 0 ? 0f : BOUNDARY_SKIRT_INSET, profileVerts, profileNorms, profileUvs, profileIndices);
+		}
+
+		if (southSkirt)
+		{
+			AddWaterEdgeWall(activeWaterProfile1, waterY1, southGround, new Vector3(x * quadSize - halfWQuadSize, 0f, (z + 1) * quadSize - halfDQuadSize), new Vector3((x + 1) * quadSize - halfWQuadSize, 0f, (z + 1) * quadSize - halfDQuadSize), Vector3.Back, z + 1 < d ? 0f : BOUNDARY_SKIRT_INSET, profileVerts, profileNorms, profileUvs, profileIndices);
+		}
+	}
+
+	private bool HasWaterQuad(TerrainCell[,] cells, int w, int d, int x, int z)
+	{
+		if (x < 0 || x >= w || z < 0 || z >= d) return false;
+
+		var (_, mode, _) = GetCellWaterInfo(x, z, cells, w, d);
+		return mode != WaterType.None;
+	}
+
+	private static bool HasGroundDrop(float waterY, float groundY)
+	{
+		return waterY - groundY > 0.01f;
+	}
+
+	private static float GetWestEdgeGround(TerrainCell cell, TerrainCell[,] cells, int x, int z)
+	{
+		float ground = MathF.Min(cell.Y_NW, cell.Y_SW);
+		if (x > 0) ground = MathF.Min(ground, MathF.Min(cells[x - 1, z].Y_NE, cells[x - 1, z].Y_SE));
+		return ground;
+	}
+
+	private static float GetEastEdgeGround(TerrainCell cell, TerrainCell[,] cells, int x, int z, int w)
+	{
+		float ground = MathF.Min(cell.Y_NE, cell.Y_SE);
+		if (x + 1 < w) ground = MathF.Min(ground, MathF.Min(cells[x + 1, z].Y_NW, cells[x + 1, z].Y_SW));
+		return ground;
+	}
+
+	private static float GetNorthEdgeGround(TerrainCell cell, TerrainCell[,] cells, int x, int z)
+	{
+		float ground = MathF.Min(cell.Y_NW, cell.Y_NE);
+		if (z > 0) ground = MathF.Min(ground, MathF.Min(cells[x, z - 1].Y_SW, cells[x, z - 1].Y_SE));
+		return ground;
+	}
+
+	private static float GetSouthEdgeGround(TerrainCell cell, TerrainCell[,] cells, int x, int z, int d)
+	{
+		float ground = MathF.Min(cell.Y_SW, cell.Y_SE);
+		if (z + 1 < d) ground = MathF.Min(ground, MathF.Min(cells[x, z + 1].Y_NW, cells[x, z + 1].Y_NE));
+		return ground;
+	}
+
+	private void AddWaterEdgeWall(
+		byte wallProfile, float waterY, float groundY, Vector3 edgeStart, Vector3 edgeEnd, Vector3 wallNorm, float inset,
+		System.Collections.Generic.Dictionary<byte, List<Vector3>> profileVerts, System.Collections.Generic.Dictionary<byte, List<Vector3>> profileNorms, System.Collections.Generic.Dictionary<byte, List<Vector2>> profileUvs, System.Collections.Generic.Dictionary<byte, List<int>> profileIndices)
+	{
+		if (waterY - groundY <= 0.01f) return;
+
+		Vector3 inward = wallNorm * -inset;
+		edgeStart += inward;
+		edgeEnd += inward;
+
+		float buriedY = groundY - 1f;
+		Vector3 bottomStart = new Vector3(edgeStart.X, buriedY, edgeStart.Z);
+		Vector3 bottomEnd = new Vector3(edgeEnd.X, buriedY, edgeEnd.Z);
+		Vector3 topEnd = new Vector3(edgeEnd.X, waterY, edgeEnd.Z);
+		Vector3 topStart = new Vector3(edgeStart.X, waterY, edgeStart.Z);
+		AddWaterWallGeometry(wallProfile, profileVerts, profileNorms, profileUvs, profileIndices, bottomStart, bottomEnd, topEnd, topStart, wallNorm);
 	}
 
 	private void AddWaterQuad(
@@ -485,7 +582,6 @@ public partial class RuntimeTerrain
 		geom.uvs.Add(new Vector2(1, 0));
 		geom.uvs.Add(new Vector2(1, 1));
 		geom.uvs.Add(new Vector2(0, 1));
-
 		geom.indices.Add(baseIdx + 0);
 		geom.indices.Add(baseIdx + 1);
 		geom.indices.Add(baseIdx + 2);
