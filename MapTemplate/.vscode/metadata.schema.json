@@ -200,6 +200,17 @@
           "description": "The south edge of the area the camera may pan to.",
           "x-realm-derived": "cameraBoundsBottom"
         },
+        "GrassVisibilityRange": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "title": "GrassVisibilityRange",
+          "description": "How far from the camera grass is still drawn. An open meadow reads well further out than a map walled in by cliffs.",
+          "minimum": 0,
+          "maximum": 640,
+          "x-realm-unit": "m"
+        },
         "LoadingImage": {
           "type": [
             "string",
@@ -5933,6 +5944,14 @@
             "description": "How deep the water has to be for the shoreline foam to have faded away.",
             "x-realm-unit": "m"
           },
+          "ShoreFoamReach": {
+            "type": "number",
+            "title": "ShoreFoamReach",
+            "description": "How far from the shoreline the foam reaches before it has faded away.",
+            "minimum": 0,
+            "maximum": 128,
+            "x-realm-unit": "m"
+          },
           "WaveSpeed": {
             "type": "number",
             "title": "WaveSpeed",
@@ -6749,6 +6768,18 @@
             "type": "string",
             "title": "FogColorHex",
             "description": "The colour the distance fog fades the horizon into.",
+            "x-realm-control": "color"
+          },
+          "SkyHorizonColorHex": {
+            "type": "string",
+            "title": "SkyHorizonColorHex",
+            "description": "The colour of the sky at the horizon where the map has no skybox.",
+            "x-realm-control": "color"
+          },
+          "SkyZenithColorHex": {
+            "type": "string",
+            "title": "SkyZenithColorHex",
+            "description": "The colour of the sky straight overhead where the map has no skybox.",
             "x-realm-control": "color"
           },
           "SsaoEnabled": {

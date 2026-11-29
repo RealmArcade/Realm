@@ -1,39 +1,97 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Runtime.InteropServices;
 using Godot;
 using Realm.Ecs.Components.Terrain;
+using Realm.Shared.Services;
 
 namespace Realm.Client;
 
 public partial class RuntimeTerrain
 {
 	private readonly float[] _grassHeights = new float[TextureSwatchSlots.MaxSlots];
+	private readonly string[] _grassSlotSlugs = new string[TextureSwatchSlots.MaxSlots];
 	private readonly List<Vector4> _grassInstanceBuffer = new();
+	public const float DefaultGrassVisibilityRange = 320f;
+
+	public float GrassVisibilityRange => _mapGrassVisibilityRange;
+
 	private ShaderMaterial? _grassMaterial;
 	private ArrayMesh? _grassTuft;
 	private bool _hasGrass;
+	private float _mapGrassVisibilityRange = DefaultGrassVisibilityRange;
+	private float _grassVisibilityRange = DefaultGrassVisibilityRange;
+	private float _grassRangeScale = 1f;
+	private int _grassPatchesPerCell = 4;
+	private int _grassQualityIdx = -1;
 
 	private void UpdateGrassPalette(SwatchSlotInfo[] slots)
 	{
-		_hasGrass = false;
 		for (int i = 0; i < slots.Length; i++)
 		{
 			_grassHeights[i] = Mathf.Clamp(slots[i].MetadataNode?.GrassBladeHeight ?? 0f, 0f, 1.5f);
-			_hasGrass |= _grassHeights[i] > 0f;
+			_grassSlotSlugs[i] = Path.GetFileNameWithoutExtension(slots[i].BaseName ?? slots[i].FileName ?? slots[i].MetadataNode?.TexturePath ?? string.Empty);
 		}
 
-		_material.SetShaderParameter("swatch_grass_height", _grassHeights);
+		RecomputeGrassPresence();
+		_material?.SetShaderParameter("swatch_grass_height", _grassHeights);
 
-		if (_hasGrass)
-		{
-			_grassMaterial ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://Assets/shaders/terrain_grass.gdshader") };
-			_grassMaterial.SetShaderParameter("terrain_textures", ToVariantOrNil(_cachedAlbedoTextureArray));
-			_grassMaterial.SetShaderParameter("swatch_albedo_params", _swatchAlbedoParamsCache);
-			_grassTuft ??= CreateGrassTuft();
-		}
+		if (_hasGrass) EnsureGrassResources();
 
 		foreach (var chunk in _chunks) UpdateGrassChunk(chunk);
+	}
+
+	public void SetGrassBladeHeight(string textureFileName, float height)
+	{
+		if (string.IsNullOrEmpty(textureFileName)) return;
+
+		string slug = Path.GetFileNameWithoutExtension(textureFileName);
+		for (int i = 0; i < _grassSlotSlugs.Length; i++)
+		{
+			if (string.Equals(_grassSlotSlugs[i], slug, StringComparison.OrdinalIgnoreCase))
+			{
+				SetGrassBladeHeight(i, height);
+				return;
+			}
+		}
+	}
+
+	public void SetGrassBladeHeight(int slot, float height)
+	{
+		if (slot < 0 || slot >= _grassHeights.Length) return;
+
+		float clamped = Mathf.Clamp(height, 0f, 1.5f);
+		if (Mathf.Abs(_grassHeights[slot] - clamped) < 0.0001f) return;
+
+		_grassHeights[slot] = clamped;
+		RecomputeGrassPresence();
+		_material?.SetShaderParameter("swatch_grass_height", _grassHeights);
+
+		if (_hasGrass) EnsureGrassResources();
+
+		foreach (var chunk in _chunks) UpdateGrassChunk(chunk);
+	}
+
+	private void RecomputeGrassPresence()
+	{
+		_hasGrass = false;
+		for (int i = 0; i < _grassHeights.Length; i++)
+		{
+			if (_grassHeights[i] > 0f)
+			{
+				_hasGrass = true;
+				return;
+			}
+		}
+	}
+
+	private void EnsureGrassResources()
+	{
+		_grassMaterial ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://Assets/shaders/terrain_grass.gdshader") };
+		_grassMaterial.SetShaderParameter("terrain_textures", ToVariantOrNil(_cachedAlbedoTextureArray));
+		_grassMaterial.SetShaderParameter("swatch_albedo_params", _swatchAlbedoParamsCache);
+		_grassTuft ??= CreateGrassTuft();
 	}
 
 	private static ArrayMesh CreateGrassTuft()
@@ -80,7 +138,7 @@ public partial class RuntimeTerrain
 		arrays[(int)Mesh.ArrayType.Normal] = normals;
 		arrays[(int)Mesh.ArrayType.Index] = indices;
 		var mesh = new ArrayMesh();
-		var levels = new Godot.Collections.Dictionary { [0.08f] = distantBlades, [0.22f] = distantBlades[..12] };
+		var levels = new Godot.Collections.Dictionary { [12.0f] = distantBlades, [40.0f] = distantBlades[..12] };
 		mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, lods: levels);
 		return mesh;
 	}
@@ -110,10 +168,12 @@ public partial class RuntimeTerrain
 				if (CalculateQuadCliffWeight(x, z, cell, cells, width, depth, ExtractQuadHeights(cell)) > 0f) continue;
 				var (waterY, waterMode, _) = GetCellWaterInfo(x, z, cells, width, depth);
 				uint seed = unchecked((uint)x * 2246822519u ^ (uint)z * 3266489917u);
-				for (int patch = 0; patch < 4; patch++)
+				int patchColumns = _grassPatchesPerCell >= 4 ? 2 : _grassPatchesPerCell;
+				int patchRows = _grassPatchesPerCell / patchColumns;
+				for (int patch = 0; patch < _grassPatchesPerCell; patch++)
 				{
-					float u = ((patch & 1) + NextGrassSample(ref seed)) * 0.5f;
-					float v = ((patch >> 1) + NextGrassSample(ref seed)) * 0.5f;
+					float u = ((patch % patchColumns) + NextGrassSample(ref seed)) / patchColumns;
+					float v = ((patch / patchColumns) + NextGrassSample(ref seed)) / patchRows;
 					int cornerX = NextGrassSample(ref seed) < u ? 1 : 0;
 					int cornerZ = NextGrassSample(ref seed) < v ? 1 : 0;
 					var paint = splats[x + cornerX, z + cornerZ];
@@ -157,7 +217,7 @@ public partial class RuntimeTerrain
 			{
 				Name = "GrassTufts", MaterialOverride = _grassMaterial, Layers = 1,
 				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-				VisibilityRangeEnd = 320f, ExtraCullMargin = 0.3f,
+				VisibilityRangeEnd = _grassVisibilityRange, ExtraCullMargin = 0.3f,
 				Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
 					UseCustomData = true, Mesh = _grassTuft }
 			};
@@ -167,6 +227,62 @@ public partial class RuntimeTerrain
 		var instances = chunk.Grass.Multimesh;
 		instances.InstanceCount = count;
 		instances.Buffer = MemoryMarshal.Cast<Vector4, float>(CollectionsMarshal.AsSpan(_grassInstanceBuffer)).ToArray();
+	}
+
+	public void ApplyMapGrassVisibilityRange(string mapDir)
+	{
+		float authoredRange = 0f;
+		try
+		{
+			authoredRange = MapFileService.LoadMetadata(mapDir)?.MapProperties.GrassVisibilityRange ?? 0f;
+		}
+		catch
+		{
+			authoredRange = 0f;
+		}
+
+		_mapGrassVisibilityRange = authoredRange > 0f ? authoredRange : DefaultGrassVisibilityRange;
+		ApplyGrassRange();
+	}
+
+	public void SetGrassVisibilityRange(float metres)
+	{
+		_mapGrassVisibilityRange = metres > 0f ? metres : DefaultGrassVisibilityRange;
+		ApplyGrassRange();
+	}
+
+	private void ApplyGrassQuality(int qualityIdx)
+	{
+		if (_grassQualityIdx == qualityIdx) return;
+
+		_grassQualityIdx = qualityIdx;
+		switch (qualityIdx)
+		{
+			case 0:
+				_grassPatchesPerCell = 1;
+				_grassRangeScale = 0.35f;
+				break;
+			case 1:
+				_grassPatchesPerCell = 2;
+				_grassRangeScale = 0.65f;
+				break;
+			default:
+				_grassPatchesPerCell = 4;
+				_grassRangeScale = 1f;
+				break;
+		}
+
+		ApplyGrassRange();
+		foreach (var chunk in _chunks) UpdateGrassChunk(chunk);
+	}
+
+	private void ApplyGrassRange()
+	{
+		_grassVisibilityRange = _mapGrassVisibilityRange * _grassRangeScale;
+		foreach (var chunk in _chunks)
+		{
+			if (chunk.Grass != null) chunk.Grass.VisibilityRangeEnd = _grassVisibilityRange;
+		}
 	}
 
 	private void AppendGrassInstance(float x, float y, float z, float height, float angle, int slot, float u, float v)

@@ -208,6 +208,12 @@ public partial class GameHost
 
 	public bool EditorGridVisible => GameContext.EditorService.Tools.GridMode == GridOverlayMode.Grid || GameContext.EditorService.Tools.GridMode == GridOverlayMode.Both;
 
+	public float EditorGrassVisibilityRange
+	{
+		get => GroundTerrain?.GrassVisibilityRange ?? RuntimeTerrain.DefaultGrassVisibilityRange;
+		set => GroundTerrain?.SetGrassVisibilityRange(value);
+	}
+
 	public float EditorCameraBoundsLeft
 	{
 		get => EditorEntityState.GetCameraBoundsLeft(GameContext.Simulation.WorldEntity);

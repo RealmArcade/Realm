@@ -12,7 +12,7 @@ varying vec3 blade_albedo;
 void vertex() {
 	float tip = max((VERTEX.y - MODEL_MATRIX[3].y) / max(length(MODEL_MATRIX[1].xyz), 0.001), 0.0);
 	vec3 world = VERTEX;
-	float gust = sin(dot(world.xz, vec2(0.41, 0.27)) + TIME * 1.9);
+	float gust = sin(dot(world.xz, vec2(0.41, 0.27)) + TIME * 1.9 + dot(MODEL_MATRIX[3].xz, vec2(3.13, 2.71)));
 	VERTEX += vec3(rts_wind_state.x, 0.0, rts_wind_state.y)
 	          * (tip * tip * gust * clamp(rts_wind_state.z, 0.0, 2.0) * 0.055);
 	grass_world_xz = world.xz;
@@ -22,7 +22,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 up = VIEW_MATRIX[1].xyz;
+	vec3 up = mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0);
 	NORMAL = normalize(NORMAL * sign(dot(NORMAL, up)) + 0.55 * up);
 	ALBEDO = blade_albedo * rts_shroud_light(grass_world_xz);
 	ROUGHNESS = 0.95;

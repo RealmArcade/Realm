@@ -94,6 +94,8 @@ public class EnvironmentService
 			FogEnabled = preset.FogEnabled,
 			FogDensity = preset.FogDensity,
 			FogColor = preset.GetFogColor(),
+			SkyHorizonColor = preset.GetSkyHorizonColor(),
+			SkyZenithColor = preset.GetSkyZenithColor(),
 			SsaoEnabled = preset.SsaoEnabled,
 			SsaoRadius = preset.SsaoRadius,
 			SsaoIntensity = preset.SsaoIntensity,
@@ -177,6 +179,8 @@ public class EnvironmentService
 		_currentState.FogEnabled = _toState.FogEnabled || _fromState.FogEnabled;
 		_currentState.FogDensity = Mathf.Lerp(_fromState.FogDensity, _toState.FogDensity, t);
 		_currentState.FogColor = _fromState.FogColor.Lerp(_toState.FogColor, t);
+		_currentState.SkyHorizonColor = _fromState.SkyHorizonColor.Lerp(_toState.SkyHorizonColor, t);
+		_currentState.SkyZenithColor = _fromState.SkyZenithColor.Lerp(_toState.SkyZenithColor, t);
 
 		_currentState.SsaoEnabled = _toState.SsaoEnabled;
 		_currentState.SsaoRadius = Mathf.Lerp(_fromState.SsaoRadius, _toState.SsaoRadius, t);
@@ -253,8 +257,18 @@ public class EnvironmentService
 
 		EnsureHostNodesCached(host);
 		ApplyWorldEnvironmentState(state);
+		ApplySkyState(state);
 		ApplySunState(state);
 		ApplyFillLightState(state);
+	}
+
+	private void ApplySkyState(LiveEnvironmentState state)
+	{
+		var worldEnv = _cachedWorldEnv;
+		if (worldEnv == null || worldEnv.Environment?.Sky?.SkyMaterial is not ShaderMaterial skyMaterial) return;
+
+		skyMaterial.SetShaderParameter("sky_horizon_color", state.SkyHorizonColor);
+		skyMaterial.SetShaderParameter("sky_zenith_color", state.SkyZenithColor);
 	}
 
 	private void ApplyWorldEnvironmentState(LiveEnvironmentState state)
@@ -291,7 +305,7 @@ public class EnvironmentService
 		env.AdjustmentSaturation = state.AdjustmentSaturation;
 
 		string weather = state.WeatherType ?? "clear";
-		bool isFogActive = !GameSettings.DisableWeatherEffects && state.FogEnabled && (state.FogDensity > 0f || weather != "clear" || GetBaseFogDensity() > 0f);
+		bool isFogActive = WeatherEffectsEnabled && state.FogEnabled && (state.FogDensity > 0f || weather != "clear" || GetBaseFogDensity() > 0f);
 		env.FogEnabled = isFogActive;
 		env.FogLightColor = state.FogColor;
 		env.FogDensity = isFogActive ? state.FogDensity : 0f;
@@ -423,7 +437,7 @@ public class EnvironmentService
 
 	private bool ShouldEnableFog()
 	{
-		if (GameSettings.DisableWeatherEffects) return false;
+		if (!WeatherEffectsEnabled) return false;
 		if (!_currentState.FogEnabled) return false;
 		if (GetCurrentWeather() != "clear") return true;
 		if (GetBaseFogDensity() > 0f) return true;
@@ -457,7 +471,7 @@ public class EnvironmentService
 	{
 		Node3D? targetHost = GetEnvironmentHost();
 
-		if (GameSettings.DisableWeatherEffects)
+		if (!WeatherEffectsEnabled)
 		{
 			Cleanup();
 			DisableAtmosphericFog(targetHost);
@@ -543,47 +557,28 @@ public class EnvironmentService
 
 	public bool OverrideDayNightVisuals { get; set; } = false;
 
-	public static readonly float[] SunPitches = { -38.0f, -45.0f, -50.0f, -45.0f };
-	public static readonly float[] SunYaws = { 150.0f, -115.0f, 155.0f, 95.0f };
-	public static readonly float[] SunEnergies = { 1.65f, 1.35f, 0.45f, 1.70f };
+	private static readonly string[] CyclePresetIds = { "day", "dusk", "night", "dawn" };
+	private static readonly EnvironmentPresetConfig[] FallbackCyclePresets = CreateFallbackCyclePresets();
 
-	public static readonly Color[] SunColors =
+	public static bool WeatherEffectsEnabled => !GameSettings.DisableWeatherEffects;
+
+	private static EnvironmentPresetConfig[] CreateFallbackCyclePresets()
 	{
-		new Color(1.000f, 0.946f, 0.86f),
-		new Color(1.000f, 0.700f, 0.380f),
-		new Color(0.700f, 0.880f, 1.000f),
-		new Color(1.000f, 0.880f, 0.720f)
-	};
+		var defaults = EnvironmentPresetConfig.CreateDefaultPresets();
+		var cycle = new EnvironmentPresetConfig[CyclePresetIds.Length];
+		for (int i = 0; i < CyclePresetIds.Length; i++)
+		{
+			cycle[i] = defaults.First(preset => string.Equals(preset.Id, CyclePresetIds[i], StringComparison.OrdinalIgnoreCase));
+		}
 
-	public static readonly float[] AmbientEnergies = { 0.70f, 0.75f, 0.95f, 0.75f };
+		return cycle;
+	}
 
-	public static readonly Color[] AmbientColors =
+	private EnvironmentPresetConfig CyclePreset(int index)
 	{
-		new Color(0.480f, 0.580f, 0.740f),
-		new Color(0.420f, 0.460f, 0.720f),
-		new Color(0.280f, 0.420f, 0.850f),
-		new Color(0.580f, 0.540f, 0.840f)
-	};
-
-	public static readonly float[] FogDensities = { 0.0080f, 0.0120f, 0.0150f, 0.0120f };
-
-	public static readonly Color[] FogColors =
-	{
-		new Color(0.550f, 0.650f, 0.750f),
-		new Color(0.450f, 0.300f, 0.350f),
-		new Color(0.080f, 0.120f, 0.200f),
-		new Color(0.400f, 0.450f, 0.550f)
-	};
-
-	public static readonly float[] SsaoIntensities = { 0.35f, 0.30f, 0.20f, 0.30f };
-	public static readonly float[] SsaoRadii = { 1.20f, 1.20f, 1.00f, 1.10f };
-
-	public static readonly float[] Exposures = { 1.08f, 1.10f, 1.12f, 1.08f };
-	public static readonly float[] Contrasts = { 1.04f, 1.04f, 1.02f, 1.04f };
-	public static readonly float[] Saturations = { 1.06f, 1.00f, 1.08f, 1.06f };
-
-	public static readonly float[] GlowIntensities = { 0.15f, 0.30f, 0.25f, 0.20f };
-	public static readonly float[] GlowBlooms = { 0.0f, 0.025f, 0.0f, 0.015f };
+		int slot = index % CyclePresetIds.Length;
+		return GetPreset(CyclePresetIds[slot]) ?? FallbackCyclePresets[slot];
+	}
 
 	public (bool UpdateVisuals, float Progress) UpdateClientWorldStateDomain(float fDelta, bool isMapEditorMode, bool advanceSimulationClock)
 	{
@@ -654,46 +649,48 @@ public class EnvironmentService
 		_lastAppliedDayNightWeather = weather;
 		_lastDayNightQualityIdx = GameSettings.QualityIdx;
 
-		float segment = normalizedProgress * 4.0f;
+		float segment = normalizedProgress * CyclePresetIds.Length;
 		int phaseIndex = (int)Mathf.Floor(segment);
 		float t = segment - phaseIndex;
-		int nextIndex = (phaseIndex + 1) % 4;
+		var phase = CyclePreset(phaseIndex);
+		var nextPhase = CyclePreset(phaseIndex + 1);
 
-		_currentState.AmbientColor = AmbientColors[phaseIndex].Lerp(AmbientColors[nextIndex], t);
-		_currentState.AmbientEnergy = Mathf.Lerp(AmbientEnergies[phaseIndex], AmbientEnergies[nextIndex], t);
+		_currentState.AmbientColor = phase.GetAmbientColor().Lerp(nextPhase.GetAmbientColor(), t);
+		_currentState.AmbientEnergy = Mathf.Lerp(phase.AmbientEnergy, nextPhase.AmbientEnergy, t);
 
-		_currentState.SsaoEnabled = true;
-		_currentState.SsaoRadius = Mathf.Lerp(SsaoRadii[phaseIndex], SsaoRadii[nextIndex], t);
-		_currentState.SsaoIntensity = Mathf.Lerp(SsaoIntensities[phaseIndex], SsaoIntensities[nextIndex], t);
-		_currentState.SsaoDetail = 0.5f;
+		_currentState.SsaoEnabled = phase.SsaoEnabled || nextPhase.SsaoEnabled;
+		_currentState.SsaoRadius = Mathf.Lerp(phase.SsaoRadius, nextPhase.SsaoRadius, t);
+		_currentState.SsaoIntensity = Mathf.Lerp(phase.SsaoIntensity, nextPhase.SsaoIntensity, t);
+		_currentState.SsaoDetail = Mathf.Lerp(phase.SsaoDetail, nextPhase.SsaoDetail, t);
 
-		_currentState.GlowIntensity = Mathf.Lerp(GlowIntensities[phaseIndex], GlowIntensities[nextIndex], t);
-		_currentState.GlowStrength = 0.90f;
-		_currentState.GlowBloom = Mathf.Lerp(GlowBlooms[phaseIndex], GlowBlooms[nextIndex], t);
+		_currentState.GlowIntensity = Mathf.Lerp(phase.GlowIntensity, nextPhase.GlowIntensity, t);
+		_currentState.GlowStrength = Mathf.Lerp(phase.GlowStrength, nextPhase.GlowStrength, t);
+		_currentState.GlowBloom = Mathf.Lerp(phase.GlowBloom, nextPhase.GlowBloom, t);
 
-		_currentState.TonemapExposure = Mathf.Lerp(Exposures[phaseIndex], Exposures[nextIndex], t);
-		_currentState.AdjustmentContrast = Mathf.Lerp(Contrasts[phaseIndex], Contrasts[nextIndex], t);
-		_currentState.AdjustmentSaturation = Mathf.Lerp(Saturations[phaseIndex], Saturations[nextIndex], t);
+		_currentState.TonemapExposure = Mathf.Lerp(phase.TonemapExposure, nextPhase.TonemapExposure, t);
+		_currentState.AdjustmentContrast = Mathf.Lerp(phase.AdjustmentContrast, nextPhase.AdjustmentContrast, t);
+		_currentState.AdjustmentSaturation = Mathf.Lerp(phase.AdjustmentSaturation, nextPhase.AdjustmentSaturation, t);
 
 		float baseFog = GetBaseFogDensity();
-		bool hasFog = !GameSettings.DisableWeatherEffects && (baseFog > 0f || (weather != "clear" && weather != ""));
+		bool hasFog = WeatherEffectsEnabled && (phase.FogEnabled || nextPhase.FogEnabled || baseFog > 0f || (weather != "clear" && weather != ""));
 		_currentState.FogEnabled = hasFog;
-		_currentState.FogColor = FogColors[phaseIndex].Lerp(FogColors[nextIndex], t);
-		_currentState.FogDensity = hasFog ? Mathf.Lerp(FogDensities[phaseIndex], FogDensities[nextIndex], t) : 0f;
+		_currentState.FogColor = phase.GetFogColor().Lerp(nextPhase.GetFogColor(), t);
+		_currentState.FogDensity = hasFog ? Mathf.Lerp(phase.FogDensity, nextPhase.FogDensity, t) : 0f;
 
-		_currentState.SunColor = SunColors[phaseIndex].Lerp(SunColors[nextIndex], t);
-		_currentState.SunEnergy = Mathf.Lerp(SunEnergies[phaseIndex], SunEnergies[nextIndex], t);
+		_currentState.SkyHorizonColor = phase.GetSkyHorizonColor().Lerp(nextPhase.GetSkyHorizonColor(), t);
+		_currentState.SkyZenithColor = phase.GetSkyZenithColor().Lerp(nextPhase.GetSkyZenithColor(), t);
 
-		float radSunPitch = Mathf.LerpAngle(Mathf.DegToRad(SunPitches[phaseIndex]), Mathf.DegToRad(SunPitches[nextIndex]), t);
-		float radSunYaw = Mathf.LerpAngle(Mathf.DegToRad(SunYaws[phaseIndex]), Mathf.DegToRad(SunYaws[nextIndex]), t);
+		_currentState.SunColor = phase.GetSunColor().Lerp(nextPhase.GetSunColor(), t);
+		_currentState.SunEnergy = Mathf.Lerp(phase.SunEnergy, nextPhase.SunEnergy, t);
+
+		float radSunPitch = Mathf.LerpAngle(Mathf.DegToRad(phase.SunPitch), Mathf.DegToRad(nextPhase.SunPitch), t);
+		float radSunYaw = Mathf.LerpAngle(Mathf.DegToRad(phase.SunYaw), Mathf.DegToRad(nextPhase.SunYaw), t);
 
 		_currentState.SunPitch = Mathf.RadToDeg(radSunPitch);
 		_currentState.SunYaw = Mathf.RadToDeg(radSunYaw);
-		_currentState.ShadowBias = 0.03f;
-		_currentState.ShadowNormalBias = 1.2f;
-
-		float[] fillEnergies = { 0.15f, 0.20f, 0.35f, 0.22f };
-		_currentState.CharacterFillEnergy = Mathf.Lerp(fillEnergies[phaseIndex], fillEnergies[nextIndex], t);
+		_currentState.ShadowBias = Mathf.Lerp(phase.ShadowBias, nextPhase.ShadowBias, t);
+		_currentState.ShadowNormalBias = Mathf.Lerp(phase.ShadowNormalBias, nextPhase.ShadowNormalBias, t);
+		_currentState.CharacterFillEnergy = Mathf.Lerp(phase.CharacterFillEnergy, nextPhase.CharacterFillEnergy, t);
 
 		ApplyStateToHost(host, _currentState);
 	}

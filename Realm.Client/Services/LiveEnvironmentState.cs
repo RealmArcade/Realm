@@ -15,6 +15,8 @@ public struct LiveEnvironmentState
 	public bool FogEnabled;
 	public float FogDensity;
 	public Color FogColor;
+	public Color SkyHorizonColor;
+	public Color SkyZenithColor;
 	public bool SsaoEnabled;
 	public float SsaoRadius;
 	public float SsaoIntensity;

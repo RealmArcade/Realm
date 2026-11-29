@@ -44,6 +44,8 @@ public partial class EnvironmentConfigDialog : FloatingDialogBase
 	private CheckBox _chkFogEnabled = null!;
 	private HSlider _sldFogDensity = null!;
 	private ColorPickerButton _cpFogColor = null!;
+	private ColorPickerButton _cpSkyHorizon = null!;
+	private ColorPickerButton _cpSkyZenith = null!;
 	private HSlider _sldBaseFogDensity = null!;
 
 	private CheckBox _chkSsaoEnabled = null!;
@@ -316,6 +318,22 @@ public partial class EnvironmentConfigDialog : FloatingDialogBase
 			ApplyLivePreview();
 		}, "0.000");
 		_sldBaseFogDensity = sldBaseFogRes.Slider;
+
+		AddSectionHeader(vFog, TranslationServer.Translate("Sky Gradient"));
+
+		var cpSkyHorizonRes = AddColorPicker(vFog, TranslationServer.Translate("Horizon Color:"), new Color(0.44f, 0.56f, 0.67f), (c) =>
+		{
+			if (_activePreset != null) _activePreset.SkyHorizonColorHex = "#" + c.ToHtml(false);
+			ApplyLivePreview();
+		});
+		_cpSkyHorizon = cpSkyHorizonRes.Picker;
+
+		var cpSkyZenithRes = AddColorPicker(vFog, TranslationServer.Translate("Zenith Color:"), new Color(0.07f, 0.21f, 0.42f), (c) =>
+		{
+			if (_activePreset != null) _activePreset.SkyZenithColorHex = "#" + c.ToHtml(false);
+			ApplyLivePreview();
+		});
+		_cpSkyZenith = cpSkyZenithRes.Picker;
 	}
 
 	private void BuildPostProcessingTab(TabContainer tabContainer)
@@ -574,6 +592,8 @@ public partial class EnvironmentConfigDialog : FloatingDialogBase
 		_sldFogDensity.Value = _activePreset.FogDensity;
 		_cpFogColor.Color = _activePreset.GetFogColor();
 		_sldBaseFogDensity.Value = _activePreset.BaseFogDensity;
+		_cpSkyHorizon.Color = _activePreset.GetSkyHorizonColor();
+		_cpSkyZenith.Color = _activePreset.GetSkyZenithColor();
 
 		_chkSsaoEnabled.ButtonPressed = _activePreset.SsaoEnabled;
 		_sldSsaoRadius.Value = _activePreset.SsaoRadius;

@@ -24,6 +24,7 @@ public partial class MapSettingsDialog : FloatingDialogBase
 	private GridContainer _tagsGrid = null!;
 	private readonly List<CheckBox> _activeTagCheckboxes = new();
 	private OptionButton _optSkybox = null!;
+	private SpinBox _spinGrassRange = null!;
 	private readonly List<string> _skyboxFiles = new();
 
 	private Label? _lblCamLeftVal;
@@ -67,6 +68,7 @@ public partial class MapSettingsDialog : FloatingDialogBase
 		BuildTagsPanel(contentVBox);
 		BuildSkyboxPanel(contentVBox);
 		BuildCameraBoundsPanel(contentVBox);
+		BuildGroundCoverPanel(contentVBox);
 		BuildMapSizePanel(contentVBox);
 
 		RebuildTagsUI();
@@ -302,6 +304,38 @@ public partial class MapSettingsDialog : FloatingDialogBase
 		writeBound(delta < 0.0f ? Mathf.Max(limit, shiftedBound) : Mathf.Min(limit, shiftedBound));
 		GameContext.Host.RebuildCameraBoundsOverlay();
 		UpdateCameraBoundsUI();
+	}
+
+	private void BuildGroundCoverPanel(VBoxContainer contentVBox)
+	{
+		var groundCoverPanel = CreateSectionBox(contentVBox, "🌿 " + TranslationServer.Translate("Ground Cover"));
+		var row = new HBoxContainer();
+		row.Name = "GrassRangeRow_HBoxContainer";
+		row.AddThemeConstantOverride("separation", 6);
+		groundCoverPanel.AddChild(row);
+
+		var label = new Label();
+		label.Name = "LblGrassRange_Label";
+		label.Text = TranslationServer.Translate("Grass draw distance");
+		label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		row.AddChild(label);
+
+		_spinGrassRange = new SpinBox();
+		_spinGrassRange.Name = "SpinGrassRange_SpinBox";
+		_spinGrassRange.MinValue = 0;
+		_spinGrassRange.MaxValue = 640;
+		_spinGrassRange.Step = 5;
+		_spinGrassRange.Suffix = "m";
+		_spinGrassRange.CustomMinimumSize = new Vector2(110, 0);
+		_spinGrassRange.TooltipText = TranslationServer.Translate("How far from the camera grass is still drawn. Zero uses the engine default.");
+		_spinGrassRange.SetValueNoSignal(Mathf.Round(GameContext.Host?.EditorGrassVisibilityRange ?? RuntimeTerrain.DefaultGrassVisibilityRange));
+		_spinGrassRange.ValueChanged += (value) =>
+		{
+			if (GameContext.Host is not { } host) return;
+			host.EditorGrassVisibilityRange = (float)value;
+			SaveMapProperties();
+		};
+		row.AddChild(_spinGrassRange);
 	}
 
 	private void BuildMapSizePanel(VBoxContainer contentVBox)
@@ -589,6 +623,7 @@ public partial class MapSettingsDialog : FloatingDialogBase
 
 			UpdateMetadataTerrainProperties(meta);
 			UpdateMetadataCameraProperties(meta);
+			UpdateMetadataGroundCoverProperties(meta);
 		});
 	}
 
@@ -608,6 +643,13 @@ public partial class MapSettingsDialog : FloatingDialogBase
 		meta.MapProperties.CameraBoundsRight = GameContext.Host.EditorCameraBoundsRight;
 		meta.MapProperties.CameraBoundsTop = GameContext.Host.EditorCameraBoundsTop;
 		meta.MapProperties.CameraBoundsBottom = GameContext.Host.EditorCameraBoundsBottom;
+	}
+
+	private void UpdateMetadataGroundCoverProperties(MapMetadata meta)
+	{
+		if (_spinGrassRange == null) return;
+
+		meta.MapProperties.GrassVisibilityRange = (float)_spinGrassRange.Value;
 	}
 
 	public void RebuildTagsUI()
@@ -650,6 +692,8 @@ public partial class MapSettingsDialog : FloatingDialogBase
 		if (_lblCamRightVal != null) _lblCamRightVal.Text = $"R: {GameContext.Host.EditorCameraBoundsRight:F0}m";
 		if (_lblCamTopVal != null) _lblCamTopVal.Text = $"T: {GameContext.Host.EditorCameraBoundsTop:F0}m";
 		if (_lblCamBottomVal != null) _lblCamBottomVal.Text = $"B: {GameContext.Host.EditorCameraBoundsBottom:F0}m";
+
+		if (_spinGrassRange != null) _spinGrassRange.SetValueNoSignal(Mathf.Round(GameContext.Host.EditorGrassVisibilityRange));
 
 		if (GameContext.Host.GroundTerrain != null)
 		{

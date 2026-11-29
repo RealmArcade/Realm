@@ -415,6 +415,7 @@ public partial class RuntimeTerrain
 		}
 
 		string mapDir = MapWorkspaceService.GetActiveWorkspacePath();
+		ApplyMapGrassVisibilityRange(mapDir);
 		var swatchSlots = TextureSwatchSlots.ResolveSlots(null, mapDir);
 
 		var swatchParams = new Vector4[TextureSwatchSlots.MaxSlots];

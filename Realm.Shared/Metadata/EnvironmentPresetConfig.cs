@@ -53,6 +53,14 @@ public class EnvironmentPresetConfig
 	[SchemaControl(RealmSchemaControl.Color)]
 	public string FogColorHex { get; set; } = "#8CA6BF";
 
+	[SchemaDescription("The colour of the sky at the horizon where the map has no skybox.")]
+	[SchemaControl(RealmSchemaControl.Color)]
+	public string SkyHorizonColorHex { get; set; } = "#708FAB";
+
+	[SchemaDescription("The colour of the sky straight overhead where the map has no skybox.")]
+	[SchemaControl(RealmSchemaControl.Color)]
+	public string SkyZenithColorHex { get; set; } = "#12366B";
+
 	[SchemaDescription("Whether screen-space ambient occlusion darkens the creases between models and the ground.")]
 	public bool SsaoEnabled { get; set; } = true;
 
@@ -81,7 +89,7 @@ public class EnvironmentPresetConfig
 	public float GlowIntensity { get; set; } = 0.15f;
 
 	[SchemaDescription("How far the glow spreads from each bright part.")]
-	public float GlowBloom { get; set; } = 0.14f;
+	public float GlowBloom { get; set; } = 0.0f;
 
 	[SchemaDescription("How strong the glow is where it is applied.")]
 	public float GlowStrength { get; set; } = 0.90f;
@@ -120,6 +128,8 @@ public class EnvironmentPresetConfig
 			FogEnabled = this.FogEnabled,
 			FogDensity = this.FogDensity,
 			FogColorHex = this.FogColorHex,
+			SkyHorizonColorHex = this.SkyHorizonColorHex,
+			SkyZenithColorHex = this.SkyZenithColorHex,
 			SsaoEnabled = this.SsaoEnabled,
 			SsaoRadius = this.SsaoRadius,
 			SsaoIntensity = this.SsaoIntensity,
@@ -154,8 +164,10 @@ public class EnvironmentPresetConfig
 				AmbientEnergy = 0.70f,
 				AmbientColorHex = "#7A93BC",
 				FogEnabled = false,
-				FogDensity = 0.0f,
+				FogDensity = 0.008f,
 				FogColorHex = "#8CA6BF",
+				SkyHorizonColorHex = "#708FAB",
+				SkyZenithColorHex = "#12366B",
 				SsaoEnabled = true,
 				SsaoRadius = 1.20f,
 				SsaoIntensity = 0.35f,
@@ -164,7 +176,7 @@ public class EnvironmentPresetConfig
 				AdjustmentContrast = 1.04f,
 				AdjustmentSaturation = 1.06f,
 				GlowIntensity = 0.15f,
-				GlowBloom = 0.14f,
+				GlowBloom = 0.0f,
 				GlowStrength = 0.90f,
 				CharacterFillEnergy = 0.15f,
 				WeatherType = "clear",
@@ -184,8 +196,10 @@ public class EnvironmentPresetConfig
 				AmbientEnergy = 0.75f,
 				AmbientColorHex = "#6B75B7",
 				FogEnabled = false,
-				FogDensity = 0.0f,
+				FogDensity = 0.012f,
 				FogColorHex = "#734D59",
+				SkyHorizonColorHex = "#E88A4B",
+				SkyZenithColorHex = "#2A2E5E",
 				SsaoEnabled = true,
 				SsaoRadius = 1.20f,
 				SsaoIntensity = 0.30f,
@@ -194,7 +208,7 @@ public class EnvironmentPresetConfig
 				AdjustmentContrast = 1.04f,
 				AdjustmentSaturation = 1.00f,
 				GlowIntensity = 0.30f,
-				GlowBloom = 0.14f,
+				GlowBloom = 0.025f,
 				GlowStrength = 0.90f,
 				CharacterFillEnergy = 0.20f,
 				WeatherType = "clear",
@@ -214,8 +228,10 @@ public class EnvironmentPresetConfig
 				AmbientEnergy = 0.95f,
 				AmbientColorHex = "#476BD8",
 				FogEnabled = false,
-				FogDensity = 0.0f,
+				FogDensity = 0.015f,
 				FogColorHex = "#141F33",
+				SkyHorizonColorHex = "#1E2A44",
+				SkyZenithColorHex = "#05070F",
 				SsaoEnabled = true,
 				SsaoRadius = 1.00f,
 				SsaoIntensity = 0.20f,
@@ -224,7 +240,7 @@ public class EnvironmentPresetConfig
 				AdjustmentContrast = 1.02f,
 				AdjustmentSaturation = 1.08f,
 				GlowIntensity = 0.25f,
-				GlowBloom = 0.08f,
+				GlowBloom = 0.0f,
 				GlowStrength = 0.90f,
 				CharacterFillEnergy = 0.35f,
 				WeatherType = "clear",
@@ -244,8 +260,10 @@ public class EnvironmentPresetConfig
 				AmbientEnergy = 0.75f,
 				AmbientColorHex = "#9389D6",
 				FogEnabled = false,
-				FogDensity = 0.0f,
+				FogDensity = 0.012f,
 				FogColorHex = "#66738C",
+				SkyHorizonColorHex = "#D9A47F",
+				SkyZenithColorHex = "#2B3F6B",
 				SsaoEnabled = true,
 				SsaoRadius = 1.10f,
 				SsaoIntensity = 0.30f,
@@ -254,7 +272,7 @@ public class EnvironmentPresetConfig
 				AdjustmentContrast = 1.04f,
 				AdjustmentSaturation = 1.06f,
 				GlowIntensity = 0.20f,
-				GlowBloom = 0.10f,
+				GlowBloom = 0.015f,
 				GlowStrength = 0.90f,
 				CharacterFillEnergy = 0.22f,
 				WeatherType = "clear",
@@ -276,6 +294,8 @@ public class EnvironmentPresetConfig
 				FogEnabled = true,
 				FogDensity = 0.0075f,
 				FogColorHex = "#4F6378",
+				SkyHorizonColorHex = "#5E7285",
+				SkyZenithColorHex = "#2B3D52",
 				SsaoEnabled = true,
 				SsaoRadius = 1.20f,
 				SsaoIntensity = 0.40f,
@@ -306,6 +326,8 @@ public class EnvironmentPresetConfig
 				FogEnabled = true,
 				FogDensity = 0.0050f,
 				FogColorHex = "#A6B8CC",
+				SkyHorizonColorHex = "#A6B8CC",
+				SkyZenithColorHex = "#5F7E9E",
 				SsaoEnabled = true,
 				SsaoRadius = 1.20f,
 				SsaoIntensity = 0.35f,
@@ -336,6 +358,8 @@ public class EnvironmentPresetConfig
 				FogEnabled = true,
 				FogDensity = 0.0450f,
 				FogColorHex = "#B3C2CC",
+				SkyHorizonColorHex = "#B3C2CC",
+				SkyZenithColorHex = "#7E93A3",
 				SsaoEnabled = true,
 				SsaoRadius = 1.00f,
 				SsaoIntensity = 0.25f,

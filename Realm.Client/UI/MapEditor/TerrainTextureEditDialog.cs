@@ -65,6 +65,8 @@ public partial class TerrainTextureEditDialog : FloatingDialogBase
 	private HSlider _sldCrevicePower = null!;
 	private Label _lblCrevicePower = null!;
 	private Label _iconHelpCrevicePower = null!;
+	private HSlider _sldGrassBladeHeight = null!;
+	private Label _lblGrassBladeHeight = null!;
 	private OptionButton _optTileMode = null!;
 	private HSlider _sldUvScale = null!;
 	private Label _lblUvScale = null!;
@@ -550,6 +552,7 @@ public partial class TerrainTextureEditDialog : FloatingDialogBase
 		if (_sldHeightScale != null) _sldHeightScale.Value = _heightScale;
 		if (_sldHeightOffset != null) _sldHeightOffset.Value = _heightOffset;
 		if (_sldCrevicePower != null) _sldCrevicePower.Value = _crevicePower;
+		if (_sldGrassBladeHeight != null) _sldGrassBladeHeight.Value = _grassBladeHeight;
 	}
 
 	private void ApplySliderMisc()

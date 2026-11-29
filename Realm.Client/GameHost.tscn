@@ -20,29 +20,31 @@ sky_material = SubResource("SkyMaterial_daylight")
 background_mode = 2
 sky = SubResource("Sky_fos0i")
 ambient_light_source = 2
-ambient_light_color = Color(0.4, 0.6, 0.85, 1)
-ambient_light_energy = 2.0
+ambient_light_color = Color(0.478431, 0.576471, 0.737255, 1)
+ambient_light_energy = 0.7
 tonemap_mode = 3
+tonemap_exposure = 1.08
 ssao_enabled = true
-ssao_radius = 1.8
-ssao_intensity = 0.8
+ssao_radius = 1.2
+ssao_intensity = 0.35
 glow_enabled = true
-glow_intensity = 0.6
+glow_intensity = 0.15
 glow_bloom = 0.0
 fog_enabled = false
 fog_light_color = Color(0.08, 0.1, 0.15, 1)
-fog_density = 0.015
+fog_density = 0.008
 fog_sun_scatter = 0.0
 adjustment_enabled = true
-adjustment_saturation = 1.05
+adjustment_contrast = 1.04
+adjustment_saturation = 1.06
 
 [node name="Main" type="Node3D" unique_id=648672385]
 script = ExtResource("1_gamehost")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1286803203]
-rotation_degrees = Vector3(-33, 150, 0)
-light_color = Color(1, 0.925, 0.806, 1)
-light_energy = 2.05
+rotation_degrees = Vector3(-38, 150, 0)
+light_color = Color(1, 0.945098, 0.858824, 1)
+light_energy = 1.65
 shadow_enabled = true
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=323284250]

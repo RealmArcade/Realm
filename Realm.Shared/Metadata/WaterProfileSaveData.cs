@@ -36,6 +36,11 @@ public class WaterProfileSaveData
 	[SchemaUnit("m")]
 	public float FoamDepth { get; set; } = 0.6f;
 
+	[SchemaDescription("How far from the shoreline the foam reaches before it has faded away.")]
+	[SchemaUnit("m")]
+	[SchemaRange(0, 128)]
+	public float ShoreFoamReach { get; set; } = 12.4f;
+
 	[SchemaDescription("How fast the water's waves travel over its surface.")]
 	public float WaveSpeed { get; set; } = 1.2f;
 

@@ -550,6 +550,13 @@ void fragment() {
 			                    gn2.a * swatch_albedo_params[idx2].w * gw2 +
 			                    gn3.a * swatch_albedo_params[idx3].w * gw3);
 		} else {
+			vec4 dominant_normal = gn0;
+			int dominant_index = idx0;
+			float dominant_weight = gw0;
+			if (gw1 > dominant_weight) { dominant_normal = gn1; dominant_index = idx1; dominant_weight = gw1; }
+			if (gw2 > dominant_weight) { dominant_normal = gn2; dominant_index = idx2; dominant_weight = gw2; }
+			if (gw3 > dominant_weight) { dominant_normal = gn3; dominant_index = idx3; dominant_weight = gw3; }
+			ground_normal = unpack_triplanar_normal(dominant_normal, vec3(0.0, 1.0, 0.0), geom_normal, swatch_height_params[dominant_index].w);
 			ground_ao = dot(vec4(ao0, ao1, ao2, ao3), blend_layer_weights);
 			ground_roughness = dot(vec4(gn0.a * swatch_albedo_params[idx0].w,
 			                            gn1.a * swatch_albedo_params[idx1].w,
@@ -562,9 +569,7 @@ void fragment() {
 		float footprint = max(length(dFdx(v_world_pos.xz)), length(dFdy(v_world_pos.xz)));
 		float distant_grass = living_cover * smoothstep(0.025, 0.20, footprint);
 		float meadow_patch = macro_noise(v_world_pos.xz * 0.052);
-		float grass_luminance = dot(ground_albedo, vec3(0.2126, 0.7152, 0.0722));
-		vec3 turf = mix(vec3(0.081, 0.124, 0.048), vec3(0.150, 0.184, 0.074), meadow_patch)
-		            * (0.90 + 0.45 * grass_luminance);
+		vec3 turf = ground_albedo * mix(vec3(0.86, 1.08, 0.78), vec3(1.08, 1.20, 0.94), meadow_patch);
 		terrain_color = mix(ground_albedo, turf, distant_grass * 0.36);
 		blended_world_normal = normalize(mix(ground_normal, geom_normal, distant_grass * 0.75));
 		blended_ao = mix(ground_ao, 1.0, distant_grass * 0.80);

@@ -128,6 +128,17 @@ public partial class WaterProfileDialog
 			ApplyLiveMaterialPreview();
 		});
 		_sldFoamDepth = sldFoamDepthRes.Slider;
+		var sldShoreFoamReachRes = AddSlider(vGeneral, TranslationServer.Translate("Shore Foam Reach:"), 0.0f, 64.0f, 0.5f, 12.4f, (v) =>
+		{
+			if (_activeProfile != null) _activeProfile.ShoreFoamReach = v;
+			ApplyLiveMaterialPreview();
+		});
+		_sldShoreFoamReach = sldShoreFoamReachRes.Slider;
+		_chkUsePaintedOcean = AddCheckBox(vGeneral, TranslationServer.Translate("Enable Painted Ocean Detail"), false, (val) =>
+		{
+			if (_activeProfile != null) _activeProfile.UsePaintedOcean = val;
+			ApplyLiveMaterialPreview();
+		});
 		var sldWaveSpdRes = AddSlider(vGeneral, TranslationServer.Translate("Wave Speed:"), 0.0f, 5.0f, 0.1f, 1.2f, (v) =>
 		{
 			if (_activeProfile != null) _activeProfile.WaveSpeed = v;

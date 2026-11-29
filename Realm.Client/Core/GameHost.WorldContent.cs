@@ -222,6 +222,12 @@ public partial class GameHost
 			var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Assets/shaders/map_panorama.gdshader") };
 			material.SetShaderParameter("panorama", skyTexture);
 			material.SetShaderParameter("use_panorama", true);
+			var skyPreset = GameContext.EnvironmentService.GetPreset(GameContext.EnvironmentService.GetCurrentPresetId());
+			if (skyPreset != null)
+			{
+				material.SetShaderParameter("sky_horizon_color", skyPreset.GetSkyHorizonColor());
+				material.SetShaderParameter("sky_zenith_color", skyPreset.GetSkyZenithColor());
+			}
 			worldEnv.Environment.Sky = new Sky { SkyMaterial = material, RadianceSize = Sky.RadianceSizeEnum.Size64, ProcessMode = Sky.ProcessModeEnum.Incremental };
 			worldEnv.Environment.BackgroundMode = Environment.BGMode.Sky;
 			EditorSkyboxPath = path;

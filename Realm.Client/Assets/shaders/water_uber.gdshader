@@ -10,6 +10,11 @@ uniform float max_depth = 2.0;
 uniform float foam_depth = 0.6;
 uniform float wave_speed = 1.2;
 uniform float wave_strength = 0.06;
+uniform float shore_foam_reach : hint_range(0.0, 128.0) = 12.4;
+uniform float breaker_crest = 4.128;
+uniform float breaker_return = 0.559;
+uniform float breaker_return_distance = 1.72;
+uniform float breaker_return_offset = 0.72;
 
 uniform bool use_normal_texture = false;
 uniform sampler2D normal_texture : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -200,10 +205,10 @@ void vertex() {
 	float is_flat = smoothstep(0.4, 0.8, abs(v_world_normal.y));
 	float swell = sin(dot(v_world_pos.xz, vec2(0.24, 0.17)) + TIME * wave_speed)
 	            + 0.55 * sin(dot(v_world_pos.xz, vec2(-0.14, 0.31)) + TIME * wave_speed * 1.27);
-	float reach = step(0.001, foam_depth) * (1.0 - smoothstep(0.0, max(0.01, sqrt(max(foam_depth, 0.0)) * 16.0), UV.x));
+	float reach = step(0.001, foam_depth) * (1.0 - smoothstep(0.0, max(0.01, shore_foam_reach), UV.x));
 	float phase = shore_phase(v_world_pos.xz, UV.x);
 	shore_packet = smoothstep(0.30, 0.74, coastal_noise(v_world_pos.xz * 0.094 + vec2(0.055, -0.032) * TIME * wave_speed));
-	float rebound = cos(phase - UV.x * 1.72 - 0.72);
+	float rebound = cos(phase - UV.x * breaker_return_distance - breaker_return_offset);
 	float surface_height = (wave_strength * (use_painted_ocean ? 2.0 : 1.0) * swell + sqrt(max(wave_strength, 0.0)) * reach * shore_packet * (2.4 * breaker_height(phase) - 0.48 + 0.49 * rebound)) * is_flat;
 	VERTEX.y += surface_height;
 	v_world_pos.y += surface_height;
@@ -269,13 +274,14 @@ void fragment() {
 	vec2 across = dFdx(v_world_pos.xz);
 	vec2 down = dFdy(v_world_pos.xz);
 	float area = across.x * down.y - down.x * across.y;
-	vec2 shore_direction = (vec2(down.y, -down.x) * dFdx(UV.x) + vec2(-across.y, across.x) * dFdy(UV.x))
+	vec2 shore_gradient = (vec2(down.y, -down.x) * dFdx(UV.x) + vec2(-across.y, across.x) * dFdy(UV.x))
 	                       * sign(area) / max(abs(area), 0.000001);
-	float reach = step(0.001, foam_depth) * (1.0 - smoothstep(0.0, max(0.01, sqrt(max(foam_depth, 0.0)) * 16.0), UV.x));
+	vec2 shore_direction = shore_gradient / max(1.0, length(shore_gradient));
+	float reach = step(0.001, foam_depth) * (1.0 - smoothstep(0.0, max(0.01, shore_foam_reach), UV.x));
 	float phase = shore_phase(v_world_pos.xz, UV.x);
 	float crest = 0.5 + 0.5 * cos(phase);
-	float return_phase = phase - UV.x * 1.72 - 0.72;
-	float breaker_slope = -4.128 * crest * crest * sin(phase) + 0.559 * sin(return_phase);
+	float return_phase = phase - UV.x * breaker_return_distance - breaker_return_offset;
+	float breaker_slope = -breaker_crest * crest * crest * sin(phase) + breaker_return * sin(return_phase);
 	swell_slope += shore_direction * (0.75 * sqrt(max(wave_strength, 0.0))) * reach * shore_packet * breaker_slope;
 	vec3 ripple_normal = normalize(surface_tangent * local_normal.x + surface_bitangent * local_normal.y + surface_normal * local_normal.z - vec3(swell_slope.x, 0.0, swell_slope.y) * flat_factor);
 	NORMAL = mat3(VIEW_MATRIX) * ripple_normal;

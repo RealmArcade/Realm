@@ -162,6 +162,7 @@ public partial class RuntimeTerrain
 	{
 		mat.SetShaderParameter("max_depth", profile.MaxDepth);
 		mat.SetShaderParameter("foam_depth", profile.FoamDepth);
+		mat.SetShaderParameter("shore_foam_reach", profile.ShoreFoamReach);
 		mat.SetShaderParameter("wave_speed", profile.WaveSpeed);
 		mat.SetShaderParameter("wave_strength", profile.WaveStrength);
 	}
@@ -788,6 +789,8 @@ public partial class RuntimeTerrain
 
 		_material.SetShaderParameter("blend_noise_strength", BlendNoiseStrength);
 		_material.SetShaderParameter("blend_noise_scale", BlendNoiseScale);
+
+		ApplyGrassQuality(qualityIdx);
 	}
 
 }

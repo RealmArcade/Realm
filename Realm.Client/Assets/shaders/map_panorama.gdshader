@@ -2,6 +2,8 @@ shader_type sky;
 
 uniform sampler2D panorama : source_color, filter_linear, repeat_enable;
 uniform bool use_panorama = false;
+uniform vec3 sky_horizon_color : source_color = vec3(0.44, 0.56, 0.67);
+uniform vec3 sky_zenith_color : source_color = vec3(0.07, 0.21, 0.42);
 
 float cloud_hash(vec2 cell) {
 	vec3 seed = fract(cell.xyx * vec3(0.1031, 0.1030, 0.0973));
@@ -28,7 +30,7 @@ void sky() {
 		float drift = 0.026 * sin(TIME * 0.10 + latitude * 3.0);
 		backdrop = texture(panorama, vec2(SKY_COORDS.x + drift, latitude)).rgb;
 	} else {
-		backdrop = mix(vec3(0.44, 0.56, 0.67), vec3(0.07, 0.21, 0.42), smoothstep(0.0, 0.94, sky_height));
+		backdrop = mix(sky_horizon_color, sky_zenith_color, smoothstep(0.0, 0.94, sky_height));
 
 	}
 
