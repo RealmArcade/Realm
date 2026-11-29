@@ -22,11 +22,6 @@ public class TerrainImageImporter
 	private const float LiquidDeepColourWeight = 0.4f;
 	private const float PoorMatchWarningShare = 0.01f;
 
-	private static readonly string[] TreeKeywords = { "tree", "palm", "conifer", "oak", "pine", "bush" };
-	private static readonly string[] NatureKeywords = { "fern", "flower", "mushroom", "grass", "reed", "bamboo", "vine" };
-	private static readonly string[] RockKeywords = { "rock", "boulder", "stone", "crystal", "ore", "rubble" };
-	private static readonly string[] StructureKeywords = { "column", "pillar", "statue", "wall", "gate", "tower", "altar", "shrine", "ruin", "crate", "barrel", "fence" };
-
 	public TerrainImageImportResult Import(IEditorAPI editorApi, string imagePath)
 	{
 		if (!TryLoadImage(imagePath, out MinimapImage? image, out string decodeError))
@@ -142,7 +137,11 @@ public class TerrainImageImporter
 			}
 
 			var source = new MapTextureSource(texture.SwatchIndex, texture.Name, texture.TexturePath, 4f, 1f, 1f, 1f, 1f, 0);
-			MinimapTexture sampled = library.Get(source);
+			if (!library.TryGet(source, out MinimapTexture? sampled) || sampled == null)
+			{
+				continue;
+			}
+
 			palette.Add(texture.SwatchIndex, texture.Name, 0, sampled.AverageRed, sampled.AverageGreen, sampled.AverageBlue);
 		}
 
@@ -167,15 +166,7 @@ public class TerrainImageImporter
 	{
 		var catalog = new PropCatalog();
 		var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-		AddIds(editorApi, catalog, seen, editorApi.ResolvePropAssetIds(TreeKeywords, true));
-		AddIds(editorApi, catalog, seen, editorApi.ResolvePropAssetIds(NatureKeywords, false));
-		AddIds(editorApi, catalog, seen, editorApi.ResolvePropAssetIds(RockKeywords, false));
-		AddIds(editorApi, catalog, seen, editorApi.ResolvePropAssetIds(StructureKeywords, false));
-		if (catalog.IsEmpty)
-		{
-			AddIds(editorApi, catalog, seen, editorApi.ResolvePropAssetIds(new[] { string.Empty }, false));
-		}
-
+		AddIds(editorApi, catalog, seen, editorApi.GetPropAssetIds());
 		return catalog;
 	}
 

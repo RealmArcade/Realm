@@ -13,18 +13,29 @@ public class MinimapTextureLibrary
 
 	public MinimapTexture Get(MapTextureSource source)
 	{
-		if (!string.IsNullOrWhiteSpace(source.FullPath) && File.Exists(source.FullPath))
-		{
-			if (!_cache.TryGetValue(source.FullPath, out MinimapTexture? texture))
-			{
-				texture = Load(source.FullPath) ?? CreateFallback(source.Kind);
-				_cache[source.FullPath] = texture;
-			}
+		return TryGet(source, out MinimapTexture? texture) ? texture! : CreateFallback(source.Kind);
+	}
 
-			return texture;
+	public bool TryGet(MapTextureSource source, out MinimapTexture? texture)
+	{
+		texture = null;
+		if (string.IsNullOrWhiteSpace(source.FullPath) || !File.Exists(source.FullPath))
+		{
+			return false;
 		}
 
-		return CreateFallback(source.Kind);
+		if (!_cache.TryGetValue(source.FullPath, out texture))
+		{
+			texture = Load(source.FullPath);
+			if (texture == null)
+			{
+				return false;
+			}
+
+			_cache[source.FullPath] = texture;
+		}
+
+		return true;
 	}
 
 	public MinimapTexture GetFallback(TerrainSurfaceKind kind)

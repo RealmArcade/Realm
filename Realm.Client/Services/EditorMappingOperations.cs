@@ -96,6 +96,16 @@ public static class EditorMappingOperations
 	}
 
 
+	public static List<string> GetPropAssetIds()
+	{
+		var matches = new List<string>();
+		CollectRegistryIds(GameHost.PropRegistry, matches);
+		CollectRegistryIds(GameHost.ResourceRegistry, matches);
+		matches.Sort(StringComparer.OrdinalIgnoreCase);
+		return matches;
+	}
+
+
 	public static List<string> ResolvePropAssetIds(string[] keywords, bool includeResources)
 	{
 		var matches = new List<string>();
@@ -112,6 +122,24 @@ public static class EditorMappingOperations
 
 		matches.Sort(StringComparer.OrdinalIgnoreCase);
 		return matches;
+	}
+
+
+	public static void CollectRegistryIds<TMetadata>(PlaceableView<TMetadata> registry, List<string> matches) where TMetadata : Realm.Shared.Metadata.PlaceableMetadata
+	{
+		foreach (KeyValuePair<StringName, TMetadata> entry in registry)
+		{
+			string templateId = entry.Key.ToString();
+			if (string.IsNullOrWhiteSpace(templateId) || entry.Value == null)
+			{
+				continue;
+			}
+
+			if (!matches.Exists(existingId => string.Equals(existingId, templateId, StringComparison.OrdinalIgnoreCase)))
+			{
+				matches.Add(templateId);
+			}
+		}
 	}
 
 

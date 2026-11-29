@@ -21,11 +21,6 @@ public class MapGenerationPalette
 		_swatchColours.Add(LabColour.FromSrgb(swatch.Red, swatch.Green, swatch.Blue));
 	}
 
-	public void Add(int index, string? name, int defaultPathingCode)
-	{
-		Add(new TerrainSwatch(index, name ?? string.Empty, TerrainSurfaceClassifier.Classify(name), defaultPathingCode, 0.5f, 0.5f, 0.5f, false));
-	}
-
 	public void Add(int index, string? name, int defaultPathingCode, float red, float green, float blue)
 	{
 		Add(new TerrainSwatch(index, name ?? string.Empty, TerrainSurfaceClassifier.Classify(name), defaultPathingCode, red, green, blue, true));

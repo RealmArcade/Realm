@@ -27,6 +27,8 @@ public partial class EditorService
 	public List<string> ResolvePropAssetIds(string[] keywords, bool includeResources) =>
 		EditorMappingOperations.ResolvePropAssetIds(keywords, includeResources);
 
+	public List<string> GetPropAssetIds() => EditorMappingOperations.GetPropAssetIds();
+
 	public string GetPropModelPath(string templateId)
 	{
 		string path = PropModelPathResolver.ResolveRegistered(templateId);

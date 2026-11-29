@@ -455,6 +455,13 @@
             <param name="templateId">Registry id of the prop or resource template.</param>
             <returns>An absolute path to the model file, or an empty string when the template has no model on disk.</returns>
         </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.GetPropAssetIds">
+            <summary>
+            Every prop and resource template the open workspace offers, so an image-to-map reconstructor can compare its
+            colours against every asset a re-import could place instead of against a keyword subset fixed in its own source.
+            </summary>
+            <returns>Template ids of every prop and resource, ordered by id.</returns>
+        </member>
         <member name="M:Realm.EditorAPI.IEditorAPI.ApplyActiveTerrainToolAt(System.Single,System.Single,System.Single,System.Single,System.Boolean)">
             <summary>
             Applies the active terrain-brush tool at a world position, including mirror copies and the deferred

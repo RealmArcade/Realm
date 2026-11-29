@@ -265,6 +265,13 @@ public interface IEditorAPI
 	string GetPropModelPath(string templateId);
 
 	/// <summary>
+	/// Every prop and resource template the open workspace offers, so an image-to-map reconstructor can compare its
+	/// colours against every asset a re-import could place instead of against a keyword subset fixed in its own source.
+	/// </summary>
+	/// <returns>Template ids of every prop and resource, ordered by id.</returns>
+	List<string> GetPropAssetIds();
+
+	/// <summary>
 	/// Applies the active terrain-brush tool at a world position, including mirror copies and the deferred
 	/// mesh, collision and pathing flush.
 	/// </summary>
