@@ -383,7 +383,6 @@ void fragment() {
 	vec3 blended_world_normal = geom_normal;
 	float blended_ao = 1.0;
 	float blended_roughness = 0.85;
-	float surface_relief = 0.0;
 
 	if (slope_cliff_factor < 0.5) {
 		vec2 uv_y = pos_warped.xz * texture_scale;
@@ -558,8 +557,6 @@ void fragment() {
 			                            gn3.a * swatch_albedo_params[idx3].w), blend_layer_weights);
 		}
 
-		surface_relief = dot(vec4(gn0.b * swatch_height_params[idx0].w, gn1.b * swatch_height_params[idx1].w,
-		                          gn2.b * swatch_height_params[idx2].w, gn3.b * swatch_height_params[idx3].w), blend_layer_weights);
 		float living_cover = dot(step(vec4(0.001), vec4(swatch_grass_height[idx0], swatch_grass_height[idx1],
 		                                                swatch_grass_height[idx2], swatch_grass_height[idx3])), blend_layer_weights);
 		float footprint = max(length(dFdx(v_world_pos.xz)), length(dFdy(v_world_pos.xz)));
@@ -571,7 +568,6 @@ void fragment() {
 		terrain_color = mix(ground_albedo, turf, distant_grass * 0.36);
 		blended_world_normal = normalize(mix(ground_normal, geom_normal, distant_grass * 0.75));
 		blended_ao = mix(ground_ao, 1.0, distant_grass * 0.80);
-		surface_relief *= 1.0 - distant_grass * 0.75;
 		blended_roughness = ground_roughness;
 	} else {
 		vec3 cliff_geom_normal = geom_normal;
@@ -753,16 +749,14 @@ void fragment() {
 			                                       base_fbm_val, macro_fbm(v_world_pos.xy * macro_scale)));
 		}
 
-		surface_relief = dot(vec4(cp0.height * swatch_height_params[c_idx0].w, cp1.height * swatch_height_params[c_idx1].w,
-		                          cp2.height * swatch_height_params[c_idx2].w, cp3.height * swatch_height_params[c_idx3].w), cliff_blend_weights);
 		terrain_color = cliff_albedo * mix(0.80, 1.10, smoothstep(0.23, 0.79, dot(vec4(cp0.height, cp1.height, cp2.height, cp3.height), cliff_blend_weights)));
 		blended_world_normal = cliff_normal;
 		blended_ao = cliff_ao;
 		blended_roughness = cliff_roughness;
 	}
 
-	if (enable_normal_mapping || (enable_macro_noise && macro_normal_strength > 0.0)) {
-		float bump_height = (enable_normal_mapping ? surface_relief * 0.11 : 0.0) + (enable_macro_noise ? base_fbm_val * macro_normal_strength : 0.0);
+	if (enable_macro_noise && macro_normal_strength > 0.0) {
+		float bump_height = base_fbm_val * macro_normal_strength;
 		vec3 across = dFdx(v_world_pos);
 		vec3 down = dFdy(v_world_pos);
 		vec3 tangent_across = cross(down, geom_normal);
