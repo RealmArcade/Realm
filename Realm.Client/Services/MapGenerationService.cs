@@ -163,13 +163,12 @@ public class MapGenerationService
 		_previewSnapshot = null;
 	}
 
-	public TerrainImageImportResult ImportTerrainImage(MinimapImage image, string sourcePath, bool showFeedback)
+	public TerrainImageImportResult ImportTerrainImage(TerrainImageImporter importer, MinimapImage image, string sourcePath, bool showFeedback)
 	{
 		DiscardRun();
 
 		try
 		{
-			var importer = new TerrainImageImporter();
 			TerrainImageImportResult result = importer.Import(GameContext.IEditorAPI, image, sourcePath);
 			if (showFeedback)
 			{
@@ -198,6 +197,21 @@ public class MapGenerationService
 			}
 
 			return new TerrainImageImportResult { Success = false, Message = message };
+		}
+	}
+
+	public TerrainImageImportResult PreviewTerrainImage(TerrainImageImporter importer, MinimapImage image, string sourcePath)
+	{
+		DiscardRun();
+
+		try
+		{
+			return importer.Preview(GameContext.IEditorAPI, image, sourcePath);
+		}
+		catch (Exception exception)
+		{
+			GameLog.LogError($"[MapGenerationService] Terrain image preview failed: {exception}");
+			return new TerrainImageImportResult { Success = false, Message = string.Format(TranslationServer.Translate("Terrain import failed: {0}"), exception.Message) };
 		}
 	}
 

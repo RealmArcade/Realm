@@ -22,6 +22,10 @@ public class TerrainImageImporter
 	private const float LiquidDeepColourWeight = 0.4f;
 	private const float PoorMatchWarningShare = 0.01f;
 
+	private IEditorAPI? _paletteSource;
+	private MapGenerationPalette? _palette;
+	private PropCatalog? _catalog;
+
 	public TerrainImageImportResult Import(IEditorAPI editorApi, string imagePath)
 	{
 		if (!TryLoad(imagePath, out MinimapImage? image, out string decodeError) || image == null)
@@ -34,7 +38,7 @@ public class TerrainImageImporter
 
 	public TerrainImageImportResult Import(IEditorAPI editorApi, MinimapImage image, string sourceKey)
 	{
-		MapGenerationPalette palette = BuildPalette(editorApi);
+		MapGenerationPalette palette = GetPalette(editorApi);
 		if (palette.IsEmpty)
 		{
 			return new TerrainImageImportResult { Success = false, Message = TranslationServer.Translate("The workspace has no terrain textures to paint with.") };
@@ -48,15 +52,8 @@ public class TerrainImageImporter
 			return new TerrainImageImportResult { Success = false, Message = TranslationServer.Translate("The editor has no terrain grid to import into.") };
 		}
 
-		PropCatalog catalog = BuildCatalog(editorApi);
-		var options = new TerrainReconstructionOptions
-		{
-			Width = gridInfo.Width,
-			Depth = gridInfo.Depth,
-			QuadSize = gridInfo.QuadSize,
-			TierHeight = 1f,
-			Seed = DeterministicSeed.HashText(sourceKey)
-		};
+		PropCatalog catalog = GetCatalog(editorApi);
+		TerrainReconstructionOptions options = CreateOptions(gridInfo, sourceKey);
 
 		ReconstructedTerrain terrain = MinimapTerrainReconstructor.Reconstruct(image, palette, catalog, options);
 		if (!editorApi.ApplyReconstructedTerrain(
@@ -92,6 +89,83 @@ public class TerrainImageImporter
 			Warning = warning,
 			PropCount = propCount
 		};
+	}
+
+	public TerrainImageImportResult Preview(IEditorAPI editorApi, MinimapImage image, string sourceKey)
+	{
+		TerrainGridInfo gridInfo = editorApi.GetTerrainGridInfo();
+		if (gridInfo.Width <= 0 || gridInfo.Depth <= 0)
+		{
+			return new TerrainImageImportResult { Success = false, Message = TranslationServer.Translate("The editor has no terrain grid to import into.") };
+		}
+
+		MapGenerationPalette palette = GetPalette(editorApi);
+		if (palette.IsEmpty)
+		{
+			return new TerrainImageImportResult { Success = false, Message = TranslationServer.Translate("The workspace has no terrain textures to paint with.") };
+		}
+
+		ReconstructedTerrain terrain = MinimapTerrainReconstructor.Reconstruct(image, palette, GetCatalog(editorApi), CreateOptions(gridInfo, sourceKey));
+		EditorOperationResult applied = editorApi.ApplyReconstructedTerrainPreview(
+			terrain.Width,
+			terrain.Depth,
+			terrain.VertexHeights,
+			terrain.SplatIndices,
+			terrain.CliffSplatIndices,
+			terrain.WaterModes,
+			terrain.WaterSurfaceHeights,
+			terrain.WaterProfileIndices);
+		if (!applied.Success)
+		{
+			return new TerrainImageImportResult { Success = false, Message = applied.Error };
+		}
+
+		EditorOperationResult cleared = editorApi.ClearPlacedEntities();
+		if (!cleared.Success)
+		{
+			return new TerrainImageImportResult { Success = false, Message = cleared.Error };
+		}
+
+		int propCount = PlaceProps(editorApi, terrain);
+		editorApi.RefreshEditorAfterTerrainChange(false);
+
+		string warning = BuildMatchWarning(terrain);
+		return new TerrainImageImportResult
+		{
+			Success = true,
+			Message = warning,
+			Warning = warning,
+			PropCount = propCount
+		};
+	}
+
+	private static TerrainReconstructionOptions CreateOptions(TerrainGridInfo gridInfo, string sourceKey)
+	{
+		return new TerrainReconstructionOptions
+		{
+			Width = gridInfo.Width,
+			Depth = gridInfo.Depth,
+			QuadSize = gridInfo.QuadSize,
+			TierHeight = 1f,
+			Seed = DeterministicSeed.HashText(sourceKey)
+		};
+	}
+
+	private MapGenerationPalette GetPalette(IEditorAPI editorApi)
+	{
+		if (_palette == null || !ReferenceEquals(_paletteSource, editorApi))
+		{
+			_palette = BuildPalette(editorApi);
+			_paletteSource = editorApi;
+			_catalog = null;
+		}
+
+		return _palette;
+	}
+
+	private PropCatalog GetCatalog(IEditorAPI editorApi)
+	{
+		return _catalog ??= BuildCatalog(editorApi);
 	}
 
 	private static string BuildMatchWarning(ReconstructedTerrain terrain)

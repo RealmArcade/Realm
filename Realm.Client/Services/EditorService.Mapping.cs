@@ -155,6 +155,30 @@ public partial class EditorService
 
 	public bool ApplyReconstructedTerrain(int width, int depth, ReadOnlySpan<float> nodeHeights, ReadOnlySpan<int> groundMaterials, ReadOnlySpan<int> cliffMaterials, ReadOnlySpan<byte> waterModes, ReadOnlySpan<float> waterSurfaces, ReadOnlySpan<byte> waterProfiles)
 	{
+		return ApplyReconstructedTerrainData(width, depth, nodeHeights, groundMaterials, cliffMaterials, waterModes, waterSurfaces, waterProfiles, true, true, true);
+	}
+
+	public EditorOperationResult ApplyReconstructedTerrainPreview(int width, int depth, ReadOnlySpan<float> nodeHeights, ReadOnlySpan<int> groundMaterials, ReadOnlySpan<int> cliffMaterials, ReadOnlySpan<byte> waterModes, ReadOnlySpan<float> waterSurfaces, ReadOnlySpan<byte> waterProfiles)
+	{
+		return ApplyReconstructedTerrainData(width, depth, nodeHeights, groundMaterials, cliffMaterials, waterModes, waterSurfaces, waterProfiles, false, false, false)
+			? EditorOperationResult.Succeeded()
+			: EditorOperationResult.Failed("The reconstructed terrain grid does not match the live editor grid.");
+	}
+
+	public EditorOperationResult ClearPlacedEntities()
+	{
+		GameHost? host = GameContext.Host;
+		if (host?.GroundTerrain == null)
+		{
+			return EditorOperationResult.Failed("The editor has no map open to clear placements from.");
+		}
+
+		host.ClearPlacedEntitiesExternal();
+		return EditorOperationResult.Succeeded();
+	}
+
+	private bool ApplyReconstructedTerrainData(int width, int depth, ReadOnlySpan<float> nodeHeights, ReadOnlySpan<int> groundMaterials, ReadOnlySpan<int> cliffMaterials, ReadOnlySpan<byte> waterModes, ReadOnlySpan<float> waterSurfaces, ReadOnlySpan<byte> waterProfiles, bool rebuildPhysics, bool rebuildNavMesh, bool updatePathingVisuals)
+	{
 		RuntimeTerrain? terrain = GameContext.Host?.GroundTerrain;
 		if (terrain == null || width <= 0 || depth <= 0)
 		{
@@ -224,9 +248,13 @@ public partial class EditorService
 		terrain.CliffSplatMap = cliffSplatMap;
 		Surface.AttachSplatMaps(splatMap, cliffSplatMap);
 
-		terrain.UpdateMeshAndPhysics(true, true);
-		terrain.UpdatePathingTexture();
-		GameContext.Host?.UpdatePathingOverlay();
+		terrain.UpdateMeshAndPhysics(rebuildPhysics, rebuildNavMesh);
+		if (updatePathingVisuals)
+		{
+			terrain.UpdatePathingTexture();
+			GameContext.Host?.UpdatePathingOverlay();
+		}
+
 		EditorWorkspaceWatcher.UpdateWatchedFileTimestamps();
 		return true;
 	}

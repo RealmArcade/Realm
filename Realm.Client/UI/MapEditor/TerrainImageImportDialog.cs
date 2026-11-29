@@ -17,6 +17,7 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 	private readonly MinimapImageFilterSettings _filters = new();
 	private readonly List<(HSlider Slider, float InitialValue)> _sliderDefaults = new();
 	private readonly List<Control> _filterControls = new();
+	private readonly TerrainImageImporter _importer = new();
 	private MinimapImage? _sourceImage;
 	private MapStateSnapshot? _undoSnapshot;
 	private TextureRect _previewTexture = null!;
@@ -25,7 +26,6 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 	private bool _previewPending;
 	private bool _previewScheduled;
 	private bool _isGenerating;
-	private bool _lastPreviewSucceeded;
 	private ulong _previewFrame;
 	private ulong _lastPreviewTicks;
 
@@ -83,16 +83,35 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 
 	public override void ApplyAndClose()
 	{
-		if (_previewPending || _previewScheduled)
+		_previewPending = false;
+		_previewScheduled = false;
+		if (_sourceImage == null)
 		{
-			_previewPending = false;
-			_previewScheduled = false;
-			SetBusy(true);
-			RunPreview();
+			return;
 		}
 
-		if (!_lastPreviewSucceeded)
+		_undoSnapshot ??= MapStateSnapshot.CreateSnapshot();
+		if (_undoSnapshot == null)
 		{
+			SetStatus(TranslationServer.Translate("The editor has no map open to import into."));
+			return;
+		}
+
+		TerrainImageImportResult result;
+		SetBusy(true);
+		try
+		{
+			MinimapImage filtered = MinimapImageFilters.Apply(_sourceImage, _filters);
+			result = GameContext.MapGenerationService.ImportTerrainImage(_importer, filtered, _imagePath, true);
+		}
+		finally
+		{
+			SetBusy(false);
+		}
+
+		if (!result.Success)
+		{
+			SetStatus(result.Message);
 			return;
 		}
 
@@ -130,7 +149,6 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 	{
 		if (!TerrainImageImporter.TryLoad(_imagePath, out MinimapImage? image, out string error) || image == null)
 		{
-			_lastPreviewSucceeded = false;
 			_previewPending = false;
 			ApplyButton.Disabled = true;
 			SetStatus(error);
@@ -157,7 +175,6 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 				_undoSnapshot = MapStateSnapshot.CreateSnapshot();
 				if (_undoSnapshot == null)
 				{
-					_lastPreviewSucceeded = false;
 					SetStatus(TranslationServer.Translate("The editor has no map open to import into."));
 					return;
 				}
@@ -166,8 +183,7 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 			MinimapImage filtered = MinimapImageFilters.Apply(_sourceImage, _filters);
 			UpdatePreviewTexture(filtered);
 
-			TerrainImageImportResult result = GameContext.MapGenerationService.ImportTerrainImage(filtered, _imagePath, false);
-			_lastPreviewSucceeded = result.Success;
+			TerrainImageImportResult result = GameContext.MapGenerationService.PreviewTerrainImage(_importer, filtered, _imagePath);
 			SetStatus(string.IsNullOrWhiteSpace(result.Message) ? TranslationServer.Translate("Preview updated.") : result.Message);
 		}
 		finally

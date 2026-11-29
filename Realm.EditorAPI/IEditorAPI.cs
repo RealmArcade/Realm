@@ -182,6 +182,27 @@ public interface IEditorAPI
 	bool ApplyReconstructedTerrain(int width, int depth, ReadOnlySpan<float> nodeHeights, ReadOnlySpan<int> groundMaterials, ReadOnlySpan<int> cliffMaterials, ReadOnlySpan<byte> waterModes, ReadOnlySpan<float> waterSurfaces, ReadOnlySpan<byte> waterProfiles);
 
 	/// <summary>
+	/// Replaces the whole terrain with reconstructed data exactly as <see cref="ApplyReconstructedTerrain(int,int,ReadOnlySpan{float},ReadOnlySpan{int},ReadOnlySpan{int},ReadOnlySpan{byte},ReadOnlySpan{float},ReadOnlySpan{byte})"/>
+	/// does, but leaves collision, navigation and the pathing overlay exactly as they were, so a caller can repaint the
+	/// map repeatedly while it decides what the final terrain should be.
+	/// </summary>
+	/// <remarks>
+	/// The visual mesh is still rebuilt, because that is the only way the caller sees what it is previewing. Physics
+	/// and navigation are rebuilt only by the full apply, and <see cref="ApplyAutomaticPathing"/> is left for the caller
+	/// to run once it commits, so a preview costs neither a solids rebuild nor a pathing pass per change.
+	/// </remarks>
+	/// <param name="width">Grid width in cells; must match <see cref="GetTerrainGridInfo"/>.</param>
+	/// <param name="depth">Grid depth in cells; must match <see cref="GetTerrainGridInfo"/>.</param>
+	/// <param name="nodeHeights">Row-major world-space height per grid node, (width + 1) * (depth + 1) values, X fastest.</param>
+	/// <param name="groundMaterials">Row-major ground swatch index per grid node, matching the node height layout.</param>
+	/// <param name="cliffMaterials">Row-major cliff swatch index per grid node, matching the node height layout.</param>
+	/// <param name="waterModes">Row-major water mode per cell (0 none, 1 shallow, 2 deep), matching the cell layout.</param>
+	/// <param name="waterSurfaces">Row-major world-space water surface per cell; ignored where the mode is none.</param>
+	/// <param name="waterProfiles">Row-major water profile index per cell, matching the cell layout; read only where the mode is not none.</param>
+	/// <returns>Success, or a refusal when the layout does not match the live grid.</returns>
+	EditorOperationResult ApplyReconstructedTerrainPreview(int width, int depth, ReadOnlySpan<float> nodeHeights, ReadOnlySpan<int> groundMaterials, ReadOnlySpan<int> cliffMaterials, ReadOnlySpan<byte> waterModes, ReadOnlySpan<float> waterSurfaces, ReadOnlySpan<byte> waterProfiles);
+
+	/// <summary>
 	/// Derives every cell's pathing code from its water state in one pass, so terrain a generator produced carries
 	/// the default traversal set: a dry cell allows ground, buildings and flying, while a liquid cell allows shallow
 	/// water, deep water and flying. Any pathing painted by hand is overwritten.
@@ -224,6 +245,14 @@ public interface IEditorAPI
 	/// reported as an external modification.
 	/// </summary>
 	void ResetWorkspaceFileWatchTimestamps();
+
+	/// <summary>
+	/// Removes every placed unit, prop, decal, effect and drop from the map while leaving the terrain, camera bounds,
+	/// coordinates, selection and undo history untouched, so a caller can rebuild the placements of an existing map
+	/// without discarding the rest of it.
+	/// </summary>
+	/// <returns>Success, or a refusal when the editor has no map open.</returns>
+	EditorOperationResult ClearPlacedEntities();
 
 	/// <summary>
 	/// Spawns a prop or resource node in the editor at a terrain-snapped world position.
