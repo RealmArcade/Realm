@@ -13,7 +13,7 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 	private const int PreviewIntervalMilliseconds = 150;
 	private const int MaximumWorkingEdge = 320;
 
-	private readonly string _imagePath;
+	private string _imagePath;
 	private readonly MinimapImageFilterSettings _filters = new();
 	private readonly List<(HSlider Slider, float InitialValue)> _sliderDefaults = new();
 	private readonly List<Control> _filterControls = new();
@@ -22,6 +22,7 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 	private MapStateSnapshot? _undoSnapshot;
 	private TextureRect _previewTexture = null!;
 	private Label _statusLabel = null!;
+	private Label _imageNameLabel = null!;
 	private CheckBox _autoLevelsCheck = null!;
 	private bool _previewPending;
 	private bool _previewScheduled;
@@ -160,6 +161,32 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 		GameContext.MapEditorHud?.ShowFeedback(TranslationServer.Translate("Image import cancelled. The map was restored."));
 	}
 
+	private void PickNewImage()
+	{
+		if (Hud == null || !GodotObject.IsInstanceValid(Hud))
+		{
+			return;
+		}
+
+		Hud.PickTerrainImage(ReplaceSourceImage);
+	}
+
+	private void ReplaceSourceImage(string imagePath)
+	{
+		if (!TerrainImageImporter.TryLoad(imagePath, out MinimapImage? image, out string error) || image == null)
+		{
+			SetStatus(error);
+			return;
+		}
+
+		_imagePath = imagePath;
+		_sourceImage = image.Downsample(MaximumWorkingEdge);
+		ApplyButton.Disabled = false;
+		_imageNameLabel.Text = Path.GetFileName(_imagePath);
+		UpdatePreviewTexture(_sourceImage);
+		SchedulePreview();
+	}
+
 	private void LoadSourceImage()
 	{
 		if (!TerrainImageImporter.TryLoad(_imagePath, out MinimapImage? image, out string error) || image == null)
@@ -280,16 +307,32 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 
 		AddSectionHeader(content, TranslationServer.Translate("Source Image"));
 
+		var previewRow = new HBoxContainer();
+		previewRow.Name = "PreviewRow_HBoxContainer";
+		previewRow.AddThemeConstantOverride("separation", 10);
+		previewRow.Alignment = BoxContainer.AlignmentMode.Center;
+		previewRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		content.AddChild(previewRow);
+
+		Button pickImageButton = AddButton(previewRow, UnicodeIcons.FOLDER_OPEN, PickNewImage, TranslationServer.Translate("Choose a different image to preview"), 14, new Vector2(34, 34));
+		pickImageButton.Name = "BtnPickImage_Button";
+		pickImageButton.Set("icon_max_width", 0);
+
 		_previewTexture = new TextureRect();
 		_previewTexture.Name = "PreviewTexture_TextureRect";
-		_previewTexture.CustomMinimumSize = new Vector2(260, 200);
+		_previewTexture.CustomMinimumSize = new Vector2(220, 180);
 		_previewTexture.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
 		_previewTexture.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
 		_previewTexture.TextureFilter = CanvasItem.TextureFilterEnum.Nearest;
-		_previewTexture.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
-		content.AddChild(_previewTexture);
+		previewRow.AddChild(_previewTexture);
 
-		AddLabel(content, Path.GetFileName(_imagePath), 11, UIStyle.ColorGoldDull);
+		Button generateImageButton = UIStyle.CreateWebAiButton(AiAssetGenerationUrls.Image);
+		generateImageButton.Name = "BtnGenerateAiImage_Button";
+		generateImageButton.TooltipText = TranslationServer.Translate("Generate an image in your browser");
+		generateImageButton.CustomMinimumSize = new Vector2(34, 34);
+		previewRow.AddChild(generateImageButton);
+
+		_imageNameLabel = AddLabel(content, Path.GetFileName(_imagePath), 11, UIStyle.ColorGoldDull);
 
 		_statusLabel = AddDescription(content, TranslationServer.Translate("Loading the image..."));
 		_statusLabel.Name = "Status_Label";

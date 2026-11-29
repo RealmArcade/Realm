@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using Godot;
 using Realm.Client.Services;
@@ -70,10 +71,10 @@ public partial class MapEditorHUD
 
 	private void ImportTerrainFromImageAction()
 	{
-		OpenTerrainImagePicker();
+		PickTerrainImage(OpenTerrainImageImportDialog);
 	}
 
-	private void OpenTerrainImagePicker()
+	public void PickTerrainImage(Action<string> onSelected)
 	{
 		string initialFolder = ResolveTerrainImageFolder();
 		Error dialogError = DisplayServer.FileDialogShow(
@@ -90,7 +91,7 @@ public partial class MapEditorHUD
 				"*.webp ; WebP Images (*.webp)",
 				"*.gif ; GIF Images (*.gif)"
 			},
-			Callable.From((bool status, string[] selectedPaths, int selectedFilterIndex) => OnTerrainImageSelected(status, selectedPaths, initialFolder)));
+			Callable.From((bool status, string[] selectedPaths, int selectedFilterIndex) => OnTerrainImageSelected(status, selectedPaths, initialFolder, onSelected)));
 
 		if (dialogError != Error.Ok)
 		{
@@ -109,7 +110,7 @@ public partial class MapEditorHUD
 		return defaultLoadFolder;
 	}
 
-	private void OnTerrainImageSelected(bool status, string[] selectedPaths, string fallbackFolder)
+	private void OnTerrainImageSelected(bool status, string[] selectedPaths, string fallbackFolder, Action<string> onSelected)
 	{
 		if (!status || selectedPaths == null || selectedPaths.Length == 0)
 		{
@@ -120,7 +121,7 @@ public partial class MapEditorHUD
 		string? directory = Path.GetDirectoryName(imagePath);
 		GameContext.MapGenerationService.LastTerrainImageFolder = !string.IsNullOrWhiteSpace(directory) ? directory : fallbackFolder;
 
-		OpenTerrainImageImportDialog(imagePath);
+		onSelected(imagePath);
 	}
 
 	public bool IsTerrainImagePreviewActive { get; private set; }

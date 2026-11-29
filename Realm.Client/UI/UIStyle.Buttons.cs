@@ -457,7 +457,7 @@ public static partial class UIStyle
 		_emptyBlackTexture = null;
 	}
 
-	public static Button CreateWebAiButton()
+	public static Button CreateWebAiButton(string url = AiAssetGenerationUrls.Mesh)
 	{
 		var btnWebAi = new Button();
 		btnWebAi.Name = "BtnWebAi_Button";
@@ -480,7 +480,7 @@ public static partial class UIStyle
 		btnWebAi.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
 		btnWebAi.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
 		btnWebAi.FocusMode = Control.FocusModeEnum.None;
-		btnWebAi.Pressed += () => OS.ShellOpen("https://3d.hunyuanglobal.com");
+		btnWebAi.Pressed += () => OS.ShellOpen(url);
 		
 		return btnWebAi;
 	}
