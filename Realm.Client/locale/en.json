@@ -1105,7 +1105,6 @@
   "Import an asset from asset index or disk": "Import an asset from asset index or disk",
   "Import failed: {0}": "Import failed: {0}",
   "Import shader configuration file": "Import shader configuration file",
-  "Import terrain from a reference image? A preview dialog will open and rebuild the map from the filtered image. Nothing is kept until you click Apply; Cancel restores the map you started with.": "Import terrain from a reference image? A preview dialog will open and rebuild the map from the filtered image. Nothing is kept until you click Apply; Cancel restores the map you started with.",
   "Important: back up your key file. Your authorship key signs this map's metadata, so an update signed with a lost key cannot be shown as yours. Steam still owns the Workshop item, and you can publish updates without a key, unsigned.": "Important: back up your key file. Your authorship key signs this map's metadata, so an update signed with a lost key cannot be shown as yours. Steam still owns the Workshop item, and you can publish updates without a key, unsigned.",
   "Imported 2D Icon {0}": "Imported 2D Icon {0}",
   "Imported GLB asset {0} ({1})": "Imported GLB asset {0} ({1})",

@@ -70,9 +70,7 @@ public partial class MapEditorHUD
 
 	private void ImportTerrainFromImageAction()
 	{
-		ShowConfirmationDialog(
-			TranslationServer.Translate("Import terrain from a reference image? A preview dialog will open and rebuild the map from the filtered image. Nothing is kept until you click Apply; Cancel restores the map you started with."),
-			OpenTerrainImagePicker);
+		OpenTerrainImagePicker();
 	}
 
 	private void OpenTerrainImagePicker()
