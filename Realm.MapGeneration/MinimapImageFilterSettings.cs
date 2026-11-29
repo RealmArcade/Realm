@@ -6,7 +6,7 @@ public class MinimapImageFilterSettings
 
 	public float BlurRadius { get; set; }
 
-	public bool AutoLevels { get; set; }
+	public bool AutoLevels { get; set; } = true;
 
 	public float BlackPoint { get; set; }
 
@@ -59,7 +59,7 @@ public class MinimapImageFilterSettings
 	{
 		DenoiseRadius = 0;
 		BlurRadius = 0f;
-		AutoLevels = false;
+		AutoLevels = true;
 		BlackPoint = 0f;
 		WhitePoint = 1f;
 		ExposureStops = 0f;
