@@ -31,11 +31,14 @@ public static class MinimapTerrainReconstructor
 		var grid = new MinimapFeatureGrid(image, width, depth);
 		TerrainSwatch[] swatches = PaintSwatches(grid, palette, out int poorlyMatchedCells, out float worstMatchDistance);
 		MinimapTerrainSegments segments = MinimapTerrainSegmenter.Build(grid, swatches, width, depth);
-		int[] segmentSteps = RankSegments(segments, palette, swatches, options.MaximumHeightSteps);
+		Dictionary<int, int> swatchSteps = RankSwatches(grid, palette, swatches, options.MaximumHeightSteps);
 		var stepByCell = new int[cellCount];
 		for (int index = 0; index < cellCount; index++)
 		{
-			stepByCell[index] = segmentSteps[segments.Labels[index]];
+			if (swatches[index].HasColour && swatchSteps.TryGetValue(swatches[index].Index, out int step))
+			{
+				stepByCell[index] = step;
+			}
 		}
 
 		ClampMultiStepCliffs(stepByCell, width, depth);
@@ -132,56 +135,62 @@ public static class MinimapTerrainReconstructor
 		return swatches;
 	}
 
-	private static int[] RankSegments(MinimapTerrainSegments segments, MapGenerationPalette palette, TerrainSwatch[] swatches, int maximumSteps)
+	private static Dictionary<int, int> RankSwatches(MinimapFeatureGrid grid, MapGenerationPalette palette, TerrainSwatch[] swatches, int maximumSteps)
 	{
-		var steps = new int[segments.SegmentCount + 1];
-		if (segments.SegmentCount == 0)
+		var paintedAreas = new Dictionary<int, long>();
+		var sumRed = new Dictionary<int, double>();
+		var sumGreen = new Dictionary<int, double>();
+		var sumBlue = new Dictionary<int, double>();
+		var paintedSwatches = new Dictionary<int, TerrainSwatch>();
+		for (int index = 0; index < swatches.Length; index++)
 		{
-			return steps;
+			TerrainSwatch swatch = swatches[index];
+			if (!swatch.HasColour)
+			{
+				continue;
+			}
+
+			int key = swatch.Index;
+			MinimapCellFeatures cell = grid.Cells[index];
+			paintedAreas.TryGetValue(key, out long area);
+			paintedAreas[key] = area + 1;
+			sumRed.TryGetValue(key, out double red);
+			sumRed[key] = red + cell.Red;
+			sumGreen.TryGetValue(key, out double green);
+			sumGreen[key] = green + cell.Green;
+			sumBlue.TryGetValue(key, out double blue);
+			sumBlue[key] = blue + cell.Blue;
+			paintedSwatches[key] = swatch;
 		}
 
-		var counts = new int[segments.SegmentCount + 1];
-		for (int index = 0; index < segments.Labels.Length; index++)
+		var order = new List<int>(paintedAreas.Keys);
+		var scores = new Dictionary<int, long>();
+		for (int index = 0; index < order.Count; index++)
 		{
-			counts[segments.Labels[index]]++;
-		}
-
-		var combinedBySwatch = new Dictionary<int, long>();
-		for (int label = 1; label <= segments.SegmentCount; label++)
-		{
-			int swatch = segments.SwatchIndices[label];
-			combinedBySwatch.TryGetValue(swatch, out long combined);
-			combinedBySwatch[swatch] = combined + counts[label];
-		}
-
-		var scores = new long[segments.SegmentCount + 1];
-		for (int label = 1; label <= segments.SegmentCount; label++)
-		{
-			long size = counts[label] + combinedBySwatch[segments.SwatchIndices[label]];
-			float liquidity = LiquidCandidateConfidence(segments, palette, swatches, label);
-			scores[label] = size + (long)(size * liquidity * LiquidCandidateScoreWeight);
-		}
-
-		var order = new List<int>(segments.SegmentCount);
-		for (int label = 1; label <= segments.SegmentCount; label++)
-		{
-			order.Add(label);
+			int key = order[index];
+			long area = paintedAreas[key];
+			float liquidity = LiquidCandidateConfidence(
+				paintedSwatches[key],
+				(float)(sumRed[key] / area),
+				(float)(sumGreen[key] / area),
+				(float)(sumBlue[key] / area),
+				palette);
+			scores[key] = area + (long)(area * liquidity * LiquidCandidateScoreWeight);
 		}
 
 		order.Sort((left, right) =>
 		{
-			long leftScore = scores[left];
-			long rightScore = scores[right];
-			int byScore = rightScore.CompareTo(leftScore);
+			int byScore = scores[right].CompareTo(scores[left]);
 			if (byScore != 0)
 			{
 				return byScore;
 			}
 
-			int bySize = counts[right].CompareTo(counts[left]);
-			return bySize != 0 ? bySize : left.CompareTo(right);
+			int byArea = paintedAreas[right].CompareTo(paintedAreas[left]);
+			return byArea != 0 ? byArea : left.CompareTo(right);
 		});
 
+		var steps = new Dictionary<int, int>();
 		int maximum = Math.Max(0, maximumSteps);
 		for (int rank = 0; rank < order.Count; rank++)
 		{
@@ -191,23 +200,15 @@ public static class MinimapTerrainReconstructor
 		return steps;
 	}
 
-	private static float LiquidCandidateConfidence(MinimapTerrainSegments segments, MapGenerationPalette palette, TerrainSwatch[] swatches, int label)
+	private static float LiquidCandidateConfidence(TerrainSwatch texture, float red, float green, float blue, MapGenerationPalette palette)
 	{
-		List<int> cells = segments.SegmentCells[label - 1];
-		if (cells.Count == 0)
-		{
-			return 0f;
-		}
-
-		int firstCell = cells[0];
-		MinimapCellFeatures mean = segments.Cells[firstCell];
-		LabColour target = LabColour.FromSrgb(mean.Red, mean.Green, mean.Blue);
+		LabColour target = LabColour.FromSrgb(red, green, blue);
 		if (!IsLiquidHue(target.Hue))
 		{
 			return 0f;
 		}
 
-		if (!palette.TryFindLiquidMatch(mean.Red, mean.Green, mean.Blue, out TerrainSwatch liquid, out _))
+		if (!palette.TryFindLiquidMatch(red, green, blue, out TerrainSwatch liquid, out _))
 		{
 			return 0f;
 		}
@@ -218,7 +219,6 @@ public static class MinimapTerrainReconstructor
 			return 0f;
 		}
 
-		TerrainSwatch texture = swatches[firstCell];
 		LabColour textureColour = LabColour.FromSrgb(texture.Red, texture.Green, texture.Blue);
 		float liquidHueDistance = liquidColour.HueDistance(target);
 		float textureHueDistance = textureColour.HueDistance(target);
