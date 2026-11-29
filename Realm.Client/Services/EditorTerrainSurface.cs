@@ -818,24 +818,22 @@ public sealed class EditorTerrainSurface
 		return (null, (TerrainSplatWeights[,])targetSplatMap.Clone(), isCliff);
 	}
 
-	public (TerrainCell[,]? BeforeCells, TerrainCell[,]? AfterCells, TerrainSplatWeights[,]? BeforeSplatMap, TerrainSplatWeights[,]? AfterSplatMap, TerrainSplatWeights[,]? BeforeCliffSplatMap, TerrainSplatWeights[,]? AfterCliffSplatMap) PerformHeightFill(
+	public (TerrainCell[,]? BeforeCells, TerrainCell[,]? AfterCells) PerformHeightFill(
 		Godot.Vector3 clickPos,
 		float heightDelta,
-		int groundTextureIndex,
-		int cliffTextureIndex,
 		MirrorMode mirrorMode,
 		Vector2 symmetryPivot,
 		int symmetryFolds)
 	{
 		ref var terrain = ref EditorService.GetTerrainState();
-		if (terrain.Cells == null) return (null, null, null, null, null, null);
+		if (terrain.Cells == null) return (null, null);
 
 		if (SplatMap == null && GameContext.Host?.GroundTerrain != null)
 		{
 			SplatMap = GameContext.Host.GroundTerrain.SplatMap;
 		}
 
-		if (SplatMap == null) return (null, null, null, null, null, null);
+		if (SplatMap == null) return (null, null);
 
 		int width = terrain.Width;
 		int depth = terrain.Depth;
@@ -843,28 +841,16 @@ public sealed class EditorTerrainSurface
 		int splatWidth = SplatMap.GetLength(0);
 		int splatDepth = SplatMap.GetLength(1);
 
-		var splatBefore = (TerrainSplatWeights[,])SplatMap.Clone();
 		var cellsBefore = (TerrainCell[,])terrain.Cells.Clone();
-		var cliffBefore = CliffSplatMap != null ? (TerrainSplatWeights[,])CliffSplatMap.Clone() : null;
 
 		var visited = new bool[splatWidth, splatDepth];
-		var nodes = GetFloodFillArea(clickPos, splatBefore, width, depth, quadSize, visited, mirrorMode, true, (x, z) => true, symmetryPivot, symmetryFolds);
-		if (nodes.Count == 0) return (null, null, null, null, null, null);
+		var nodes = GetFloodFillArea(clickPos, SplatMap, width, depth, quadSize, visited, mirrorMode, true, (x, z) => true, symmetryPivot, symmetryFolds);
+		if (nodes.Count == 0) return (null, null);
 
 		var filledNodes = new bool[splatWidth, splatDepth];
 		foreach (var node in nodes)
 		{
 			filledNodes[node.X, node.Y] = true;
-		}
-
-		foreach (var node in nodes)
-		{
-			SplatMap[node.X, node.Y] = TerrainSplatWeights.CreateSolid(groundTextureIndex);
-
-			if (CliffSplatMap != null && node.X < CliffSplatMap.GetLength(0) && node.Y < CliffSplatMap.GetLength(1))
-			{
-				CliffSplatMap[node.X, node.Y] = TerrainSplatWeights.CreateSolid(cliffTextureIndex);
-			}
 		}
 
 		for (int nodeZ = 0; nodeZ < splatDepth; nodeZ++)
@@ -897,7 +883,7 @@ public sealed class EditorTerrainSurface
 			}
 		}
 
-		return (cellsBefore, (TerrainCell[,])terrain.Cells!.Clone(), splatBefore, (TerrainSplatWeights[,])SplatMap.Clone(), cliffBefore, CliffSplatMap != null ? (TerrainSplatWeights[,])CliffSplatMap.Clone() : null);
+		return (cellsBefore, (TerrainCell[,])terrain.Cells!.Clone());
 	}
 
 	public (int[,]? Before, int[,]? After) PerformPathingFloodFill(Godot.Vector3 clickPos, int pathingMask, bool pathingAdd, MirrorMode mirrorMode, Vector2 symmetryPivot, int symmetryFolds)

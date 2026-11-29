@@ -128,8 +128,7 @@ namespace Realm.Client.UI
 
 			bool isBlockModeActive = (_brushPanel?.BlockModeCheck != null && _brushPanel.BlockModeCheck.Visible && _brushPanel.BlockModeCheck.ButtonPressed) || (GameContext.Host != null && GameContext.Host.EditorBlockMode);
 			bool isPaintTool = tool == EditorTool.PaintTexture ||
-			                   tool == EditorTool.FloodFill ||
-			                   tool == EditorTool.HeightFill;
+			                   tool == EditorTool.FloodFill;
 			bool isBlockHeightTool = (isBlockModeActive && (
 				                         tool == EditorTool.Raise ||
 				                         tool == EditorTool.Lower ||

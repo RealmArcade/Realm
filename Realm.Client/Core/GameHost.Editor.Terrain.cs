@@ -434,17 +434,10 @@ namespace Realm.Client.Core
 		{
 			if (GroundTerrain == null || GroundTerrain.Cells == null || GroundTerrain.SplatMap == null) return;
 
-			if (GroundTerrain.CliffSplatMap == null)
-			{
-				GroundTerrain.CliffSplatMap = new TerrainSplatWeights[GroundTerrain.Width + 1, GroundTerrain.Depth + 1];
-			}
-
 			bool raises = GameContext.EditorService.Tools.HeightFillRaises;
 			var result = GameContext.EditorService.PerformHeightFill(
 				clickPos,
 				raises ? EditorToolSettings.HeightFillStep : -EditorToolSettings.HeightFillStep,
-				GameContext.EditorService.Tools.PaintTextureIndex,
-				GameContext.EditorService.Tools.CliffPaintTextureIndex,
 				EditorMirrorMode);
 
 			if (result.AfterCells == null) return;
@@ -452,7 +445,7 @@ namespace Realm.Client.Core
 			GroundTerrain.UpdateMeshAndPhysics(rebuildPhysics: false, rebuildNavMesh: false, affectedRegions: null, rebuildWater: true);
 			AlignAllEntitiesToTerrainExternal();
 
-			var action = new TerrainModifyAction(result.BeforeCells, result.AfterCells, result.BeforeSplatMap, result.AfterSplatMap, null, null, result.BeforeCliffSplatMap, result.AfterCliffSplatMap);
+			var action = new TerrainModifyAction(result.BeforeCells, result.AfterCells, null, null, null, null, null, null);
 			EditorHistoryManager.RecordAction(action);
 			EditorHasUnsavedChanges = true;
 			GameContext.MapEditorHud?.ShowFeedbackExternal(raises

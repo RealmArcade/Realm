@@ -60,7 +60,6 @@ public readonly record struct LabColour(float L, float A, float B)
 	public float DeltaE2000(LabColour other)
 	{
 		const float power25To7 = 6103515625f;
-		const float toDegrees = 180f / MathF.PI;
 		const float toRadians = MathF.PI / 180f;
 
 		float chromaA = MathF.Sqrt(A * A + B * B);
