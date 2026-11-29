@@ -245,6 +245,7 @@ namespace Realm.Client.Core
 				mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
 				mat.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
 				mat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+				mat.RenderPriority = HighlightRenderPriority;
 				meshInst.MaterialOverride = mat;
 				AddChild(meshInst);
 				meshInst.Visible = false;
@@ -253,6 +254,8 @@ namespace Realm.Client.Core
 
 			return _symmetryHighlightMeshes[index];
 		}
+
+		private const int HighlightRenderPriority = 1;
 
 		private void CreateSelectionHighlight()
 		{
@@ -264,6 +267,7 @@ namespace Realm.Client.Core
 			mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
 			mat.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
 			mat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+			mat.RenderPriority = HighlightRenderPriority;
 			_selectionHighlightMesh.MaterialOverride = mat;
 			AddChild(_selectionHighlightMesh);
 			_selectionHighlightMesh.Visible = false;
@@ -275,6 +279,50 @@ namespace Realm.Client.Core
 			GameContext.EditorService.Tools.LastSelectionMinZ = -1;
 			GameContext.EditorService.Tools.LastSelectionMaxX = -1;
 			GameContext.EditorService.Tools.LastSelectionMaxZ = -1;
+		}
+
+		public void RefreshHighlightMeshesForTerrainChange()
+		{
+			RebuildVisibleSelectionHighlightMesh();
+			RebuildVisibleSymmetryHighlightMeshes();
+		}
+
+		private void RebuildVisibleSelectionHighlightMesh()
+		{
+			if (_selectionHighlightMesh == null || !_selectionHighlightMesh.Visible) return;
+
+			var tools = GameContext.EditorService.Tools;
+			int minimumX = tools.LastSelectionMinX;
+			int minimumZ = tools.LastSelectionMinZ;
+			int maximumX = tools.LastSelectionMaxX;
+			int maximumZ = tools.LastSelectionMaxZ;
+			if (minimumX < 0 || minimumZ < 0 || maximumX < minimumX || maximumZ < minimumZ) return;
+
+			tools.LastSelectionMinX = -1;
+			RebuildSelectionHighlightMesh(minimumX, minimumZ, maximumX, maximumZ);
+		}
+
+		private void RebuildVisibleSymmetryHighlightMeshes()
+		{
+			for (int index = 0; index < _symmetryHighlightMeshes.Count && index < _symmetryHighlightBounds.Count; index++)
+			{
+				MeshInstance3D? symmetryMesh = _symmetryHighlightMeshes[index];
+				if (symmetryMesh == null || !GodotObject.IsInstanceValid(symmetryMesh) || !symmetryMesh.Visible) continue;
+
+				var bounds = _symmetryHighlightBounds[index];
+				BuildHighlightMeshForBounds(symmetryMesh, bounds.MinimumX, bounds.MinimumZ, bounds.MaximumX, bounds.MaximumZ);
+			}
+		}
+
+		private void RecordSymmetryHighlightBounds(int index, int minimumX, int minimumZ, int maximumX, int maximumZ)
+		{
+			while (_symmetryHighlightBounds.Count <= index) _symmetryHighlightBounds.Add(default);
+			_symmetryHighlightBounds[index] = (minimumX, minimumZ, maximumX, maximumZ);
+		}
+
+		private void TrimSymmetryHighlightBounds(int count)
+		{
+			if (_symmetryHighlightBounds.Count > count) _symmetryHighlightBounds.RemoveRange(count, _symmetryHighlightBounds.Count - count);
 		}
 
 		public void RebuildSelectionHighlightMeshExternal(int minX, int minZ, int maxX, int maxZ)
@@ -380,6 +428,12 @@ namespace Realm.Client.Core
 		private bool CanRebuildSelectionHighlightMesh(int minX, int minZ, int maxX, int maxZ)
 		{
 			if (_selectionHighlightMesh == null) return false;
+			if (EditorOverlaySuppressionActive)
+			{
+				_selectionHighlightMesh.Visible = false;
+				return false;
+			}
+
 			if (GroundTerrain == null) return false;
 			if (GroundTerrain.Cells == null) return false;
 

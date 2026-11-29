@@ -3,8 +3,12 @@ using System.Collections.Generic;
 
 namespace Realm.MapGeneration;
 
+public readonly record struct MapWaterProfile(byte ProfileIndex, string Name, string ShallowColorHex, string DeepColorHex);
+
 public class MapFolderTerrain
 {
+	private const float LiquidDeepColourWeight = 0.4f;
+
 	public int Width { get; set; }
 
 	public int Depth { get; set; }
@@ -27,30 +31,43 @@ public class MapFolderTerrain
 
 	public List<MapTextureSource> Textures { get; } = new();
 
+	public List<MapWaterProfile> WaterProfiles { get; } = new();
+
 	public string FolderPath { get; set; } = string.Empty;
 
 	public string? ThumbnailPath { get; set; }
 
-	public MapGenerationPalette BuildPalette(MinimapTextureLibrary? textureLibrary = null)
+	public MapGenerationPalette BuildPalette(MinimapTextureLibrary textureLibrary)
 	{
 		var palette = new MapGenerationPalette();
 		for (int index = 0; index < Textures.Count; index++)
 		{
 			MapTextureSource texture = Textures[index];
-			if (textureLibrary != null)
+			if (!textureLibrary.TryGet(texture, out MinimapTexture? sampled) || sampled == null)
 			{
-				MinimapTexture sampled = textureLibrary.Get(texture);
-				palette.Add(
-					texture.SwatchIndex,
-					texture.Name,
-					texture.DefaultPathingCode,
-					Math.Clamp(sampled.AverageRed * texture.Brightness * texture.TintRed, 0f, 1f),
-					Math.Clamp(sampled.AverageGreen * texture.Brightness * texture.TintGreen, 0f, 1f),
-					Math.Clamp(sampled.AverageBlue * texture.Brightness * texture.TintBlue, 0f, 1f));
 				continue;
 			}
 
-			palette.Add(texture.SwatchIndex, texture.Name, texture.DefaultPathingCode);
+			palette.Add(
+				texture.SwatchIndex,
+				texture.Name,
+				texture.DefaultPathingCode,
+				Math.Clamp(sampled.AverageRed * texture.Brightness * texture.TintRed, 0f, 1f),
+				Math.Clamp(sampled.AverageGreen * texture.Brightness * texture.TintGreen, 0f, 1f),
+				Math.Clamp(sampled.AverageBlue * texture.Brightness * texture.TintBlue, 0f, 1f));
+		}
+
+		for (int index = 0; index < WaterProfiles.Count; index++)
+		{
+			MapWaterProfile profile = WaterProfiles[index];
+			(float shallowRed, float shallowGreen, float shallowBlue) = MapTextureSource.ParseTint(profile.ShallowColorHex);
+			(float deepRed, float deepGreen, float deepBlue) = MapTextureSource.ParseTint(profile.DeepColorHex);
+			palette.AddLiquid(
+				profile.ProfileIndex,
+				profile.Name,
+				shallowRed * (1f - LiquidDeepColourWeight) + deepRed * LiquidDeepColourWeight,
+				shallowGreen * (1f - LiquidDeepColourWeight) + deepGreen * LiquidDeepColourWeight,
+				shallowBlue * (1f - LiquidDeepColourWeight) + deepBlue * LiquidDeepColourWeight);
 		}
 
 		return palette;

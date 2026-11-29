@@ -52,6 +52,9 @@ public sealed class PasteSettingsPanel
 		var chkPasteHeights = hooks.Owner.GetNode<CheckBox>(ContainerPath + "/PasteOptionsBox/ChkPasteHeights");
 		chkPasteHeights.Text = TranslationServer.Translate("HeightMap");
 		chkPasteHeights.ButtonPressed = true;
+		var chkPasteWater = hooks.Owner.GetNode<CheckBox>(ContainerPath + "/PasteOptionsBox/ChkPasteWater");
+		chkPasteWater.Text = TranslationServer.Translate("Water");
+		chkPasteWater.ButtonPressed = true;
 		var chkPasteTextures = hooks.Owner.GetNode<CheckBox>(ContainerPath + "/PasteOptionsBox/ChkPasteTextures");
 		chkPasteTextures.Text = TranslationServer.Translate("Textures");
 		chkPasteTextures.ButtonPressed = true;
@@ -73,6 +76,10 @@ public sealed class PasteSettingsPanel
 		chkPasteEntities.Toggled += (toggled) =>
 		{
 			if (GameContext.Host != null) GameContext.EditorService.Tools.PasteEntities = toggled;
+		};
+		chkPasteWater.Toggled += (toggled) =>
+		{
+			if (GameContext.Host != null) GameContext.EditorService.Tools.PasteWater = toggled;
 		};
 		chkPastePathing.Toggled += (toggled) =>
 		{

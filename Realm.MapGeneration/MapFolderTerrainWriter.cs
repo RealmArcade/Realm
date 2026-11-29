@@ -147,7 +147,7 @@ public static class MapFolderTerrainWriter
 		{
 			int target = index * 4;
 			pixels[target] = terrain.WaterModes[index];
-			pixels[target + 1] = terrain.WaterProfileIndex;
+			pixels[target + 1] = terrain.WaterProfileIndices[index];
 			pixels[target + 2] = terrain.WaterSurfaceHeights[index];
 			pixels[target + 3] = 1f;
 		}

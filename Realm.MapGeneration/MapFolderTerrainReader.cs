@@ -30,6 +30,7 @@ public static class MapFolderTerrainReader
 		ReadPathing(folderPath, width, depth, terrain);
 		ReadProps(terrainRoot, terrain);
 		ReadTextures(folderPath, terrain);
+		ReadWaterProfiles(folderPath, terrain);
 
 		string thumbnailPath = Path.Combine(folderPath, "thumbnail.webp");
 		if (File.Exists(thumbnailPath))
@@ -55,8 +56,8 @@ public static class MapFolderTerrainReader
 			return catalog;
 		}
 
-		AddTemplateEntries(templates, "Props", catalog);
-		AddTemplateEntries(templates, "Resources", catalog);
+		AddTemplateEntries(templates, "Props", catalog, folderPath);
+		AddTemplateEntries(templates, "Resources", catalog, folderPath);
 		return catalog;
 	}
 
@@ -90,7 +91,7 @@ public static class MapFolderTerrainReader
 		return names;
 	}
 
-	private static void AddTemplateEntries(JsonElement templates, string category, PropCatalog catalog)
+	private static void AddTemplateEntries(JsonElement templates, string category, PropCatalog catalog, string folderPath)
 	{
 		if (!templates.TryGetProperty(category, out JsonElement entries) || entries.ValueKind != JsonValueKind.Array)
 		{
@@ -107,9 +108,10 @@ public static class MapFolderTerrainReader
 			string templateId = GetString(entry, "TemplateID");
 			string name = GetString(entry, "Name");
 			float scale = GetFloat(entry, "Scale", 1f);
+			string modelPath = ResolveModelPath(folderPath, GetString(entry, "ModelPath"));
 			if (!string.IsNullOrWhiteSpace(templateId))
 			{
-				catalog.Add(templateId, name, scale);
+				catalog.Add(templateId, name, scale, modelPath);
 			}
 		}
 	}
@@ -373,6 +375,67 @@ public static class MapFolderTerrainReader
 		}
 
 		return candidate;
+	}
+
+	private static void ReadWaterProfiles(string folderPath, MapFolderTerrain terrain)
+	{
+		string metadataPath = Path.Combine(folderPath, "metadata.json");
+		if (!File.Exists(metadataPath))
+		{
+			return;
+		}
+
+		using JsonDocument metadataDocument = JsonDocument.Parse(File.ReadAllText(metadataPath));
+		if (!metadataDocument.RootElement.TryGetProperty("CustomWaterProfiles", out JsonElement profiles) || profiles.ValueKind != JsonValueKind.Array)
+		{
+			return;
+		}
+
+		foreach (JsonElement profile in profiles.EnumerateArray())
+		{
+			if (profile.ValueKind != JsonValueKind.Object)
+			{
+				continue;
+			}
+
+			int index = (int)GetFloat(profile, "ProfileIndex", 0f);
+			terrain.WaterProfiles.Add(new MapWaterProfile(
+				(byte)Math.Clamp(index, 0, 255),
+				GetString(profile, "Name"),
+				GetString(profile, "ShallowColorHex"),
+				GetString(profile, "DeepColorHex")));
+		}
+	}
+
+	private static string ResolveModelPath(string folderPath, string modelPath)
+	{
+		if (string.IsNullOrWhiteSpace(modelPath))
+		{
+			return string.Empty;
+		}
+
+		if (Path.IsPathRooted(modelPath))
+		{
+			return File.Exists(modelPath) ? modelPath : string.Empty;
+		}
+
+		string[] candidates =
+		{
+			modelPath,
+			Path.Combine("Assets", "models", "props", modelPath),
+			Path.Combine("Assets", "models", "resources", modelPath),
+			Path.Combine("Assets", "models", modelPath)
+		};
+		for (int index = 0; index < candidates.Length; index++)
+		{
+			string candidate = Path.Combine(folderPath, candidates[index]);
+			if (File.Exists(candidate))
+			{
+				return candidate;
+			}
+		}
+
+		return string.Empty;
 	}
 
 	private static string GetString(JsonElement element, string propertyName)

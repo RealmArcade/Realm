@@ -736,7 +736,11 @@ namespace Realm.Client.UI
 
 			if (_brushPanel?.HeightBox != null)
 			{
-				_brushPanel.HeightBox.Visible = (tool == EditorTool.Height || tool == EditorTool.HeightFill);
+				bool exactHeightTool = tool == EditorTool.Height;
+				_brushPanel.HeightBox.Visible = exactHeightTool || tool == EditorTool.HeightFill;
+				_brushPanel.HeightHeader.Visible = exactHeightTool;
+				_brushPanel.HeightSlider.Visible = exactHeightTool;
+				_brushPanel.HeightFillDirection.Visible = tool == EditorTool.HeightFill;
 			}
 		}
 

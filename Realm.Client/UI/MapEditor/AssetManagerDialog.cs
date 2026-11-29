@@ -170,9 +170,9 @@ public partial class AssetManagerDialog : AssetGridDialogBase
 
 	private static readonly string[] GenerateAiAssetUrls = new[]
 	{
-		"https://huggingface.co/spaces/black-forest-labs/flux-3-image-klein?tab=generate",
-		"https://huggingface.co/spaces/stabilityai/stable-audio-3",
-		"https://3d.hunyuanglobal.com"
+		AiAssetGenerationUrls.Image,
+		AiAssetGenerationUrls.Audio,
+		AiAssetGenerationUrls.Mesh
 	};
 
 	private void ShowGenerateAiAssetMenu()

@@ -153,6 +153,28 @@ public partial class GameHost
 		}
 	}
 
+	public bool EditorOverlaySuppressionActive { get; private set; }
+
+	public void SetEditorOverlaySuppression(bool active)
+	{
+		if (EditorOverlaySuppressionActive == active) return;
+
+		EditorOverlaySuppressionActive = active;
+		GroundTerrain?.SetTerrainOverlaySuppressed(active);
+		if (active)
+		{
+			HideSelectionHighlightMeshes();
+		}
+		else if (GameContext.EditorService?.Interaction is { SelectionStart: not null, SelectionEnd: not null } interaction)
+		{
+			var (minimumX, minimumZ, maximumX, maximumZ) = interaction.GetSelectionBounds();
+			RebuildSelectionHighlightMeshExternal(minimumX, minimumZ, maximumX, maximumZ);
+		}
+
+		UpdateGridOverlayVisibility();
+		UpdatePathingOverlay();
+	}
+
 	public EditorTool ActiveEditorTool
 	{
 		get => GameContext.EditorService.Tools.ActiveTool;
@@ -350,6 +372,7 @@ public partial class GameHost
 
 	private Node? _hoveredEditorObject { get; set; }
 	private MeshInstance3D? _selectionHighlightMesh { get; set; }
+	private List<(int MinimumX, int MinimumZ, int MaximumX, int MaximumZ)> _symmetryHighlightBounds { get; set; } = new();
 	private MeshInstance3D? _coordinatePreviewMesh { get; set; }
 	private MeshInstance3D? _coordinateSelectionOutlineMesh { get; set; }
 	private MeshInstance3D? _objectMarqueeFillMesh { get; set; }
