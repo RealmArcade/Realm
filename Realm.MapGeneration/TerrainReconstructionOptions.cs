@@ -19,6 +19,8 @@ public class TerrainReconstructionOptions
 
 	public float MinimumWaterFraction { get; set; } = 0.01f;
 
+	public int MaximumHeightSteps { get; set; } = 4;
+
 	public bool PlaceProps { get; set; } = true;
 
 	public bool QuantizeHeights { get; set; } = true;

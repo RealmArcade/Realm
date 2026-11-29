@@ -27,6 +27,17 @@ public partial class EditorService
 	public List<string> ResolvePropAssetIds(string[] keywords, bool includeResources) =>
 		EditorMappingOperations.ResolvePropAssetIds(keywords, includeResources);
 
+	public string GetPropModelPath(string templateId)
+	{
+		string path = PropModelPathResolver.ResolveRegistered(templateId);
+		if (string.IsNullOrEmpty(path))
+		{
+			return string.Empty;
+		}
+
+		return path.StartsWith("res://", StringComparison.Ordinal) ? ProjectSettings.GlobalizePath(path) : path;
+	}
+
 	public TerrainMaterialPalette GetTerrainMaterialPalette()
 	{
 		int swatchCount = Swatches.DisplayNames.Count;

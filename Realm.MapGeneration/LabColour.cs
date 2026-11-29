@@ -37,6 +37,19 @@ public readonly record struct LabColour(float L, float A, float B)
 		return deltaE * deltaE;
 	}
 
+	public float HueDistance(LabColour other)
+	{
+		float chroma = MathF.Sqrt(A * A + B * B);
+		float otherChroma = MathF.Sqrt(other.A * other.A + other.B * other.B);
+		if (chroma < 2f || otherChroma < 2f)
+		{
+			return 90f;
+		}
+
+		float delta = MathF.Abs(HueAngle(B, A) - HueAngle(other.B, other.A));
+		return delta > 180f ? 360f - delta : delta;
+	}
+
 	/// <summary>
 	/// CIEDE2000 colour difference (Sharma, Wu and Dalal). Unlike plain XYZ distance it judges
 	/// hue, chroma and lightness independently, so a dark olive pixel keeps matching olive

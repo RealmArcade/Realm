@@ -257,6 +257,14 @@ public interface IEditorAPI
 	List<string> ResolvePropAssetIds(string[] keywords, bool includeResources);
 
 	/// <summary>
+	/// Resolves the model file a prop or resource template is drawn with, so an image-to-map reconstructor can read
+	/// the colours the asset itself shows instead of guessing them from its template name.
+	/// </summary>
+	/// <param name="templateId">Registry id of the prop or resource template.</param>
+	/// <returns>An absolute path to the model file, or an empty string when the template has no model on disk.</returns>
+	string GetPropModelPath(string templateId);
+
+	/// <summary>
 	/// Applies the active terrain-brush tool at a world position, including mirror copies and the deferred
 	/// mesh, collision and pathing flush.
 	/// </summary>

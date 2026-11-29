@@ -167,19 +167,19 @@ public class TerrainImageImporter
 	{
 		var catalog = new PropCatalog();
 		var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-		AddIds(catalog, seen, editorApi.ResolvePropAssetIds(TreeKeywords, true));
-		AddIds(catalog, seen, editorApi.ResolvePropAssetIds(NatureKeywords, false));
-		AddIds(catalog, seen, editorApi.ResolvePropAssetIds(RockKeywords, false));
-		AddIds(catalog, seen, editorApi.ResolvePropAssetIds(StructureKeywords, false));
+		AddIds(editorApi, catalog, seen, editorApi.ResolvePropAssetIds(TreeKeywords, true));
+		AddIds(editorApi, catalog, seen, editorApi.ResolvePropAssetIds(NatureKeywords, false));
+		AddIds(editorApi, catalog, seen, editorApi.ResolvePropAssetIds(RockKeywords, false));
+		AddIds(editorApi, catalog, seen, editorApi.ResolvePropAssetIds(StructureKeywords, false));
 		if (catalog.IsEmpty)
 		{
-			AddIds(catalog, seen, editorApi.ResolvePropAssetIds(new[] { string.Empty }, false));
+			AddIds(editorApi, catalog, seen, editorApi.ResolvePropAssetIds(new[] { string.Empty }, false));
 		}
 
 		return catalog;
 	}
 
-	private static void AddIds(PropCatalog catalog, HashSet<string> seen, List<string> templateIds)
+	private static void AddIds(IEditorAPI editorApi, PropCatalog catalog, HashSet<string> seen, List<string> templateIds)
 	{
 		for (int templateIndex = 0; templateIndex < templateIds.Count; templateIndex++)
 		{
@@ -189,7 +189,7 @@ public class TerrainImageImporter
 				continue;
 			}
 
-			catalog.Add(templateId, templateId, 1f);
+			catalog.Add(templateId, templateId, 1f, editorApi.GetPropModelPath(templateId));
 		}
 	}
 

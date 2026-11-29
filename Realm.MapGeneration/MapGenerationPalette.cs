@@ -37,96 +37,61 @@ public class MapGenerationPalette
 		_liquidColours.Add(LabColour.FromSrgb(red, green, blue));
 	}
 
-	public TerrainSwatch FindNearestColour(float red, float green, float blue)
+	public bool TryFindGroundMatch(float red, float green, float blue, out TerrainSwatch swatch, out float distance)
 	{
+		swatch = TerrainSwatch.Empty(0);
+		distance = float.MaxValue;
 		if (_swatches.Count == 0)
 		{
-			return TerrainSwatch.Empty(0);
+			return false;
 		}
 
 		LabColour target = LabColour.FromSrgb(red, green, blue);
 		int best = 0;
-		float bestDistance = _swatchColours[0].SquaredDeltaE2000(target);
+		float bestDistance = _swatchColours[0].DeltaE2000(target);
 		for (int index = 1; index < _swatches.Count; index++)
 		{
-			float distance = _swatchColours[index].SquaredDeltaE2000(target);
-			if (distance >= bestDistance)
+			float candidate = _swatchColours[index].DeltaE2000(target);
+			if (candidate >= bestDistance)
 			{
 				continue;
 			}
 
-			bestDistance = distance;
+			bestDistance = candidate;
 			best = index;
 		}
 
-		return _swatches[best];
-	}
-
-	public bool TryFindLiquid(float red, float green, float blue, out TerrainSwatch liquid, out float distance)
-	{
-		liquid = TerrainSwatch.Empty(0);
-		distance = float.MaxValue;
-		LabColour target = LabColour.FromSrgb(red, green, blue);
-		for (int index = 0; index < _liquids.Count; index++)
-		{
-			float candidate = _liquidColours[index].SquaredDeltaE2000(target);
-			if (candidate >= distance)
-			{
-				continue;
-			}
-
-			distance = candidate;
-			liquid = _liquids[index];
-		}
-
-		if (distance == float.MaxValue)
-		{
-			return false;
-		}
-
-		distance *= TerrainSwatch.SquaredDistanceScale;
+		swatch = _swatches[best];
+		distance = bestDistance;
 		return true;
 	}
 
-	public bool TryFindBestMatch(float red, float green, float blue, out TerrainSwatch match, out bool isLiquid, out float distance)
+	public bool TryFindLiquidMatch(float red, float green, float blue, out TerrainSwatch liquid, out float distance)
 	{
-		match = TerrainSwatch.Empty(0);
-		isLiquid = false;
-		LabColour target = LabColour.FromSrgb(red, green, blue);
-		float best = float.MaxValue;
-		for (int index = 0; index < _swatches.Count; index++)
+		liquid = TerrainSwatch.Empty(0);
+		distance = float.MaxValue;
+		if (_liquids.Count == 0)
 		{
-			float candidate = _swatchColours[index].SquaredDeltaE2000(target);
-			if (candidate >= best)
-			{
-				continue;
-			}
-
-			best = candidate;
-			match = _swatches[index];
-			isLiquid = false;
-		}
-
-		for (int index = 0; index < _liquids.Count; index++)
-		{
-			float candidate = _liquidColours[index].SquaredDeltaE2000(target);
-			if (candidate >= best)
-			{
-				continue;
-			}
-
-			best = candidate;
-			match = _liquids[index];
-			isLiquid = true;
-		}
-
-		if (best == float.MaxValue)
-		{
-			distance = float.MaxValue;
 			return false;
 		}
 
-		distance = best * TerrainSwatch.SquaredDistanceScale;
+		LabColour target = LabColour.FromSrgb(red, green, blue);
+		int best = 0;
+		float bestDistance = _liquidColours[0].DeltaE2000(target);
+		for (int index = 1; index < _liquids.Count; index++)
+		{
+			float candidate = _liquidColours[index].DeltaE2000(target);
+			if (candidate >= bestDistance)
+			{
+				continue;
+			}
+
+			bestDistance = candidate;
+			best = index;
+		}
+
+		liquid = _liquids[best];
+		distance = bestDistance;
 		return true;
 	}
 }
