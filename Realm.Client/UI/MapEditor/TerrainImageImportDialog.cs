@@ -41,8 +41,23 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 	public override void OpenDialog()
 	{
 		base.OpenDialog();
+		SetPreviewActive(true);
 		SetProcess(true);
 		SchedulePreview();
+	}
+
+	public override void CloseDialog()
+	{
+		SetPreviewActive(false);
+		base.CloseDialog();
+	}
+
+	private void SetPreviewActive(bool active)
+	{
+		if (Hud != null && GodotObject.IsInstanceValid(Hud))
+		{
+			Hud.SetTerrainImagePreviewActive(active);
+		}
 	}
 
 	public override void _Process(double delta)
@@ -184,6 +199,7 @@ public partial class TerrainImageImportDialog : FloatingDialogBase
 			UpdatePreviewTexture(filtered);
 
 			TerrainImageImportResult result = GameContext.MapGenerationService.PreviewTerrainImage(_importer, filtered, _imagePath);
+			GameContext.Host?.HideSelectionHighlight();
 			SetStatus(string.IsNullOrWhiteSpace(result.Message) ? TranslationServer.Translate("Preview updated.") : result.Message);
 		}
 		finally

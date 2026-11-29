@@ -145,7 +145,7 @@ namespace Realm.Client.UI
 			if (ChkApplyGroundTexture != null) ChkApplyGroundTexture.Visible = texSettingsVisible && isTexturePaintToolOnly;
 			if (ChkApplyCliffTexture != null) ChkApplyCliffTexture.Visible = texSettingsVisible && isTexturePaintToolOnly;
 
-			bool pathingSettingsVisible = _containerPathingSettings != null && (tool == EditorTool.PaintPathing || tool == EditorTool.FloodFillPathing);
+			bool pathingSettingsVisible = _containerPathingSettings != null && !IsTerrainImagePreviewActive && (tool == EditorTool.PaintPathing || tool == EditorTool.FloodFillPathing);
 			if (_containerPathingSettings != null) _containerPathingSettings.Visible = pathingSettingsVisible;
 
 			bool eyedropperSettingsVisible = _containerEyedropperSettings != null && (tool == EditorTool.Eyedropper);

@@ -465,7 +465,7 @@ public partial class MapEditorHUD : Control
 	private void SetSettingsVisibilities(EditorModule module)
 	{
 		if (_containerTextureSettings != null) _containerTextureSettings.Visible = (module == EditorModule.Terrain || module == EditorModule.TextureDeco);
-		if (_containerPathingSettings != null) _containerPathingSettings.Visible = (module == EditorModule.Pathing);
+		if (_containerPathingSettings != null) _containerPathingSettings.Visible = !IsTerrainImagePreviewActive && (module == EditorModule.Pathing);
 		if (_pastePanel?.Container != null) _pastePanel.Container.Visible = (module == EditorModule.Clipboard);
 		if (_containerCategorySelector != null) _containerCategorySelector.Visible = (module == EditorModule.Objects);
 	}

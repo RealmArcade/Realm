@@ -123,6 +123,22 @@ public partial class MapEditorHUD
 		OpenTerrainImageImportDialog(imagePath);
 	}
 
+	public bool IsTerrainImagePreviewActive { get; private set; }
+
+	public void SetTerrainImagePreviewActive(bool active)
+	{
+		IsTerrainImagePreviewActive = active;
+		if (GameContext.Host != null)
+		{
+			UpdateSidebarMorph(GameContext.Host.ActiveEditorTool);
+		}
+
+		if (active)
+		{
+			GameContext.Host?.HideSelectionHighlight();
+		}
+	}
+
 	private void OpenTerrainImageImportDialog(string imagePath)
 	{
 		if (_terrainImageImportDialog != null && GodotObject.IsInstanceValid(_terrainImageImportDialog))
