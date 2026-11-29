@@ -11,7 +11,7 @@ public class ReconstructedTerrain
 
 	public float QuadSize { get; set; } = 2f;
 
-	public float TierHeight { get; set; } = 3f;
+	public float TierHeight { get; set; } = 1f;
 
 	public float[] VertexHeights { get; set; } = Array.Empty<float>();
 

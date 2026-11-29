@@ -6,9 +6,9 @@ public class TerrainReconstructionOptions
 
 	public int Depth { get; set; } = 128;
 
-	public float TierHeight { get; set; } = 3f;
+	public float TierHeight { get; set; } = 1f;
 
-	public float BaseHeightTier { get; set; } = 1f;
+	public float BaseHeightTier { get; set; } = 3f;
 
 	public float QuadSize { get; set; } = 2f;
 

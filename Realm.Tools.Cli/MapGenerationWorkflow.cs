@@ -16,7 +16,7 @@ public static class MapGenerationWorkflow
 		MapFolderTerrain template = MapFolderTerrainReader.Read(templateFolder);
 		var palette = template.BuildPalette(new MinimapTextureLibrary());
 		PropCatalog catalog = MapFolderTerrainReader.ReadPropCatalog(templateFolder);
-		var options = new TerrainReconstructionOptions { Width = width, Depth = depth, Seed = seed, QuadSize = 2f, TierHeight = 3f };
+		var options = new TerrainReconstructionOptions { Width = width, Depth = depth, Seed = seed, QuadSize = 2f, TierHeight = 1f };
 		return MinimapTerrainReconstructor.Reconstruct(image, palette, catalog, options);
 	}
 

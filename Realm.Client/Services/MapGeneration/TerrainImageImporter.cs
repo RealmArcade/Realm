@@ -49,7 +49,7 @@ public class TerrainImageImporter
 			Width = gridInfo.Width,
 			Depth = gridInfo.Depth,
 			QuadSize = gridInfo.QuadSize,
-			TierHeight = gridInfo.TierHeight,
+			TierHeight = 1f,
 			Seed = DeterministicSeed.HashText(imagePath)
 		};
 
