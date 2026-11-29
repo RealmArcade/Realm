@@ -350,6 +350,7 @@ public partial class GameHost
 
 	private Node? _hoveredEditorObject { get; set; }
 	private MeshInstance3D? _selectionHighlightMesh { get; set; }
+	private List<(int MinimumX, int MinimumZ, int MaximumX, int MaximumZ)> _symmetryHighlightBounds { get; set; } = new();
 	private MeshInstance3D? _coordinatePreviewMesh { get; set; }
 	private MeshInstance3D? _coordinateSelectionOutlineMesh { get; set; }
 	private MeshInstance3D? _objectMarqueeFillMesh { get; set; }

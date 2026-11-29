@@ -427,6 +427,8 @@ public partial class MapRefactorDialog : FloatingDialogBase
 
 		terrain.UpdateMeshAndPhysics(heights, false, (Rect2I?)affectedRegion, heights || water);
 
+		host.RefreshHighlightMeshesForTerrainChange();
+
 		if (_chkRebuildPathing != null && _chkRebuildPathing.ButtonPressed && tools.PastePathing)
 		{
 			host.UpdatePathingOverlay();

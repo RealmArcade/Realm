@@ -292,8 +292,11 @@ namespace Realm.Client.Core
 
 					var meshInst = GetOrCreateSymmetryHighlightMesh(i);
 					BuildHighlightMeshForBounds(meshInst, rMinX, rMinZ, rMaxX, rMaxZ);
+					RecordSymmetryHighlightBounds(i, rMinX, rMinZ, rMaxX, rMaxZ);
 				}
 			}
+
+			TrimSymmetryHighlightBounds(symCount);
 
 			for (int i = symCount; i < _symmetryHighlightMeshes.Count; i++)
 			{

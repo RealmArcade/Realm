@@ -281,6 +281,50 @@ namespace Realm.Client.Core
 			GameContext.EditorService.Tools.LastSelectionMaxZ = -1;
 		}
 
+		public void RefreshHighlightMeshesForTerrainChange()
+		{
+			RebuildVisibleSelectionHighlightMesh();
+			RebuildVisibleSymmetryHighlightMeshes();
+		}
+
+		private void RebuildVisibleSelectionHighlightMesh()
+		{
+			if (_selectionHighlightMesh == null || !_selectionHighlightMesh.Visible) return;
+
+			var tools = GameContext.EditorService.Tools;
+			int minimumX = tools.LastSelectionMinX;
+			int minimumZ = tools.LastSelectionMinZ;
+			int maximumX = tools.LastSelectionMaxX;
+			int maximumZ = tools.LastSelectionMaxZ;
+			if (minimumX < 0 || minimumZ < 0 || maximumX < minimumX || maximumZ < minimumZ) return;
+
+			tools.LastSelectionMinX = -1;
+			RebuildSelectionHighlightMesh(minimumX, minimumZ, maximumX, maximumZ);
+		}
+
+		private void RebuildVisibleSymmetryHighlightMeshes()
+		{
+			for (int index = 0; index < _symmetryHighlightMeshes.Count && index < _symmetryHighlightBounds.Count; index++)
+			{
+				MeshInstance3D? symmetryMesh = _symmetryHighlightMeshes[index];
+				if (symmetryMesh == null || !GodotObject.IsInstanceValid(symmetryMesh) || !symmetryMesh.Visible) continue;
+
+				var bounds = _symmetryHighlightBounds[index];
+				BuildHighlightMeshForBounds(symmetryMesh, bounds.MinimumX, bounds.MinimumZ, bounds.MaximumX, bounds.MaximumZ);
+			}
+		}
+
+		private void RecordSymmetryHighlightBounds(int index, int minimumX, int minimumZ, int maximumX, int maximumZ)
+		{
+			while (_symmetryHighlightBounds.Count <= index) _symmetryHighlightBounds.Add(default);
+			_symmetryHighlightBounds[index] = (minimumX, minimumZ, maximumX, maximumZ);
+		}
+
+		private void TrimSymmetryHighlightBounds(int count)
+		{
+			if (_symmetryHighlightBounds.Count > count) _symmetryHighlightBounds.RemoveRange(count, _symmetryHighlightBounds.Count - count);
+		}
+
 		public void RebuildSelectionHighlightMeshExternal(int minX, int minZ, int maxX, int maxZ)
 		{
 			GameContext.EditorService.Tools.LastSelectionMinX = -1;
