@@ -37,6 +37,8 @@ public readonly record struct LabColour(float L, float A, float B)
 		return deltaE * deltaE;
 	}
 
+	public float Hue => HueAngle(B, A);
+
 	public float HueDistance(LabColour other)
 	{
 		float chroma = MathF.Sqrt(A * A + B * B);

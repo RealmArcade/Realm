@@ -9,6 +9,12 @@ public static class MinimapTerrainReconstructor
 	public const float CloseMatchSquaredDistance = 0.02f;
 
 	private const int MinimumBasinCells = 4;
+	private const float LiquidCandidateScoreWeight = 30f;
+	private const float LiquidCandidateMaximumHueDistance = 45f;
+	private const float BlueHueMinimum = 175f;
+	private const float BlueHueMaximum = 320f;
+	private const float RedHueMaximum = 65f;
+	private const float RedHueMinimum = 325f;
 	private const int MaximumDoodadQuads = 4;
 	private const int DeepWaterDistance = 2;
 	private const float ShallowWaterFloorDrop = 0.55f;
@@ -25,7 +31,7 @@ public static class MinimapTerrainReconstructor
 		var grid = new MinimapFeatureGrid(image, width, depth);
 		TerrainSwatch[] swatches = PaintSwatches(grid, palette, out int poorlyMatchedCells, out float worstMatchDistance);
 		MinimapTerrainSegments segments = MinimapTerrainSegmenter.Build(grid, swatches, width, depth);
-		int[] segmentSteps = RankSegments(segments, options.MaximumHeightSteps);
+		int[] segmentSteps = RankSegments(segments, palette, swatches, options.MaximumHeightSteps);
 		var stepByCell = new int[cellCount];
 		for (int index = 0; index < cellCount; index++)
 		{
@@ -126,7 +132,7 @@ public static class MinimapTerrainReconstructor
 		return swatches;
 	}
 
-	private static int[] RankSegments(MinimapTerrainSegments segments, int maximumSteps)
+	private static int[] RankSegments(MinimapTerrainSegments segments, MapGenerationPalette palette, TerrainSwatch[] swatches, int maximumSteps)
 	{
 		var steps = new int[segments.SegmentCount + 1];
 		if (segments.SegmentCount == 0)
@@ -148,6 +154,14 @@ public static class MinimapTerrainReconstructor
 			combinedBySwatch[swatch] = combined + counts[label];
 		}
 
+		var scores = new long[segments.SegmentCount + 1];
+		for (int label = 1; label <= segments.SegmentCount; label++)
+		{
+			long size = counts[label] + combinedBySwatch[segments.SwatchIndices[label]];
+			float liquidity = LiquidCandidateConfidence(segments, palette, swatches, label);
+			scores[label] = size + (long)(size * liquidity * LiquidCandidateScoreWeight);
+		}
+
 		var order = new List<int>(segments.SegmentCount);
 		for (int label = 1; label <= segments.SegmentCount; label++)
 		{
@@ -156,8 +170,8 @@ public static class MinimapTerrainReconstructor
 
 		order.Sort((left, right) =>
 		{
-			long leftScore = counts[left] + combinedBySwatch[segments.SwatchIndices[left]];
-			long rightScore = counts[right] + combinedBySwatch[segments.SwatchIndices[right]];
+			long leftScore = scores[left];
+			long rightScore = scores[right];
 			int byScore = rightScore.CompareTo(leftScore);
 			if (byScore != 0)
 			{
@@ -175,6 +189,52 @@ public static class MinimapTerrainReconstructor
 		}
 
 		return steps;
+	}
+
+	private static float LiquidCandidateConfidence(MinimapTerrainSegments segments, MapGenerationPalette palette, TerrainSwatch[] swatches, int label)
+	{
+		List<int> cells = segments.SegmentCells[label - 1];
+		if (cells.Count == 0)
+		{
+			return 0f;
+		}
+
+		int firstCell = cells[0];
+		MinimapCellFeatures mean = segments.Cells[firstCell];
+		LabColour target = LabColour.FromSrgb(mean.Red, mean.Green, mean.Blue);
+		if (!IsLiquidHue(target.Hue))
+		{
+			return 0f;
+		}
+
+		if (!palette.TryFindLiquidMatch(mean.Red, mean.Green, mean.Blue, out TerrainSwatch liquid, out _))
+		{
+			return 0f;
+		}
+
+		LabColour liquidColour = LabColour.FromSrgb(liquid.Red, liquid.Green, liquid.Blue);
+		if (!IsLiquidHue(liquidColour.Hue))
+		{
+			return 0f;
+		}
+
+		TerrainSwatch texture = swatches[firstCell];
+		LabColour textureColour = LabColour.FromSrgb(texture.Red, texture.Green, texture.Blue);
+		float liquidHueDistance = liquidColour.HueDistance(target);
+		float textureHueDistance = textureColour.HueDistance(target);
+		if (liquidHueDistance >= textureHueDistance || liquidHueDistance > LiquidCandidateMaximumHueDistance)
+		{
+			return 0f;
+		}
+
+		return (textureHueDistance - liquidHueDistance) / MathF.Max(textureHueDistance, 1f);
+	}
+
+	private static bool IsLiquidHue(float hueDegrees)
+	{
+		bool blue = hueDegrees >= BlueHueMinimum && hueDegrees <= BlueHueMaximum;
+		bool red = hueDegrees >= RedHueMinimum || hueDegrees <= RedHueMaximum;
+		return blue || red;
 	}
 
 	private static void ClampMultiStepCliffs(int[] steps, int width, int depth)
