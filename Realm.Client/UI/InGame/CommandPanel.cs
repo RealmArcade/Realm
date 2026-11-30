@@ -391,9 +391,23 @@ public partial class CommandPanel
 	private void UpdateItemHotkeys()
 	{
 		int totalItems = _activeItems.Count;
+		GetHotkeyCheckRange(out int startIndex, out int itemsToCheck);
+		int pageEnd = startIndex + itemsToCheck;
+
+		for (int i = 0; i < totalItems; i++)
+		{
+			if (i >= startIndex && i < pageEnd) continue;
+
+			CommandCardItem offPage = _activeItems[i];
+			if (!offPage.HotkeyFromSlot) continue;
+
+			offPage.Hotkey = HotkeySpec.None;
+			offPage.HotkeyFromSlot = false;
+			offPage.Tooltip = StripHotkeyPrefix(offPage.Tooltip);
+		}
+
 		if (totalItems == 0) return;
 
-		GetHotkeyCheckRange(out int startIndex, out int itemsToCheck);
 		CommandCardItem?[] slots = PlaceItemsOnGrid(startIndex, itemsToCheck, totalItems);
 		for (int i = 0; i < itemsToCheck; i++)
 		{
@@ -403,7 +417,12 @@ public partial class CommandPanel
 
 	private static void ApplyGridHotkey(CommandCardItem item, Key key)
 	{
-		if (item.Hotkey.IsNone) item.Hotkey = key;
+		if (item.Hotkey.IsNone)
+		{
+			item.Hotkey = key;
+			item.HotkeyFromSlot = true;
+		}
+
 		FormatItemTooltipHotkey(item);
 	}
 
@@ -419,6 +438,14 @@ public partial class CommandPanel
 		if (tooltip.StartsWith("[")) return;
 
 		item.Tooltip = $"[{item.Hotkey}] {tooltip}";
+	}
+
+	private static string StripHotkeyPrefix(string tooltip)
+	{
+		if (string.IsNullOrEmpty(tooltip) || !tooltip.StartsWith('[')) return tooltip;
+
+		int close = tooltip.IndexOf(']');
+		return close > 0 ? tooltip[(close + 1)..].TrimStart() : tooltip;
 	}
 
 	/// <summary>
@@ -465,6 +492,7 @@ public partial class CommandPanel
 	private void RebuildCommandGrid()
 	{
 		ClearCommandGrid();
+		UpdateItemHotkeys();
 		int totalItems = _activeItems.Count;
 
 		if (totalItems <= 12)
@@ -513,25 +541,32 @@ public partial class CommandPanel
 	private bool TryInvokeHotkey(Key keycode, KeyModifierMask modifiers, bool ignoreQueueModifier)
 	{
 		GetHotkeyCheckRange(out int startIndex, out int itemsToCheck);
+		int pageEnd = Math.Min(_activeItems.Count, startIndex + itemsToCheck);
 
-		for (int i = 0; i < itemsToCheck; i++)
+		for (int i = startIndex; i < pageEnd; i++)
 		{
-			int itemIndex = startIndex + i;
-			if (itemIndex >= _activeItems.Count) break;
+			if (TryInvokeItemHotkey(_activeItems[i], keycode, modifiers, ignoreQueueModifier)) return true;
+		}
 
-			var item = _activeItems[itemIndex];
-			bool hotkeyMatches = ignoreQueueModifier
-				? item.Hotkey.MatchesIgnoringQueueModifier(keycode, modifiers)
-				: item.Hotkey.Matches(keycode, modifiers);
-
-			if (hotkeyMatches && !(item.IsDisabled?.Invoke() ?? false))
-			{
-				item.Callback?.Invoke();
-				return true;
-			}
+		for (int i = 0; i < _activeItems.Count; i++)
+		{
+			if (i >= startIndex && i < pageEnd) continue;
+			if (TryInvokeItemHotkey(_activeItems[i], keycode, modifiers, ignoreQueueModifier)) return true;
 		}
 
 		return false;
+	}
+
+	private static bool TryInvokeItemHotkey(CommandCardItem item, Key keycode, KeyModifierMask modifiers, bool ignoreQueueModifier)
+	{
+		bool hotkeyMatches = ignoreQueueModifier
+			? item.Hotkey.MatchesIgnoringQueueModifier(keycode, modifiers)
+			: item.Hotkey.Matches(keycode, modifiers);
+
+		if (!hotkeyMatches || (item.IsDisabled?.Invoke() ?? false)) return false;
+
+		item.Callback?.Invoke();
+		return true;
 	}
 
 	private void GetHotkeyCheckRange(out int startIndex, out int itemsToCheck)

@@ -26,6 +26,7 @@ public class CommandCardItem
 	///     carries the letter of that slot rather than one written into the text.
 	/// </summary>
 	public bool HotkeyFromGrid { get; set; }
+	public bool HotkeyFromSlot { get; set; }
 	public Func<bool> IsDisabled { get; set; } = null!;
 	public Func<string> GetButtonText { get; set; } = null!;
 	public string AbilityId { get; set; } = null!;
