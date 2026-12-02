@@ -19,10 +19,24 @@ public partial class WorldVfx3D : Node3D
 	private const float DefaultEmissionEnergy = 1.4f;
 	private const float MaximumAlpha = 0.98f;
 	private const float UndatedLifetimeSeconds = 60f;
-	private const int WallBlockCount = 6;
-	private const float WallBlockStaggerSeconds = 0.25f;
-	private const float WallBlockRiseSeconds = 0.2f;
-	private const float WallSinkSeconds = 1.5f;
+	private const float WallRiseSeconds = 0.2f;
+	private const float WallSinkSeconds = 0.35f;
+	private const float RibbonRingMeshHeight = 0.6f;
+	private const float LightShaftMeshHeight = 3f;
+	private const float GroundPlaneLift = 0.03f;
+	private const int WallSegments = 8;
+	private const int WallPlateColumns = 7;
+	private const int WallPlateCracks = 3;
+	private const float WallFootingShare = 0.17f;
+	private const float WallPlateRowSplit = 0.6f;
+	private const float WallCrestShare = 0.95f;
+	private const float WallEmberGlowBoost = 0.45f;
+	private const float WallEmberCoreBoost = 0.85f;
+	private const float WallEmberFaceInset = 0.97f;
+	private const float WallFootingEmberInset = 1.12f;
+	private const float WallEmberFaceOffset = 0.004f;
+	private const float WallCoreDepthShare = 0.62f;
+	private const float WallCoreTopShare = 0.78f;
 
 	private MeshInstance3D _meshInstance = null!;
 	private StandardMaterial3D _material = null!;
@@ -40,13 +54,15 @@ public partial class WorldVfx3D : Node3D
 	private bool _scrollEmission;
 
 	private bool _isWall;
-	private MeshInstance3D[] _wallBlocks = Array.Empty<MeshInstance3D>();
-	private float[] _wallBlockHeight = Array.Empty<float>();
-	private MeshInstance3D? _wallSkirt;
-	private MeshInstance3D[] _wallSeams = Array.Empty<MeshInstance3D>();
-	private MeshInstance3D? _wallCoping;
-	private StandardMaterial3D? _wallGlowMaterial;
+	private Node3D? _wallPivot;
+	private MeshInstance3D? _wallBody;
+	private MeshInstance3D? _wallEmberGlow;
+	private MeshInstance3D? _wallEmberCore;
+	private StandardMaterial3D? _wallEmberGlowMaterial;
+	private StandardMaterial3D? _wallEmberCoreMaterial;
 	private float _sinkElapsed;
+	private bool _wallSettled;
+	private int _wallVertexCount;
 
 	/// <summary>The handle the authority knows this effect by, so it can be taken down by name.</summary>
 	public int Handle { get; private set; }
@@ -132,142 +148,429 @@ public partial class WorldVfx3D : Node3D
 
 		ApplyRegistryAppearance(_appearance);
 
+		BuildShapeMesh(_appearance, out Mesh mesh, out Vector3 meshScale, out float meshLift);
+
 		_meshInstance = new MeshInstance3D
 		{
 			Name = "WorldVfx3D_Mesh",
-			Mesh = new BoxMesh { Size = _size },
+			Mesh = mesh,
 			MaterialOverride = _material,
 			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
 			GIMode = GeometryInstance3D.GIModeEnum.Disabled,
-			Position = new Vector3(0f, _size.Y * 0.5f, 0f)
+			Position = new Vector3(0f, meshLift, 0f),
+			Scale = meshScale
 		};
 
 		AddChild(_meshInstance);
 	}
 
+	/// <summary>
+	///     Picks the geometry a placed effect is drawn with. A wall has its own stack of blocks; a shape the map declared is
+	///     drawn with the same geometry the ability effects use, sized to the extents the map stated, so a ring lies on the
+	///     ground and a shaft stands on it. Anything else keeps the box it has always had.
+	/// </summary>
+	private void BuildShapeMesh(VfxAttachmentConfig? appearance, out Mesh mesh, out Vector3 meshScale, out float meshLift)
+	{
+		mesh = new BoxMesh { Size = _size };
+		meshScale = Vector3.One;
+		meshLift = _size.Y * 0.5f;
+
+		if (appearance == null) return;
+
+		switch (appearance.PrimitiveType)
+		{
+			case VfxPrimitiveType.RibbonRing:
+				mesh = ProceduralVfxMeshGenerator.GetMesh(appearance.PrimitiveType);
+				meshScale = new Vector3(_size.X * 0.5f, MathF.Max(0.05f, _size.Y / RibbonRingMeshHeight), _size.Z * 0.5f);
+				meshLift = _size.Y * 0.5f;
+				break;
+
+			case VfxPrimitiveType.LightShaft:
+				mesh = ProceduralVfxMeshGenerator.GetMesh(appearance.PrimitiveType);
+				meshScale = new Vector3(_size.X * 0.5f, MathF.Max(0.05f, _size.Y / LightShaftMeshHeight), _size.Z * 0.5f);
+				meshLift = 0f;
+				break;
+
+			case VfxPrimitiveType.GroundPlane:
+				mesh = ProceduralVfxMeshGenerator.GetMesh(appearance.PrimitiveType);
+				meshScale = new Vector3(_size.X * 0.5f, 1f, _size.Z * 0.5f);
+				meshLift = GroundPlaneLift;
+				break;
+		}
+	}
+
 	private void BuildWall()
 	{
-		var stoneMaterial = new StandardMaterial3D
+		Color bodyColor = ParseColor(_appearance?.BaseColor, new Color(0.09f, 0.085f, 0.078f));
+		Color emberColor = ParseColor(_appearance?.SecondaryColor, new Color(1f, 0.42f, 0.12f));
+		Color coreColor = ParseColor(_appearance?.CoreColor, new Color(1f, 0.86f, 0.62f));
+		float emissionBoost = MathF.Max(0.1f, _appearance?.EmissionBoost ?? DefaultEmissionEnergy);
+
+		var bodyMaterial = new StandardMaterial3D
 		{
 			Transparency = BaseMaterial3D.TransparencyEnum.Disabled,
-			CullMode = BaseMaterial3D.CullModeEnum.Back,
-			AlbedoColor = ParseColor(_appearance?.BaseColor, new Color(0.17f, 0.14f, 0.13f)),
-			Roughness = 0.94f,
+			CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+			AlbedoColor = Colors.White,
+			VertexColorUseAsAlbedo = true,
+			Roughness = 0.96f,
 			DisableReceiveShadows = true
 		};
 
-		_wallGlowMaterial = new StandardMaterial3D
+		_wallEmberGlowMaterial = new StandardMaterial3D
 		{
 			Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-			ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
 			CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+			BlendMode = BaseMaterial3D.BlendModeEnum.Add,
 			AlbedoColor = new Color(0f, 0f, 0f, 0f),
 			EmissionEnabled = true,
-			Emission = ParseColor(_appearance?.SecondaryColor, new Color(1f, 0.42f, 0.12f)),
-			EmissionEnergyMultiplier = MathF.Max(0.1f, _appearance?.EmissionBoost ?? DefaultEmissionEnergy),
+			Emission = emberColor,
+			EmissionEnergyMultiplier = emissionBoost * WallEmberGlowBoost,
 			DisableReceiveShadows = true
 		};
 
-		_material = stoneMaterial;
-		_baseEmissionEnergy = _wallGlowMaterial.EmissionEnergyMultiplier;
+		_wallEmberCoreMaterial = new StandardMaterial3D
+		{
+			Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+			CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+			BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+			AlbedoColor = new Color(0f, 0f, 0f, 0f),
+			EmissionEnabled = true,
+			Emission = coreColor,
+			EmissionEnergyMultiplier = emissionBoost * WallEmberCoreBoost,
+			DisableReceiveShadows = true
+		};
+
+		_material = bodyMaterial;
+		_baseEmissionEnergy = _wallEmberGlowMaterial.EmissionEnergyMultiplier;
 		_lastEmissionEnergy = _baseEmissionEnergy;
 
-		var unitBox = new BoxMesh { Size = Vector3.One };
-		float blockLength = _size.Z / WallBlockCount;
+		_wallPivot = new Node3D { Name = "WorldVfx3D_WallPivot" };
+		AddChild(_wallPivot);
 
-		_wallBlocks = new MeshInstance3D[WallBlockCount];
-		_wallBlockHeight = new float[WallBlockCount];
-
-		for (int index = 0; index < WallBlockCount; index++)
+		// Only the body casts: it is the silhouette, and the ember slabs and the core sit on or inside it. A three metre
+		// wall that casts no shadow at all reads as pasted onto the ground next to units that do.
+		_wallBody = new MeshInstance3D
 		{
-			float height = _size.Y * (0.82f + 0.03f * ((index * 5) % 6));
-			float thickness = _size.X * (0.88f + 0.04f * ((index * 7) % 3));
-			_wallBlockHeight[index] = height;
+			Name = "WorldVfx3D_WallBody",
+			Mesh = BuildWallBodyMesh(_size, bodyColor),
+			MaterialOverride = bodyMaterial,
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+			GIMode = GeometryInstance3D.GIModeEnum.Disabled
+		};
+		_wallPivot.AddChild(_wallBody);
 
-			_wallBlocks[index] = CreateWallPiece(
-				$"WorldVfx3D_Block{index}",
-				unitBox,
-				stoneMaterial,
-				new Vector3(thickness, height, blockLength * 0.97f),
-				Vector3.Zero);
-		}
-
-		_wallSkirt = CreateWallPiece(
-			"WorldVfx3D_Skirt",
-			unitBox,
-			stoneMaterial,
-			new Vector3(_size.X * 1.75f, 0.42f, _size.Z * 1.04f),
-			new Vector3(0f, 0.1f, 0f));
-
-		_wallSeams = new MeshInstance3D[WallBlockCount + 1];
-		for (int index = 0; index <= WallBlockCount; index++)
+		// The plate stack is deliberately broken along its crest, so without a plain core behind it the notches read as
+		// loose blades with the ground showing through. The core is dark rock like the plates, thinner than the plates
+		// and short of the crest, so the silhouette stays broken while the wall still reads as one solid rampart.
+		_wallPivot.AddChild(new MeshInstance3D
 		{
-			float seamZ = -_size.Z * 0.5f + blockLength * index;
-			_wallSeams[index] = CreateWallPiece(
-				$"WorldVfx3D_Seam{index}",
-				unitBox,
-				_wallGlowMaterial,
-				new Vector3(_size.X * 1.03f, _size.Y * 0.74f, 0.07f),
-				new Vector3(0f, _size.Y * 0.42f, seamZ));
-		}
+			Name = "WorldVfx3D_WallCore",
+			Mesh = BuildWallCoreMesh(_size, bodyColor),
+			MaterialOverride = bodyMaterial,
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+			GIMode = GeometryInstance3D.GIModeEnum.Disabled
+		});
 
-		_wallCoping = CreateWallPiece(
-			"WorldVfx3D_Coping",
-			unitBox,
-			_wallGlowMaterial,
-			new Vector3(_size.X * 1.1f, 0.09f, _size.Z * 0.985f),
-			new Vector3(0f, _size.Y * 0.94f, 0f));
+		BuildWallEmberMeshes(_size, out ArrayMesh emberGlowMesh, out ArrayMesh emberCoreMesh);
+
+		_wallEmberGlow = new MeshInstance3D
+		{
+			Name = "WorldVfx3D_WallEmberGlow",
+			Mesh = emberGlowMesh,
+			MaterialOverride = _wallEmberGlowMaterial,
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+			GIMode = GeometryInstance3D.GIModeEnum.Disabled
+		};
+		_wallPivot.AddChild(_wallEmberGlow);
+
+		_wallEmberCore = new MeshInstance3D
+		{
+			Name = "WorldVfx3D_WallEmberCore",
+			Mesh = emberCoreMesh,
+			MaterialOverride = _wallEmberCoreMaterial,
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+			GIMode = GeometryInstance3D.GIModeEnum.Disabled
+		};
+		_wallPivot.AddChild(_wallEmberCore);
 
 		ApplyWallPose(0f);
 	}
 
-	private MeshInstance3D CreateWallPiece(string name, Mesh mesh, Material material, Vector3 scale, Vector3 position)
+	private ArrayMesh BuildWallBodyMesh(Vector3 size, Color bodyColor)
 	{
-		var piece = new MeshInstance3D
-		{
-			Name = name,
-			Mesh = mesh,
-			MaterialOverride = material,
-			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-			GIMode = GeometryInstance3D.GIModeEnum.Disabled,
-			Scale = scale,
-			Position = position
-		};
+		var tool = new SurfaceTool();
+		tool.Begin(Mesh.PrimitiveType.Triangles);
+		_wallVertexCount = 0;
 
-		AddChild(piece);
-		return piece;
+		float halfThickness = size.X * 0.5f;
+		float halfLength = size.Z * 0.5f;
+		float height = size.Y;
+		float footingTop = height * WallFootingShare;
+		float[] edges = WallPlateEdges(halfLength);
+
+		for (int index = 0; index < WallSegments; index++)
+		{
+			float start = -halfLength + size.Z * index / WallSegments;
+			float end = -halfLength + size.Z * (index + 1) / WallSegments;
+			float footingDepth = halfThickness * (1.04f + 0.06f * Jagged(index * 5 + 1));
+			float footingLow = footingTop * (0.72f + 0.2f * Jagged(index * 3 + 2));
+			float footingHigh = footingTop * (0.94f + 0.16f * Jagged(index * 7 + 4));
+			AddWallBlock(tool, footingDepth, 0f, footingLow, footingHigh, start, end, TintWallRock(bodyColor, Jagged(index * 29 + 11)));
+		}
+
+		for (int index = 0; index < WallPlateColumns; index++)
+		{
+			float start = edges[index];
+			float end = edges[index + 1];
+			float seam = (end - start) * 0.075f;
+			float lowerDepth = halfThickness * (0.82f + 0.14f * Jagged(index * 11 + 5));
+			float lowerLow = footingTop * (0.94f + 0.08f * Jagged(index * 13 + 7));
+			float lowerHigh = height * WallPlateRowSplit * (0.90f + 0.12f * Jagged(index * 17 + 9));
+			if (Jagged(index * 61 + 7) > 0.7f) (lowerLow, lowerHigh) = (lowerHigh, lowerLow);
+			AddWallBlock(tool, lowerDepth, footingTop * 0.94f, lowerLow, lowerHigh, start + seam, end - seam, TintWallRock(bodyColor, Jagged(index * 37 + 13)));
+
+			float upperDepth = halfThickness * (0.86f + 0.14f * Jagged(index * 19 + 2));
+			float upperLow = height * WallPlateRowSplit * (0.95f + 0.04f * Jagged(index * 23 + 6));
+			float upperHigh = upperLow + height * (0.2f + 0.08f * Jagged(index * 29 + 3));
+			if (Jagged(index * 31 + 4) > 0.62f) upperHigh += height * 0.12f;
+			if (Jagged(index * 67 + 3) > 0.74f) upperHigh = upperLow + height * 0.06f;
+			AddWallBlock(tool, upperDepth, height * WallPlateRowSplit * 0.96f, upperLow, upperHigh, start + seam, end - seam, TintWallRock(bodyColor, Jagged(index * 43 + 17)));
+		}
+
+		return tool.Commit();
 	}
 
-	private float WallBlockCentreZ(int index) => -_size.Z * 0.5f + _size.Z / WallBlockCount * (index + 0.5f);
+	private ArrayMesh BuildWallCoreMesh(Vector3 size, Color bodyColor)
+	{
+		var tool = new SurfaceTool();
+		tool.Begin(Mesh.PrimitiveType.Triangles);
+		_wallVertexCount = 0;
+
+		float halfThickness = size.X * 0.5f;
+		float halfLength = size.Z * 0.5f;
+		float height = size.Y;
+		float[] edges = WallPlateEdges(halfLength);
+		float coreDepth = halfThickness * WallCoreDepthShare;
+
+		for (int index = 0; index < WallPlateColumns; index++)
+		{
+			float start = edges[index];
+			float end = edges[index + 1];
+			float topLow = height * WallCoreTopShare * (0.92f + 0.07f * Jagged(index * 71 + 5));
+			float topHigh = topLow + height * (0.02f + 0.06f * Jagged(index * 73 + 9));
+			Color shade = TintWallRock(bodyColor, 0.2f + 0.3f * Jagged(index * 79 + 3));
+			var core = new Color(shade.R * 0.62f, shade.G * 0.62f, shade.B * 0.62f);
+			AddWallBlock(tool, coreDepth, 0f, topLow, topHigh, start, end, core);
+		}
+
+		return tool.Commit();
+	}
+
+	private static Color TintWallRock(Color bodyColor, float variation)	{
+		float scale = 0.74f + 0.52f * variation;
+		return new Color(
+			Mathf.Clamp(bodyColor.R * scale, 0f, 1f),
+			Mathf.Clamp(bodyColor.G * scale, 0f, 1f),
+			Mathf.Clamp(bodyColor.B * scale, 0f, 1f));
+	}
+
+	private void BuildWallEmberMeshes(Vector3 size, out ArrayMesh glowMesh, out ArrayMesh coreMesh)
+	{
+		var glow = new SurfaceTool();
+		glow.Begin(Mesh.PrimitiveType.Triangles);
+		var core = new SurfaceTool();
+		core.Begin(Mesh.PrimitiveType.Triangles);
+
+		float halfThickness = size.X * 0.5f;
+		float halfLength = size.Z * 0.5f;
+		float height = size.Y;
+		float footingTop = height * WallFootingShare;
+		float faceX = halfThickness * WallEmberFaceInset;
+		float footingX = halfThickness * WallFootingEmberInset;
+
+		for (int face = 0; face < 2; face++)
+		{
+			float side = face == 0 ? 1f : -1f;
+			int crackCount = 2 + (int)(Jagged(face * 91 + 13) * (WallPlateCracks - 0.01f));
+
+			for (int crack = 0; crack < crackCount; crack++)
+			{
+				int seed = face * 131 + crack * 17 + 3;
+				float cursorZ = -halfLength * 0.86f + size.Z * 0.86f * Jagged(seed);
+				float cursorY = footingTop * 1.15f + (height * WallCrestShare * 0.8f - footingTop * 1.15f) * Jagged(seed + 1);
+				float width = size.Z * (0.005f + 0.006f * Jagged(seed + 2));
+				int steps = 3 + (int)(Jagged(seed + 3) * 2.99f);
+
+				for (int step = 0; step < steps; step++)
+				{
+					float direction = Jagged(seed + step * 11 + 6) > 0.32f ? 1f : -1f;
+					float nextZ = cursorZ + size.Z * (0.03f + 0.08f * Jagged(seed + step * 7 + 5)) * direction;
+					float nextY = cursorY + height * (0.05f + 0.14f * Jagged(seed + step * 13 + 7)) * (step % 2 == 0 ? 1f : -0.65f);
+					nextZ = Mathf.Clamp(nextZ, -halfLength * 0.94f, halfLength * 0.94f);
+					nextY = Mathf.Clamp(nextY, footingTop * 1.08f, height * WallCrestShare * 0.86f);
+
+					float startWidth = width * (0.55f + 0.9f * Jagged(seed + step * 19 + 8));
+					float endWidth = startWidth * (0.3f + 0.35f * Jagged(seed + step * 23 + 9));
+
+					AddWallEmberSegment(glow, side * faceX, cursorZ, cursorY, nextZ, nextY, startWidth, endWidth);
+					AddWallEmberSegment(core, side * (faceX + WallEmberFaceOffset), cursorZ, cursorY, nextZ, nextY, startWidth * 0.34f, endWidth * 0.34f);
+
+					cursorZ = nextZ;
+					cursorY = nextY;
+				}
+			}
+
+			int poolCount = 2 + (int)(Jagged(face * 57 + 29) * 1.99f);
+			for (int pool = 0; pool < poolCount; pool++)
+			{
+				int seed = face * 71 + pool * 23 + 41;
+				float poolZ = -halfLength * 0.9f + size.Z * 0.9f * Jagged(seed);
+				float poolY = footingTop * (0.06f + 0.42f * Jagged(seed + 1));
+				float poolWidth = size.Z * (0.008f + 0.014f * Jagged(seed + 2));
+				float poolHeight = height * (0.018f + 0.032f * Jagged(seed + 3));
+
+				AddWallEmberPool(glow, side * footingX, poolZ, poolY, poolWidth, poolHeight, Jagged(seed + 4));
+				AddWallEmberPool(core, side * (footingX + WallEmberFaceOffset), poolZ + poolWidth * 0.15f, poolY + poolHeight * 0.2f, poolWidth * 0.45f, poolHeight * 0.55f, Jagged(seed + 4));
+			}
+		}
+
+		glowMesh = glow.Commit();
+		coreMesh = core.Commit();
+	}
+
+	private void AddWallEmberSegment(SurfaceTool tool, float x, float zStart, float yStart, float zEnd, float yEnd, float startWidth, float endWidth)
+	{
+		float dz = zEnd - zStart;
+		float dy = yEnd - yStart;
+		float length = MathF.Sqrt(dz * dz + dy * dy);
+		if (length < 0.001f) return;
+
+		float perpendicularZ = -dy / length;
+		float perpendicularY = dz / length;
+		float startHalf = startWidth * 0.5f;
+		float endHalf = endWidth * 0.5f;
+
+		tool.SetNormal(new Vector3(MathF.Sign(x), 0f, 0f));
+		AddWallEmberVertex(tool, new Vector3(x, yStart - perpendicularY * startHalf, zStart - perpendicularZ * startHalf));
+		AddWallEmberVertex(tool, new Vector3(x, yStart + perpendicularY * startHalf, zStart + perpendicularZ * startHalf));
+		AddWallEmberVertex(tool, new Vector3(x, yEnd + perpendicularY * endHalf, zEnd + perpendicularZ * endHalf));
+		AddWallEmberVertex(tool, new Vector3(x, yStart - perpendicularY * startHalf, zStart - perpendicularZ * startHalf));
+		AddWallEmberVertex(tool, new Vector3(x, yEnd + perpendicularY * endHalf, zEnd + perpendicularZ * endHalf));
+		AddWallEmberVertex(tool, new Vector3(x, yEnd - perpendicularY * endHalf, zEnd - perpendicularZ * endHalf));
+	}
+
+	private void AddWallEmberPool(SurfaceTool tool, float x, float z, float yStart, float width, float height, float lean)
+	{
+		float half = width * 0.5f;
+		float topHalf = half * (0.25f + 0.55f * lean);
+		float topZ = z + (lean - 0.5f) * width;
+
+		tool.SetNormal(new Vector3(MathF.Sign(x), 0f, 0f));
+		AddWallEmberVertex(tool, new Vector3(x, yStart, z - half));
+		AddWallEmberVertex(tool, new Vector3(x, yStart, z + half));
+		AddWallEmberVertex(tool, new Vector3(x, yStart + height, topZ + topHalf));
+		AddWallEmberVertex(tool, new Vector3(x, yStart, z - half));
+		AddWallEmberVertex(tool, new Vector3(x, yStart + height, topZ + topHalf));
+		AddWallEmberVertex(tool, new Vector3(x, yStart + height, topZ - topHalf));
+	}
+
+	private void AddWallEmberVertex(SurfaceTool tool, Vector3 position) => tool.AddVertex(position);
+
+	private static float[] WallPlateEdges(float halfLength)
+	{
+		float[] edges = new float[WallPlateColumns + 1];
+		float[] weights = new float[WallPlateColumns];
+		float total = 0f;
+
+		for (int index = 0; index < WallPlateColumns; index++)
+		{
+			weights[index] = 1f + 0.75f * Jagged(index * 7 + 3);
+			total += weights[index];
+		}
+
+		float cursor = -halfLength;
+		edges[0] = cursor;
+		for (int index = 0; index < WallPlateColumns; index++)
+		{
+			cursor += 2f * halfLength * weights[index] / total;
+			edges[index + 1] = cursor;
+		}
+
+		return edges;
+	}
+
+	private void AddWallBlock(SurfaceTool tool, float halfDepth, float yBottom, float topLow, float topHigh, float zStart, float zEnd, Color color)
+	{
+		tool.SetNormal(Vector3.Right);
+		AddWallQuad(tool, new Vector3(halfDepth, yBottom, zStart), new Vector3(halfDepth, yBottom, zEnd), new Vector3(halfDepth, topHigh, zEnd), new Vector3(halfDepth, topLow, zStart), color);
+
+		tool.SetNormal(Vector3.Left);
+		AddWallQuad(tool, new Vector3(-halfDepth, yBottom, zEnd), new Vector3(-halfDepth, yBottom, zStart), new Vector3(-halfDepth, topLow, zStart), new Vector3(-halfDepth, topHigh, zEnd), color);
+
+		tool.SetNormal(Vector3.Up);
+		AddWallQuad(tool, new Vector3(-halfDepth, topLow, zStart), new Vector3(halfDepth, topLow, zStart), new Vector3(halfDepth, topHigh, zEnd), new Vector3(-halfDepth, topHigh, zEnd), color);
+
+		tool.SetNormal(Vector3.Down);
+		AddWallQuad(tool, new Vector3(-halfDepth, yBottom, zEnd), new Vector3(halfDepth, yBottom, zEnd), new Vector3(halfDepth, yBottom, zStart), new Vector3(-halfDepth, yBottom, zStart), color);
+
+		tool.SetNormal(Vector3.Forward);
+		AddWallQuad(tool, new Vector3(-halfDepth, yBottom, zStart), new Vector3(halfDepth, yBottom, zStart), new Vector3(halfDepth, topLow, zStart), new Vector3(-halfDepth, topLow, zStart), color);
+
+		tool.SetNormal(Vector3.Back);
+		AddWallQuad(tool, new Vector3(halfDepth, yBottom, zEnd), new Vector3(-halfDepth, yBottom, zEnd), new Vector3(-halfDepth, topHigh, zEnd), new Vector3(halfDepth, topHigh, zEnd), color);
+	}
+
+	private void AddWallQuad(SurfaceTool tool, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color)
+	{
+		tool.SetColor(color);
+		tool.SetUV(new Vector2(0f, 0f));
+		AddWallVertex(tool, a);
+		tool.SetUV(new Vector2(1f, 0f));
+		AddWallVertex(tool, b);
+		tool.SetUV(new Vector2(1f, 1f));
+		AddWallVertex(tool, c);
+		tool.SetUV(new Vector2(0f, 1f));
+		AddWallVertex(tool, d);
+	}
+
+	private void AddWallVertex(SurfaceTool tool, Vector3 position)
+	{
+		tool.AddVertex(position);
+
+		int start = _wallVertexCount;
+		_wallVertexCount += 1;
+		if (_wallVertexCount % 4 != 0) return;
+
+		tool.AddIndex(start - 3);
+		tool.AddIndex(start - 2);
+		tool.AddIndex(start - 1);
+		tool.AddIndex(start - 3);
+		tool.AddIndex(start - 1);
+		tool.AddIndex(start);
+	}
+
+	private static float Jagged(int seed)
+	{
+		float value = MathF.Sin(seed * 12.9898f) * 43758.5453f;
+		return value - MathF.Floor(value);
+	}
 
 	private void ApplyWallPose(float sinkProgress)
 	{
-		float stagger = WallBlockStaggerSeconds / WallBlockCount;
-		float sinkStep = WallSinkSeconds * 0.7f / WallBlockCount;
-		float sinkFade = MathF.Max(0.05f, 0.3f / WallSinkSeconds);
+		if (_wallPivot == null) return;
 
-		for (int index = 0; index < _wallBlocks.Length; index++)
-		{
-			float rise = Mathf.Clamp((_elapsedSeconds - index * stagger) / WallBlockRiseSeconds, 0f, 1f);
-			float easedRise = 1f - (1f - rise) * (1f - rise);
-			float height = _wallBlockHeight[index];
-			float perBlockSink = sinkProgress <= 0f
-				? 0f
-				: Mathf.Clamp((sinkProgress - index * sinkStep / WallSinkSeconds) / sinkFade, 0f, 1f);
+		float rise = Mathf.Clamp(_elapsedSeconds / WallRiseSeconds, 0f, 1f);
+		float eased = 1f - (1f - rise) * (1f - rise);
+		float sink = sinkProgress <= 0f ? 0f : sinkProgress * sinkProgress;
 
-			MeshInstance3D block = _wallBlocks[index];
-			block.Position = new Vector3(0f, height * 0.5f * easedRise - height * 1.08f * perBlockSink, WallBlockCentreZ(index));
-			block.Visible = rise > 0f && perBlockSink < 1f;
-		}
+		_wallPivot.Position = new Vector3(0f, -_size.Y * (1f - eased) - _size.Y * 1.15f * sink, 0f);
+		_wallSettled = rise >= 1f && sink <= 0f;
 
-		float glow = Mathf.Clamp((_elapsedSeconds - WallBlockStaggerSeconds - WallBlockRiseSeconds) / 0.35f, 0f, 1f);
-		glow = Mathf.Min(glow, 1f - sinkProgress);
-
-		if (_wallGlowMaterial != null) _wallGlowMaterial.AlbedoColor = new Color(0f, 0f, 0f, glow);
-		if (_wallSkirt != null) _wallSkirt.Visible = _elapsedSeconds > 0.05f;
-		if (_wallCoping != null) _wallCoping.Visible = glow > 0.02f;
-
-		foreach (MeshInstance3D seam in _wallSeams) seam.Visible = glow > 0.02f;
+		float glowAlpha = Mathf.Clamp(rise * 1.4f, 0f, 1f) * (1f - sink);
+		if (_wallEmberGlowMaterial != null)
+			_wallEmberGlowMaterial.AlbedoColor = new Color(0f, 0f, 0f, glowAlpha);
+		if (_wallEmberCoreMaterial != null)
+			_wallEmberCoreMaterial.AlbedoColor = new Color(0f, 0f, 0f, glowAlpha);
 	}
 
 	private void ApplyRegistryAppearance(VfxAttachmentConfig? config)
@@ -319,14 +622,19 @@ public partial class WorldVfx3D : Node3D
 			_material.Uv1Offset += new Vector3(_emissionUvScroll.X, _emissionUvScroll.Y, 0f) * step;
 		}
 
-		UpdateExpiryPulse();
+		float emissionEnergy = ComputeEmissionEnergy();
 
 		float alpha = FadeInSeconds <= 0f ? MaximumAlpha : Mathf.Min(MaximumAlpha, MaximumAlpha * (_elapsedSeconds / FadeInSeconds));
 		if (_remainingSeconds < FadeOutSeconds) alpha = Mathf.Min(alpha, MaximumAlpha * (_remainingSeconds / FadeOutSeconds));
 
-		if (Mathf.Abs(alpha - _lastAlpha) < 0.01f) return;
+		// The glow is scaled by the same fade, so an effect that is fading out does not keep the brightest part of itself
+		// lit until the frame it disappears.
+		_material.EmissionEnergyMultiplier = emissionEnergy * alpha;
+
+		if (Mathf.Abs(alpha - _lastAlpha) < 0.01f && Mathf.Abs(emissionEnergy - _lastEmissionEnergy) < 0.03f) return;
 
 		_lastAlpha = alpha;
+		_lastEmissionEnergy = emissionEnergy;
 		_material.AlbedoColor = new Color(_material.AlbedoColor.R, _material.AlbedoColor.G, _material.AlbedoColor.B, alpha);
 	}
 
@@ -335,13 +643,9 @@ public partial class WorldVfx3D : Node3D
 		if (_leaving)
 		{
 			_sinkElapsed += step;
-			float progress = Mathf.Clamp(_sinkElapsed / WallSinkSeconds, 0f, 1f);
-			ApplyWallPose(progress);
+			ApplyWallPose(Mathf.Clamp(_sinkElapsed / WallSinkSeconds, 0f, 1f));
 
-			if (_wallGlowMaterial != null)
-				_wallGlowMaterial.EmissionEnergyMultiplier = _baseEmissionEnergy * (1f + 1.8f * progress);
-
-			if (progress >= 1f) Finish();
+			if (_sinkElapsed >= WallSinkSeconds) Finish();
 			return;
 		}
 
@@ -355,7 +659,7 @@ public partial class WorldVfx3D : Node3D
 			}
 		}
 
-		ApplyWallPose(0f);
+		if (!_wallSettled) ApplyWallPose(0f);
 	}
 
 	/// <summary>
@@ -363,7 +667,7 @@ public partial class WorldVfx3D : Node3D
 	///     instead of disappearing under a unit mid-turn. Nothing is rebuilt: only the emission multiplier of the material
 	///     already on screen moves.
 	/// </summary>
-	private void UpdateExpiryPulse()
+	private float ComputeEmissionEnergy()
 	{
 		float emissionEnergy = _baseEmissionEnergy;
 		if (_remainingSeconds < ExpiryPulseSeconds)
@@ -373,10 +677,7 @@ public partial class WorldVfx3D : Node3D
 			emissionEnergy += MathF.Abs(MathF.Sin(_elapsedSeconds * rate)) * Mathf.Lerp(1f, 2.2f, urgency);
 		}
 
-		if (Mathf.Abs(emissionEnergy - _lastEmissionEnergy) < 0.03f) return;
-
-		_lastEmissionEnergy = emissionEnergy;
-		_material.EmissionEnergyMultiplier = emissionEnergy;
+		return emissionEnergy;
 	}
 
 	/// <summary>
@@ -404,6 +705,7 @@ public partial class WorldVfx3D : Node3D
 
 		Tween tween = CreateTween();
 		tween.TweenProperty(_material, "albedo_color:a", 0f, FadeOutSeconds);
+		tween.Parallel().TweenProperty(_material, "emission_energy_multiplier", 0f, FadeOutSeconds);
 		tween.TweenCallback(Callable.From(Finish));
 	}
 

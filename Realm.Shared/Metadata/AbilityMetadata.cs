@@ -79,6 +79,9 @@ public class AbilityMetadata
 	[SchemaUnit("m")]
 	public float AreaOfEffectRadius { get; set; }
 
+	[SchemaDescription("What the client draws while this ability is aimed: its reach and the shape of its footprint. Presentation only, so the authority never reads it and no cast is accepted or refused because of it.")]
+	public AbilityPreviewMetadata? Preview { get; set; }
+
 	[SchemaDescription("What the ability does, effect by effect: damage, healing, buffs, summons and their target shapes.")]
 	public List<AbilityEffectMetadata>? Effects { get; set; }
 

@@ -30,6 +30,18 @@ public class AbilityDefinition
 	public float TargetRange { get; set; } = 0f;
 	public float AreaOfEffectRadius { get; set; } = 0f;
 
+	/// <summary>
+	///     How far the client draws this ability's reach while it is aimed. It is presentation only and unrelated to
+	///     <see cref="TargetRange"/>, which is the range the authority refuses a cast beyond.
+	/// </summary>
+	public float PreviewRange { get; set; }
+
+	public float PreviewLength { get; set; }
+	public float PreviewWidth { get; set; }
+	public float PreviewYawDegrees { get; set; }
+	public float PreviewMaxDistance { get; set; }
+	public float PreviewMinDistance { get; set; }
+
 	public float Damage { get; set; } = 0f;
 
 	public float Healing { get; set; } = 0f;

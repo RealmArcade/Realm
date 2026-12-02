@@ -47,7 +47,8 @@ public class ProceduralVfxMeshGenerator
 		{ VfxPrimitiveType.LightShaft, BuildLightShaftMesh },
 		{ VfxPrimitiveType.AuraCapsule, BuildAuraCapsuleMesh },
 		{ VfxPrimitiveType.AuraSphere, BuildAuraSphereMesh },
-		{ VfxPrimitiveType.ProjectedVolumeCube, BuildProjectedVolumeCubeMesh }
+		{ VfxPrimitiveType.ProjectedVolumeCube, BuildProjectedVolumeCubeMesh },
+		{ VfxPrimitiveType.Wall, BuildProjectedVolumeCubeMesh }
 	};
 
 	public static ArrayMesh GeneratePrimitiveMesh(VfxPrimitiveType primitiveType)

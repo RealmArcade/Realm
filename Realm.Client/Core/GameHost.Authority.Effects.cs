@@ -202,7 +202,7 @@ public partial class GameHost
 		string auraVfxId = message.Key;
 		float scale = message.Value > 0f ? message.Value : 1f;
 
-		Callable.From(() => unit3D.SetSocketAttachment(HumanoidBone.Chest, auraVfxId, null, null, scale, null, null, false)).CallDeferred();
+		Callable.From(() => unit3D.ApplyAuraStatement(auraVfxId, scale)).CallDeferred();
 	}
 
 	private void PresentProjectile(PresentationMessage message)
