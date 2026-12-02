@@ -55,6 +55,7 @@ public partial class GameHost
 
 		GameLog.LogToConsole($"[GAMEHOST_READY] GameHost _Ready starting");
 		GameContext.RegisterHost(this);
+		Realm.Shared.Diagnostics.LagProbe.TryEnableFromEnvironment("client");
 		GameSettings.ApplyGraphicsSettings(this);
 		ReinitializeEcsAndServices();
 		MatchLoadTrace.Mark("scene_build");
