@@ -64,6 +64,7 @@ public partial class ServerGameAPI : IGameAPI, IDisposable
 		_collectOwnedUnits = CollectOwnedUnits;
 		_collectIdleUnits = CollectIdleUnits;
 		_collectResourceNodes = CollectResourceNodes;
+		_context.MovementPathfindingService.MoveOrderSettledSink = RaiseMoveOrderSettled;
 	}
 
 	public void Dispose() => _savedData.Dispose();

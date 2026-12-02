@@ -90,6 +90,38 @@ public partial class ServerGameAPI
 		_context.TerrainNavMeshService.SetOrientedRegionPathing(ref terrain, centreX, centreZ, halfLength, halfWidth, yawDegrees, (int)pathingFlags, blocked);
 	}
 
+	public int AddOrientedObstacle(float centreX, float centreZ, float halfLength, float halfWidth, float yawDegrees, PathingFlags pathingFlags)
+	{
+		Entity worldEntity = _context.WorldEntity;
+		if (worldEntity == Entity.Null || !_context.World.IsAlive(worldEntity)) return 0;
+		if (!_context.World.Has<TerrainState>(worldEntity)) return 0;
+
+		ref TerrainState terrain = ref _context.World.Get<TerrainState>(worldEntity);
+		return _context.TerrainNavMeshService.AddOrientedBlocker(ref terrain, centreX, centreZ, halfLength, halfWidth, yawDegrees, (int)pathingFlags);
+	}
+
+	public void RemoveOrientedObstacle(int obstacleId)
+	{
+		Entity worldEntity = _context.WorldEntity;
+		if (worldEntity == Entity.Null || !_context.World.IsAlive(worldEntity)) return;
+		if (!_context.World.Has<TerrainState>(worldEntity)) return;
+
+		ref TerrainState terrain = ref _context.World.Get<TerrainState>(worldEntity);
+		_context.TerrainNavMeshService.RemoveOrientedBlocker(ref terrain, obstacleId);
+	}
+
+	public int AddRouteObstacle(float centreX, float centreZ, float halfLength, float halfWidth, float yawDegrees, PathingFlags pathingFlags)
+	{
+		Entity worldEntity = _context.WorldEntity;
+		if (worldEntity == Entity.Null || !_context.World.IsAlive(worldEntity)) return 0;
+		if (!_context.World.Has<TerrainState>(worldEntity)) return 0;
+
+		ref TerrainState terrain = ref _context.World.Get<TerrainState>(worldEntity);
+		return _context.TerrainNavMeshService.AddRouteObstacle(ref terrain, centreX, centreZ, halfLength, halfWidth, yawDegrees, (int)pathingFlags);
+	}
+
+	public bool RemoveRouteObstacle(int obstacleId) => _context.TerrainNavMeshService.RemoveRouteObstacle(obstacleId);
+
 	public void SetRegionPathing(string coordinateName, PathingFlags pathingFlags, bool blocked)
 	{
 		CoordinateSaveData? coordinate = FindCoordinate(coordinateName);
@@ -112,6 +144,16 @@ public partial class ServerGameAPI
 
 		ref TerrainState terrain = ref _context.World.Get<TerrainState>(worldEntity);
 		return (PathingFlags)_context.TerrainNavMeshService.GetRegionPathing(in terrain, minX, minZ, maxX, maxZ);
+	}
+
+	public bool IsPointNavigable(float worldX, float worldZ, PathingFlags pathingFlags)
+	{
+		Entity worldEntity = _context.WorldEntity;
+		if (worldEntity == Entity.Null || !_context.World.IsAlive(worldEntity)) return false;
+		if (!_context.World.Has<TerrainState>(worldEntity)) return false;
+
+		ref TerrainState terrain = ref _context.World.Get<TerrainState>(worldEntity);
+		return _context.TerrainNavMeshService.IsPointNavigable(in terrain, worldX, worldZ, (int)pathingFlags);
 	}
 
 	public float GetTerrainHeight(float worldX, float worldZ)

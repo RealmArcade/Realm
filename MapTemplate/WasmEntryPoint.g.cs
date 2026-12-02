@@ -278,6 +278,12 @@ public class WasmEntryPoint
         if (_gameApi is GameAPI_WasmModule api) api.TriggerOnLootItemCollected(param1, param2);
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "on-move-order-settled")]
+    public static void OnMoveOrderSettled(int param, float amount1, float amount2, int value)
+    {
+        if (_gameApi is GameAPI_WasmModule api) api.TriggerOnMoveOrderSettled(param, amount1, amount2, value);
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "on-player-chat-message")]
     public static void OnPlayerChatMessage(nint textPtr, int textLen, int value)
     {

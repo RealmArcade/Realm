@@ -11,6 +11,7 @@ using Realm.Ecs.Components.Meta;
 using Realm.Ecs.Components.Resources;
 using Realm.Ecs.Components.Stats;
 using Realm.Ecs.Components.Tags;
+using Realm.Ecs.Components.Terrain;
 using Realm.Ecs.Replication;
 using Realm.Ecs.Services;
 using Realm.Shared.Maps;
@@ -102,6 +103,51 @@ public partial class ServerGameAPI
 		if (entity == Entity.Null) return;
 
 		UnitOrderService.MoveTo(_context.World, entity, destination);
+	}
+
+	public int TryIssueMoveOrder(UnitId unit, Vector3 destination)
+	{
+		Entity entity = ResolveUnit(unit);
+		if (entity == Entity.Null) return (int)MoveOrderResult.UnitUnavailable;
+
+		var world = _context.World;
+		if (!world.TryGet<Position>(entity, out Position position)) return (int)MoveOrderResult.UnitUnavailable;
+
+		Entity worldEntity = _context.WorldEntity;
+		if (worldEntity == Entity.Null || !world.IsAlive(worldEntity)) return (int)MoveOrderResult.Unreachable;
+		if (!world.Has<TerrainState>(worldEntity)) return (int)MoveOrderResult.Unreachable;
+
+		ref TerrainState terrain = ref world.Get<TerrainState>(worldEntity);
+		if (terrain.NavMesh == null || terrain.NavMeshQuery == null) return (int)MoveOrderResult.Unreachable;
+
+		int flags = world.Has<TraversableTerrain>(entity)
+			? world.Get<TraversableTerrain>(entity).Value
+			: (int)TerrainPathingFlags.Ground;
+
+		TerrainNavMeshService terrainService = _context.TerrainNavMeshService;
+		if (terrainService.IsInsideRouteObstacle(destination.X, destination.Z, flags)) return (int)MoveOrderResult.DestinationBlocked;
+		if (!terrainService.IsPointNavigableForAny(in terrain, destination.X, destination.Z, flags)) return (int)MoveOrderResult.DestinationOffGround;
+
+		ReadOnlySpan<RouteObstacle> obstacles = terrainService.RouteObstacles;
+		var route = default(PathFollow);
+		_context.NavMeshPathfinder.ComputePath(
+			terrain.NavMeshQuery,
+			position.Value,
+			destination,
+			(ushort)flags,
+			ref route,
+			out _,
+			obstacles);
+
+		if (!route.HasValidCorridor) return (int)MoveOrderResult.Unreachable;
+
+		Vector3 last = route.Waypoints[route.WaypointCount - 1];
+		float deltaX = last.X - destination.X;
+		float deltaZ = last.Z - destination.Z;
+		if (deltaX * deltaX + deltaZ * deltaZ > 4f) return (int)MoveOrderResult.Unreachable;
+
+		UnitOrderService.MoveTo(world, entity, destination);
+		return (int)MoveOrderResult.Issued;
 	}
 
 	public void IssueAttackMoveOrder(UnitId unit, Vector3 destination)

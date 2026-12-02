@@ -8,7 +8,9 @@ interface game-api {
     add-item-to-unit-with-charges: func(unit-id: s32, item-id: string, charges: s32) -> bool;
     add-leaderboard-board-row: func(board-id: string, group-player-index: s32, group-title: string, label: string, value: string);
     add-leaderboard-row: func(label: string, value: string, color-r: f32, color-g: f32, color-b: f32, color-has-color: bool);
+    add-oriented-obstacle: func(centre-x: f32, centre-z: f32, half-length: f32, half-width: f32, yaw-degrees: f32, pathing-flags: s32) -> s32;
     add-player-tech-level: func(player-index: s32, tech-id: string, delta: s32);
+    add-route-obstacle: func(centre-x: f32, centre-z: f32, half-length: f32, half-width: f32, yaw-degrees: f32, pathing-flags: s32) -> s32;
     add-stat-modifier: func(unit-id: s32, stat-name: string, is-percentage: bool, value: f32, source-id: string);
     add-steam-stat-int: func(player-index: s32, stat-id: string, delta: s32);
     add-unit-type-ability: func(unit-type-id: string, ability-id: string);
@@ -134,6 +136,7 @@ interface game-api {
     is-host: func(player-index: s32) -> bool;
     is-loot-item-auto-pickup: func(item-id: s32) -> bool;
     is-loot-item-despawned: func(item-id: s32) -> bool;
+    is-point-navigable: func(world-x: f32, world-z: f32, pathing-flags: s32) -> bool;
     is-position-in-coordinate: func(position-x: f32, position-y: f32, position-z: f32, coordinate-name: string) -> bool;
     is-resource-node-depleted: func(node-id: s32) -> bool;
     is-steam-available: func(player-index: s32) -> bool;
@@ -174,6 +177,8 @@ interface game-api {
     remove-buff: func(unit-id: s32, buff-id: string);
     remove-item-from-unit: func(unit-id: s32, item-id: string) -> bool;
     remove-loot-item: func(loot-item-id: s32) -> bool;
+    remove-oriented-obstacle: func(obstacle-id: s32);
+    remove-route-obstacle: func(obstacle-id: s32) -> bool;
     remove-stat-modifiers: func(unit-id: s32, source-id: string);
     remove-unit-custom-data: func(unit-id: s32, key: string) -> bool;
     request-steam-cloud-files: func(player-index: s32);
@@ -313,6 +318,7 @@ interface game-api {
     trigger-player-victory: func(player-index: s32);
     trigger-resource-mesh-impulse: func(node-id: s32, strength: f32, duration: f32, frequency: f32);
     trigger-victory: func();
+    try-issue-move-order: func(unit-id: s32, destination-x: f32, destination-y: f32, destination-z: f32) -> s32;
     unit-has-buff: func(unit-id: s32, buff-id: string) -> bool;
     unit-has-custom-data: func(unit-id: s32, key: string) -> bool;
     unit-has-item: func(unit-id: s32, item-id: string) -> bool;

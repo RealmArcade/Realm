@@ -1027,7 +1027,7 @@
         </member>
         <member name="T:Realm.Ecs.Components.Movement.WaypointBuffer">
             <summary>
-            An inline fixed buffer of 16 Vector3 waypoint positions for unit pathing.
+            An inline fixed buffer of 48 Vector3 waypoint positions for unit pathing.
             </summary>
         </member>
         <member name="T:Realm.Ecs.Components.Movement.WaypointQueue">
@@ -2550,6 +2550,90 @@
             The radii that belong to <see cref="P:Realm.Ecs.Services.TerrainNavMeshService.BakedObstaclePositions"/>.
             </summary>
         </member>
+        <member name="T:Realm.Ecs.Services.TerrainNavMeshService.PolygonSlot">
+            <summary>
+            A navigation polygon and its bounds, cached so a stood rectangle can find the polygons its footprint reaches.
+            </summary>
+        </member>
+        <member name="M:Realm.Ecs.Services.TerrainNavMeshService.PolygonSlot.#ctor(System.Int64,DotRecast.Detour.DtMeshTile,System.Int32,System.Single,System.Single,System.Single,System.Single)">
+            <summary>
+            A navigation polygon and its bounds, cached so a stood rectangle can find the polygons its footprint reaches.
+            </summary>
+        </member>
+        <member name="M:Realm.Ecs.Services.TerrainNavMeshService.AddOrientedBlocker(Realm.Ecs.Components.Terrain.TerrainState@,System.Single,System.Single,System.Single,System.Single,System.Single,System.Int32)">
+            <summary>
+                Stands an oriented rectangle on the ground, blocking the given movement flags across the whole of it, and
+                returns the handle that takes it away again. Every navigation polygon that overlaps the rectangle is closed to
+                those flags, so a path is never drawn through it and a body is never routed across it, and the ground a body
+                stays off is the rectangle plus the parts of those polygons that lie outside it. Only the polygons whose bounds
+                meet the rectangle are examined, so the work follows the ground the rectangle covers rather than the size of the
+                mesh. Returns 0 when there is no navigation mesh to carve or the extents are not positive.
+            </summary>
+            <remarks>
+                Standing the rectangle invalidates the paths of units close to it: a unit is replanned when its position, or a
+                waypoint of the corridor it has not reached yet, lies within <c>max(halfLength, halfWidth) + 2 * quadSize</c> of
+                the rectangle's centre on the ground plane, where <c>quadSize</c> is the size of a terrain grid cell. A replanned
+                unit keeps the order it holds and works out a new corridor from where it stands to that order's target, so a map
+                does not have to issue the order again. A unit whose position and remaining waypoints all lie outside that
+                radius is left alone and keeps the corridor it already had, which means it can keep walking a detour around a
+                rectangle that has since been removed until it receives another order.
+            </remarks>
+        </member>
+        <member name="M:Realm.Ecs.Services.TerrainNavMeshService.RemoveOrientedBlocker(Realm.Ecs.Components.Terrain.TerrainState@,System.Int32)">
+            <summary>
+                Takes a stood rectangle away again, restoring the ground it covered, and reports whether that handle was one
+                this instance had stood. Only the polygons that rectangle closed are revisited, and a polygon another standing
+                rectangle still overlaps stays closed to that rectangle's flags.
+            </summary>
+            <remarks>
+                Removal invalidates paths with the same rule as <c>AddOrientedBlocker</c>:
+                a unit within <c>max(halfLength, halfWidth) + 2 * quadSize</c> of the rectangle's centre, by its position or by
+                a waypoint it has not reached, replans from where it stands toward the order it already holds. A unit outside
+                that radius keeps its corridor, so it can keep walking a detour around the ground that was just reopened until
+                it receives another order.
+            </remarks>
+        </member>
+        <member name="P:Realm.Ecs.Services.TerrainNavMeshService.OrientedBlockers">
+            <summary>
+                The rectangles currently stood on this terrain, which is what a rebake has to reapply so a wall outlives the
+                rebuild a building placement triggers.
+            </summary>
+        </member>
+        <member name="M:Realm.Ecs.Services.TerrainNavMeshService.ApplyOrientedBlockers(Realm.Ecs.Components.Terrain.TerrainState@)">
+            <summary>
+                Closes every navigation polygon that overlaps a stood rectangle to that rectangle's flags, and reopens the ones
+                that no longer do. This is the full pass a new mesh has to go through, and it also records which polygons each
+                rectangle closed so a later removal can revisit only those. A polygon is the smallest unit the mesh can close,
+                so the area that stops a body is the rectangle plus the parts of the polygons that cross its edges, whose reach
+                follows how large the baked polygons are rather than any fixed margin. Where two rectangles overlap, a polygon
+                stays closed while either of them still overlaps it.
+            </summary>
+        </member>
+        <member name="M:Realm.Ecs.Services.TerrainNavMeshService.IsPointNavigable(Realm.Ecs.Components.Terrain.TerrainState@,System.Single,System.Single,System.Int32)">
+            <summary>
+                Reports whether the navigation mesh holds a polygon at a world point that carries all of the given pathing
+                flags, reading the flags the mesh itself carries rather than the pathing grid. Since a stood rectangle closes
+                the whole of every polygon it overlaps, a point that the grid still reports open reads as blocked here once a
+                rectangle has taken the polygon it stands on, which is what lets a map show the ground a rectangle closed
+                instead of assuming that ground is the rectangle alone.
+            </summary>
+            <param name="state">The terrain whose navigation mesh is sampled.</param>
+            <param name="worldX">The world X coordinate of the point.</param>
+            <param name="worldZ">The world Z coordinate of the point.</param>
+            <param name="flags">The movement flags the polygon has to carry, as pathing flag bits.</param>
+            <returns>True when a polygon within a quarter of a world unit of the point carries every given flag.</returns>
+        </member>
+        <member name="M:Realm.Ecs.Services.TerrainNavMeshService.IsPointNavigableForAny(Realm.Ecs.Components.Terrain.TerrainState@,System.Single,System.Single,System.Int32)">
+            <summary>
+                Reports whether a navigation polygon near the point carries any of the given movement flags, which is how a
+                destination is cleared against a unit's whole traversable mask rather than against every bit of it.
+            </summary>
+            <param name="state">The terrain whose navigation mesh is sampled.</param>
+            <param name="worldX">The world X coordinate of the point.</param>
+            <param name="worldZ">The world Z coordinate of the point.</param>
+            <param name="flags">The movement flags to match, as pathing flag bits.</param>
+            <returns>True when a polygon within a quarter of a world unit of the point carries at least one given flag.</returns>
+        </member>
         <member name="P:Realm.Ecs.Services.TerrainNavMeshService.LastBakedObstacleCount">
             <summary>
             How many obstacle volumes went into the last bake. Reported by the host and by each peer so a mesh that differs from
@@ -2568,6 +2652,38 @@
             <summary>
             True once this instance has built a mesh. The volumes a bake consumed are only meaningful after one, so a peer
             that is seated before the match bakes must be told nothing rather than told that the map has no blockers.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.Services.OrientedBlocker">
+            <summary>
+                A rectangle stood on the ground at an angle, which keeps bodies off the ground it covers while it is alive. It is
+                held against the navigation mesh polygon by polygon: a polygon is closed when it overlaps the rectangle at all, so
+                the blocked ground is the rectangle plus the parts of those polygons that lie outside it, and that reach follows
+                the mesh rather than a grid.
+            </summary>
+        </member>
+        <member name="M:Realm.Ecs.Services.OrientedBlocker.#ctor(System.Int32,System.Single,System.Single,System.Single,System.Single,System.Single,System.Int32)">
+            <summary>
+                A rectangle stood on the ground at an angle, which keeps bodies off the ground it covers while it is alive. It is
+                held against the navigation mesh polygon by polygon: a polygon is closed when it overlaps the rectangle at all, so
+                the blocked ground is the rectangle plus the parts of those polygons that lie outside it, and that reach follows
+                the mesh rather than a grid.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.Services.RouteObstacle">
+            <summary>
+                A rectangle stood on the ground that the route planner sends units around while it stands, leaving the navigation
+                mesh as it was baked. A route keeps a fixed clearance from its edge instead of losing whole navigation polygons,
+                so the ground a body stays off is the rectangle plus that clearance rather than the rectangle plus every polygon
+                it overlaps.
+            </summary>
+        </member>
+        <member name="M:Realm.Ecs.Services.RouteObstacle.#ctor(System.Int32,System.Single,System.Single,System.Single,System.Single,System.Single,System.Int32)">
+            <summary>
+                A rectangle stood on the ground that the route planner sends units around while it stands, leaving the navigation
+                mesh as it was baked. A route keeps a fixed clearance from its edge instead of losing whole navigation polygons,
+                so the ground a body stays off is the rectangle plus that clearance rather than the rectangle plus every polygon
+                it overlaps.
             </summary>
         </member>
         <member name="T:Realm.Ecs.Services.UnitOrderService">

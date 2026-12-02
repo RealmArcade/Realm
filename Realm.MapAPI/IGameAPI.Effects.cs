@@ -171,7 +171,7 @@ public partial interface IGameAPI
 	/// </summary>
 	/// <param name="vfxId">The effect to place, named by the map.</param>
 	/// <param name="position">The centre of the effect, in world space.</param>
-	/// <param name="size">The effect's extents in metres: length, height and thickness, before the rotation.</param>
+	/// <param name="size">The effect's extents in metres, before the rotation: X is the thickness, Y the height and Z the length.</param>
 	/// <param name="rotationDegrees">How far the effect is turned around the vertical axis.</param>
 	/// <param name="duration">How long it stays in the world, in seconds.</param>
 	/// <returns>A handle that takes the effect down, or zero when it could not be placed.</returns>

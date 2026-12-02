@@ -4,6 +4,34 @@ using System.Numerics;
 
 namespace Realm.MapAPI;
 
+/// <summary>
+/// What happened to a move order: the value <see cref="IGameAPI.TryIssueMoveOrder"/> returns for the order it was given,
+/// and the value <see cref="IGameAPI.OnMoveOrderSettled"/> reports for the order that ended.
+/// </summary>
+public enum MoveOrderResult
+{
+	/// <summary>The unit took the order and started walking it.</summary>
+	Issued,
+
+	/// <summary>The unit stopped within two world units of the destination.</summary>
+	Arrived,
+
+	/// <summary>The unit stopped anywhere else, including when no route could be planned.</summary>
+	StoppedShort,
+
+	/// <summary>The destination lies inside the ground a rectangle stood by <see cref="IGameAPI.AddRouteObstacle"/> keeps a body off.</summary>
+	DestinationBlocked,
+
+	/// <summary>No walkable ground for this unit lies under the destination.</summary>
+	DestinationOffGround,
+
+	/// <summary>No route reaches the destination around the rectangles that stand.</summary>
+	Unreachable,
+
+	/// <summary>The unit does not exist, is dead, or cannot take orders.</summary>
+	UnitUnavailable
+}
+
 
 /// <summary>
 /// Defines the safe, public API exposed to map scripts to interact with the game engine.
@@ -81,6 +109,30 @@ public partial interface IGameAPI
 	/// <param name="unit">The unit to command.</param>
 	/// <param name="destination">The destination in world coordinates.</param>
 	void IssueMoveOrder(UnitId unit, Vector3 destination);
+
+	/// <summary>
+	/// Orders a unit to walk to a destination that is checked before the order is given, and reports whether the order was
+	/// taken. The destination has to be walkable ground for the unit and outside every rectangle stood by
+	/// <see cref="AddRouteObstacle"/>, and a route around those rectangles is planned then and there; the order is only
+	/// given when that route reaches the destination. A refused order leaves the order the unit already held untouched.
+	/// </summary>
+	/// <param name="unit">The unit to command.</param>
+	/// <param name="destination">The destination in world coordinates.</param>
+	/// <returns>
+	/// A <see cref="MoveOrderResult"/> value: <see cref="MoveOrderResult.Issued"/> when the unit took the order;
+	/// otherwise the reason it was refused, which is <see cref="MoveOrderResult.DestinationBlocked"/> when the
+	/// destination lies inside a stood rectangle, <see cref="MoveOrderResult.DestinationOffGround"/> when no walkable
+	/// ground for the unit lies under it, <see cref="MoveOrderResult.Unreachable"/> when no route reaches it, and
+	/// <see cref="MoveOrderResult.UnitUnavailable"/> when the unit cannot take orders.
+	/// </returns>
+	/// <remarks>
+	/// An accepted order ends once, through <see cref="OnMoveOrderSettled"/>: as <see cref="MoveOrderResult.Arrived"/> when
+	/// the unit stopped within two world units of the destination, and as <see cref="MoveOrderResult.StoppedShort"/> when
+	/// it stopped anywhere else, including when its route could not be replanned after a rectangle was stood across it.
+	/// The destination is never replaced by a nearby one, so "arrived" always means the unit reached the point it was sent
+	/// to, or the settlement says it did not.
+	/// </remarks>
+	int TryIssueMoveOrder(UnitId unit, Vector3 destination);
 
 
 	/// <summary>

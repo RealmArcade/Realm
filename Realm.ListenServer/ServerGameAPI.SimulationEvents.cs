@@ -1,11 +1,23 @@
 using System.Numerics;
 using Realm.Ecs;
 using Realm.Ecs.Components.Core;
+using Realm.MapAPI;
 
 namespace Realm.ListenServer;
 
 public partial class ServerGameAPI
 {
+	private void RaiseMoveOrderSettled(Entity entity, Vector3 destination, bool arrived)
+	{
+		RaiseMoveOrderSettled(entity.Id, destination.X, destination.Z, arrived ? (int)MoveOrderResult.Arrived : (int)MoveOrderResult.StoppedShort);
+	}
+
+	public void RaiseMoveOrderSettled(int unitId, float destinationX, float destinationZ, int result)
+	{
+		if (unitId <= 0) return;
+		OnMoveOrderSettled?.Invoke(new UnitId(unitId), destinationX, destinationZ, result);
+	}
+
 	public void RaiseUnitCreated(int unitId)
 	{
 		if (unitId <= 0) return;

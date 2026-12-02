@@ -52,6 +52,18 @@ public partial interface IGameAPI
 	event Action<UnitId, string, Vector3, int>? OnSpellImpact;
 
 	/// <summary>
+	/// Triggered once for a move order that has ended, with the unit, the destination's world X, the destination's world
+	/// Z, and the outcome as a <see cref="MoveOrderResult"/>: <see cref="MoveOrderResult.Arrived"/> when the unit stopped
+	/// within two world units of the destination, and <see cref="MoveOrderResult.StoppedShort"/> when it stopped anywhere
+	/// else, including when no route to that destination could be planned.
+	/// </summary>
+	/// <remarks>
+	/// An order that <see cref="TryIssueMoveOrder"/> refused raises nothing, because it never replaced the order the unit
+	/// already held. The Y coordinate is left out because a ground order is judged on the ground plane.
+	/// </remarks>
+	event Action<UnitId, float, float, int>? OnMoveOrderSettled;
+
+	/// <summary>
 	/// Triggered when a player types a chat message. Passes the message and the slot of the player who typed it, which is
 	/// what a console command is judged by.
 	/// </summary>
