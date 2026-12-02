@@ -158,6 +158,7 @@ namespace Realm.Ecs.Services
 			public OffMeshReplanCause ReplanCause;
 
 			public bool HasArrived;
+			public byte OrderOutcome;
 			/// <summary>
 			/// Set for a unit the client plans but never moves. Its route is produced so the path and the facing it draws
 			/// agree with the corridor the authority uses, while its position stays the one the presentation step wrote.
@@ -180,6 +181,10 @@ namespace Realm.Ecs.Services
 		private readonly List<List<SpatialGridEntry>> _listPool = new();
 
 		private readonly List<Entity> _tickArrivedUnits = new();
+		private readonly List<Entity> _tickStoppedShort = new();
+		private readonly RouteObstacle[] _routeObstacleSnapshot = new RouteObstacle[NavMeshPathfinder.MaximumRouteObstacles];
+		private int _routeObstacleSnapshotCount;
+		private const float MoveOrderSettleRadius = 2f;
 
 		private readonly QueryDescription _movementQuery = QueryCache.AllPositionAndMoveToAndMovementStatsNoneDeadQuery;
 		private readonly QueryDescription _previewMovementQuery = QueryCache.AllPositionAndPreviewMoveToAndMovementStatsNoneDeadQuery;
@@ -216,6 +221,8 @@ namespace Realm.Ecs.Services
 
 		/// <summary>Raised for an entity whose position this step wrote, so a client can attribute the write in its diagnostics.</summary>
 		public Action<Entity>? PositionWrittenSink { get; set; }
+
+		public Action<Entity, Vector3, bool>? MoveOrderSettledSink { get; set; }
 
 		public MovementAndPathfindingService(SimulationContext context)
 		{
@@ -263,6 +270,7 @@ namespace Realm.Ecs.Services
 			_fDelta = delta;
 			_elapsedTime += delta;
 			_tickArrivedUnits.Clear();
+			_tickStoppedShort.Clear();
 			_planOnlyLocallyOwnedMovement = planOnlyLocallyOwned;
 
 			RefreshTerrainState();
@@ -289,6 +297,14 @@ namespace Realm.Ecs.Services
 					if (item.IsPlanOnly) continue;
 
 					ReportOffMeshStartRecovery(item.Entity, item.StartRecovery, item.ReplanCause);
+
+					if (item.OrderOutcome == 2)
+					{
+						_tickArrivedUnits.Add(item.Entity);
+						_tickStoppedShort.Add(item.Entity);
+						world.SetOrAdd(item.Entity, new Velocity(Vector3.Zero));
+						continue;
+					}
 
 					if (item.HasArrived)
 					{
@@ -338,9 +354,23 @@ namespace Realm.Ecs.Services
 						continue;
 					}
 
+					RaiseMoveOrderSettled(entity);
 					_context.World.Remove<MoveTo>(entity);
 				}
 			}
+		}
+
+		private void RaiseMoveOrderSettled(Entity entity)
+		{
+			if (MoveOrderSettledSink == null) return;
+			if (!_context.World.TryGet<MoveTo>(entity, out MoveTo moveTo)) return;
+			if (!_context.World.TryGet<Position>(entity, out Position position)) return;
+
+			bool stoppedShort = _tickStoppedShort.Contains(entity);
+			float deltaX = position.Value.X - moveTo.Target.X;
+			float deltaZ = position.Value.Z - moveTo.Target.Z;
+			bool arrived = !stoppedShort && deltaX * deltaX + deltaZ * deltaZ <= MoveOrderSettleRadius * MoveOrderSettleRadius;
+			MoveOrderSettledSink(entity, moveTo.Target, arrived);
 		}
 
 		public void RefreshTerrainState()
@@ -358,6 +388,15 @@ namespace Realm.Ecs.Services
 
 				_currentTerrainState = terrainState;
 			}
+
+			RefreshRouteObstacles();
+		}
+
+		private void RefreshRouteObstacles()
+		{
+			ReadOnlySpan<RouteObstacle> obstacles = _context.TerrainNavMeshService.RouteObstacles;
+			_routeObstacleSnapshotCount = Math.Min(obstacles.Length, _routeObstacleSnapshot.Length);
+			obstacles[.._routeObstacleSnapshotCount].CopyTo(_routeObstacleSnapshot);
 		}
 
 		public EntityCallback<Position, MoveTo, MovementStats> EditorMovementQueryDelegate => _movementQueryDelegate;
@@ -438,7 +477,7 @@ namespace Realm.Ecs.Services
 				var navQuery = _currentTerrainState.NavMeshQuery;
 				if (navQuery != null)
 				{
-					_context.NavMeshPathfinder.ComputePath(navQuery, start, target, pathingFlags, ref pf, out startRecovery);
+					_context.NavMeshPathfinder.ComputePath(navQuery, start, target, pathingFlags, ref pf, out startRecovery, new ReadOnlySpan<RouteObstacle>(_routeObstacleSnapshot, 0, _routeObstacleSnapshotCount));
 				}
 			}
 

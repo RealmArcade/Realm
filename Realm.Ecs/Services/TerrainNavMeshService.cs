@@ -50,6 +50,8 @@ public partial class TerrainNavMeshService
 
 	private readonly SimulationContext _context;
 	private readonly EntityCallback<Position, MoveTo, PathFollow> _invalidatePathsDelegate;
+	private readonly EntityCallback<Position, MoveTo, PathFollow> _invalidateRouteObstaclePathsDelegate;
+	private RouteObstacle _routeObstacleToInvalidate;
 	private Vector3 _invalidateCenter;
 	private float _invalidateRadiusSq;
 
@@ -66,6 +68,7 @@ public partial class TerrainNavMeshService
 	{
 		_context = context;
 		_invalidatePathsDelegate = InvalidatePathsQueryAction;
+		_invalidateRouteObstaclePathsDelegate = InvalidateRouteObstaclePathsQueryAction;
 		_collectPropObstacleDelegate = CollectPropObstacle;
 		_collectBuildingObstacleDelegate = CollectBuildingObstacle;
 		_checkPropObstacleDelegate = CheckPropObstacle;
