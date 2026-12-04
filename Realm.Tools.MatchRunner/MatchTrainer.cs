@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Realm.Ecs.AI.Affordances;
 using Realm.Ecs.AI.Genres;
 using Realm.Ecs.AI.Policy;
 using Realm.Ecs.AI.Simulation;
@@ -17,6 +19,11 @@ public class TrainingRunResult
 	public int ChampionGeneration { get; init; }
 	public int PlayedEvaluations { get; init; }
 	public int FailedEvaluations { get; init; }
+	public double WallClockSeconds { get; init; }
+	public bool SmokeTestOnly { get; init; }
+	public string RewardShaping { get; init; } = "wins only";
+	public string Curriculum { get; init; } = string.Empty;
+	public string? TeacherPayload { get; init; }
 	public IReadOnlyCollection<int> PlayedSeeds { get; init; } = Array.Empty<int>();
 }
 
@@ -28,10 +35,19 @@ public static class MatchTrainer
 		string mapName = ReadMapName(options.MapPath);
 		string workspaceDirectory = Path.Combine(Path.GetTempPath(), "realm-match-runner", $"training-{Environment.ProcessId}");
 		Directory.CreateDirectory(workspaceDirectory);
+		var clock = Stopwatch.StartNew();
+		bool smokeTestOnly = options.TrainEvaluations < MatchRunOptions.RecommendedEvaluationsPerCandidate && !options.TrainSmoke;
+		var shaping = new TrainingRewardShaping { Enabled = options.TrainShaped };
+		TrainingCurriculum? curriculum = options.TrainCurriculum ? new TrainingCurriculum(options.TrainGenerations, options.MaxSeconds) : null;
+
+		if (smokeTestOnly)
+		{
+			Console.WriteLine($"NOTICE: {options.TrainEvaluations} evaluation(s) per candidate is a smoke test, not training; the recommendation is {MatchRunOptions.RecommendedEvaluationsPerCandidate} (pass --train-smoke to acknowledge this run is a smoke test)");
+		}
 
 		try
 		{
-			var evaluator = new TrainingMatchEvaluator(options, workspaceDirectory);
+			var evaluator = new TrainingMatchEvaluator(options, workspaceDirectory, shaping, options.TrainTeacherPayload, options.MaxSeconds);
 			var trainer = new SelfPlayTrainer();
 			BotProfile profile = trainer.TrainAgainstEvaluator(
 				mapName,
@@ -46,7 +62,13 @@ public static class MatchTrainer
 				RealmVersion.GameBuildNumber,
 				options.TrainInitialWeights,
 				ReportGeneration,
-				options.TrainParallel);
+				options.TrainParallel,
+				curriculum == null ? null : generation => evaluator.MaxSecondsForEvaluation = curriculum.SecondsForGeneration(generation));
+
+			FeatureSchema schema = BotProfileSchema.Resolve(provider);
+			BotProfileSchema.Stamp(profile, schema);
+			profile.CustomParameters["TrainingMode"] = smokeTestOnly ? "smoke-test" : "recommended";
+			profile.CustomParameters["RewardShaping"] = shaping.Description;
 
 			return new TrainingRunResult
 			{
@@ -56,6 +78,11 @@ public static class MatchTrainer
 				ChampionGeneration = trainer.ChampionGeneration,
 				PlayedEvaluations = evaluator.PlayedMatches,
 				FailedEvaluations = evaluator.FailedMatches,
+				WallClockSeconds = clock.Elapsed.TotalSeconds,
+				SmokeTestOnly = smokeTestOnly,
+				RewardShaping = shaping.Description,
+				Curriculum = curriculum?.Describe() ?? string.Empty,
+				TeacherPayload = options.TrainTeacherPayload,
 				PlayedSeeds = trainer.PlayedSeeds
 			};
 		}
@@ -88,7 +115,19 @@ public static class MatchTrainer
 			initialWeights = options.TrainInitialWeights,
 			pairedEvaluationSeeds = true,
 			matchedSeatOrientationsPerSeed = true,
-			fitness = "wins only, played from both seats against the factory profile",
+			fitness = result.RewardShaping + ", played from both seats against the factory profile",
+			rewardShaping = result.RewardShaping,
+			curriculum = result.Curriculum,
+			teacherPayload = result.TeacherPayload,
+			recommendedEvaluationsPerCandidate = MatchRunOptions.RecommendedEvaluationsPerCandidate,
+			smokeTestOnly = result.SmokeTestOnly,
+			featureSchema = new
+			{
+				version = result.Profile.FeatureSchemaVersion,
+				hash = result.Profile.FeatureSchemaHash,
+				names = result.Profile.NamedWeights.Keys.ToArray()
+			},
+			trainingWallClockSeconds = Math.Round(result.WallClockSeconds, 3),
 			maximumSecondsPerMatch = options.MaxSeconds,
 			seats = options.Seats,
 			opponentPolicy = options.Policy,
@@ -157,15 +196,29 @@ public class TrainingMatchEvaluator
 
 	private readonly MatchRunOptions _options;
 	private readonly string _workspaceDirectory;
+	private readonly TrainingRewardShaping _shaping;
+	private readonly string? _teacherPayload;
 	private int _playedMatches;
 	private int _failedMatches;
 	private int _evaluationCounter;
+	private volatile float _maxSeconds;
 
-	public TrainingMatchEvaluator(MatchRunOptions options, string workspaceDirectory)
+	public TrainingMatchEvaluator(MatchRunOptions options, string workspaceDirectory, TrainingRewardShaping? shaping = null, string? teacherPayload = null, float maxSeconds = 0.0f)
 	{
 		_options = options;
 		_workspaceDirectory = workspaceDirectory;
+		_shaping = shaping ?? new TrainingRewardShaping();
+		_teacherPayload = teacherPayload;
+		_maxSeconds = maxSeconds > 0.0f ? maxSeconds : options.MaxSeconds;
 	}
+
+	public float MaxSecondsForEvaluation
+	{
+		get => _maxSeconds;
+		set => _maxSeconds = value > 0.0f ? value : _options.MaxSeconds;
+	}
+
+	public TrainingRewardShaping Shaping => _shaping;
 
 	public int PlayedMatches => Volatile.Read(ref _playedMatches);
 
@@ -189,8 +242,9 @@ public class TrainingMatchEvaluator
 
 		try
 		{
-			MatchProcessRunner.Run(_options, profilePath, seed, candidateSeat, outcomePath);
-			return MatchProcessRunner.ReadScore(outcomePath, candidateSeat);
+			float maxSeconds = MaxSecondsForEvaluation;
+			MatchProcessRunner.Run(_options, profilePath, seed, candidateSeat, outcomePath, _teacherPayload, maxSeconds);
+			return _shaping.Score(MatchProcessRunner.ReadMetrics(outcomePath, candidateSeat, maxSeconds));
 		}
 		catch (InvalidOperationException exception)
 		{
@@ -226,6 +280,7 @@ public class TrainingMatchEvaluator
 			Weights = weights[..genreFeatureCount],
 			MapCandidateWeights = mapCandidateFeatures > 0 ? weights[genreFeatureCount..] : Array.Empty<float>()
 		};
+		BotProfileSchema.Stamp(profile, BotProfileSchema.Resolve(AiGenreRegistry.Get(_options.TrainGenre)));
 
 		string temporaryPath = $"{profilePath}.{Environment.ProcessId}.{Interlocked.Increment(ref _evaluationCounter)}.tmp";
 		File.WriteAllText(temporaryPath, profile.ToJson(), new UTF8Encoding(false));

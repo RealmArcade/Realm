@@ -1,12 +1,13 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using Realm.Ecs.AI.Training;
 
 namespace Realm.Tools.MatchRunner;
 
 public static class MatchProcessRunner
 {
-	public static void Run(MatchRunOptions options, string profilePath, int seed, int candidateSeat, string outcomePath)
+	public static void Run(MatchRunOptions options, string profilePath, int seed, int candidateSeat, string outcomePath, string? teacherPayload = null, float? maxSecondsOverride = null)
 	{
 		string processPath = Environment.ProcessPath ?? "dotnet";
 		bool runsThroughDotnet = string.Equals(Path.GetFileNameWithoutExtension(processPath), "dotnet", StringComparison.OrdinalIgnoreCase);
@@ -26,9 +27,17 @@ public static class MatchProcessRunner
 		if (!string.IsNullOrWhiteSpace(options.DataProfilePath)) AddArgument(start, "--data-profile", options.DataProfilePath);
 		AddArgument(start, "--seed-range", string.Create(CultureInfo.InvariantCulture, $"{seed}-{seed}"));
 		AddArgument(start, "--seats", options.Seats.ToString(CultureInfo.InvariantCulture));
-		AddArgument(start, "--max-seconds", options.MaxSeconds.ToString("0.###", CultureInfo.InvariantCulture));
+		AddArgument(start, "--max-seconds", (maxSecondsOverride ?? options.MaxSeconds).ToString("0.###", CultureInfo.InvariantCulture));
 		AddArgument(start, "--policy", options.Policy);
-		AddArgument(start, "--seat-policy", $"{candidateSeat}=profile:{profilePath}");
+		AddArgument(start, "--seat-policy", string.IsNullOrWhiteSpace(teacherPayload)
+			? $"{candidateSeat}=profile:{profilePath}"
+			: $"{candidateSeat}=profile-teacher:{teacherPayload}@{profilePath}");
+		if (!options.EngineDefaults) start.ArgumentList.Add("--no-engine-defaults");
+		foreach (string family in options.DisabledDecisionFamilies)
+		{
+			AddArgument(start, "--disable-decision-family", family);
+		}
+
 		AddArgument(start, "--output", outcomePath);
 
 		using Process process = Process.Start(start)
@@ -36,7 +45,7 @@ public static class MatchProcessRunner
 
 		Task<string> standardOutput = process.StandardOutput.ReadToEndAsync();
 		Task<string> standardError = process.StandardError.ReadToEndAsync();
-		int timeoutMilliseconds = EvaluationTimeoutMilliseconds(options);
+		int timeoutMilliseconds = EvaluationTimeoutMilliseconds(maxSecondsOverride ?? options.MaxSeconds);
 		bool finished = process.WaitForExit(timeoutMilliseconds);
 		string errorText = standardError.GetAwaiter().GetResult();
 		standardOutput.GetAwaiter().GetResult();
@@ -58,6 +67,39 @@ public static class MatchProcessRunner
 	{
 		int winnerSeat = ReadWinnerSeat(outcomePath);
 		return winnerSeat == candidateSeat ? 1.0f : winnerSeat <= 0 ? 0.5f : 0.0f;
+	}
+
+	public static TrainingMatchMetrics ReadMetrics(string outcomePath, int candidateSeat, float maxSeconds)
+	{
+		string line = ReadOutcomeLine(outcomePath);
+		using JsonDocument document = JsonDocument.Parse(line);
+		JsonElement root = document.RootElement;
+
+		var metrics = new TrainingMatchMetrics
+		{
+			WinnerSeat = root.TryGetProperty("winnerSeat", out JsonElement winner) ? winner.GetInt32() : -1,
+			Seat = candidateSeat,
+			MaxSeconds = maxSeconds,
+			DurationSeconds = root.TryGetProperty("durationSeconds", out JsonElement duration) ? duration.GetSingle() : 0.0f
+		};
+
+		if (!root.TryGetProperty("perSeat", out JsonElement perSeat)) return metrics;
+		foreach (JsonElement seat in perSeat.EnumerateArray())
+		{
+			if (!seat.TryGetProperty("seat", out JsonElement seatNumber) || seatNumber.GetInt32() != candidateSeat) continue;
+
+			metrics = metrics with
+			{
+				DamageDealt = seat.TryGetProperty("damageDealt", out JsonElement damage) ? damage.GetSingle() : 0.0f,
+				GoldSpent = seat.TryGetProperty("goldSpent", out JsonElement gold) ? gold.GetSingle() : 0.0f,
+				UnitsDrafted = seat.TryGetProperty("unitsDrafted", out JsonElement drafted) ? drafted.GetInt32() : 0,
+				UpgradesBought = seat.TryGetProperty("upgradesBought", out JsonElement upgrades) ? upgrades.GetInt32() : 0
+			};
+
+			return metrics;
+		}
+
+		return metrics;
 	}
 
 	public static string ReadOutcomeLine(string outcomePath)
@@ -102,9 +144,9 @@ public static class MatchProcessRunner
 		if (File.Exists(summaryPath)) File.Delete(summaryPath);
 	}
 
-	private static int EvaluationTimeoutMilliseconds(MatchRunOptions options)
+	private static int EvaluationTimeoutMilliseconds(float maxSeconds)
 	{
-		double milliseconds = (options.MaxSeconds + 600.0) * 1000.0;
+		double milliseconds = (maxSeconds + 600.0) * 1000.0;
 		return (int)Math.Min(int.MaxValue, milliseconds);
 	}
 

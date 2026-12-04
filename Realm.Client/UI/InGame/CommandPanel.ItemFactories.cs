@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 using Realm.Ecs;
+using Realm.Ecs.AI.Affordances;
 using Godot;
 using Realm.Client.Core;
 using Realm.Client.Network;
@@ -86,6 +87,7 @@ public partial class CommandPanel
 		return new CommandCardItem
 		{
 			Id = "build_" + unitId,
+			Descriptor = AiCommandCatalogue.DescribeCardCommand(CommandIntent.Build, unitId, "build_" + unitId, unitId, 0f, 0f),
 			IconPath = iconPath,
 			Tooltip = finalTooltip,
 			TooltipContext = TooltipContext.ForUnit(builderEntity),
@@ -106,6 +108,7 @@ public partial class CommandPanel
 		return new CommandCardItem
 		{
 			Id = "train_" + unitId,
+			Descriptor = AiCommandCatalogue.DescribeCardCommand(CommandIntent.Train, unitId, "train_" + unitId, unitId, 0f, 0f),
 			IconPath = GetUnitIcon(unitId),
 			Tooltip = finalTooltip,
 			TooltipContext = TooltipContext.ForUnit(Entity.Null),
@@ -137,6 +140,7 @@ public partial class CommandPanel
 		return new CommandCardItem
 		{
 			Id = abilityId,
+			Descriptor = AiCommandCatalogue.DescribeCardCommand(CommandIntent.Cast, abilityId, abilityId, abilityId, 0f, manaCost),
 			AbilityId = abilityId,
 			CasterEntity = casterEntity,
 			ManaCost = manaCost,

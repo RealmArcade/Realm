@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Realm.Ecs.AI.Affordances;
 using Realm.Ecs.AI.Simulation;
 
 namespace Realm.ListenServer;
@@ -62,6 +63,15 @@ public class MatchMetrics
 		_seats[seat].UpgradesBought++;
 	}
 
+	public void RecordDecisionCounts(int seat, IReadOnlyList<DecisionCount>? counts)
+	{
+		if (!IsTrackedSeat(seat) || counts == null || counts.Count == 0) return;
+
+		ref SeatCounters counters = ref _seats[seat];
+		counters.Decisions ??= new List<DecisionCount>(counts.Count);
+		for (int index = 0; index < counts.Count; index++) counters.Decisions.Add(counts[index]);
+	}
+
 	public void RecordVictory(int seat)
 	{
 		VictoryObserved = true;
@@ -106,7 +116,8 @@ public class MatchMetrics
 				FirstDraftHeroId = counters.FirstDraftHeroId ?? string.Empty,
 				FirstDraftTileX = counters.FirstDraftTileX,
 				FirstDraftTileZ = counters.FirstDraftTileZ,
-				HeroPickIds = counters.HeroPickIds != null ? new List<string>(counters.HeroPickIds) : new List<string>()
+				HeroPickIds = counters.HeroPickIds != null ? new List<string>(counters.HeroPickIds) : new List<string>(),
+				Decisions = counters.Decisions != null ? new List<DecisionCount>(counters.Decisions) : new List<DecisionCount>()
 			};
 		}
 
@@ -136,5 +147,6 @@ public class MatchMetrics
 		public float FirstDraftTileX;
 		public float FirstDraftTileZ;
 		public List<string>? HeroPickIds;
+		public List<DecisionCount>? Decisions;
 	}
 }

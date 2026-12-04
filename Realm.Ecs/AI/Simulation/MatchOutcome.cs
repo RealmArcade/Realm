@@ -3,6 +3,7 @@ using System.Buffers;
 using System.Collections.Generic;
 using System.Text;
 using System.Text.Json;
+using Realm.Ecs.AI.Affordances;
 
 namespace Realm.Ecs.AI.Simulation;
 
@@ -18,6 +19,7 @@ public class MatchSeatOutcome
 	public float FirstDraftTileX { get; set; }
 	public float FirstDraftTileZ { get; set; }
 	public List<string> HeroPickIds { get; set; } = new();
+	public List<DecisionCount> Decisions { get; set; } = new();
 }
 
 public class MatchOutcome
@@ -61,6 +63,17 @@ public class MatchOutcome
 				writer.WriteStartArray("heroPickIds");
 				for (int pickIndex = 0; pickIndex < seat.HeroPickIds.Count; pickIndex++)
 					writer.WriteStringValue(seat.HeroPickIds[pickIndex]);
+				writer.WriteEndArray();
+				writer.WriteStartArray("decisions");
+				for (int decisionIndex = 0; decisionIndex < seat.Decisions.Count; decisionIndex++)
+				{
+					DecisionCount decision = seat.Decisions[decisionIndex];
+					writer.WriteStartObject();
+					writer.WriteString("key", decision.GroupingKey);
+					writer.WriteNumber("opportunities", decision.Opportunities);
+					writer.WriteNumber("chosen", decision.Chosen);
+					writer.WriteEndObject();
+				}
 				writer.WriteEndArray();
 				writer.WriteEndObject();
 			}

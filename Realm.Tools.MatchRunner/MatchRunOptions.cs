@@ -5,6 +5,8 @@ namespace Realm.Tools.MatchRunner;
 public class MatchRunOptions
 {
 	public const string DefaultPolicy = "uniform";
+	public const int RecommendedEvaluationsPerCandidate = 30;
+	public const int MinimumDecisionAbMatches = 2000;
 
 	public string MapPath { get; private set; } = string.Empty;
 	public string? WasmPath { get; private set; }
@@ -37,6 +39,15 @@ public class MatchRunOptions
 	public bool Balance { get; private set; }
 	public string? BalanceReportPath { get; private set; }
 	public string? BalanceInputPath { get; private set; }
+	public bool EngineDefaults { get; private set; } = true;
+	public List<string> DisabledDecisionFamilies { get; } = new();
+	public bool DecisionArms { get; private set; }
+	public List<string> DecisionFamilies { get; } = new();
+	public int DecisionAbMatches { get; private set; } = MinimumDecisionAbMatches;
+	public bool TrainShaped { get; private set; }
+	public bool TrainCurriculum { get; private set; }
+	public string? TrainTeacherPayload { get; private set; }
+	public bool TrainSmoke { get; private set; }
 
 	public int SeedCount => SeedEnd - SeedStart + 1;
 
@@ -73,6 +84,15 @@ public class MatchRunOptions
 		  --balance               write the balance report of the played batch beside the outcomes
 		  --balance-report <path> markdown report to write (default <output>.balance.md)
 		  --balance-input <path>  analyse an already played jsonl (or a directory of chunk jsonl) instead of playing
+		  --no-engine-defaults    seat only the genre provider's candidates, without the engine's own enumeration
+		  --disable-decision-family <prefix> drop candidates whose grouping key starts with this prefix (repeatable)
+		  --decision-ab           play a decision-family A/B on the same seed window and write per-key evidence
+		  --decision-family <prefix> grouping-key prefix the decision A/B treats as the measured family (repeatable, default ability/ and unit/)
+		  --decision-ab-matches <n> matches per arm of the decision A/B (default 2000)
+		  --train-shaped          shape the training reward with damage, economy, draft and survival instead of wins alone
+		  --train-curriculum      start the evolution on shortened matches and scale to the full length
+		  --train-teacher <payload> bias candidate choice toward this payload prefix during training only
+		  --train-smoke           acknowledge a smoke-sized evolution instead of the recommended 30 evaluations per candidate
 		  --help                  show this text
 		""";
 
@@ -173,6 +193,33 @@ public class MatchRunOptions
 				case "--balance-input":
 					options.BalanceInputPath = ReadValue(args, ref index, argument);
 					options.Balance = true;
+					break;
+				case "--no-engine-defaults":
+					options.EngineDefaults = false;
+					break;
+				case "--disable-decision-family":
+					options.DisabledDecisionFamilies.Add(ReadValue(args, ref index, argument));
+					break;
+				case "--decision-ab":
+					options.DecisionArms = true;
+					break;
+				case "--decision-family":
+					options.DecisionFamilies.Add(ReadValue(args, ref index, argument));
+					break;
+				case "--decision-ab-matches":
+					options.DecisionAbMatches = ReadInt(args, ref index, argument, minimum: 1);
+					break;
+				case "--train-shaped":
+					options.TrainShaped = true;
+					break;
+				case "--train-curriculum":
+					options.TrainCurriculum = true;
+					break;
+				case "--train-teacher":
+					options.TrainTeacherPayload = ReadValue(args, ref index, argument);
+					break;
+				case "--train-smoke":
+					options.TrainSmoke = true;
 					break;
 				default:
 					throw new ArgumentException($"unknown argument '{argument}'");

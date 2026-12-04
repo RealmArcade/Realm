@@ -1,5 +1,8 @@
 using System.Text.Json;
+using Realm.Ecs.AI.Affordances;
+using Realm.Ecs.AI.Genres;
 using Realm.Ecs.AI.Policy;
+using Realm.Ecs.AI.Training;
 using Realm.Ecs.AI.Simulation;
 using Realm.ListenServer;
 using Realm.Shared.Maps;
@@ -91,6 +94,11 @@ public static class MatchPlayer
 			}
 
 			botsObserver?.Invoke(simulation.ScriptApi.Bots);
+			for (int seat = 1; seat <= options.Seats; seat++)
+			{
+				simulation.Metrics.RecordDecisionCounts(seat, simulation.ScriptApi.Bots.DecisionSnapshot(seat));
+			}
+
 			string endReason = simulation.IsGameOver ? "victory" : "max-seconds";
 			outcome = simulation.Metrics.BuildOutcome(
 				paths.MapName,
@@ -126,6 +134,9 @@ public static class MatchPlayer
 	private static void ApplyPolicies(ServerSimulation simulation, MatchRunOptions options, float[]? seatOneWeights)
 	{
 		ServerBots bots = simulation.ScriptApi.Bots;
+		bots.SetEngineDefaultsEnabled(options.EngineDefaults);
+		if (options.DisabledDecisionFamilies.Count > 0) bots.SetDisabledDecisionFamilies(options.DisabledDecisionFamilies);
+
 		for (int seat = 1; seat <= options.Seats; seat++)
 		{
 			if (seat == 1 && seatOneWeights != null)
@@ -190,6 +201,29 @@ public static class MatchPlayer
 			return;
 		}
 
+		const string profileTeacherPrefix = "profile-teacher:";
+		if (policy.StartsWith(profileTeacherPrefix, StringComparison.OrdinalIgnoreCase))
+		{
+			string spec = policy[profileTeacherPrefix.Length..];
+			int separator = spec.LastIndexOf('@');
+			if (separator <= 0 || separator == spec.Length - 1)
+			{
+				throw new ArgumentException($"seat {seat} was given 'profile-teacher:' without '<payload>@<profile>'", nameof(policy));
+			}
+
+			string teacherPayload = spec[..separator];
+			string teacherProfilePath = spec[(separator + 1)..];
+			if (!File.Exists(teacherProfilePath))
+			{
+				throw new ArgumentException($"seat {seat} was given the profile '{teacherProfilePath}' and there is no such file");
+			}
+
+			string teacherJson = File.ReadAllText(teacherProfilePath);
+			bots.SetProfile(seat, teacherJson);
+			bots.SetDecisionPolicy(seat, new TeacherDecisionPolicy(teacherPayload, new LinearUtilityDecisionPolicy()));
+			return;
+		}
+
 		const string profilePrefix = "profile:";
 		if (policy.StartsWith(profilePrefix, StringComparison.OrdinalIgnoreCase))
 		{
@@ -208,9 +242,11 @@ public static class MatchPlayer
 				throw new ArgumentException($"seat {seat} was given the profile '{profilePath}' and it cannot be read: {exception.Message}");
 			}
 
-			if (profile.Weights == null || profile.Weights.Length != 8)
+			FeatureSchema profileSchema = BotProfileSchema.Resolve(AiGenreRegistry.Get(profile.Genre));
+			ProfileSchemaValidation validation = BotProfileSchema.Validate(profile, profileSchema);
+			if (!validation.Usable)
 			{
-				throw new ArgumentException($"seat {seat} was given the profile '{profilePath}' and it does not carry the eight weights a custom genre scores");
+				throw new ArgumentException($"seat {seat} was given the profile '{profilePath}' and this build refuses it: {validation.Reason}");
 			}
 
 			bots.SetProfile(seat, json);

@@ -10,10 +10,132 @@
             Generates normalized feature vectors for each affordance.
             </summary>
         </member>
+        <member name="T:Realm.Ecs.AI.Affordances.AiCommandCatalogue">
+            <summary>
+            The command space a map declares through its template catalogue: which units and buildings a production building
+            offers, which abilities a unit carries, and how those options read as descriptors. It reads the same metadata the
+            simulation reads, never reflection, so a trimmed map script and a trimmed engine agree on the answer.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Affordances.AiTargetKind">
+            <summary>
+            What a command targets: nothing, an entity, or a world position.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Affordances.AiCommandDescriptor">
+            <summary>
+            The simulation-relevant description of one command a unit can be given, independent of how any screen draws it.
+            The engine's decision providers enumerate from these descriptors and the command card presents them, so the bot's
+            option set cannot drift from what a player can actually press.
+            </summary>
+        </member>
+        <member name="M:Realm.Ecs.AI.Affordances.AiCommandDescriptor.#ctor(Realm.Ecs.AI.Affordances.CommandIntent,System.String,System.String,System.String,Realm.Ecs.AI.Affordances.AiTargetKind,System.Single,System.Single,System.String)">
+            <summary>
+            The simulation-relevant description of one command a unit can be given, independent of how any screen draws it.
+            The engine's decision providers enumerate from these descriptors and the command card presents them, so the bot's
+            option set cannot drift from what a player can actually press.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Affordances.AiScriptCommandExecutor">
+            <summary>
+            Executes a command the engine cannot perform from ECS state alone (a cast the map script owns, a building
+            placement the authority owns). Returns false when nothing accepted the command, so the bot does not treat a
+            dropped command as a decision it made.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Affordances.AiDecisionProviderSet">
+            <summary>
+            Composes the three tiers a seat's option set comes from: the map's own registered candidates (which keep their
+            pinning semantics), the genre provider a profile selected, and the engine's enumeration of the command space. The
+            genre candidates keep their order and their meaning, and an engine candidate is only appended when the genre did not
+            already offer the same verb for the same grouping key, so a profile that worked keeps working.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Affordances.DecisionCount">
+            <summary>
+            The opportunities and choices recorded for one grouping key, which is the unit of per-decision evidence.
+            </summary>
+        </member>
+        <member name="M:Realm.Ecs.AI.Affordances.DecisionCount.#ctor(System.String,System.Int32,System.Int32)">
+            <summary>
+            The opportunities and choices recorded for one grouping key, which is the unit of per-decision evidence.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Affordances.DecisionTelemetry">
+            <summary>
+            Records how often each grouping key was offered to the bot and how often it was chosen, so a match can report a
+            per-decision effect instead of a correlation with the match outcome. Counters are keyed by the stable grouping id
+            (template, ability, building or upgrade), never by a position in a list.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Affordances.EngineCommandDecisionProvider">
+            <summary>
+            Enumerates the commands a map's own units expose without asking the map author to write any AI code: the abilities
+            a unit carries, the units and buildings its production declares, and the movement and combat orders every mobile
+            unit can be given. Masking comes from ECS state and template metadata, never from reflection, and the enumeration
+            is bounded with an explicit, documented order so a candidate id and its tie-break are predictable.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Affordances.EngineCommandExecutor">
+            <summary>
+            Executes the commands the engine itself enumerated. Orders that ECS alone can carry (move, attack, hold, queue a
+            trained unit) are applied directly; a command whose effect belongs to a map script or the authority (a cast, a
+            placement) is handed to the injected executor, and the decision is only counted as made when something accepted it.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Affordances.FeatureKind">
+            <summary>
+            Describes what a named feature measures, which is what makes a weight interpretable and transferable.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Affordances.FeatureDescriptor">
+            <summary>
+            One named feature of a candidate action, with the range its value is normalised into.
+            </summary>
+        </member>
+        <member name="M:Realm.Ecs.AI.Affordances.FeatureDescriptor.#ctor(System.String,Realm.Ecs.AI.Affordances.FeatureKind,System.Single,System.Single)">
+            <summary>
+            One named feature of a candidate action, with the range its value is normalised into.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Affordances.FeatureSchema">
+            <summary>
+            The ordered set of named features a candidate vector is written against, with a stable hash a profile records so
+            a weight file can never be read against a different meaning. Names are the contract; positions are only a
+            transport detail of the fixed-length vector the ECS still carries.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Affordances.FeatureSchemaCatalog">
+            <summary>
+            The canonical named schemas every weights file is written against. A genre's schema is the named reading of the
+            positional vector its provider already produced, so a legacy profile keeps working through the adapter while a
+            new profile records the hash of exactly these names.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Affordances.AiCandidateOrigin">
+            <summary>
+            Where a candidate action came from: the genre provider a profile selected, the engine's own enumeration of the
+            command space, or a decision a map registered.
+            </summary>
+        </member>
         <member name="T:Realm.Ecs.AI.Affordances.GenericAffordance">
             <summary>
             Represents a generic candidate action discovered by the AI action scanner, addressed by its action id when it
-            executes and by its payload id when a decision policy pins it.
+            executes and by its payload id when a decision policy pins it. Its feature vector is positional on the wire but is
+            read through the named schema it carries, which is what makes a weight file interpretable.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.BotController">
+            <summary>
+            One seat's brain: the profile it plays, the schema its weights were trained against, the providers its candidates
+            come from, the value model that ranks them, and the per-decision counters a balance run reads. Every decision is
+            scored against the schema of the candidate that carries it, so a genre vector and an engine vector never share a
+            meaning by accident.
+            </summary>
+        </member>
+        <member name="P:Realm.Ecs.AI.BotController.ScriptCommandExecutor">
+            <summary>
+            Executes a command whose effect belongs to the map script or the authority, such as a cast or a placement.
             </summary>
         </member>
         <member name="P:Realm.Ecs.AI.BotController.MapCandidateSource">
@@ -21,7 +143,53 @@
             Supplies candidate actions a map registered for this player. Whoever owns the world sets it once, so a seat
             keeps receiving them when its genre changes. While the list comes back non-empty it takes the seat's
             decision for that tick, because its candidates carry their own feature vector and are scored with
-            <see cref="P:Realm.Ecs.AI.BotController.MapCandidateWeights"/>; the genre scan resumes once the map clears what it registered.
+            <see cref="P:Realm.Ecs.AI.BotController.MapCandidateWeights"/>; the genre and engine scans resume once the map clears what it registered.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Policy.ProfileSchemaStatus">
+            <summary>
+            The named schemas a saved profile is checked against. A profile records the hash of the schema it trained on; a
+            mismatch is rejected with a reason instead of being played against different feature meanings, while a profile that
+            records no hash at all still loads through the positional adapter.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Policy.ProfileSchemaValidation">
+            <summary>
+            The outcome of checking a profile against the runtime schema: the resolved weights (when usable), a precise reason,
+            and whether a fallback to the genre defaults is required.
+            </summary>
+        </member>
+        <member name="M:Realm.Ecs.AI.Policy.ProfileSchemaValidation.#ctor(Realm.Ecs.AI.Policy.ProfileSchemaStatus,System.Single[],System.String,System.Int32)">
+            <summary>
+            The outcome of checking a profile against the runtime schema: the resolved weights (when usable), a precise reason,
+            and whether a fallback to the genre defaults is required.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Policy.IAiValueModel">
+            <summary>
+            Scores a candidate action against the weights of the schema it was written for. The linear implementation is the
+            shipped default; a small forward pass can be added beside it without touching a call site.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Policy.LinearValueModel">
+            <summary>
+            The dot product the bot has always used, kept as one implementation behind the value-model seam. Aggression scales
+            the named threat feature when the candidate carries a schema, and falls back to the second positional feature so a
+            legacy positional vector scores exactly as it did.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Policy.IWeightAwareDecisionPolicy">
+            <summary>
+            A decision policy that can score a list whose candidates were written against different schemas, resolving the
+            weights for each candidate instead of assuming one vector covers the whole list. Injected policies that do not
+            implement it (uniform, fixed pick, payload random) keep receiving the list unchanged, because they do not score.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Policy.LinearUtilityDecisionPolicy">
+            <summary>
+            The shipped decision policy: a linear value model behind the policy seam. It scores a list carrying one schema with
+            exactly the dot product the bot has always used, and a list that mixes schemas (genre candidates beside engine
+            candidates) by resolving each candidate's own weights before it is scored.
             </summary>
         </member>
         <member name="T:Realm.Ecs.AI.Policy.PayloadRandomDecisionPolicy">
@@ -29,6 +197,37 @@
             Picks uniformly at random among the candidate actions whose payload starts with a given prefix, and otherwise
             hands the whole list to the policy it wraps. It exists so a match can keep one brain for everything it scores
             while one family of decisions, such as a map's draft candidates, is played by luck instead.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Training.TrainingMatchMetrics">
+            <summary>
+            The per-seat measurements a training reward is computed from. Publication is still judged on win rate by the
+            publish gate; this record only exists so a trainer can shape what it learns from.
+            </summary>
+        </member>
+        <member name="M:Realm.Ecs.AI.Training.TrainingMatchMetrics.#ctor(System.Int32,System.Int32,System.Single,System.Single,System.Int32,System.Int32,System.Single,System.Single)">
+            <summary>
+            The per-seat measurements a training reward is computed from. Publication is still judged on win rate by the
+            publish gate; this record only exists so a trainer can shape what it learns from.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Training.TrainingRewardShaping">
+            <summary>
+            Training reward, kept separate from the evaluation metric. Win-only scoring reproduces the previous behaviour
+            exactly; shaping adds damage, economy, draft and survival so a candidate that trades well without closing a match
+            is not scored the same as one that does nothing.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Training.TrainingCurriculum">
+            <summary>
+            The reduced scope a generation trains on before the full match is attempted. Shortening the match length is the
+            generic reduction every map supports; the plan never changes the artifact, only how long an evaluation plays.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.AI.Training.TeacherDecisionPolicy">
+            <summary>
+            Biases candidate choice toward one payload family while a training harness is driving the match. It lives in the
+            training namespace on purpose: no gameplay path constructs it, and nothing it holds is written into a profile.
             </summary>
         </member>
         <member name="T:Realm.Ecs.ColdPayloadRegistry`1">

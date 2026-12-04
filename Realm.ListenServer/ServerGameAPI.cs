@@ -1,5 +1,6 @@
 using System.Numerics;
 using Realm.Ecs;
+using Realm.Ecs.AI.Affordances;
 using Realm.Ecs.Common;
 using Realm.Ecs.Components.Combat;
 using Realm.Ecs.Components.Core;
@@ -54,6 +55,7 @@ public partial class ServerGameAPI : IGameAPI, IDisposable
 		_abilities = new ScriptAbilityRegistry(map.Catalog);
 		_bots = new ServerBots(_context, paths.MapName, paths.DataDirectory, log);
 		_bots.CustomActionExecuted = ForwardBotCustomAction;
+		_bots.ScriptCommandRequested = ExecuteBotScriptCommand;
 		_placements = new MatchPlacementService(_context);
 		_effects = new AbilityEffectRunner(_context, ArePlayersAllied, SpawnAbilitySummon);
 		_effects.GatherRequested = RequestGatherAround;
@@ -853,6 +855,23 @@ public partial class ServerGameAPI : IGameAPI, IDisposable
 
 	private void ForwardBotCustomAction(int playerIndex, string actionId, string intent, Vector3 position, string payload) =>
 		OnBotCustomActionExecuted?.Invoke(playerIndex, actionId, intent, position, payload);
+
+	private bool ExecuteBotScriptCommand(int playerIndex, Entity source, string actionId, string templateId, Vector3 position, CommandIntent intent)
+	{
+		if (source == Entity.Null) return false;
+
+		switch (intent)
+		{
+			case CommandIntent.Cast:
+				string abilityId = string.IsNullOrWhiteSpace(templateId) ? actionId : templateId;
+				if (string.IsNullOrWhiteSpace(abilityId)) return false;
+				CastAbility(new UnitId(source.Id), abilityId, position);
+				return true;
+
+			default:
+				return false;
+		}
+	}
 
 	public int RandomInt(int min, int max)
 	{

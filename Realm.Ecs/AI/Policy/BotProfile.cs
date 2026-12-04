@@ -15,7 +15,11 @@ public class BotProfile
 	public float AggressionMultiplier { get; set; } = 1.0f;
 	public float ActionTemperature { get; set; } = 0.0f;
 	public float MistakeChance { get; set; } = 0.0f;
+	public string FeatureSchemaHash { get; set; } = string.Empty;
+	public string FeatureSchemaVersion { get; set; } = string.Empty;
 	public float[] Weights { get; set; } = Array.Empty<float>();
+	public Dictionary<string, float> NamedWeights { get; set; } = new();
+	public float[] EngineWeights { get; set; } = Array.Empty<float>();
 	public float[] MapCandidateWeights { get; set; } = Array.Empty<float>();
 	public float FitnessScore { get; set; } = 0.0f;
 	public int TrainedEpochs { get; set; } = 0;
