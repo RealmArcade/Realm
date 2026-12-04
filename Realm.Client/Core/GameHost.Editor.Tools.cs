@@ -20,6 +20,8 @@ namespace Realm.Client.Core
 {
 	public partial class GameHost
 	{
+		private const float TerrainBrushAnchorMouseTolerance = 4.0f;
+
 		private bool IsTerrainToolInteractionBlocked => GroundTerrain == null || GroundTerrain.IsToolInteractionBlocked;
 
 		private void SyncTerrainToolInteractionBlock()
@@ -298,7 +300,7 @@ namespace Realm.Client.Core
 				{
 					TryHandleClumpSpawn(hitPos);
 					TryHandleObjectDragging(hitPos, mousePos);
-					TryApplyTerrainEditing(hitPos, fDelta);
+					TryApplyTerrainEditing(hitPos, mousePos, fDelta);
 				}
 			}
 			else
@@ -382,10 +384,10 @@ namespace Realm.Client.Core
 			_isDraggingSelectionGroup = _dragSelectionStartTransforms.Count > 1;
 		}
 
-		private void TryApplyTerrainEditing(Vector3 hitPos, float fDelta)
+		private void TryApplyTerrainEditing(Vector3 hitPos, Vector2 mousePos, float fDelta)
 		{
 			bool isTerrainTool = IsTerrainEditingTool(ActiveEditorTool);
-			Vector3 brushPos = IsVertexTool(ActiveEditorTool) ? SnapBrushToEditorGrid(hitPos) : hitPos;
+			Vector3 brushPos = IsVertexTool(ActiveEditorTool) ? ResolveTerrainBrushPosition(hitPos, mousePos) : hitPos;
 
 			bool firstClick = false;
 			if (isTerrainTool && !GameContext.EditorService.IsDrawingTerrain && GroundTerrain != null)
@@ -396,6 +398,22 @@ namespace Realm.Client.Core
 			}
 
 			GameContext.EditorService.ApplyActiveTerrainToolAt(brushPos.X, brushPos.Y, brushPos.Z, fDelta, firstClick);
+		}
+
+		private Vector3 ResolveTerrainBrushPosition(Vector3 hitPos, Vector2 mousePos)
+		{
+			if (!EditorTerrainEditSession.IsHeightTool(ActiveEditorTool)) return SnapBrushToEditorGrid(hitPos);
+
+			var tools = GameContext.EditorService.Tools;
+			if (tools.TerrainBrushAnchorActive && mousePos.DistanceTo(tools.TerrainBrushAnchorMousePos) <= TerrainBrushAnchorMouseTolerance)
+			{
+				return tools.TerrainBrushAnchorWorldPos;
+			}
+
+			tools.TerrainBrushAnchorMousePos = mousePos;
+			tools.TerrainBrushAnchorWorldPos = SnapBrushToEditorGrid(hitPos);
+			tools.TerrainBrushAnchorActive = true;
+			return tools.TerrainBrushAnchorWorldPos;
 		}
 
 		private bool IsTerrainEditingTool(EditorTool tool)
@@ -538,6 +556,7 @@ namespace Realm.Client.Core
 			Clear3DDragOperationState();
 			ClearClumpSessionState();
 
+			GameContext.EditorService.Tools.TerrainBrushAnchorActive = false;
 			GameContext.EditorService.TerrainEdit.ResetDrawState();
 
 			ClearDraggingState();
