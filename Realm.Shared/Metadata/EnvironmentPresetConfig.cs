@@ -53,6 +53,66 @@ public class EnvironmentPresetConfig
 	[SchemaControl(RealmSchemaControl.Color)]
 	public string FogColorHex { get; set; } = "#8CA6BF";
 
+	[SchemaDescription("The colour of the sky at the horizon where the map has no skybox.")]
+	[SchemaControl(RealmSchemaControl.Color)]
+	public string SkyHorizonColorHex { get; set; } = "#708FAB";
+
+	[SchemaDescription("The colour of the sky straight overhead where the map has no skybox.")]
+	[SchemaControl(RealmSchemaControl.Color)]
+	public string SkyZenithColorHex { get; set; } = "#12366B";
+
+	[SchemaDescription("How much of the height of the sky the horizon colour covers before the zenith colour takes over. A small value keeps the horizon band low and the sky blue overhead; a large one washes the whole sky with the horizon colour.")]
+	[SchemaRange(0.05, 2)]
+	public float SkyGradientHeight { get; set; } = 0.94f;
+
+	[SchemaDescription("How much cloud the sky draws, from a clear sky to an overcast one.")]
+	[SchemaRange(0, 1)]
+	public float SkyCloudCoverage { get; set; } = 0.49f;
+
+	[SchemaDescription("How soft the edge of each cloud is. A low value draws hard, torn shapes and a high one draws a haze.")]
+	[SchemaRange(0.01, 0.8)]
+	public float SkyCloudSoftness { get; set; } = 0.20f;
+
+	[SchemaDescription("How solidly the clouds hide the sky behind them.")]
+	[SchemaRange(0, 1)]
+	public float SkyCloudOpacity { get; set; } = 0.87f;
+
+	[SchemaDescription("How large the cloud shapes are drawn. A high value gives wide weather systems, a low one gives small scattered puffs.")]
+	[SchemaRange(0.2, 8)]
+	public float SkyCloudScale { get; set; } = 2.1f;
+
+	[SchemaDescription("How fast the clouds drift. Zero holds them still, which suits a painted backdrop.")]
+	[SchemaRange(0, 4)]
+	public float SkyCloudSpeed { get; set; } = 1.0f;
+
+	[SchemaDescription("The colour of a cloud where the sun does not reach it, which sets the mood of the overcast sky.")]
+	[SchemaControl(RealmSchemaControl.Color)]
+	public string SkyCloudShadowColorHex { get; set; } = "#8193A4";
+
+	[SchemaDescription("The colour of the lit face of a cloud.")]
+	[SchemaControl(RealmSchemaControl.Color)]
+	public string SkyCloudColorHex { get; set; } = "#C7C7C7";
+
+	[SchemaDescription("How much of the sunlight's own colour the lit side of a cloud takes on, which is what turns clouds gold at dusk.")]
+	[SchemaRange(0, 1)]
+	public float SkyCloudSunTint { get; set; } = 0.13f;
+
+	[SchemaDescription("How strongly the sun glows into the sky around it, including the disc and the wider flare.")]
+	[SchemaRange(0, 4)]
+	public float SkySunGlow { get; set; } = 1.0f;
+
+	[SchemaDescription("How wide and how bright the tight halo around the sun is.")]
+	[SchemaRange(0, 2)]
+	public float SkySunHalo { get; set; } = 0.35f;
+
+	[SchemaDescription("The colour the sky below the board fades into, as if seen through haze.")]
+	[SchemaControl(RealmSchemaControl.Color)]
+	public string SkyHorizonHazeColorHex { get; set; } = "#6595B6";
+
+	[SchemaDescription("How strongly the horizon haze colours the lower sky. Zero leaves the gradient and skybox untouched.")]
+	[SchemaRange(0, 1)]
+	public float SkyHazeStrength { get; set; } = 1.0f;
+
 	[SchemaDescription("Whether screen-space ambient occlusion darkens the creases between models and the ground.")]
 	public bool SsaoEnabled { get; set; } = true;
 
@@ -81,7 +141,7 @@ public class EnvironmentPresetConfig
 	public float GlowIntensity { get; set; } = 0.15f;
 
 	[SchemaDescription("How far the glow spreads from each bright part.")]
-	public float GlowBloom { get; set; } = 0.14f;
+	public float GlowBloom { get; set; } = 0.0f;
 
 	[SchemaDescription("How strong the glow is where it is applied.")]
 	public float GlowStrength { get; set; } = 0.90f;
@@ -120,6 +180,21 @@ public class EnvironmentPresetConfig
 			FogEnabled = this.FogEnabled,
 			FogDensity = this.FogDensity,
 			FogColorHex = this.FogColorHex,
+			SkyHorizonColorHex = this.SkyHorizonColorHex,
+			SkyZenithColorHex = this.SkyZenithColorHex,
+			SkyGradientHeight = this.SkyGradientHeight,
+			SkyCloudCoverage = this.SkyCloudCoverage,
+			SkyCloudSoftness = this.SkyCloudSoftness,
+			SkyCloudOpacity = this.SkyCloudOpacity,
+			SkyCloudScale = this.SkyCloudScale,
+			SkyCloudSpeed = this.SkyCloudSpeed,
+			SkyCloudShadowColorHex = this.SkyCloudShadowColorHex,
+			SkyCloudColorHex = this.SkyCloudColorHex,
+			SkyCloudSunTint = this.SkyCloudSunTint,
+			SkySunGlow = this.SkySunGlow,
+			SkySunHalo = this.SkySunHalo,
+			SkyHorizonHazeColorHex = this.SkyHorizonHazeColorHex,
+			SkyHazeStrength = this.SkyHazeStrength,
 			SsaoEnabled = this.SsaoEnabled,
 			SsaoRadius = this.SsaoRadius,
 			SsaoIntensity = this.SsaoIntensity,
@@ -147,15 +222,17 @@ public class EnvironmentPresetConfig
 				Id = "day",
 				Name = "Day (Midday Sun)",
 				IsDefault = true,
-				SunPitch = -58.0f,
-				SunYaw = 29.0f,
+				SunPitch = -38.0f,
+				SunYaw = 150.0f,
 				SunEnergy = 1.65f,
-				SunColorHex = "#FFFAEE",
+				SunColorHex = "#FFF1DB",
 				AmbientEnergy = 0.70f,
 				AmbientColorHex = "#7A93BC",
 				FogEnabled = false,
-				FogDensity = 0.0f,
+				FogDensity = 0.008f,
 				FogColorHex = "#8CA6BF",
+				SkyHorizonColorHex = "#708FAB",
+				SkyZenithColorHex = "#12366B",
 				SsaoEnabled = true,
 				SsaoRadius = 1.20f,
 				SsaoIntensity = 0.35f,
@@ -164,7 +241,7 @@ public class EnvironmentPresetConfig
 				AdjustmentContrast = 1.04f,
 				AdjustmentSaturation = 1.06f,
 				GlowIntensity = 0.15f,
-				GlowBloom = 0.14f,
+				GlowBloom = 0.0f,
 				GlowStrength = 0.90f,
 				CharacterFillEnergy = 0.15f,
 				WeatherType = "clear",
@@ -184,8 +261,10 @@ public class EnvironmentPresetConfig
 				AmbientEnergy = 0.75f,
 				AmbientColorHex = "#6B75B7",
 				FogEnabled = false,
-				FogDensity = 0.0f,
+				FogDensity = 0.012f,
 				FogColorHex = "#734D59",
+				SkyHorizonColorHex = "#E88A4B",
+				SkyZenithColorHex = "#2A2E5E",
 				SsaoEnabled = true,
 				SsaoRadius = 1.20f,
 				SsaoIntensity = 0.30f,
@@ -194,7 +273,7 @@ public class EnvironmentPresetConfig
 				AdjustmentContrast = 1.04f,
 				AdjustmentSaturation = 1.00f,
 				GlowIntensity = 0.30f,
-				GlowBloom = 0.14f,
+				GlowBloom = 0.025f,
 				GlowStrength = 0.90f,
 				CharacterFillEnergy = 0.20f,
 				WeatherType = "clear",
@@ -214,8 +293,10 @@ public class EnvironmentPresetConfig
 				AmbientEnergy = 0.95f,
 				AmbientColorHex = "#476BD8",
 				FogEnabled = false,
-				FogDensity = 0.0f,
+				FogDensity = 0.015f,
 				FogColorHex = "#141F33",
+				SkyHorizonColorHex = "#1E2A44",
+				SkyZenithColorHex = "#05070F",
 				SsaoEnabled = true,
 				SsaoRadius = 1.00f,
 				SsaoIntensity = 0.20f,
@@ -224,7 +305,7 @@ public class EnvironmentPresetConfig
 				AdjustmentContrast = 1.02f,
 				AdjustmentSaturation = 1.08f,
 				GlowIntensity = 0.25f,
-				GlowBloom = 0.08f,
+				GlowBloom = 0.0f,
 				GlowStrength = 0.90f,
 				CharacterFillEnergy = 0.35f,
 				WeatherType = "clear",
@@ -244,8 +325,10 @@ public class EnvironmentPresetConfig
 				AmbientEnergy = 0.75f,
 				AmbientColorHex = "#9389D6",
 				FogEnabled = false,
-				FogDensity = 0.0f,
+				FogDensity = 0.012f,
 				FogColorHex = "#66738C",
+				SkyHorizonColorHex = "#D9A47F",
+				SkyZenithColorHex = "#2B3F6B",
 				SsaoEnabled = true,
 				SsaoRadius = 1.10f,
 				SsaoIntensity = 0.30f,
@@ -254,7 +337,7 @@ public class EnvironmentPresetConfig
 				AdjustmentContrast = 1.04f,
 				AdjustmentSaturation = 1.06f,
 				GlowIntensity = 0.20f,
-				GlowBloom = 0.10f,
+				GlowBloom = 0.015f,
 				GlowStrength = 0.90f,
 				CharacterFillEnergy = 0.22f,
 				WeatherType = "clear",
@@ -276,6 +359,8 @@ public class EnvironmentPresetConfig
 				FogEnabled = true,
 				FogDensity = 0.0075f,
 				FogColorHex = "#4F6378",
+				SkyHorizonColorHex = "#5E7285",
+				SkyZenithColorHex = "#2B3D52",
 				SsaoEnabled = true,
 				SsaoRadius = 1.20f,
 				SsaoIntensity = 0.40f,
@@ -306,6 +391,8 @@ public class EnvironmentPresetConfig
 				FogEnabled = true,
 				FogDensity = 0.0050f,
 				FogColorHex = "#A6B8CC",
+				SkyHorizonColorHex = "#A6B8CC",
+				SkyZenithColorHex = "#5F7E9E",
 				SsaoEnabled = true,
 				SsaoRadius = 1.20f,
 				SsaoIntensity = 0.35f,
@@ -336,6 +423,8 @@ public class EnvironmentPresetConfig
 				FogEnabled = true,
 				FogDensity = 0.0450f,
 				FogColorHex = "#B3C2CC",
+				SkyHorizonColorHex = "#B3C2CC",
+				SkyZenithColorHex = "#7E93A3",
 				SsaoEnabled = true,
 				SsaoRadius = 1.00f,
 				SsaoIntensity = 0.25f,

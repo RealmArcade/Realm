@@ -27,6 +27,7 @@ public partial class TerrainTextureEditDialog : FloatingDialogBase
 	private float _heightScale = 1.0f;
 	private float _heightOffset = 0.0f;
 	private float _crevicePower = 1.0f;
+	private float _grassBladeHeight;
 	private float _normalScale = 1.0f;
 	private float _roughnessScale = 1.0f;
 	private string _tileMode = "Stochastic";
@@ -64,6 +65,8 @@ public partial class TerrainTextureEditDialog : FloatingDialogBase
 	private HSlider _sldCrevicePower = null!;
 	private Label _lblCrevicePower = null!;
 	private Label _iconHelpCrevicePower = null!;
+	private HSlider _sldGrassBladeHeight = null!;
+	private Label _lblGrassBladeHeight = null!;
 	private OptionButton _optTileMode = null!;
 	private HSlider _sldUvScale = null!;
 	private Label _lblUvScale = null!;
@@ -444,6 +447,7 @@ public partial class TerrainTextureEditDialog : FloatingDialogBase
 		_brightness = 1.0f;
 		_tint = Colors.White;
 		_roughnessScale = 1.0f;
+		_grassBladeHeight = 0f;
 		_normalScale = 1.0f;
 		_heightScale = 1.0f;
 		_heightOffset = 0.0f;
@@ -494,6 +498,7 @@ public partial class TerrainTextureEditDialog : FloatingDialogBase
 			HeightScale = _heightScale,
 			HeightOffset = _heightOffset,
 			CrevicePower = _crevicePower,
+			GrassBladeHeight = _grassBladeHeight,
 			TileMode = _tileMode,
 			UvScale = _uvScale,
 			StochasticTileSize = _stochasticTileSize,
@@ -548,6 +553,7 @@ public partial class TerrainTextureEditDialog : FloatingDialogBase
 		if (_sldHeightScale != null) _sldHeightScale.Value = _heightScale;
 		if (_sldHeightOffset != null) _sldHeightOffset.Value = _heightOffset;
 		if (_sldCrevicePower != null) _sldCrevicePower.Value = _crevicePower;
+		if (_sldGrassBladeHeight != null) _sldGrassBladeHeight.Value = _grassBladeHeight;
 	}
 
 	private void ApplySliderMisc()

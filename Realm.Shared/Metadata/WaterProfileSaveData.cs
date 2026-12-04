@@ -36,6 +36,11 @@ public class WaterProfileSaveData
 	[SchemaUnit("m")]
 	public float FoamDepth { get; set; } = 0.6f;
 
+	[SchemaDescription("How far from the shoreline the foam reaches before it has faded away.")]
+	[SchemaUnit("m")]
+	[SchemaRange(0, 128)]
+	public float ShoreFoamReach { get; set; } = 12.4f;
+
 	[SchemaDescription("How fast the water's waves travel over its surface.")]
 	public float WaveSpeed { get; set; } = 1.2f;
 
@@ -103,6 +108,17 @@ public class WaterProfileSaveData
 	[SchemaDescription("How strongly light takes on the subsurface colour as it passes through the water.")]
 	public float SubsurfaceStrength { get; set; } = 0.0f;
 
+	[SchemaDescription("How strongly the surface reflects the sun and sky. Lower it for a matt liquid that glints less; 0 leaves only the water's own colour.")]
+	[SchemaRange(0, 1)]
+	public float SpecularStrength { get; set; } = 0.45f;
+
+	[SchemaDescription("How wide the sun's glint spreads. Low is a tight mirror highlight on glassy water; high spreads it into a soft sheen.")]
+	[SchemaRange(0, 1)]
+	public float Roughness { get; set; } = 0.30f;
+
+	[SchemaDescription("Whether the surface is broken up with the animated surface pattern, which gives any liquid its swell, ripple and sheen instead of the plain wave function alone. On unless turned off. The pattern carries no palette of its own: it shades between this profile's shallow and deep colours, so a sea, lava, acid or a geothermal spring each keep their own look.")]
+	public bool UseSurfacePattern { get; set; } = true;
+
 	[SchemaDescription("Whether a detail texture is blended over the water's surface.")]
 	public bool UseDetailTexture { get; set; } = false;
 
@@ -165,6 +181,7 @@ public class WaterProfileSaveData
 			FoamColorHex = this.FoamColorHex,
 			MaxDepth = this.MaxDepth,
 			FoamDepth = this.FoamDepth,
+			ShoreFoamReach = this.ShoreFoamReach,
 			WaveSpeed = this.WaveSpeed,
 			WaveStrength = this.WaveStrength,
 			UseNormalTexture = this.UseNormalTexture,
@@ -185,6 +202,9 @@ public class WaterProfileSaveData
 			CoreThreshold = this.CoreThreshold,
 			SubsurfaceColorHex = this.SubsurfaceColorHex,
 			SubsurfaceStrength = this.SubsurfaceStrength,
+			SpecularStrength = this.SpecularStrength,
+			Roughness = this.Roughness,
+			UseSurfacePattern = this.UseSurfacePattern,
 			UseDetailTexture = this.UseDetailTexture,
 			DetailTexturePath = this.DetailTexturePath,
 			DetailTileMode = this.DetailTileMode,

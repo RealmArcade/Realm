@@ -39,6 +39,7 @@ public class MapPropertiesLoader
 			if (jsonDoc.RootElement.TryGetProperty("MapProperties", out var mapProps))
 			{
 				ProcessMapProperties(world, worldEntity, mapProps);
+				ApplySkybox(mapProps);
 			}
 
 			ApplyLobbyShroudOverride(worldEntity);
@@ -64,6 +65,19 @@ public class MapPropertiesLoader
 		TryUpdateCameraBounds(world, worldEntity, mapProps);
 		TryUpdateShroud(world, worldEntity, mapProps);
 		TryUpdateWeather(world, worldEntity, mapProps);
+	}
+
+	/// <summary>
+	///     Draws the map under the sky it names. Without this a map's skybox only reached the screen when an author picked
+	///     it in the settings dialog, because nothing else ever applied the path the map stores.
+	/// </summary>
+	/// <param name="mapProps">The map's own properties from its metadata.</param>
+	private static void ApplySkybox(JsonElement mapProps)
+	{
+		if (!mapProps.TryGetProperty("SkyboxPath", out var skyboxProp)) return;
+
+		string skyboxPath = skyboxProp.ValueKind == JsonValueKind.String ? skyboxProp.GetString() ?? string.Empty : string.Empty;
+		GameContext.Host?.SetSkyboxTexture(skyboxPath);
 	}
 
 	private static void TryUpdateCameraBounds(EcsWorld world, Entity worldEntity, JsonElement mapProps)
