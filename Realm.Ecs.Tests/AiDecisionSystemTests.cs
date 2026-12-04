@@ -177,7 +177,7 @@ namespace Realm.Ecs.Tests
 			CreatePlayer(world, 2, 5000);
 
 			Entity caster = world.Create(new Position(new Vector3(0f, 0f, 0f)), new UnitOwnerPlayer(1), new Health(100f, 100f));
-			world.SetOrAdd(caster, new AbilityState(new[] { "ability/earth_element_draft", "ability/on_cooldown" }));
+			world.SetOrAdd(caster, new AbilityState(new[] { "ability/earth_element_draft", "ability/on_cooldown", "sun_priest_radiant_chorus" }));
 			var cooldowns = new SpellCooldowns();
 			cooldowns.Set("ability/on_cooldown", 4f, 5f);
 			world.SetOrAdd(caster, cooldowns);
@@ -209,6 +209,12 @@ namespace Realm.Ecs.Tests
 			var casting = candidates.FindAll(candidate => candidate.Intent == CommandIntent.Cast);
 			Assert.That(casting.Exists(candidate => candidate.GroupingKey == "ability/earth_element_draft"), Is.True);
 			Assert.That(casting.Exists(candidate => candidate.GroupingKey == "ability/on_cooldown"), Is.False, "an ability on cooldown is masked out");
+
+			// A bare ability id from AbilityState is keyed with the ability family prefix, so disabling 'ability/'
+			// removes the engine's cast candidate as well as the genre's, while the action id stays the bare id the map
+			// script expects to receive.
+			GenericAffordance bare = casting.Find(candidate => candidate.ActionId == "sun_priest_radiant_chorus");
+			Assert.That(bare.GroupingKey, Is.EqualTo("ability/sun_priest_radiant_chorus"));
 
 			Assert.That(candidates.Exists(candidate => candidate.Intent == CommandIntent.Train && candidate.TemplateId == "unit/grunt"), Is.True);
 			Assert.That(candidates.Exists(candidate => candidate.Intent == CommandIntent.Build && candidate.TemplateId == "building/tower"), Is.True);
@@ -250,6 +256,11 @@ namespace Realm.Ecs.Tests
 
 			Assert.That(candidates.Count, Is.EqualTo(EngineCommandDecisionProvider.MaximumCandidates));
 			Assert.That(provider.LastPrunedCount, Is.GreaterThan(0));
+			Assert.That(provider.ScanCount, Is.EqualTo(1));
+			Assert.That(provider.TotalPruned, Is.EqualTo(provider.LastPrunedCount));
+			Assert.That(provider.MeanCandidateCount, Is.EqualTo(provider.LastCandidateCount));
+			Assert.That(provider.LastCandidateCount, Is.EqualTo(candidates.Count + provider.LastPrunedCount));
+			Assert.That(provider.MaxScanMilliseconds, Is.GreaterThanOrEqualTo(provider.MeanScanMilliseconds));
 		}
 
 		[Test]

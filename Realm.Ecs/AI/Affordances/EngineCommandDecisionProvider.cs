@@ -43,6 +43,26 @@ public class EngineCommandDecisionProvider
 
 	public double LastScanMilliseconds => LastScanTicks * 1000.0 / Stopwatch.Frequency;
 
+	/// <summary>
+	/// How many scans this provider ran, which is the n behind the aggregate cost below. The per-decision budget is one
+	/// second; these numbers are what a run reports instead of the cost being measurable only inside the process.
+	/// </summary>
+	public int ScanCount { get; private set; }
+
+	public long TotalScanTicks { get; private set; }
+
+	public long MaxScanTicks { get; private set; }
+
+	public long TotalCandidates { get; private set; }
+
+	public int TotalPruned { get; private set; }
+
+	public double MeanScanMilliseconds => ScanCount == 0 ? 0.0 : TotalScanTicks * 1000.0 / Stopwatch.Frequency / ScanCount;
+
+	public double MaxScanMilliseconds => MaxScanTicks * 1000.0 / Stopwatch.Frequency;
+
+	public double MeanCandidateCount => ScanCount == 0 ? 0.0 : (double)TotalCandidates / ScanCount;
+
 	public int Scan(EcsWorld world, int playerIndex, List<GenericAffordance> destination)
 	{
 		long started = Stopwatch.GetTimestamp();
@@ -120,6 +140,9 @@ public class EngineCommandDecisionProvider
 
 		LastCandidateCount = destination.Count;
 		LastPrunedCount = Math.Max(0, destination.Count - MaximumCandidates);
+		ScanCount++;
+		TotalCandidates += LastCandidateCount;
+		TotalPruned += LastPrunedCount;
 
 		FeatureSchema schema = Schema;
 		for (int candidateIndex = 0; candidateIndex < destination.Count; candidateIndex++)
@@ -130,6 +153,8 @@ public class EngineCommandDecisionProvider
 		if (destination.Count > MaximumCandidates) destination.RemoveRange(MaximumCandidates, destination.Count - MaximumCandidates);
 
 		LastScanTicks = Stopwatch.GetTimestamp() - started;
+		TotalScanTicks += LastScanTicks;
+		if (LastScanTicks > MaxScanTicks) MaxScanTicks = LastScanTicks;
 		return destination.Count;
 	}
 
@@ -154,8 +179,12 @@ public class EngineCommandDecisionProvider
 			}
 
 			float distance = Vector3.Distance(unitPosition, targetPosition);
+			// The genre providers key a cast as 'ability/<id>'. A map's AbilityState carries the bare id, so it is given
+			// the same family prefix here: otherwise '--decision-family ability/' would not disable the engine's own cast
+			// candidates, and a balance run would compare two seats that both still had every ability.
+			string groupingKey = abilityId.StartsWith("ability/", StringComparison.OrdinalIgnoreCase) ? abilityId : "ability/" + abilityId;
 			destination.Add(new GenericAffordance(unit, CommandIntent.Cast, Entity.Null, targetPosition, abilityId, Features(healthRatio, targetThreat, distance / 50.0f, 0.0f, 1.0f, playerGold, distance, 1.0f))
-				.WithGroupingKey(abilityId)
+				.WithGroupingKey(groupingKey)
 				.WithTemplate(abilityId, 0.0f)
 				.WithOrigin(AiCandidateOrigin.EngineDefaults));
 		}

@@ -65,7 +65,11 @@ none). A candidate therefore carries the meaning of its own numbers; the two vec
 2. **Genre provider.** The provider a profile selected (`rts`, `hero_arena`, `tower_defense`, `tug_of_war`,
    `auto_battler`, `custom`). Its candidates keep their order and their ids, so a profile that worked keeps working.
 3. **Engine defaults.** `EngineCommandDecisionProvider` enumerates, from ECS state and the map's template catalogue:
-   - every ready ability on each owned unit (`AbilityState` × `SpellCooldowns` mask) as a `Cast`, grouping key = ability id;
+   - every ready ability on each owned unit (`AbilityState` × `SpellCooldowns` mask) as a `Cast`, grouping key =
+     `ability/<ability id>`. A map's `AbilityState` carries the bare id, so the engine gives it the same family prefix
+     the genre providers use; the action id stays the bare id the map script expects. Without that prefix
+     `--decision-family ability/` would disable the genre's casts and leave the engine's own casts in place, and a
+     balance run would compare two seats that both still had every ability;
    - every production option the map declares for a building with a `ProductionQueue` (`MapRulesCatalog.BuildOptionsProvider`)
      as a `Train` (unit option) or `Build` (building option), grouping key = template id;
    - `Attack` on the nearest and second-nearest enemy for a unit that can fight, grouping keys `engine/attack` and
@@ -83,6 +87,13 @@ production queue must have room, an attack needs a live enemy. `SpellCooldowns.T
 `MaximumCandidates = 48` and `LastPrunedCount` reports how many were dropped, so `units × commands × targets` cannot
 explode. Candidate ids are list order, never hash order. The scan cost is measured per decision
 (`LastScanMilliseconds`) and the decision interval is unchanged at one second.
+
+Measured on Chaos Arena, 20 matches over seeds 2001–2020 at `--parallel 4` (40 seat records, 63,898 decisions): the
+engine enumerated **65.4 candidates per decision** on average, its scan cost **0.066 ms** on average and **11.0 ms** at
+worst — 1.1 % of the 1,000 ms decision interval. Choosing among them cost 1.19 µs on average and 1.30 ms at worst. Each
+seat's outcome carries these as `decisionScans`, `meanCandidates`, `meanDecisionMicroseconds`,
+`engineMeanScanMilliseconds`, `engineMaxScanMilliseconds`, `engineMeanCandidates` and `enginePrunedCandidates`, so the
+budget is reported by a run rather than only observable inside the process.
 
 **No reflection anywhere.** Discovery is enumeration over `EcsWorld` queries and `MapRulesCatalog`, which a trimmed
 map script and a trimmed engine both keep.
@@ -109,6 +120,24 @@ the part both a player command and a bot candidate share.
 Equivalence is unit-level, never replay-level: `LinearPolicy_AndValueModel_ChooseTheSameCandidate` asserts both the
 greedy and the softmax choice match for fixed fixtures and a fixed seed.
 
+### No measured drift from the scoring seam
+
+`--no-engine-defaults` seats only the genre provider, which is the candidate set the pre-refactor build produced, so one
+fixed weights file played through both builds isolates the scoring seam. Measured on Chaos Arena with the same RTS
+fixture (`Weights` and `NamedWeights`, the genre defaults), seeds 3001–3060, `--policy profile:<fixture>`, 60 matches
+per build at `--parallel 8`, all decisive:
+
+| build | seat 1 win rate | seat 2 win rate | seat 1 damage dealt |
+|---|---|---|---|
+| before (`c8c0163c`) | 46.67 % [34.63–59.11] | 53.33 % [40.89–65.37] | 221,828 ± 3,225 |
+| this branch, genre candidates only | 55.00 % [42.49–66.91] | 45.00 % [33.09–57.51] | 224,077 ± 3,424 |
+| difference (after − before) | +8.33 pp [−9.49, +26.16] | −8.33 pp [−26.16, +9.49] | +2,249 [−6,969, +11,468] |
+
+Both win-rate intervals contain zero, as do the draft, hero, upgrade and gold counters (gold is recorded as spent gold
+and stayed at 0 for both seats in this profile, so it says nothing here). The two seat rows are the same matches seen
+from each side, which is why they mirror. At n = 60 per build this cannot exclude a drift smaller than about 18 pp; it
+excludes the systematic drift the seam could have introduced, and the unit test excludes a choice-level difference.
+
 ## Statistics: what the harness reports
 
 The match outcome carries, per seat, one entry per grouping key with `opportunities` and `chosen`.
@@ -122,7 +151,13 @@ then the reverse — so every match contributes one sample to each arm, and the 
 faced the same map, seed and opponent. `--decision-ab` requires `--seats 2` for that reason.
 
 A key that is offered in only one arm, or chosen in only one, has no denominator in the other: it is written to
-`notComparable` with both opportunity counts instead of being reported as an effect. A balance run reports:
+`notComparable` with both opportunity counts instead of being reported as an effect.
+
+That is the normal, correct outcome for a cleanly disabled family: the seat without it can never choose a family key, so
+the family's effect is the report's **overall** row, measured on every match, and the per-key table keeps only keys both
+arms could offer (the `engine/*` controls). A per-key effect is therefore measured by pointing `--decision-family` at
+that single key — `--decision-family ability/pack_alpha_savage_maul` seats that one ability against its absence — not by
+looking for a family key in the family-disabled table. A balance run reports:
 
 - **opportunities** — how many times a candidate with that key was offered to a seat;
 - **share chosen** — `chosen / opportunities` per arm;

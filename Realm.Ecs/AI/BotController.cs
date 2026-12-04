@@ -80,6 +80,24 @@ public class BotController
 
 	public int LastCandidateCount => Providers.LastGenreCandidates + Providers.LastEngineCandidates - Providers.LastDeduplicated;
 
+	/// <summary>
+	/// The cost of this seat's decisions so far, for a run that reports the enumeration's per-decision budget.
+	/// </summary>
+	public DecisionCostSnapshot DecisionCosts()
+	{
+		EngineCommandDecisionProvider engine = Providers.Engine;
+		return new DecisionCostSnapshot(
+			Telemetry.Scans,
+			(float)Telemetry.MeanCandidateCount,
+			(float)Telemetry.MeanDecisionMicroseconds,
+			Telemetry.MaxDecisionMicroseconds,
+			engine.ScanCount,
+			(float)engine.MeanScanMilliseconds,
+			(float)engine.MaxScanMilliseconds,
+			(float)engine.MeanCandidateCount,
+			engine.TotalPruned);
+	}
+
 	public AiDecisionProviderSet Providers { get; }
 
 	public bool EngineDefaultsEnabled

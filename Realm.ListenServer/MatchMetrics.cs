@@ -72,6 +72,12 @@ public class MatchMetrics
 		for (int index = 0; index < counts.Count; index++) counters.Decisions.Add(counts[index]);
 	}
 
+	public void RecordDecisionCosts(int seat, DecisionCostSnapshot costs)
+	{
+		if (!IsTrackedSeat(seat) || costs.Scans <= 0) return;
+		_seats[seat].Costs = costs;
+	}
+
 	public void RecordVictory(int seat)
 	{
 		VictoryObserved = true;
@@ -117,7 +123,16 @@ public class MatchMetrics
 				FirstDraftTileX = counters.FirstDraftTileX,
 				FirstDraftTileZ = counters.FirstDraftTileZ,
 				HeroPickIds = counters.HeroPickIds != null ? new List<string>(counters.HeroPickIds) : new List<string>(),
-				Decisions = counters.Decisions != null ? new List<DecisionCount>(counters.Decisions) : new List<DecisionCount>()
+				Decisions = counters.Decisions != null ? new List<DecisionCount>(counters.Decisions) : new List<DecisionCount>(),
+				DecisionScans = counters.Costs.Scans,
+				MeanCandidates = counters.Costs.MeanCandidates,
+				MeanDecisionMicroseconds = counters.Costs.MeanDecisionMicroseconds,
+				MaxDecisionMicroseconds = counters.Costs.MaxDecisionMicroseconds,
+				EngineScans = counters.Costs.EngineScans,
+				EngineMeanScanMilliseconds = counters.Costs.EngineMeanScanMilliseconds,
+				EngineMaxScanMilliseconds = counters.Costs.EngineMaxScanMilliseconds,
+				EngineMeanCandidates = counters.Costs.EngineMeanCandidates,
+				EnginePrunedCandidates = counters.Costs.EnginePrunedCandidates
 			};
 		}
 
@@ -148,5 +163,6 @@ public class MatchMetrics
 		public float FirstDraftTileZ;
 		public List<string>? HeroPickIds;
 		public List<DecisionCount>? Decisions;
+		public DecisionCostSnapshot Costs;
 	}
 }

@@ -97,6 +97,7 @@ public static class MatchPlayer
 			for (int seat = 1; seat <= options.Seats; seat++)
 			{
 				simulation.Metrics.RecordDecisionCounts(seat, simulation.ScriptApi.Bots.DecisionSnapshot(seat));
+				simulation.Metrics.RecordDecisionCosts(seat, simulation.ScriptApi.Bots.DecisionCosts(seat));
 			}
 
 			string endReason = simulation.IsGameOver ? "victory" : "max-seconds";

@@ -169,6 +169,15 @@ public class ServerBots
 		return _controllers.TryGetValue(playerIndex, out BotController? bot) ? bot.Telemetry.Snapshot() : Array.Empty<DecisionCount>();
 	}
 
+	/// <summary>
+	/// What this seat's decisions cost: candidates per decision, the decision itself and the engine enumeration's scan,
+	/// so the match outcome states the cost of the command enumeration that Phase 2 added.
+	/// </summary>
+	public DecisionCostSnapshot DecisionCosts(int playerIndex)
+	{
+		return _controllers.TryGetValue(playerIndex, out BotController? bot) ? bot.DecisionCosts() : default;
+	}
+
 	public string GetProfile(int playerIndex)
 	{
 		return _controllers.TryGetValue(playerIndex, out BotController? bot) ? bot.Profile.ToJson() : string.Empty;

@@ -20,6 +20,15 @@ public class MatchSeatOutcome
 	public float FirstDraftTileZ { get; set; }
 	public List<string> HeroPickIds { get; set; } = new();
 	public List<DecisionCount> Decisions { get; set; } = new();
+	public int DecisionScans { get; set; }
+	public float MeanCandidates { get; set; }
+	public float MeanDecisionMicroseconds { get; set; }
+	public int MaxDecisionMicroseconds { get; set; }
+	public int EngineScans { get; set; }
+	public float EngineMeanScanMilliseconds { get; set; }
+	public float EngineMaxScanMilliseconds { get; set; }
+	public float EngineMeanCandidates { get; set; }
+	public int EnginePrunedCandidates { get; set; }
 }
 
 public class MatchOutcome
@@ -75,6 +84,15 @@ public class MatchOutcome
 					writer.WriteEndObject();
 				}
 				writer.WriteEndArray();
+				writer.WriteNumber("decisionScans", seat.DecisionScans);
+				writer.WriteNumber("meanCandidates", Sanitize(seat.MeanCandidates));
+				writer.WriteNumber("meanDecisionMicroseconds", Sanitize(seat.MeanDecisionMicroseconds));
+				writer.WriteNumber("maxDecisionMicroseconds", seat.MaxDecisionMicroseconds);
+				writer.WriteNumber("engineScans", seat.EngineScans);
+				writer.WriteNumber("engineMeanScanMilliseconds", Sanitize(seat.EngineMeanScanMilliseconds));
+				writer.WriteNumber("engineMaxScanMilliseconds", Sanitize(seat.EngineMaxScanMilliseconds));
+				writer.WriteNumber("engineMeanCandidates", Sanitize(seat.EngineMeanCandidates));
+				writer.WriteNumber("enginePrunedCandidates", seat.EnginePrunedCandidates);
 				writer.WriteEndObject();
 			}
 			writer.WriteEndArray();
