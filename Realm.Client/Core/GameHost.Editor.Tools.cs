@@ -385,16 +385,17 @@ namespace Realm.Client.Core
 		private void TryApplyTerrainEditing(Vector3 hitPos, float fDelta)
 		{
 			bool isTerrainTool = IsTerrainEditingTool(ActiveEditorTool);
+			Vector3 brushPos = IsVertexTool(ActiveEditorTool) ? SnapBrushToEditorGrid(hitPos) : hitPos;
 
 			bool firstClick = false;
 			if (isTerrainTool && !GameContext.EditorService.IsDrawingTerrain && GroundTerrain != null)
 			{
 				firstClick = true;
 				float targetBlockHeight = ActiveEditorTool == EditorTool.Height ? EditorExactHeight : EditorBlockLevelHeight;
-				GameContext.EditorService.TerrainEdit.BeginDraw(hitPos, ActiveEditorTool, EditorBlockMode, targetBlockHeight, null, GroundTerrain.SplatMap, GroundTerrain.PathingCodes, GroundTerrain.CliffSplatMap);
+				GameContext.EditorService.TerrainEdit.BeginDraw(brushPos, ActiveEditorTool, EditorBlockMode, targetBlockHeight, null, GroundTerrain.SplatMap, GroundTerrain.PathingCodes, GroundTerrain.CliffSplatMap);
 			}
 
-			GameContext.EditorService.ApplyActiveTerrainToolAt(hitPos.X, hitPos.Y, hitPos.Z, fDelta, firstClick);
+			GameContext.EditorService.ApplyActiveTerrainToolAt(brushPos.X, brushPos.Y, brushPos.Z, fDelta, firstClick);
 		}
 
 		private bool IsTerrainEditingTool(EditorTool tool)

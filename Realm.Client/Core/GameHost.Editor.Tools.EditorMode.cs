@@ -290,13 +290,16 @@ namespace Realm.Client.Core
 
 		private Vector3 GetBrushTargetPosition(Vector3 position, bool isVertexTool)
 		{
-			if (GroundTerrain != null)
-			{
-				if (isVertexTool) return EditorGridSnapping.SnapToVertex(position);
-				if (EditorSnapToGrid) return EditorGridSnapping.SnapToGrid(position);
-			}
-
+			if (isVertexTool) return SnapBrushToEditorGrid(position);
+			if (GroundTerrain != null && EditorSnapToGrid) return EditorGridSnapping.SnapToGrid(position);
 			return position;
+		}
+
+		private Vector3 SnapBrushToEditorGrid(Vector3 position)
+		{
+			if (GroundTerrain == null) return position;
+			if (ActiveEditorTool != EditorTool.PaintTexture) return EditorGridSnapping.SnapToVertex(position);
+			return EditorGridSnapping.SnapToBrushCenter(position, EditorBrushRadius, GroundTerrain.QuadSize);
 		}
 
 	}
