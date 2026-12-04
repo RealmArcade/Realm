@@ -178,13 +178,15 @@ Measured on 2026-12-03, 24 logical cores, `--max-seconds 1800`:
 | batch, `--parallel 6` | 6 | 11.9 s | 0.51 |
 | opposed A/B (`--decision-ab`), `--parallel 12` | 240 (120 per orientation) | 862.8 s | 0.28 |
 
-An opposed A/B match is about 3× heavier than a batch match (~43 s of CPU instead of ~12 s), because one seat plays
-without the measured family and those matches run long. At `--parallel 12` a 2,000-match arm — the minimum sample per
-arm — therefore costs about 2.0 hours of wall clock; `docs/ai-balancing-chaos-arena.md` has the measured run. Training
-cost is `generations × population × evaluations × 2` candidate matches plus `generations × 2 × max(evaluations, 48)`
-validation matches (every champion is validated on 48 seeds from both seats). At the measured 7.5 s per sequential match
-(120 matches in 902.9 s), a full recommended run — 3 × 6 × 30 × 2 + 3 × 96 = 1,368 matches — is about 2.8 hours of match
-work, or roughly 35 minutes of wall clock once `--train-parallel` runs candidates and champions side by side.
+A full-length match costs about 45 s of wall clock: 46 s measured for one uniform match and 43 s per match implied by
+the A/B's 240 matches in 862.8 s at `--parallel 12`. At `--parallel 12` a 2,000-match arm — the minimum sample per arm —
+therefore costs about 2.0 hours; `docs/ai-balancing-chaos-arena.md` has the measured run. Training cost is
+`generations × population × evaluations × 2` candidate matches plus `generations × 2 × max(evaluations, 48)` validation
+matches (every champion is validated on 48 seeds from both seats). The recommended run — 3 × 6 × 30 × 2 + 3 × 96 =
+1,368 matches — is about 3.5 hours, because a candidate's evaluations are sequential and `--train-parallel` only runs
+candidates side by side (6 here), while validation only parallelizes across the 3 generation champions. Measured in
+practice, a generation of 360 matches takes about 45 minutes. The 7.5 s per match seen on a 60 s-capped smoke run does
+not carry to full length; the smoke presets exist because a recommended run is an overnight-sized job on one box.
 
 A smoke-sized publish run was measured on Chaos Arena (`--train-generations 1 --train-population 2 --train-evaluations 4`,
 duel seeds 500001-500010): the gate duelled 20 matches and measured 50.00% [29.93%–70.07%] with `p 1.0000`, all draws,
