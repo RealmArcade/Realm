@@ -192,6 +192,12 @@ so it answered `DO NOT PUBLISH`, wrote the report and the manifest, returned exi
 A window that repeats a seed the run trained on is refused before any duel is played (49 of that run's 52 seeds fell
 inside a 1–2,000,000,000 window), and `--train-publish` rejects a missing `--publish-seeds` and a seat count other than 2.
 
+The blockers are independent, checked against synthetic duels: 9 wins of 12 is 75.00% [46.77%–91.11%] and is still
+refused on `p 0.0730`, 30 wins of 30 is `p < 0.0001` and publishes, and a smoke weight warning, a repeated seed, a
+duel that played nothing, a failed duel match, a map that registered a different candidate-feature count and a profile
+carrying a different candidate-weight count each refuse on their own. Those duels are synthetic: no real evolution has
+produced a champion that passes the gate yet.
+
 ### What not to claim
 
 Unshaped, win-only evolution on a melee-sized map does not converge in a handful of generations; the smoke presets
