@@ -173,6 +173,7 @@ public class WaterProfileSaveData
 			FoamColorHex = this.FoamColorHex,
 			MaxDepth = this.MaxDepth,
 			FoamDepth = this.FoamDepth,
+			ShoreFoamReach = this.ShoreFoamReach,
 			WaveSpeed = this.WaveSpeed,
 			WaveStrength = this.WaveStrength,
 			UseNormalTexture = this.UseNormalTexture,

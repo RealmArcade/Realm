@@ -10,6 +10,7 @@ public class TerrainTextureSnapshot
 	public float HeightScale { get; set; } = 1.0f;
 	public float HeightOffset { get; set; } = 0.0f;
 	public float CrevicePower { get; set; } = 1.0f;
+	public float GrassBladeHeight { get; set; } = 0.0f;
 	public float NormalScale { get; set; } = 1.0f;
 	public float RoughnessScale { get; set; } = 1.0f;
 	public string TileMode { get; set; } = "Stochastic";
@@ -29,6 +30,7 @@ public class TerrainTextureSnapshot
 			HeightScale = this.HeightScale,
 			HeightOffset = this.HeightOffset,
 			CrevicePower = this.CrevicePower,
+			GrassBladeHeight = this.GrassBladeHeight,
 			NormalScale = this.NormalScale,
 			RoughnessScale = this.RoughnessScale,
 			TileMode = this.TileMode,

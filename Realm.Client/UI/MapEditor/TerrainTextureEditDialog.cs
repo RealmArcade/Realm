@@ -498,6 +498,7 @@ public partial class TerrainTextureEditDialog : FloatingDialogBase
 			HeightScale = _heightScale,
 			HeightOffset = _heightOffset,
 			CrevicePower = _crevicePower,
+			GrassBladeHeight = _grassBladeHeight,
 			TileMode = _tileMode,
 			UvScale = _uvScale,
 			StochasticTileSize = _stochasticTileSize,

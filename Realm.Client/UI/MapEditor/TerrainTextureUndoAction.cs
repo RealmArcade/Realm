@@ -55,6 +55,7 @@ public class TerrainTextureUndoAction : IEditorAction
 			snapshot.NormalScale,
 			snapshot.RoughnessScale
 		);
+		GameContext.Host.GroundTerrain.SetGrassBladeHeight(_textureFileName, snapshot.GrassBladeHeight);
 	}
 
 	private void UpdateMetadata(TerrainTextureSnapshot snapshot, string tintHex)
@@ -77,6 +78,7 @@ public class TerrainTextureUndoAction : IEditorAction
 				existing.HeightScale = snapshot.HeightScale;
 				existing.HeightOffset = snapshot.HeightOffset;
 				existing.CrevicePower = snapshot.CrevicePower;
+				existing.GrassBladeHeight = snapshot.GrassBladeHeight;
 				existing.TileMode = snapshot.TileMode;
 				existing.UvScale = snapshot.UvScale;
 				existing.StochasticTileSize = snapshot.StochasticTileSize;
