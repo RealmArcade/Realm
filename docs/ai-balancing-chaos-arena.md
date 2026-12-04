@@ -51,7 +51,19 @@ dotnet Realm.Tools.MatchRunner/bin/Debug/net10.0/Realm.Tools.MatchRunner.dll \
 The report is written next to the output as `ab-final.jsonl.decisions.json` and `.md`; the `.md` is the human-readable
 table, the JSON is what any later analysis should read.
 
-## Result: the instrument refuses a verdict
+## Correction (2026-12-04): the first run did not disable the family
+
+The run below is kept for the record but its per-key effects are **withdrawn as evidence**. The engine enumerated its
+cast candidates with the bare ability id as the grouping key (`sun_priest_radiant_chorus`) while the genre providers keyed
+theirs `ability/<id>`, so `--decision-family ability/` disabled only the twelve prefixed keys — which are exactly the
+ones that ended `notComparable` because they vanished from one arm. Every other ability stayed available to both seats,
+and the 17 pp effects it reported were measured between two seats that both still had the ability.
+
+The engine now keys a cast `ability/<id>` (the action id it hands the script stays the bare id), so the measured family
+really is removed from the arm without it. This also lets the engine's cast candidate be deduplicated against the
+genre's, since they now share verb and key.
+
+## Result of the first run (superseded)
 
 Every key is declared `insufficient samples` (`muestra insuficiente`). The largest decided count in either arm was 156
 (`pack_alpha_savage_maul`: 156 available-arm vs 144 disabled-arm) against the 2,000 the design requires. Reporting
@@ -79,14 +91,73 @@ from −0.7 pp to +17 pp is the expected shape.
 That the top keys cluster by hero (`sun_priest_`, `tempest_chaser_`) is consistent with those abilities being the ones a
 uniform policy actually spends decisions on, but 131–156 matches per arm is not evidence that they are stronger or weaker.
 
+## The corrected design and its pilot
+
+With the prefix fixed, a cleanly disabled family has no denominator in the arm without it, so its own keys are correctly
+`notComparable` and the family's effect is the report's **overall** row, measured on every match. The keys both arms can
+offer are the controls outside the family (`engine/attack`, `engine/attack_second`, `engine/move` and three genre
+signals); they must measure zero, because both seats have them.
+
+Pilot on seeds 5001–5040, 40 matches per orientation, `--decision-family ability/ --decision-family unit/`, 80 seat
+samples per arm, 272.4 s at `--parallel 8` (0.29 matches/s):
+
+| | |
+|---|---|
+| overall effect | 50.00 % vs 50.00 %, **0.00 pp** [−15.49, +15.49], z 0.00 |
+| compared keys | 6, all outside the family, each **0.0 pp** (n = 80/80, interval ∓15.49) |
+| `notComparable` | 75, every family key |
+
+The controls measuring exactly zero is the instrument check: if the design leaked a decision family again, the controls
+would move. The family's own effect needs the full 2,000 decisive per arm described below.
+
+### Per-key effect: one family per key
+
+Because the arm without a family can never choose its keys, a per-key effect is measured by making that key the family:
+`--decision-family ability/pack_alpha_savage_maul` seats that ability against its absence, and the `overall` row is its
+marginal effect. `pack_alpha_savage_maul` was the most-held key of the first run (156 of 240 seat-matches), so it has the
+best chance of moving a win rate at any sample size.
+
+### The 2,000-per-arm run
+
+The single-key design was run at the minimum sample size: 1,000 matches per orientation over seeds 6001–7000, i.e.
+2,000 matches and 2,000 decisive seat-samples per arm.
+
+| | |
+|---|---|
+| map | a temp snapshot of `ugc-ChaosArena` with 16 metadata members this build cannot map removed (visual settings — grass blade height, water foam, surface pattern — added by a newer build that rewrote the workspace map mid-session; the workspace copy was not touched) |
+| family | `ability/pack_alpha_savage_maul` |
+| matches | 2,000 (1,000 per orientation) |
+| samples per arm | 2,000, all decisive, 0 draws |
+| wall clock | 2,645.6 s + 2,782.5 s = 5,428.0 s (0.37 matches/s at `--parallel 16`) |
+| with the ability | 49.05 % (981 of 2,000) |
+| without it | 50.95 % (1,019 of 2,000) |
+| effect | **−1.90 pp** [−5.00, +1.20], z −1.20 |
+
+At this sample the ability's marginal effect on the win rate is not distinguishable from zero: the interval excludes any
+effect larger than about 5 pp in either direction. That is a finding, not a refusal — the instrument had the denominator
+it requires and the interval is tight enough to rule out a large effect.
+
+The disabled key is the report's single `notComparable` entry, which is the expected shape. Sixteen keys are decidable
+(`insufficientSamples` false): `ability/reroll_hero`, `ability/reroll_item`, `ability/reroll_element`, `ability/soul_siphon`,
+`ability/healing_wave`, the six `ability/elixir_*` keys, `engine/attack`, `engine/attack_second`, `engine/move`,
+`focus_low_hp` and `threat_centroid`. Each is chosen at least once in every seat-match, so each one's holder set is the
+whole arm and its effect is the arm difference itself (−1.90 pp). They are controls, not balance claims: they are offered
+in both arms and their identical value shows the two arms differ only by the ability that was removed.
+
+The 64 other offered-in-both-arms keys sit at 1,100–1,300 decisive of 2,000 and remain `insufficient samples`; deciding
+them needs about 1.7× this window. Keys the engine enumerates but the uniform policy rarely picks (`kiting_retreat`,
+210/215) would need an order of magnitude more.
+
 ## What it would take to decide anything
 
-Per key, not per match: a key is decisive only in the matches where it was both offered and chosen. From 240 matches the
-decided counts ran from 19 (`kiting_retreat`) to 156, so 2,000 decided samples in an arm means:
+Per key, not per match: a key is decisive only in the matches where it was both offered and chosen. The measured cost of
+the required sample is now known: 2,000 seat-samples per arm cost 90.5 minutes (2,000 matches at `--parallel 16`,
+0.37 matches/s).
 
-- 2,000 matches for a key that is decisive in every match (~2.0 hours at `--parallel 12`);
-- ~3,100 matches for the most frequent keys measured here (~156/240);
-- ~25,000 matches for the sparsest key measured here (`kiting_retreat`, 19/240) — about 25 hours of wall clock.
+A single-key family always reaches 2,000 per arm in exactly that budget, because every match contributes one sample to
+each arm whatever the key's usage. A key inside a wider family reaches 2,000 only after `2,000 / holderRate` matches: from
+the single-key run, the 64 keys at 1,100–1,300 of 2,000 need about 1.7× the window (~3,400 matches, ~2.5 hours), and the
+sparsest offered-in-both-arms key, `kiting_retreat` at 210/215, needs about 19,000 matches (~14 hours at this rate).
 
 The report states the exact shortfall per key, so a follow-up run should pick its sample target from that, not from the
 match count. Parallelism scales the wall clock down; it does not change the sample requirement.

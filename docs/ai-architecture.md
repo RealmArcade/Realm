@@ -218,10 +218,30 @@ the A/B's 240 matches in 862.8 s at `--parallel 12`. At `--parallel 12` a 2,000-
 therefore costs about 2.0 hours; `docs/ai-balancing-chaos-arena.md` has the measured run. Training cost is
 `generations × population × evaluations × 2` candidate matches plus `generations × 2 × max(evaluations, 48)` validation
 matches (every champion is validated on 48 seeds from both seats). The recommended run — 3 × 6 × 30 × 2 + 3 × 96 =
-1,368 matches — is about 3.5 hours, because a candidate's evaluations are sequential and `--train-parallel` only runs
-candidates side by side (6 here), while validation only parallelizes across the 3 generation champions. Measured in
-practice, a generation of 360 matches takes about 45 minutes. The 7.5 s per match seen on a 60 s-capped smoke run does
-not carry to full length; the smoke presets exist because a recommended run is an overnight-sized job on one box.
+1,368 matches — was measured at **7,944 s (2.2 hours)** with `--train-parallel 10`, 0 failed matches; a candidate's
+evaluations are sequential and `--train-parallel` only runs candidates side by side, while validation parallelizes across
+the generation champions. The two 672-match signal arms took 6,017 s and 6,875 s at `--train-parallel 5` while three runs
+shared the box. The 7.5 s per match seen on a 60 s-capped smoke run does not carry to full length: a full-length match
+costs about 30–45 s of wall clock, which is why a recommended run is a multi-hour job on one box rather than minutes.
+
+### Signal on vs off, measured
+
+Both arms are the same map, the same `--train-seed`, the same 2 generations × 4 candidates × 30 evaluations (672 training
+matches each), and the same disjoint duel window 910001–910050 (100 mirrored matches); the only difference is the three
+signal flags.
+
+| arm | flags | training wall clock | internal selection | duel win rate | p (one-sided) | verdict |
+|---|---|---|---|---|---|---|
+| signal | `--train-shaped --train-curriculum --train-teacher ability/` | 6,017 s (100 min) | 67.23 % | 43.00 % [33.73–52.78] (n = 100) | 0.9334 | DO NOT PUBLISH |
+| plain | none | 6,875 s (115 min) | 65.62 % | 50.00 % [40.38–59.62] (n = 100) | 0.5398 | DO NOT PUBLISH |
+| difference | | −858 s (−13 %) | | −7.00 pp [−20.8, +6.8] | | |
+
+Neither arm reached the 55 % threshold at 672 matches, so there is no matches-to-threshold to report: at this budget
+neither signal produced a champion the gate would publish, and the −7 pp difference between the arms is inside its own
+interval. The curriculum is the visible saving — shorter early matches made the signal arm 13 % cheaper — and its final
+duel rate is not distinguishable from the plain arm. The internal selection number is the maximum over generation
+champions on 48 validation seeds, and `PublishReport` labels it as inflated by construction; the duel is the only figure
+compared here.
 
 A smoke-sized publish run was measured on Chaos Arena (`--train-generations 1 --train-population 2 --train-evaluations 4`,
 duel seeds 500001-500010): the gate duelled 20 matches and measured 50.00% [29.93%–70.07%] with `p 1.0000`, all draws,
@@ -232,8 +252,19 @@ inside a 1–2,000,000,000 window), and `--train-publish` rejects a missing `--p
 The blockers are independent, checked against synthetic duels: 9 wins of 12 is 75.00% [46.77%–91.11%] and is still
 refused on `p 0.0730`, 30 wins of 30 is `p < 0.0001` and publishes, and a smoke weight warning, a repeated seed, a
 duel that played nothing, a failed duel match, a map that registered a different candidate-feature count and a profile
-carrying a different candidate-weight count each refuse on their own. Those duels are synthetic: no real evolution has
-produced a champion that passes the gate yet.
+carrying a different candidate-weight count each refuse on their own. Three real evolutions have now reached the gate and were refused on the duel, which is the refusal branch exercised end to
+end on real output; the passing branch is still proven only by the synthetic 30-of-30 duel above.
+
+| run | training matches | wall clock | internal selection | duel | p (one-sided) | verdict |
+|---|---|---|---|---|---|---|
+| signal arm (shaped + curriculum + teacher) | 672 | 6,017 s | 67.23 % | 43.00 % [33.73–52.78] (n = 100) | 0.9334 | DO NOT PUBLISH |
+| plain arm | 672 | 6,875 s | 65.62 % | 50.00 % [40.38–59.62] (n = 100) | 0.5398 | DO NOT PUBLISH |
+| recommended, 3 × 6 × 30 | 1,368 | 7,944 s | 57.29 % | 49.00 % [39.42–58.65] (n = 100) | 0.6178 | DO NOT PUBLISH |
+
+Each duel is 50 seeds played from both seats on a window the run's own manifest proves disjoint (0 of the recorded
+training seeds fall in it). The champion is the generation maximum on 48 validation seeds, which is inflated by
+selection; every duel rate is well below its selection rate, which is why the gate measures the duel and not the
+selection. No profile was written in any of the three runs.
 
 ### What not to claim
 

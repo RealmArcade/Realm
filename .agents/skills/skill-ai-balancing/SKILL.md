@@ -40,7 +40,9 @@ dotnet Realm.Tools.MatchRunner/bin/Debug/net10.0/Realm.Tools.MatchRunner.dll \
 ```
 
 This plays the same seed window twice: an arm where the family is available and an arm where every candidate whose
-grouping key starts with a measured prefix is dropped. It writes:
+grouping key starts with a measured prefix is dropped. Every cast is keyed `ability/<id>` whether the genre or the engine
+produced it, so `ability/` really removes the ability family; a family that only matches part of its own candidates would
+leave both seats with the decision and measure nothing (that is what the `notComparable` check below catches). It writes:
 
 - `out/chaos-arena.jsonl.decisions.md` — the human table;
 - `out/chaos-arena.jsonl.decisions.json` — the machine record.
@@ -69,6 +71,12 @@ Rules for reading it:
 - A large `blockMin`–`blockMax` spread with a small interval means the effect is unevenly distributed; investigate before
   changing anything.
 - `opportunitiesDisabled > 0` for a measured family means the filter missed candidates; fix the prefix, not the map.
+- A family key that is offered in only one arm is `notComparable`, and that is the correct result once the filter is
+  complete: the seat without the family cannot choose the key, so there is no denominator. Read the family's effect from
+  `overall.differencePoints` (measured on every match), not from a family row.
+- For a per-key effect, make that key the family: `--decision-family ability/sun_priest_radiant_chorus` seats that one
+  ability against its absence, and `overall` is its marginal effect. Pick the key with the most holder matches, because a
+  rarely chosen ability dilutes its own effect toward zero.
 - A family with near-zero `shareChosen` is not the one deciding anything; study the family that is chosen.
 
 ### 4. Propose, do not apply
