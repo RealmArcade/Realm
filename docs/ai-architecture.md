@@ -181,9 +181,16 @@ Measured on 2026-12-03, 24 logical cores, `--max-seconds 1800`:
 An opposed A/B match is about 3× heavier than a batch match (~43 s of CPU instead of ~12 s), because one seat plays
 without the measured family and those matches run long. At `--parallel 12` a 2,000-match arm — the minimum sample per
 arm — therefore costs about 2.0 hours of wall clock; `docs/ai-balancing-chaos-arena.md` has the measured run. Training
-cost is `generations × population × evaluations × 2` matches (both seat orientations) plus `max(evaluations, 48)`
-validation matches per generation champion — a full recommended run (3 × 6 × 30 × 2 + 3 × 48 = 1,224 matches) is
-roughly half the wall clock of one 2,000-match arm.
+cost is `generations × population × evaluations × 2` candidate matches plus `generations × 2 × max(evaluations, 48)`
+validation matches (every champion is validated on 48 seeds from both seats). At the measured 7.5 s per sequential match
+(120 matches in 902.9 s), a full recommended run — 3 × 6 × 30 × 2 + 3 × 96 = 1,368 matches — is about 2.8 hours of match
+work, or roughly 35 minutes of wall clock once `--train-parallel` runs candidates and champions side by side.
+
+A smoke-sized publish run was measured on Chaos Arena (`--train-generations 1 --train-population 2 --train-evaluations 4`,
+duel seeds 500001-500010): the gate duelled 20 matches and measured 50.00% [29.93%–70.07%] with `p 1.0000`, all draws,
+so it answered `DO NOT PUBLISH`, wrote the report and the manifest, returned exit code 3 and refused to write the profile.
+A window that repeats a seed the run trained on is refused before any duel is played (49 of that run's 52 seeds fell
+inside a 1–2,000,000,000 window), and `--train-publish` rejects a missing `--publish-seeds` and a seat count other than 2.
 
 ### What not to claim
 
