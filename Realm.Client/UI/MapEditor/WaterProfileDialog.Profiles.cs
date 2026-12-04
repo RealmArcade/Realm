@@ -85,9 +85,10 @@ public partial class WaterProfileDialog
 		_sldMaxDepth.Value = _activeProfile.MaxDepth;
 		_sldFoamDepth.Value = _activeProfile.FoamDepth;
 		_sldShoreFoamReach.Value = _activeProfile.ShoreFoamReach;
-		_chkUsePaintedOcean.ButtonPressed = _activeProfile.UsePaintedOcean;
+		_chkUseSurfacePattern.ButtonPressed = _activeProfile.UseSurfacePattern;
 		_sldWaveSpeed.Value = _activeProfile.WaveSpeed;
 		_sldWaveStrength.Value = _activeProfile.WaveStrength;
+		_sldSpecular.Value = _activeProfile.SpecularStrength;
 	}
 
 	private void PopulateFlowAndOptics()

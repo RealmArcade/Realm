@@ -134,9 +134,9 @@ public partial class WaterProfileDialog
 			ApplyLiveMaterialPreview();
 		});
 		_sldShoreFoamReach = sldShoreFoamReachRes.Slider;
-		_chkUsePaintedOcean = AddCheckBox(vGeneral, TranslationServer.Translate("Enable Painted Ocean Detail"), false, (val) =>
+		_chkUseSurfacePattern = AddCheckBox(vGeneral, TranslationServer.Translate("Enable Surface Pattern"), false, (val) =>
 		{
-			if (_activeProfile != null) _activeProfile.UsePaintedOcean = val;
+			if (_activeProfile != null) _activeProfile.UseSurfacePattern = val;
 			ApplyLiveMaterialPreview();
 		});
 		var sldWaveSpdRes = AddSlider(vGeneral, TranslationServer.Translate("Wave Speed:"), 0.0f, 5.0f, 0.1f, 1.2f, (v) =>
@@ -151,6 +151,12 @@ public partial class WaterProfileDialog
 			ApplyLiveMaterialPreview();
 		});
 		_sldWaveStrength = sldWaveStrRes.Slider;
+		var sldSpecularRes = AddSlider(vGeneral, TranslationServer.Translate("Sun Reflection:"), 0.0f, 1.0f, 0.01f, 0.45f, (v) =>
+		{
+			if (_activeProfile != null) _activeProfile.SpecularStrength = v;
+			ApplyLiveMaterialPreview();
+		});
+		_sldSpecular = sldSpecularRes.Slider;
 	}
 
 	private void BuildTabNormals(TabContainer tabContainer)

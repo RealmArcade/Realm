@@ -32,8 +32,9 @@ public partial class WaterProfileDialog : FloatingDialogBase
 	private HSlider _sldShoreFoamReach = null!;
 	private HSlider _sldWaveSpeed = null!;
 	private HSlider _sldWaveStrength = null!;
+	private HSlider _sldSpecular = null!;
 
-	private CheckBox _chkUsePaintedOcean = null!;
+	private CheckBox _chkUseSurfacePattern = null!;
 
 	private CheckBox _chkUseNormal = null!;
 	private LineEdit _txtNormalPath = null!;

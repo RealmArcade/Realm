@@ -6063,10 +6063,17 @@
             "title": "SubsurfaceStrength",
             "description": "How strongly light takes on the subsurface colour as it passes through the water."
           },
-          "UsePaintedOcean": {
+          "SpecularStrength": {
+            "type": "number",
+            "title": "SpecularStrength",
+            "description": "How strongly the surface reflects the sun and sky. Lower it for a matt liquid that glints less; 0 leaves only the water's own colour.",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "UseSurfacePattern": {
             "type": "boolean",
-            "title": "UsePaintedOcean",
-            "description": "Whether the water is drawn with the painted ocean texture over its surface, which gives a calm sea its swell, colour and sheen instead of the plain wave function alone."
+            "title": "UseSurfacePattern",
+            "description": "Whether the surface is broken up with the animated surface pattern, which gives any liquid its swell, ripple and sheen instead of the plain wave function alone. On unless turned off. The pattern carries no palette of its own: it shades between this profile's shallow and deep colours, so a sea, lava, acid or a geothermal spring each keep their own look."
           },
           "UseDetailTexture": {
             "type": "boolean",

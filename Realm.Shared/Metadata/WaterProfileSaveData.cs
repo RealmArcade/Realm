@@ -108,8 +108,12 @@ public class WaterProfileSaveData
 	[SchemaDescription("How strongly light takes on the subsurface colour as it passes through the water.")]
 	public float SubsurfaceStrength { get; set; } = 0.0f;
 
-	[SchemaDescription("Whether the water is drawn with the painted ocean texture over its surface, which gives a calm sea its swell, colour and sheen instead of the plain wave function alone.")]
-	public bool UsePaintedOcean { get; set; } = false;
+	[SchemaDescription("How strongly the surface reflects the sun and sky. Lower it for a matt liquid that glints less; 0 leaves only the water's own colour.")]
+	[SchemaRange(0, 1)]
+	public float SpecularStrength { get; set; } = 0.45f;
+
+	[SchemaDescription("Whether the surface is broken up with the animated surface pattern, which gives any liquid its swell, ripple and sheen instead of the plain wave function alone. On unless turned off. The pattern carries no palette of its own: it shades between this profile's shallow and deep colours, so a sea, lava, acid or a geothermal spring each keep their own look.")]
+	public bool UseSurfacePattern { get; set; } = true;
 
 	[SchemaDescription("Whether a detail texture is blended over the water's surface.")]
 	public bool UseDetailTexture { get; set; } = false;
@@ -194,7 +198,8 @@ public class WaterProfileSaveData
 			CoreThreshold = this.CoreThreshold,
 			SubsurfaceColorHex = this.SubsurfaceColorHex,
 			SubsurfaceStrength = this.SubsurfaceStrength,
-			UsePaintedOcean = this.UsePaintedOcean,
+			SpecularStrength = this.SpecularStrength,
+			UseSurfacePattern = this.UseSurfacePattern,
 			UseDetailTexture = this.UseDetailTexture,
 			DetailTexturePath = this.DetailTexturePath,
 			DetailTileMode = this.DetailTileMode,

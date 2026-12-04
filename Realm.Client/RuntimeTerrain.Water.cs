@@ -1,4 +1,4 @@
-using Realm.Shared.Maps;
+﻿using Realm.Shared.Maps;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -37,7 +37,8 @@ public partial class RuntimeTerrain
 	protected System.Collections.Generic.Dictionary<byte, WaterProfileSaveData> _waterProfiles = new();
 	protected System.Collections.Generic.Dictionary<byte, ShaderMaterial> _waterMaterials = new();
 	protected Shader _waterUberShader = null!;
-	private Texture2D? _paintedOceanTexture;
+	private Texture2D? _surfacePatternTexture;
+	private int _waterQuality = 2;
 
 	public System.Collections.Generic.Dictionary<byte, WaterProfileSaveData> WaterProfiles => _waterProfiles;
 	public System.Collections.Generic.Dictionary<byte, ShaderMaterial> WaterMaterials => _waterMaterials;
@@ -159,13 +160,29 @@ public partial class RuntimeTerrain
 		mat.SetShaderParameter("foam_color", foam);
 	}
 
+	/// <summary>
+	///     Water is the only part of the look whose cost is per pixel rather than per mesh, so the graphics preset has
+	///     to reach into its shader. 0 keeps the colour ramp, shore foam and wave normals; 1 adds the surface pattern;
+	///     2 adds caustics and refraction. Everything else the profile declares applies at every level.
+	/// </summary>
+	public void ApplyWaterQuality(int qualityIdx)
+	{
+		_waterQuality = Math.Clamp(qualityIdx, 0, 2);
+		foreach (var mat in _waterMaterials.Values)
+		{
+			if (mat != null) mat.SetShaderParameter("water_quality", _waterQuality);
+		}
+	}
+
 	private void ApplyWaterBaseParameters(ShaderMaterial mat, WaterProfileSaveData profile)
 	{
+		mat.SetShaderParameter("water_quality", _waterQuality);
 		mat.SetShaderParameter("max_depth", profile.MaxDepth);
 		mat.SetShaderParameter("foam_depth", profile.FoamDepth);
 		mat.SetShaderParameter("shore_foam_reach", profile.ShoreFoamReach);
 		mat.SetShaderParameter("wave_speed", profile.WaveSpeed);
 		mat.SetShaderParameter("wave_strength", profile.WaveStrength);
+		mat.SetShaderParameter("specular_strength", profile.SpecularStrength);
 	}
 
 	private void ApplyWaterTextures(ShaderMaterial mat, WaterProfileSaveData profile)
@@ -214,12 +231,12 @@ public partial class RuntimeTerrain
 
 	private void ApplyWaterDetail(ShaderMaterial mat, WaterProfileSaveData profile)
 	{
-		bool usePaintedOcean = profile.UsePaintedOcean;
-		mat.SetShaderParameter("use_painted_ocean", usePaintedOcean);
-		if (usePaintedOcean)
+		bool useSurfacePattern = profile.UseSurfacePattern;
+		mat.SetShaderParameter("use_surface_pattern", useSurfacePattern);
+		if (useSurfacePattern)
 		{
-			_paintedOceanTexture ??= GD.Load<Texture2D>("res://Assets/textures/painted_ocean.webp");
-			mat.SetShaderParameter("painted_ocean", _paintedOceanTexture);
+			_surfacePatternTexture ??= GD.Load<Texture2D>("res://Assets/textures/painted_ocean.webp");
+			mat.SetShaderParameter("surface_pattern", _surfacePatternTexture);
 		}
 		mat.SetShaderParameter("use_detail_texture", profile.UseDetailTexture && !string.IsNullOrEmpty(profile.DetailTexturePath));
 		if (profile.UseDetailTexture && !string.IsNullOrEmpty(profile.DetailTexturePath))
@@ -640,10 +657,14 @@ public partial class RuntimeTerrain
 		geom.norms.Add(normal);
 		geom.norms.Add(normal);
 		int shore = z * _shoreStride + x;
-		geom.uvs.Add(new Vector2(_shoreDistance[shore], 0f));
-		geom.uvs.Add(new Vector2(_shoreDistance[shore + 1], 0f));
-		geom.uvs.Add(new Vector2(_shoreDistance[shore + _shoreStride + 1], 0f));
-		geom.uvs.Add(new Vector2(_shoreDistance[shore + _shoreStride], 0f));
+		float shoreNw = _shoreDistance[shore];
+		float shoreNe = _shoreDistance[shore + 1];
+		float shoreSe = _shoreDistance[shore + _shoreStride + 1];
+		float shoreSw = _shoreDistance[shore + _shoreStride];
+		geom.uvs.Add(new Vector2(shoreNw, 0f));
+		geom.uvs.Add(new Vector2(shoreNe, 0f));
+		geom.uvs.Add(new Vector2(shoreSe, 0f));
+		geom.uvs.Add(new Vector2(shoreSw, 0f));
 
 		geom.indices.Add(baseIdx + 0);
 		geom.indices.Add(baseIdx + 1);
@@ -785,6 +806,65 @@ public partial class RuntimeTerrain
 		return (vList, profileNorms[pIdx], profileUvs[pIdx], profileIndices[pIdx]);
 	}
 
+	// The shader needs the direction the shore distance grows in at every fragment. It used to take it from the
+	// screen-space derivative of the shore distance, which is one constant per triangle, so the value jumped across
+	// each quad diagonal and the foam wash and breaker slope stepped along it. Sampling the field on the CPU instead
+	// gives a value per vertex, which interpolates smoothly and leaves no seam to see.
+	private Vector2 ShoreGradientAtWorld(Vector3 position)
+	{
+		if (_shoreDistance.Length == 0 || _shoreStride <= 0) return Vector2.Zero;
+
+		float step = QuadSize;
+		if (step <= 0.0001f) return Vector2.Zero;
+		float left = SampleShoreDistance(position.X - step, position.Z);
+		float right = SampleShoreDistance(position.X + step, position.Z);
+		float north = SampleShoreDistance(position.X, position.Z - step);
+		float south = SampleShoreDistance(position.X, position.Z + step);
+		return new Vector2((right - left) / (2f * step), (south - north) / (2f * step));
+	}
+
+	private float SampleShoreDistance(float worldX, float worldZ)
+	{
+		float quadSize = QuadSize;
+		if (quadSize <= 0.0001f) return 0f;
+
+		int width = Width;
+		int depth = Depth;
+		float nx = Mathf.Clamp(worldX / quadSize + width * 0.5f, 0f, width);
+		float nz = Mathf.Clamp(worldZ / quadSize + depth * 0.5f, 0f, depth);
+		int x0 = (int)nx;
+		int z0 = (int)nz;
+		int x1 = Math.Min(x0 + 1, width);
+		int z1 = Math.Min(z0 + 1, depth);
+		float fx = nx - x0;
+		float fz = nz - z0;
+		float north = Mathf.Lerp(_shoreDistance[z0 * _shoreStride + x0], _shoreDistance[z0 * _shoreStride + x1], fx);
+		float south = Mathf.Lerp(_shoreDistance[z1 * _shoreStride + x0], _shoreDistance[z1 * _shoreStride + x1], fx);
+		return Mathf.Lerp(north, south, fz);
+	}
+
+	private Vector2[] BuildShoreGradientUv2(List<Vector3> verts)
+	{
+		var uv2 = new Vector2[verts.Count];
+		for (int i = 0; i < uv2.Length; i++) uv2[i] = ShoreGradientAtWorld(verts[i]);
+		return uv2;
+	}
+
+	// The vertex shader displaces water by its distance from the shore, so every vertex has to carry that distance
+	// where it actually sits. Walls used to carry a 0..1 parameterisation instead, which both stopped them following
+	// the wave and fed the shore terms the wrong number; sampling the field by position gives a wall vertex the same
+	// value as the surface vertex it meets, which is what keeps a waterfall lip welded to the face under it.
+	private Vector2[] BuildShoreDistanceUvs(List<Vector3> verts, List<Vector2> uvs)
+	{
+		var shoreUvs = new Vector2[verts.Count];
+		for (int i = 0; i < shoreUvs.Length; i++)
+		{
+			shoreUvs[i] = new Vector2(SampleShoreDistance(verts[i].X, verts[i].Z), uvs[i].Y);
+		}
+
+		return shoreUvs;
+	}
+
 	private void UpdateSingleWaterMesh(MeshInstance3D meshInstance, ArrayMesh arrayMesh, List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> indices)
 	{
 		if (meshInstance == null || arrayMesh == null) return;
@@ -805,7 +885,8 @@ public partial class RuntimeTerrain
 		surfaceArray.Resize((int)Mesh.ArrayType.Max);
 		surfaceArray[(int)Mesh.ArrayType.Vertex] = verts.ToArray();
 		surfaceArray[(int)Mesh.ArrayType.Normal] = norms.ToArray();
-		surfaceArray[(int)Mesh.ArrayType.TexUV] = uvs.ToArray();
+		surfaceArray[(int)Mesh.ArrayType.TexUV] = BuildShoreDistanceUvs(verts, uvs);
+		surfaceArray[(int)Mesh.ArrayType.TexUV2] = BuildShoreGradientUv2(verts);
 		surfaceArray[(int)Mesh.ArrayType.Index] = indices.ToArray();
 
 		arrayMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, surfaceArray);
@@ -887,6 +968,7 @@ public partial class RuntimeTerrain
 		_material.SetShaderParameter("blend_noise_scale", BlendNoiseScale);
 
 		ApplyGrassQuality(qualityIdx);
+		ApplyWaterQuality(qualityIdx);
 	}
 
 }
