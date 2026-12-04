@@ -77,6 +77,10 @@ public class MapInfoMetadata
 	[SchemaDerived("cameraBoundsBottom")]
 	public float? CameraBoundsBottom { get; set; }
 
+	[SchemaDescription("The skybox this map is drawn under, such as Assets/skyboxes/atlantic_evening.rtex. Leave it empty to draw the built-in gradient sky, which the weather and lighting preset shades.")]
+	[SchemaAsset(new[] { "rtex", "png", "jpg", "jpeg", "webp" }, new[] { "Assets/skyboxes", "." })]
+	public string? SkyboxPath { get; set; }
+
 	[SchemaDescription("How far from the camera grass is still drawn. An open meadow reads well further out than a map walled in by cliffs.")]
 	[SchemaUnit("m")]
 	[SchemaRange(0, 640)]

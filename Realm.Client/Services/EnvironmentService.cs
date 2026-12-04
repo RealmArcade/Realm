@@ -38,6 +38,7 @@ public class EnvironmentService
 	private LiveEnvironmentState _currentState;
 	private LiveEnvironmentState _fromState;
 	private LiveEnvironmentState _toState;
+	private bool _stateInitialized;
 
 	private readonly WeatherParticleEffects _weatherEffects = new();
 
@@ -96,6 +97,19 @@ public class EnvironmentService
 			FogColor = preset.GetFogColor(),
 			SkyHorizonColor = preset.GetSkyHorizonColor(),
 			SkyZenithColor = preset.GetSkyZenithColor(),
+			SkyGradientHeight = preset.SkyGradientHeight,
+			SkyCloudCoverage = preset.SkyCloudCoverage,
+			SkyCloudSoftness = preset.SkyCloudSoftness,
+			SkyCloudOpacity = preset.SkyCloudOpacity,
+			SkyCloudScale = preset.SkyCloudScale,
+			SkyCloudSpeed = preset.SkyCloudSpeed,
+			SkyCloudShadowColor = preset.GetSkyCloudShadowColor(),
+			SkyCloudColor = preset.GetSkyCloudColor(),
+			SkyCloudSunTint = preset.SkyCloudSunTint,
+			SkySunGlow = preset.SkySunGlow,
+			SkySunHalo = preset.SkySunHalo,
+			SkyHorizonHazeColor = preset.GetSkyHorizonHazeColor(),
+			SkyHazeStrength = preset.SkyHazeStrength,
 			SsaoEnabled = preset.SsaoEnabled,
 			SsaoRadius = preset.SsaoRadius,
 			SsaoIntensity = preset.SsaoIntensity,
@@ -119,6 +133,7 @@ public class EnvironmentService
 		_currentPresetId = preset.Id;
 		_targetPresetId = preset.Id;
 		_currentState = ConvertPresetToState(preset);
+		_stateInitialized = true;
 		ApplyStateToHost(GetEnvironmentHost(), _currentState);
 
 		SetCurrentWeather(preset.WeatherType ?? "clear");
@@ -179,8 +194,8 @@ public class EnvironmentService
 		_currentState.FogEnabled = _toState.FogEnabled || _fromState.FogEnabled;
 		_currentState.FogDensity = Mathf.Lerp(_fromState.FogDensity, _toState.FogDensity, t);
 		_currentState.FogColor = _fromState.FogColor.Lerp(_toState.FogColor, t);
-		_currentState.SkyHorizonColor = _fromState.SkyHorizonColor.Lerp(_toState.SkyHorizonColor, t);
-		_currentState.SkyZenithColor = _fromState.SkyZenithColor.Lerp(_toState.SkyZenithColor, t);
+		LerpSkyShading(ref _currentState, _fromState, _toState, t);
+		_stateInitialized = true;
 
 		_currentState.SsaoEnabled = _toState.SsaoEnabled;
 		_currentState.SsaoRadius = Mathf.Lerp(_fromState.SsaoRadius, _toState.SsaoRadius, t);
@@ -265,10 +280,80 @@ public class EnvironmentService
 	private void ApplySkyState(LiveEnvironmentState state)
 	{
 		var worldEnv = _cachedWorldEnv;
-		if (worldEnv == null || worldEnv.Environment?.Sky?.SkyMaterial is not ShaderMaterial skyMaterial) return;
+		if (worldEnv?.Environment == null) return;
 
-		skyMaterial.SetShaderParameter("sky_horizon_color", state.SkyHorizonColor);
-		skyMaterial.SetShaderParameter("sky_zenith_color", state.SkyZenithColor);
+		if (worldEnv.Environment.Sky?.SkyMaterial is not ShaderMaterial skyMaterial)
+		{
+			// A reloaded scene or a replaced environment can leave a sky that is not the map's, and then no skybox would
+			// ever be drawn again. Rebuild the map's own sky before shading it.
+			GameContext.Host?.SetupSkybox();
+			if (worldEnv.Environment.Sky?.SkyMaterial is not ShaderMaterial rebuilt) return;
+			skyMaterial = rebuilt;
+		}
+
+		ApplySkyParameters(skyMaterial, state);
+	}
+
+	/// <summary>
+	///     Shading a sky means writing every value the sky shader reads, not only its two gradient colours, so a preset
+	///     that styles its clouds or its sun is drawn the same way whether the sky was just built or is being updated.
+	/// </summary>
+	/// <param name="material">The sky material to write.</param>
+	/// <param name="state">The lighting state to read the sky values from.</param>
+	public void ApplySkyParameters(ShaderMaterial material, LiveEnvironmentState state)
+	{
+		if (material == null) return;
+
+		material.SetShaderParameter("sky_horizon_color", state.SkyHorizonColor);
+		material.SetShaderParameter("sky_zenith_color", state.SkyZenithColor);
+		material.SetShaderParameter("sky_gradient_height", state.SkyGradientHeight);
+		material.SetShaderParameter("sky_cloud_coverage", state.SkyCloudCoverage);
+		material.SetShaderParameter("sky_cloud_softness", state.SkyCloudSoftness);
+		material.SetShaderParameter("sky_cloud_opacity", state.SkyCloudOpacity);
+		material.SetShaderParameter("sky_cloud_scale", state.SkyCloudScale);
+		material.SetShaderParameter("sky_cloud_speed", state.SkyCloudSpeed);
+		material.SetShaderParameter("sky_cloud_shadow_color", state.SkyCloudShadowColor);
+		material.SetShaderParameter("sky_cloud_color", state.SkyCloudColor);
+		material.SetShaderParameter("sky_cloud_sun_tint", state.SkyCloudSunTint);
+		material.SetShaderParameter("sky_sun_glow", state.SkySunGlow);
+		material.SetShaderParameter("sky_sun_halo", state.SkySunHalo);
+		material.SetShaderParameter("sky_haze_color", state.SkyHorizonHazeColor);
+		material.SetShaderParameter("sky_haze_strength", state.SkyHazeStrength);
+	}
+
+	/// <summary>
+	///     Shades a sky that has just been built from the state in use, so a new skybox is drawn with the active preset's
+	///     clouds, sun and haze rather than with the shader's own defaults.
+	/// </summary>
+	/// <param name="material">The freshly built sky material.</param>
+	public void ApplyCurrentSkyParameters(ShaderMaterial material)
+	{
+		if (!_stateInitialized && _presets.Count > 0)
+		{
+			_currentState = ConvertPresetToState(_presets.FirstOrDefault(p => p.IsDefault) ?? _presets[0]);
+			_stateInitialized = true;
+		}
+
+		ApplySkyParameters(material, _currentState);
+	}
+
+	private static void LerpSkyShading(ref LiveEnvironmentState state, in LiveEnvironmentState from, in LiveEnvironmentState to, float t)
+	{
+		state.SkyHorizonColor = from.SkyHorizonColor.Lerp(to.SkyHorizonColor, t);
+		state.SkyZenithColor = from.SkyZenithColor.Lerp(to.SkyZenithColor, t);
+		state.SkyGradientHeight = Mathf.Lerp(from.SkyGradientHeight, to.SkyGradientHeight, t);
+		state.SkyCloudCoverage = Mathf.Lerp(from.SkyCloudCoverage, to.SkyCloudCoverage, t);
+		state.SkyCloudSoftness = Mathf.Lerp(from.SkyCloudSoftness, to.SkyCloudSoftness, t);
+		state.SkyCloudOpacity = Mathf.Lerp(from.SkyCloudOpacity, to.SkyCloudOpacity, t);
+		state.SkyCloudScale = Mathf.Lerp(from.SkyCloudScale, to.SkyCloudScale, t);
+		state.SkyCloudSpeed = Mathf.Lerp(from.SkyCloudSpeed, to.SkyCloudSpeed, t);
+		state.SkyCloudShadowColor = from.SkyCloudShadowColor.Lerp(to.SkyCloudShadowColor, t);
+		state.SkyCloudColor = from.SkyCloudColor.Lerp(to.SkyCloudColor, t);
+		state.SkyCloudSunTint = Mathf.Lerp(from.SkyCloudSunTint, to.SkyCloudSunTint, t);
+		state.SkySunGlow = Mathf.Lerp(from.SkySunGlow, to.SkySunGlow, t);
+		state.SkySunHalo = Mathf.Lerp(from.SkySunHalo, to.SkySunHalo, t);
+		state.SkyHorizonHazeColor = from.SkyHorizonHazeColor.Lerp(to.SkyHorizonHazeColor, t);
+		state.SkyHazeStrength = Mathf.Lerp(from.SkyHazeStrength, to.SkyHazeStrength, t);
 	}
 
 	private void ApplyWorldEnvironmentState(LiveEnvironmentState state)
@@ -677,8 +762,8 @@ public class EnvironmentService
 		_currentState.FogColor = phase.GetFogColor().Lerp(nextPhase.GetFogColor(), t);
 		_currentState.FogDensity = hasFog ? Mathf.Lerp(phase.FogDensity, nextPhase.FogDensity, t) : 0f;
 
-		_currentState.SkyHorizonColor = phase.GetSkyHorizonColor().Lerp(nextPhase.GetSkyHorizonColor(), t);
-		_currentState.SkyZenithColor = phase.GetSkyZenithColor().Lerp(nextPhase.GetSkyZenithColor(), t);
+		LerpSkyShading(ref _currentState, ConvertPresetToState(phase), ConvertPresetToState(nextPhase), t);
+		_stateInitialized = true;
 
 		_currentState.SunColor = phase.GetSunColor().Lerp(nextPhase.GetSunColor(), t);
 		_currentState.SunEnergy = Mathf.Lerp(phase.SunEnergy, nextPhase.SunEnergy, t);

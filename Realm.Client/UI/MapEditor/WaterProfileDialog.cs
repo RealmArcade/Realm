@@ -33,6 +33,7 @@ public partial class WaterProfileDialog : FloatingDialogBase
 	private HSlider _sldWaveSpeed = null!;
 	private HSlider _sldWaveStrength = null!;
 	private HSlider _sldSpecular = null!;
+	private HSlider _sldRoughness = null!;
 
 	private CheckBox _chkUseSurfacePattern = null!;
 

@@ -26,6 +26,8 @@ public partial class MapSettingsDialog : FloatingDialogBase
 	private OptionButton _optSkybox = null!;
 	private SpinBox _spinGrassRange = null!;
 	private readonly List<string> _skyboxFiles = new();
+	private bool _suppressSkyboxSelection;
+	private bool _skyboxListRebuilding;
 
 	private Label? _lblCamLeftVal;
 	private Label? _lblCamRightVal;
@@ -189,17 +191,7 @@ public partial class MapSettingsDialog : FloatingDialogBase
 		_optSkybox = new OptionButton();
 		_optSkybox.Name = "OptSkybox_OptionButton";
 		_optSkybox.FocusMode = FocusModeEnum.None;
-		_optSkybox.ItemSelected += (index) =>
-		{
-			int idx = (int)index;
-			if (idx < 0 || idx >= _skyboxFiles.Count) return;
-
-			string selectedFile = _skyboxFiles[idx];
-			string relPath = selectedFile.Contains("/") || selectedFile.Contains("\\")
-				? selectedFile
-				: $"Assets/skyboxes/{selectedFile}";
-			GameContext.Host?.SetSkyboxTexture(relPath);
-		};
+		_optSkybox.ItemSelected += OnSkyboxSelected;
 		skyboxPanel.AddChild(_optSkybox);
 
 		var btnEnvConfig = new Button();
@@ -208,6 +200,34 @@ public partial class MapSettingsDialog : FloatingDialogBase
 		btnEnvConfig.Text = "💡 " + TranslationServer.Translate("Configure Weather & Lighting Presets");
 		btnEnvConfig.Pressed += () => Hud?.OpenEnvironmentConfigDialog();
 		skyboxPanel.AddChild(btnEnvConfig);
+	}
+
+	private void OnSkyboxSelected(long index)
+	{
+		// Rebuilding the list selects its first entry, so the choice has to be ignored while the list is being filled or
+		// an author who picked a skybox would have it replaced by whichever file happens to be listed first.
+		if (_suppressSkyboxSelection) return;
+
+		int idx = (int)index;
+		if (idx < 0 || idx >= _skyboxFiles.Count) return;
+
+		string selectedFile = _skyboxFiles[idx];
+		// The first entry is "None", which draws the built-in gradient sky the presets shade.
+		string relPath = string.IsNullOrEmpty(selectedFile)
+			? string.Empty
+			: selectedFile.Contains("/") || selectedFile.Contains("\\")
+				? selectedFile
+				: $"Assets/skyboxes/{selectedFile}";
+
+		// The sky already in the world is not a change worth reloading, and re-selecting it must not count as editing. The
+		// stored path may name the file with or without its folder, so the file name is what decides.
+		string currentPath = GameContext.Host?.EditorSkyboxPath ?? string.Empty;
+		bool unchanged = relPath.Length == 0
+			? currentPath.Length == 0
+			: string.Equals(Path.GetFileName(relPath), Path.GetFileName(currentPath), StringComparison.OrdinalIgnoreCase);
+		if (unchanged) return;
+
+		GameContext.Host?.SetSkyboxTexture(relPath);
 	}
 
 	private void BuildCameraBoundsPanel(VBoxContainer contentVBox)
@@ -624,6 +644,7 @@ public partial class MapSettingsDialog : FloatingDialogBase
 			UpdateMetadataTerrainProperties(meta);
 			UpdateMetadataCameraProperties(meta);
 			UpdateMetadataGroundCoverProperties(meta);
+			UpdateMetadataSkyboxProperty(meta);
 		});
 	}
 
@@ -650,6 +671,14 @@ public partial class MapSettingsDialog : FloatingDialogBase
 		if (_spinGrassRange == null) return;
 
 		meta.MapProperties.GrassVisibilityRange = (float)_spinGrassRange.Value;
+	}
+
+	private void UpdateMetadataSkyboxProperty(MapMetadata meta)
+	{
+		// The path is what both the editor and a match read back, so a map keeps the sky its author picked. "None" is an
+		// empty path, which is what draws the gradient sky.
+		string path = GameContext.Host?.EditorSkyboxPath ?? string.Empty;
+		meta.MapProperties.SkyboxPath = string.IsNullOrWhiteSpace(path) ? null : path;
 	}
 
 	public void RebuildTagsUI()
@@ -704,9 +733,33 @@ public partial class MapSettingsDialog : FloatingDialogBase
 
 	public void RefreshSkyboxList()
 	{
-		if (_optSkybox == null) return;
+		if (_optSkybox == null || _skyboxListRebuilding) return;
+
+		_skyboxListRebuilding = true;
+		_suppressSkyboxSelection = true;
+		try
+		{
+			PopulateSkyboxList();
+
+			// Put the sky the map is actually drawn under back on the button, since filling the list lost it.
+			SelectSkybox(GameContext.Host?.EditorSkyboxPath ?? string.Empty);
+		}
+		finally
+		{
+			_suppressSkyboxSelection = false;
+			_skyboxListRebuilding = false;
+		}
+	}
+
+	private void PopulateSkyboxList()
+	{
 		_skyboxFiles.Clear();
 		_optSkybox.Clear();
+
+		// A map may name no skybox at all, and then it is drawn under the gradient sky. Listing that as a choice the author
+		// can return to is what keeps the button honest about the sky the map is under.
+		_skyboxFiles.Add(string.Empty);
+		_optSkybox.AddItem(TranslationServer.Translate("None"));
 
 		string wsPath = GameContext.EditorService._editingDirectory;
 		try
@@ -742,9 +795,10 @@ public partial class MapSettingsDialog : FloatingDialogBase
 	public void SelectSkybox(string relPath)
 	{
 		if (_optSkybox == null) return;
+
 		string file = Path.GetFileName(relPath);
 		int index = _skyboxFiles.IndexOf(file);
-		if (index < 0)
+		if (index < 0 && !_skyboxListRebuilding)
 		{
 			RefreshSkyboxList();
 			index = _skyboxFiles.IndexOf(file);

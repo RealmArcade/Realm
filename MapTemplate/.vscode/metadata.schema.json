@@ -200,6 +200,27 @@
           "description": "The south edge of the area the camera may pan to.",
           "x-realm-derived": "cameraBoundsBottom"
         },
+        "SkyboxPath": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "SkyboxPath",
+          "description": "The skybox this map is drawn under, such as Assets/skyboxes/atlantic_evening.rtex. Leave it empty to draw the built-in gradient sky, which the weather and lighting preset shades.",
+          "x-realm-asset": {
+            "kinds": [
+              "rtex",
+              "png",
+              "jpg",
+              "jpeg",
+              "webp"
+            ],
+            "folders": [
+              "Assets/skyboxes",
+              "."
+            ]
+          }
+        },
         "GrassVisibilityRange": {
           "type": [
             "number",
@@ -6070,6 +6091,13 @@
             "minimum": 0,
             "maximum": 1
           },
+          "Roughness": {
+            "type": "number",
+            "title": "Roughness",
+            "description": "How wide the sun's glint spreads. Low is a tight mirror highlight on glassy water; high spreads it into a soft sheen.",
+            "minimum": 0,
+            "maximum": 1
+          },
           "UseSurfacePattern": {
             "type": "boolean",
             "title": "UseSurfacePattern",
@@ -6775,6 +6803,94 @@
             "title": "SkyZenithColorHex",
             "description": "The colour of the sky straight overhead where the map has no skybox.",
             "x-realm-control": "color"
+          },
+          "SkyGradientHeight": {
+            "type": "number",
+            "title": "SkyGradientHeight",
+            "description": "How much of the height of the sky the horizon colour covers before the zenith colour takes over. A small value keeps the horizon band low and the sky blue overhead; a large one washes the whole sky with the horizon colour.",
+            "minimum": 0.05,
+            "maximum": 2
+          },
+          "SkyCloudCoverage": {
+            "type": "number",
+            "title": "SkyCloudCoverage",
+            "description": "How much cloud the sky draws, from a clear sky to an overcast one.",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "SkyCloudSoftness": {
+            "type": "number",
+            "title": "SkyCloudSoftness",
+            "description": "How soft the edge of each cloud is. A low value draws hard, torn shapes and a high one draws a haze.",
+            "minimum": 0.01,
+            "maximum": 0.8
+          },
+          "SkyCloudOpacity": {
+            "type": "number",
+            "title": "SkyCloudOpacity",
+            "description": "How solidly the clouds hide the sky behind them.",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "SkyCloudScale": {
+            "type": "number",
+            "title": "SkyCloudScale",
+            "description": "How large the cloud shapes are drawn. A high value gives wide weather systems, a low one gives small scattered puffs.",
+            "minimum": 0.2,
+            "maximum": 8
+          },
+          "SkyCloudSpeed": {
+            "type": "number",
+            "title": "SkyCloudSpeed",
+            "description": "How fast the clouds drift. Zero holds them still, which suits a painted backdrop.",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "SkyCloudShadowColorHex": {
+            "type": "string",
+            "title": "SkyCloudShadowColorHex",
+            "description": "The colour of a cloud where the sun does not reach it, which sets the mood of the overcast sky.",
+            "x-realm-control": "color"
+          },
+          "SkyCloudColorHex": {
+            "type": "string",
+            "title": "SkyCloudColorHex",
+            "description": "The colour of the lit face of a cloud.",
+            "x-realm-control": "color"
+          },
+          "SkyCloudSunTint": {
+            "type": "number",
+            "title": "SkyCloudSunTint",
+            "description": "How much of the sunlight's own colour the lit side of a cloud takes on, which is what turns clouds gold at dusk.",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "SkySunGlow": {
+            "type": "number",
+            "title": "SkySunGlow",
+            "description": "How strongly the sun glows into the sky around it, including the disc and the wider flare.",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "SkySunHalo": {
+            "type": "number",
+            "title": "SkySunHalo",
+            "description": "How wide and how bright the tight halo around the sun is.",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "SkyHorizonHazeColorHex": {
+            "type": "string",
+            "title": "SkyHorizonHazeColorHex",
+            "description": "The colour the sky below the board fades into, as if seen through haze.",
+            "x-realm-control": "color"
+          },
+          "SkyHazeStrength": {
+            "type": "number",
+            "title": "SkyHazeStrength",
+            "description": "How strongly the horizon haze colours the lower sky. Zero leaves the gradient and skybox untouched.",
+            "minimum": 0,
+            "maximum": 1
           },
           "SsaoEnabled": {
             "type": "boolean",

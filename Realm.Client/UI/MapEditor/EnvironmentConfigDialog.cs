@@ -46,6 +46,19 @@ public partial class EnvironmentConfigDialog : FloatingDialogBase
 	private ColorPickerButton _cpFogColor = null!;
 	private ColorPickerButton _cpSkyHorizon = null!;
 	private ColorPickerButton _cpSkyZenith = null!;
+	private HSlider _sldSkyGradientHeight = null!;
+	private HSlider _sldSkyCloudCoverage = null!;
+	private HSlider _sldSkyCloudSoftness = null!;
+	private HSlider _sldSkyCloudOpacity = null!;
+	private HSlider _sldSkyCloudScale = null!;
+	private HSlider _sldSkyCloudSpeed = null!;
+	private ColorPickerButton _cpSkyCloudShade = null!;
+	private ColorPickerButton _cpSkyCloudColor = null!;
+	private HSlider _sldSkyCloudSunTint = null!;
+	private HSlider _sldSkySunGlow = null!;
+	private HSlider _sldSkySunHalo = null!;
+	private ColorPickerButton _cpSkyHazeColor = null!;
+	private HSlider _sldSkyHazeStrength = null!;
 	private HSlider _sldBaseFogDensity = null!;
 
 	private CheckBox _chkSsaoEnabled = null!;
@@ -155,6 +168,7 @@ public partial class EnvironmentConfigDialog : FloatingDialogBase
 		BuildSunTab(tabContainer);
 		BuildAmbientTab(tabContainer);
 		BuildFogTab(tabContainer);
+		BuildSkyTab(tabContainer);
 		BuildPostProcessingTab(tabContainer);
 		BuildWeatherTab(tabContainer);
 	}
@@ -319,21 +333,176 @@ public partial class EnvironmentConfigDialog : FloatingDialogBase
 		}, "0.000");
 		_sldBaseFogDensity = sldBaseFogRes.Slider;
 
-		AddSectionHeader(vFog, TranslationServer.Translate("Sky Gradient"));
+	}
 
-		var cpSkyHorizonRes = AddColorPicker(vFog, TranslationServer.Translate("Horizon Color:"), new Color(0.44f, 0.56f, 0.67f), (c) =>
+	private void BuildSkyTab(TabContainer tabContainer)
+	{
+		var tabSky = new ScrollContainer();
+		tabSky.Name = TranslationServer.Translate("Sky & Atmosphere");
+		var vSky = new VBoxContainer();
+		vSky.Name = "VSky_VBoxContainer";
+		vSky.AddThemeConstantOverride("separation", 6);
+		vSky.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		tabSky.AddChild(vSky);
+		tabContainer.AddChild(tabSky);
+
+		vSky.AddChild(CreateRandomizeButton(RandomizeSkyAtmosphere));
+
+		AddSectionHeader(vSky, TranslationServer.Translate("Sky Gradient & Skybox"));
+		var cpSkyHorizonRes = AddColorPicker(vSky, TranslationServer.Translate("Horizon Color:"), new Color(0.44f, 0.56f, 0.67f), (c) =>
 		{
 			if (_activePreset != null) _activePreset.SkyHorizonColorHex = "#" + c.ToHtml(false);
 			ApplyLivePreview();
 		});
 		_cpSkyHorizon = cpSkyHorizonRes.Picker;
 
-		var cpSkyZenithRes = AddColorPicker(vFog, TranslationServer.Translate("Zenith Color:"), new Color(0.07f, 0.21f, 0.42f), (c) =>
+		var cpSkyZenithRes = AddColorPicker(vSky, TranslationServer.Translate("Zenith Color:"), new Color(0.07f, 0.21f, 0.42f), (c) =>
 		{
 			if (_activePreset != null) _activePreset.SkyZenithColorHex = "#" + c.ToHtml(false);
 			ApplyLivePreview();
 		});
 		_cpSkyZenith = cpSkyZenithRes.Picker;
+
+		var sldGradientHeightRes = AddSlider(vSky, TranslationServer.Translate("Gradient Height:"), 0.05f, 2.0f, 0.01f, 0.94f, (v) =>
+		{
+			if (_activePreset != null) _activePreset.SkyGradientHeight = v;
+			ApplyLivePreview();
+		});
+		_sldSkyGradientHeight = sldGradientHeightRes.Slider;
+		AddDescription(vSky, TranslationServer.Translate("How much of the sky the horizon colour covers before the zenith colour takes over. These colours also tint a skybox, which stays visible over the gradient."));
+
+		AddSectionHeader(vSky, TranslationServer.Translate("Clouds"));
+		var sldCloudCoverageRes = AddSlider(vSky, TranslationServer.Translate("Cloud Coverage:"), 0.0f, 1.0f, 0.01f, 0.49f, (v) =>
+		{
+			if (_activePreset != null) _activePreset.SkyCloudCoverage = v;
+			ApplyLivePreview();
+		});
+		_sldSkyCloudCoverage = sldCloudCoverageRes.Slider;
+
+		var sldCloudSoftnessRes = AddSlider(vSky, TranslationServer.Translate("Cloud Softness:"), 0.01f, 0.8f, 0.01f, 0.20f, (v) =>
+		{
+			if (_activePreset != null) _activePreset.SkyCloudSoftness = v;
+			ApplyLivePreview();
+		});
+		_sldSkyCloudSoftness = sldCloudSoftnessRes.Slider;
+
+		var sldCloudOpacityRes = AddSlider(vSky, TranslationServer.Translate("Cloud Opacity:"), 0.0f, 1.0f, 0.01f, 0.87f, (v) =>
+		{
+			if (_activePreset != null) _activePreset.SkyCloudOpacity = v;
+			ApplyLivePreview();
+		});
+		_sldSkyCloudOpacity = sldCloudOpacityRes.Slider;
+
+		var sldCloudScaleRes = AddSlider(vSky, TranslationServer.Translate("Cloud Scale:"), 0.2f, 8.0f, 0.05f, 2.10f, (v) =>
+		{
+			if (_activePreset != null) _activePreset.SkyCloudScale = v;
+			ApplyLivePreview();
+		});
+		_sldSkyCloudScale = sldCloudScaleRes.Slider;
+
+		var sldCloudSpeedRes = AddSlider(vSky, TranslationServer.Translate("Cloud Speed:"), 0.0f, 4.0f, 0.05f, 1.00f, (v) =>
+		{
+			if (_activePreset != null) _activePreset.SkyCloudSpeed = v;
+			ApplyLivePreview();
+		});
+		_sldSkyCloudSpeed = sldCloudSpeedRes.Slider;
+
+		var cpCloudShadeRes = AddColorPicker(vSky, TranslationServer.Translate("Cloud Shade Color:"), new Color(0.506f, 0.576f, 0.643f), (c) =>
+		{
+			if (_activePreset != null) _activePreset.SkyCloudShadowColorHex = "#" + c.ToHtml(false);
+			ApplyLivePreview();
+		});
+		_cpSkyCloudShade = cpCloudShadeRes.Picker;
+
+		var cpCloudColorRes = AddColorPicker(vSky, TranslationServer.Translate("Cloud Lit Color:"), new Color(0.780f, 0.780f, 0.780f), (c) =>
+		{
+			if (_activePreset != null) _activePreset.SkyCloudColorHex = "#" + c.ToHtml(false);
+			ApplyLivePreview();
+		});
+		_cpSkyCloudColor = cpCloudColorRes.Picker;
+
+		var sldCloudSunTintRes = AddSlider(vSky, TranslationServer.Translate("Cloud Sun Tint:"), 0.0f, 1.0f, 0.01f, 0.13f, (v) =>
+		{
+			if (_activePreset != null) _activePreset.SkyCloudSunTint = v;
+			ApplyLivePreview();
+		});
+		_sldSkyCloudSunTint = sldCloudSunTintRes.Slider;
+		AddDescription(vSky, TranslationServer.Translate("How much of the sunlight's colour the lit side of a cloud takes on, which is what turns clouds gold at dusk."));
+
+		AddSectionHeader(vSky, TranslationServer.Translate("Sun & Haze"));
+		var sldSunGlowRes = AddSlider(vSky, TranslationServer.Translate("Sun Glow:"), 0.0f, 4.0f, 0.05f, 1.00f, (v) =>
+		{
+			if (_activePreset != null) _activePreset.SkySunGlow = v;
+			ApplyLivePreview();
+		});
+		_sldSkySunGlow = sldSunGlowRes.Slider;
+
+		var sldSunHaloRes = AddSlider(vSky, TranslationServer.Translate("Sun Halo:"), 0.0f, 2.0f, 0.01f, 0.35f, (v) =>
+		{
+			if (_activePreset != null) _activePreset.SkySunHalo = v;
+			ApplyLivePreview();
+		});
+		_sldSkySunHalo = sldSunHaloRes.Slider;
+
+		var cpHazeColorRes = AddColorPicker(vSky, TranslationServer.Translate("Horizon Haze Color:"), new Color(0.396f, 0.584f, 0.714f), (c) =>
+		{
+			if (_activePreset != null) _activePreset.SkyHorizonHazeColorHex = "#" + c.ToHtml(false);
+			ApplyLivePreview();
+		});
+		_cpSkyHazeColor = cpHazeColorRes.Picker;
+
+		var sldHazeStrengthRes = AddSlider(vSky, TranslationServer.Translate("Haze Strength:"), 0.0f, 1.0f, 0.01f, 1.00f, (v) =>
+		{
+			if (_activePreset != null) _activePreset.SkyHazeStrength = v;
+			ApplyLivePreview();
+		});
+		_sldSkyHazeStrength = sldHazeStrengthRes.Slider;
+		AddDescription(vSky, TranslationServer.Translate("How strongly the haze colours the sky below the board, as if seen through the air."));
+	}
+
+	private void RandomizeSkyAtmosphere()
+	{
+		if (_activePreset == null) return;
+
+		var rng = new Random();
+
+		// One hue for the clouds and the haze keeps a random atmosphere readable as one kind of weather rather than as
+		// several skies layered on top of each other.
+		float baseHue = (float)rng.NextDouble();
+		Color cloudShade = Color.FromHsv(baseHue, 0.12f + (float)rng.NextDouble() * 0.22f, 0.18f + (float)rng.NextDouble() * 0.28f);
+		Color cloudLit = Color.FromHsv(baseHue, 0.02f + (float)rng.NextDouble() * 0.18f, 0.62f + (float)rng.NextDouble() * 0.33f);
+		Color haze = Color.FromHsv(baseHue, 0.18f + (float)rng.NextDouble() * 0.30f, 0.34f + (float)rng.NextDouble() * 0.34f);
+
+		_activePreset.SkyGradientHeight = (float)Math.Round(0.40 + rng.NextDouble() * 1.00, 2);
+		_activePreset.SkyCloudCoverage = (float)Math.Round(0.22 + rng.NextDouble() * 0.56, 2);
+		_activePreset.SkyCloudSoftness = (float)Math.Round(0.06 + rng.NextDouble() * 0.38, 2);
+		_activePreset.SkyCloudOpacity = (float)Math.Round(0.45 + rng.NextDouble() * 0.55, 2);
+		_activePreset.SkyCloudScale = (float)Math.Round(0.80 + rng.NextDouble() * 4.20, 2);
+		_activePreset.SkyCloudSpeed = (float)Math.Round(rng.NextDouble() * 2.50, 2);
+		_activePreset.SkyCloudShadowColorHex = "#" + cloudShade.ToHtml(false);
+		_activePreset.SkyCloudColorHex = "#" + cloudLit.ToHtml(false);
+		_activePreset.SkyCloudSunTint = (float)Math.Round(0.02 + rng.NextDouble() * 0.45, 2);
+		_activePreset.SkySunGlow = (float)Math.Round(0.40 + rng.NextDouble() * 1.60, 2);
+		_activePreset.SkySunHalo = (float)Math.Round(rng.NextDouble() * 0.80, 2);
+		_activePreset.SkyHorizonHazeColorHex = "#" + haze.ToHtml(false);
+		_activePreset.SkyHazeStrength = (float)Math.Round(0.30 + rng.NextDouble() * 0.70, 2);
+
+		// The controls have to show what was rolled, and the viewport has to draw it, or the button looks like nothing.
+		PopulateFormFromActivePreset();
+		ApplyLivePreview();
+	}
+
+	private Button CreateRandomizeButton(Action onPressed)
+	{
+		var btn = CreateDialogButton();
+		btn.Text = "🎲 " + TranslationServer.Translate("Randomize All");
+		btn.CustomMinimumSize = new Vector2(0, 28);
+		btn.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+		btn.AddThemeFontSizeOverride("font_size", 11);
+		UIStyle.ApplyMapEditorRandomizeButtonStyle(btn);
+
+		btn.Pressed += onPressed;
+		return btn;
 	}
 
 	private void BuildPostProcessingTab(TabContainer tabContainer)
@@ -594,6 +763,21 @@ public partial class EnvironmentConfigDialog : FloatingDialogBase
 		_sldBaseFogDensity.Value = _activePreset.BaseFogDensity;
 		_cpSkyHorizon.Color = _activePreset.GetSkyHorizonColor();
 		_cpSkyZenith.Color = _activePreset.GetSkyZenithColor();
+		_sldSkyGradientHeight.Value = _activePreset.SkyGradientHeight;
+
+		_sldSkyCloudCoverage.Value = _activePreset.SkyCloudCoverage;
+		_sldSkyCloudSoftness.Value = _activePreset.SkyCloudSoftness;
+		_sldSkyCloudOpacity.Value = _activePreset.SkyCloudOpacity;
+		_sldSkyCloudScale.Value = _activePreset.SkyCloudScale;
+		_sldSkyCloudSpeed.Value = _activePreset.SkyCloudSpeed;
+		_cpSkyCloudShade.Color = _activePreset.GetSkyCloudShadowColor();
+		_cpSkyCloudColor.Color = _activePreset.GetSkyCloudColor();
+		_sldSkyCloudSunTint.Value = _activePreset.SkyCloudSunTint;
+
+		_sldSkySunGlow.Value = _activePreset.SkySunGlow;
+		_sldSkySunHalo.Value = _activePreset.SkySunHalo;
+		_cpSkyHazeColor.Color = _activePreset.GetSkyHorizonHazeColor();
+		_sldSkyHazeStrength.Value = _activePreset.SkyHazeStrength;
 
 		_chkSsaoEnabled.ButtonPressed = _activePreset.SsaoEnabled;
 		_sldSsaoRadius.Value = _activePreset.SsaoRadius;

@@ -12,6 +12,7 @@ uniform float wave_speed = 1.2;
 uniform float wave_strength = 0.06;
 uniform float shore_foam_reach : hint_range(0.0, 128.0) = 12.4;
 uniform float specular_strength : hint_range(0.0, 1.0) = 0.45;
+uniform float surface_roughness : hint_range(0.0, 1.0) = 0.30;
 uniform float breaker_crest = 4.128;
 uniform float breaker_return = 0.559;
 uniform float breaker_return_distance = 1.72;
@@ -414,7 +415,10 @@ void fragment() {
 	ALPHA = final_alpha;
 	EMISSION = emissive_out;
 
-	float water_roughness = use_pattern ? mix(0.20, 0.30, 0.5 + 0.5 * w2) : 0.23;
+	// Roughness is how wide the sun's glint spreads, so it is the profile's to set. The surface pattern varies it a
+	// little around that value so the sheen is not perfectly uniform; foam and unexplored shroud stay rough whatever
+	// the profile says.
+	float water_roughness = use_pattern ? surface_roughness * mix(0.67, 1.0, 0.5 + 0.5 * w2) : surface_roughness;
 	ROUGHNESS = mix(mix(water_roughness, 0.66, final_foam_mask), 0.8, shroud_explored_mask);
 	METALLIC = 0.0;
 	// A falling face is read as a face rather than a mirror, so it never reflects harder than 0.30; the profile's own

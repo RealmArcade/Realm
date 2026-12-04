@@ -39,6 +39,21 @@ public static class ModelExtensions
 		return Color.HtmlIsValid(config.SkyZenithColorHex) ? Color.FromHtml(config.SkyZenithColorHex) : new Color(0.07f, 0.21f, 0.42f);
 	}
 
+	public static Color GetSkyCloudShadowColor(this EnvironmentPresetConfig config)
+	{
+		return Color.HtmlIsValid(config.SkyCloudShadowColorHex) ? Color.FromHtml(config.SkyCloudShadowColorHex) : new Color(0.506f, 0.576f, 0.643f);
+	}
+
+	public static Color GetSkyCloudColor(this EnvironmentPresetConfig config)
+	{
+		return Color.HtmlIsValid(config.SkyCloudColorHex) ? Color.FromHtml(config.SkyCloudColorHex) : new Color(0.780f, 0.780f, 0.780f);
+	}
+
+	public static Color GetSkyHorizonHazeColor(this EnvironmentPresetConfig config)
+	{
+		return Color.HtmlIsValid(config.SkyHorizonHazeColorHex) ? Color.FromHtml(config.SkyHorizonHazeColorHex) : new Color(0.396f, 0.584f, 0.714f);
+	}
+
 	public static Aabb CalculateLocalBounds(this Node3D root)
 	{
 		Aabb combinedBounds = new Aabb();

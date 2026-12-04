@@ -183,6 +183,7 @@ public partial class RuntimeTerrain
 		mat.SetShaderParameter("wave_speed", profile.WaveSpeed);
 		mat.SetShaderParameter("wave_strength", profile.WaveStrength);
 		mat.SetShaderParameter("specular_strength", profile.SpecularStrength);
+		mat.SetShaderParameter("surface_roughness", profile.Roughness);
 	}
 
 	private void ApplyWaterTextures(ShaderMaterial mat, WaterProfileSaveData profile)

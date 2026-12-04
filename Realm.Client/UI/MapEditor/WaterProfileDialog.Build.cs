@@ -157,6 +157,12 @@ public partial class WaterProfileDialog
 			ApplyLiveMaterialPreview();
 		});
 		_sldSpecular = sldSpecularRes.Slider;
+		var sldRoughnessRes = AddSlider(vGeneral, TranslationServer.Translate("Roughness:"), 0.0f, 1.0f, 0.01f, 0.3f, (v) =>
+		{
+			if (_activeProfile != null) _activeProfile.Roughness = v;
+			ApplyLiveMaterialPreview();
+		});
+		_sldRoughness = sldRoughnessRes.Slider;
 	}
 
 	private void BuildTabNormals(TabContainer tabContainer)

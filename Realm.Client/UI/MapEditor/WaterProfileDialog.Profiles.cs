@@ -89,6 +89,7 @@ public partial class WaterProfileDialog
 		_sldWaveSpeed.Value = _activeProfile.WaveSpeed;
 		_sldWaveStrength.Value = _activeProfile.WaveStrength;
 		_sldSpecular.Value = _activeProfile.SpecularStrength;
+		_sldRoughness.Value = _activeProfile.Roughness;
 	}
 
 	private void PopulateFlowAndOptics()

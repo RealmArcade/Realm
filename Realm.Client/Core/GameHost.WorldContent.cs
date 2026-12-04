@@ -214,24 +214,31 @@ public partial class GameHost
 		var worldEnv = GetNodeOrNull<WorldEnvironment>("WorldEnvironment");
 		if (worldEnv == null || worldEnv.Environment == null) return;
 
-		string fullPath = GetSkyboxFullPath(path);
-		Texture2D? skyTexture = LoadSkyboxTexture(fullPath);
+		path ??= string.Empty;
+		EditorSkyboxPath = path;
+
+		var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Assets/shaders/map_panorama.gdshader") };
+		Texture2D? skyTexture = string.IsNullOrEmpty(path) ? null : LoadSkyboxTexture(GetSkyboxFullPath(path));
 
 		if (skyTexture != null)
 		{
-			var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Assets/shaders/map_panorama.gdshader") };
 			material.SetShaderParameter("panorama", skyTexture);
 			material.SetShaderParameter("use_panorama", true);
-			var skyPreset = GameContext.EnvironmentService.GetPreset(GameContext.EnvironmentService.GetCurrentPresetId());
-			if (skyPreset != null)
-			{
-				material.SetShaderParameter("sky_horizon_color", skyPreset.GetSkyHorizonColor());
-				material.SetShaderParameter("sky_zenith_color", skyPreset.GetSkyZenithColor());
-			}
-			worldEnv.Environment.Sky = new Sky { SkyMaterial = material, RadianceSize = Sky.RadianceSizeEnum.Size64, ProcessMode = Sky.ProcessModeEnum.Incremental };
-			worldEnv.Environment.BackgroundMode = Environment.BGMode.Sky;
-			EditorSkyboxPath = path;
 		}
+		else
+		{
+			// No skybox, or a file that could not be read: the gradient sky is still drawn, and the path stays recorded so
+			// the map could not silently be left under an old sky.
+			if (!string.IsNullOrEmpty(path)) GD.PushWarning($"[Skybox] '{path}' could not be loaded, drawing the gradient sky instead.");
+			material.SetShaderParameter("use_panorama", false);
+		}
+
+		// The sky always reads the whole shading state, so a skybox built after a preset was applied is drawn under the
+		// same clouds, sun and haze the gradient was.
+		GameContext.EnvironmentService?.ApplyCurrentSkyParameters(material);
+
+		worldEnv.Environment.Sky = new Sky { SkyMaterial = material, RadianceSize = Sky.RadianceSizeEnum.Size64, ProcessMode = Sky.ProcessModeEnum.Incremental };
+		worldEnv.Environment.BackgroundMode = Environment.BGMode.Sky;
 	}
 
 	private string GetSkyboxFullPath(string path)
@@ -285,7 +292,11 @@ public partial class GameHost
 		return standardImg != null ? ImageTexture.CreateFromImage(standardImg) : null;
 	}
 
-	private void SetupSkybox()
+	/// <summary>
+	///     Puts the map's own sky back in front of the environment, which is also how a sky that something else replaced
+	///     finds its way back.
+	/// </summary>
+	public void SetupSkybox()
 	{
 		SetSkyboxTexture(EditorSkyboxPath);
 	}
