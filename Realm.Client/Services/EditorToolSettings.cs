@@ -82,6 +82,10 @@ public sealed class EditorToolSettings
 	public Godot.Vector3 DragStartGroundPos { get; set; }
 	public bool DragObjectHasMoved { get; set; }
 
+	public bool TerrainBrushAnchorActive { get; set; }
+	public Vector2 TerrainBrushAnchorMousePos { get; set; }
+	public Godot.Vector3 TerrainBrushAnchorWorldPos { get; set; }
+
 	public Rect2I? TerrainFlushRegion { get; set; }
 	public float TerrainMeshRebuildPeriodMs { get; set; } = 33.3f;
 

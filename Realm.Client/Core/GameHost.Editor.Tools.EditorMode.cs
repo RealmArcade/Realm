@@ -249,7 +249,7 @@ namespace Realm.Client.Core
 				return;
 			}
 
-			Vector3 targetPos = GetBrushTargetPosition(position, isVertexTool);
+			Vector3 targetPos = GetBrushIndicatorTargetPosition(position, isVertexTool);
 			EditorPaintSurfaceMode? paintMode = ActiveEditorTool == EditorTool.PaintTexture
 				? ResolvePaintSurfaceMode()
 				: null;
@@ -290,13 +290,24 @@ namespace Realm.Client.Core
 
 		private Vector3 GetBrushTargetPosition(Vector3 position, bool isVertexTool)
 		{
-			if (GroundTerrain != null)
-			{
-				if (isVertexTool) return EditorGridSnapping.SnapToVertex(position);
-				if (EditorSnapToGrid) return EditorGridSnapping.SnapToGrid(position);
-			}
-
+			if (isVertexTool) return SnapBrushToEditorGrid(position);
+			if (GroundTerrain != null && EditorSnapToGrid) return EditorGridSnapping.SnapToGrid(position);
 			return position;
+		}
+
+		private Vector3 GetBrushIndicatorTargetPosition(Vector3 position, bool isVertexTool)
+		{
+			var tools = GameContext.EditorService.Tools;
+			if (tools.TerrainBrushAnchorActive && EditorTerrainEditSession.IsHeightTool(ActiveEditorTool)) return tools.TerrainBrushAnchorWorldPos;
+
+			return GetBrushTargetPosition(position, isVertexTool);
+		}
+
+		private Vector3 SnapBrushToEditorGrid(Vector3 position)
+		{
+			if (GroundTerrain == null) return position;
+			if (ActiveEditorTool != EditorTool.PaintTexture) return EditorGridSnapping.SnapToVertex(position);
+			return EditorGridSnapping.SnapToBrushCenter(position, EditorBrushRadius, GroundTerrain.QuadSize);
 		}
 
 	}
