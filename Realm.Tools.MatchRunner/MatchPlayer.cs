@@ -136,6 +136,10 @@ public static class MatchPlayer
 		ServerBots bots = simulation.ScriptApi.Bots;
 		bots.SetEngineDefaultsEnabled(options.EngineDefaults);
 		if (options.DisabledDecisionFamilies.Count > 0) bots.SetDisabledDecisionFamilies(options.DisabledDecisionFamilies);
+		foreach (KeyValuePair<int, List<string>> seatFamilies in options.SeatDisabledDecisionFamilies)
+		{
+			bots.SetSeatDisabledDecisionFamilies(seatFamilies.Key, seatFamilies.Value);
+		}
 
 		for (int seat = 1; seat <= options.Seats; seat++)
 		{

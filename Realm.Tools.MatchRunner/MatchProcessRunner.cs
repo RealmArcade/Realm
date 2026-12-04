@@ -38,6 +38,14 @@ public static class MatchProcessRunner
 			AddArgument(start, "--disable-decision-family", family);
 		}
 
+		foreach (KeyValuePair<int, List<string>> seatFamilies in options.SeatDisabledDecisionFamilies)
+		{
+			foreach (string family in seatFamilies.Value)
+			{
+				AddArgument(start, "--seat-disable-family", $"{seatFamilies.Key}={family}");
+			}
+		}
+
 		AddArgument(start, "--output", outcomePath);
 
 		using Process process = Process.Start(start)

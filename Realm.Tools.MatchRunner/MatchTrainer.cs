@@ -36,11 +36,16 @@ public static class MatchTrainer
 		string workspaceDirectory = Path.Combine(Path.GetTempPath(), "realm-match-runner", $"training-{Environment.ProcessId}");
 		Directory.CreateDirectory(workspaceDirectory);
 		var clock = Stopwatch.StartNew();
-		bool smokeTestOnly = options.TrainEvaluations < MatchRunOptions.RecommendedEvaluationsPerCandidate && !options.TrainSmoke;
+		bool smokeTestOnly = options.TrainEvaluations < MatchRunOptions.RecommendedEvaluationsPerCandidate;
+		bool smokeTestAcknowledged = smokeTestOnly && options.TrainSmoke;
 		var shaping = new TrainingRewardShaping { Enabled = options.TrainShaped };
 		TrainingCurriculum? curriculum = options.TrainCurriculum ? new TrainingCurriculum(options.TrainGenerations, options.MaxSeconds) : null;
 
-		if (smokeTestOnly)
+		if (smokeTestAcknowledged)
+		{
+			Console.WriteLine($"NOTICE: {options.TrainEvaluations} evaluation(s) per candidate is a smoke test, not training; the recommendation is {MatchRunOptions.RecommendedEvaluationsPerCandidate}. The run is labelled smoke-test in the profile and its manifest.");
+		}
+		else if (smokeTestOnly)
 		{
 			Console.WriteLine($"NOTICE: {options.TrainEvaluations} evaluation(s) per candidate is a smoke test, not training; the recommendation is {MatchRunOptions.RecommendedEvaluationsPerCandidate} (pass --train-smoke to acknowledge this run is a smoke test)");
 		}

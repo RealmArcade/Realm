@@ -41,9 +41,10 @@ public class MatchRunOptions
 	public string? BalanceInputPath { get; private set; }
 	public bool EngineDefaults { get; private set; } = true;
 	public List<string> DisabledDecisionFamilies { get; } = new();
+	public Dictionary<int, List<string>> SeatDisabledDecisionFamilies { get; } = new();
 	public bool DecisionArms { get; private set; }
 	public List<string> DecisionFamilies { get; } = new();
-	public int DecisionAbMatches { get; private set; } = MinimumDecisionAbMatches;
+	public int DecisionAbMatches { get; private set; } = MinimumDecisionAbMatches / 2;
 	public bool TrainShaped { get; private set; }
 	public bool TrainCurriculum { get; private set; }
 	public string? TrainTeacherPayload { get; private set; }
@@ -85,10 +86,11 @@ public class MatchRunOptions
 		  --balance-report <path> markdown report to write (default <output>.balance.md)
 		  --balance-input <path>  analyse an already played jsonl (or a directory of chunk jsonl) instead of playing
 		  --no-engine-defaults    seat only the genre provider's candidates, without the engine's own enumeration
-		  --disable-decision-family <prefix> drop candidates whose grouping key starts with this prefix (repeatable)
-		  --decision-ab           play a decision-family A/B on the same seed window and write per-key evidence
+		  --disable-decision-family <prefix> drop candidates whose grouping key starts with this prefix, for every seat (repeatable)
+		  --seat-disable-family <s>=<prefix> drop that family for one seat only (repeatable; the decision A/B seats the family against itself with it)
+		  --decision-ab           play a decision-family A/B that seats the family against itself and write per-key evidence
 		  --decision-family <prefix> grouping-key prefix the decision A/B treats as the measured family (repeatable, default ability/ and unit/)
-		  --decision-ab-matches <n> matches per arm of the decision A/B (default 2000)
+		  --decision-ab-matches <n> matches per orientation of the decision A/B; each orientation gives one sample per arm (default 1000, i.e. 2000 samples per arm)
 		  --train-shaped          shape the training reward with damage, economy, draft and survival instead of wins alone
 		  --train-curriculum      start the evolution on shortened matches and scale to the full length
 		  --train-teacher <payload> bias candidate choice toward this payload prefix during training only
@@ -200,6 +202,9 @@ public class MatchRunOptions
 				case "--disable-decision-family":
 					options.DisabledDecisionFamilies.Add(ReadValue(args, ref index, argument));
 					break;
+				case "--seat-disable-family":
+					ParseSeatFamily(options, ReadValue(args, ref index, argument));
+					break;
 				case "--decision-ab":
 					options.DecisionArms = true;
 					break;
@@ -235,6 +240,11 @@ public class MatchRunOptions
 			throw new ArgumentException("--seats cannot exceed 24, because slot zero is the neutral seat");
 		}
 
+		if (!options.ShowHelp && options.DecisionArms && options.Seats != 2)
+		{
+			throw new ArgumentException("--decision-ab seats the measured family against itself, so it needs exactly 2 seats");
+		}
+
 		if (!options.ShowHelp && options.TrainPublish)
 		{
 			options.Train = true;
@@ -250,6 +260,29 @@ public class MatchRunOptions
 		}
 
 		return options;
+	}
+
+	private static void ParseSeatFamily(MatchRunOptions options, string value)
+	{
+		int separator = value.IndexOf('=');
+		if (separator <= 0 || !int.TryParse(value[..separator], NumberStyles.Integer, CultureInfo.InvariantCulture, out int seat) || seat < 1)
+		{
+			throw new ArgumentException($"'--seat-disable-family' expects <seat>=<prefix>, not '{value}'");
+		}
+
+		string prefix = value[(separator + 1)..].Trim();
+		if (prefix.Length == 0)
+		{
+			throw new ArgumentException($"'--seat-disable-family' needs a grouping-key prefix, not '{value}'");
+		}
+
+		if (!options.SeatDisabledDecisionFamilies.TryGetValue(seat, out List<string>? prefixes))
+		{
+			prefixes = new List<string>();
+			options.SeatDisabledDecisionFamilies[seat] = prefixes;
+		}
+
+		prefixes.Add(prefix);
 	}
 
 	private static string ReadValue(string[] args, ref int index, string argument)

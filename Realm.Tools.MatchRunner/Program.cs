@@ -183,6 +183,8 @@ static void PlayInChildProcesses(MatchRunOptions options, string partsDirectory,
 				var start = new ProcessStartInfo(processPath)
 				{
 					UseShellExecute = false,
+					RedirectStandardOutput = true,
+					RedirectStandardError = true,
 					Environment = { ["REALM_MATCH_RUNNER_CHILD"] = "1" }
 				};
 
@@ -222,13 +224,27 @@ static void PlayInChildProcesses(MatchRunOptions options, string partsDirectory,
 					start.ArgumentList.Add(family);
 				}
 
+				foreach (KeyValuePair<int, List<string>> seatFamilies in options.SeatDisabledDecisionFamilies)
+				{
+					foreach (string family in seatFamilies.Value)
+					{
+						start.ArgumentList.Add("--seat-disable-family");
+						start.ArgumentList.Add($"{seatFamilies.Key}={family}");
+					}
+				}
+
 				start.ArgumentList.Add("--output");
 				start.ArgumentList.Add(Path.Combine(partsDirectory, $"{capturedSeed}.jsonl"));
 
 				using Process process = Process.Start(start) ?? throw new InvalidOperationException($"could not start the runner for seed {capturedSeed}");
+				Task<string> childOutput = process.StandardOutput.ReadToEndAsync();
+				Task<string> childError = process.StandardError.ReadToEndAsync();
 				process.WaitForExit();
+				string errorText = childError.GetAwaiter().GetResult();
+				childOutput.GetAwaiter().GetResult();
 				if (process.ExitCode != 0)
 				{
+					if (errorText.Length > 0) Console.Error.WriteLine($"seed {capturedSeed}: {errorText.Trim()}");
 					lock (failureSeeds) failureSeeds.Add(capturedSeed.ToString(CultureInfo.InvariantCulture));
 				}
 			}

@@ -22,35 +22,35 @@ public static class DecisionBalance
 		string workspace = Path.Combine(Path.GetTempPath(), "realm-match-runner", $"decision-ab-{Environment.ProcessId}");
 		Directory.CreateDirectory(workspace);
 
-		try
-		{
-			string availablePath = Path.Combine(workspace, "arm-available.jsonl");
-			string disabledPath = Path.Combine(workspace, "arm-disabled.jsonl");
+					try
+			{
+				string firstOrientationPath = Path.Combine(workspace, "seat-one-family.jsonl");
+				string secondOrientationPath = Path.Combine(workspace, "seat-two-family.jsonl");
 
-			Console.WriteLine($"decision A/B: families {string.Join(", ", families)} · seeds {firstSeed}-{lastSeed} · {options.DecisionAbMatches} match(es) per arm");
-			(double availableSeconds, int availableFailures) = PlayArm(options, firstSeed, lastSeed, availablePath, Array.Empty<string>(), Path.Combine(workspace, "arm-available.log"));
-			(double disabledSeconds, int disabledFailures) = PlayArm(options, firstSeed, lastSeed, disabledPath, families, Path.Combine(workspace, "arm-disabled.log"));
+				Console.WriteLine($"decision A/B: families {string.Join(", ", families)} · seeds {firstSeed}-{lastSeed} · {options.DecisionAbMatches} match(es) per orientation · the family is seated against itself");
+				(double firstSeconds, int firstFailures) = PlayArm(options, firstSeed, lastSeed, firstOrientationPath, families, disabledSeat: 2, Path.Combine(workspace, "seat-one-family.log"));
+				(double secondSeconds, int secondFailures) = PlayArm(options, firstSeed, lastSeed, secondOrientationPath, families, disabledSeat: 1, Path.Combine(workspace, "seat-two-family.log"));
 
-			List<string> availableLines = ReadLines(availablePath);
-			List<string> disabledLines = ReadLines(disabledPath);
-			string reportPath = outputPath + ".decisions.md";
-			string digest = DecisionBalanceReport.Write(availableLines, disabledLines, options, families, reportPath, availableSeconds, disabledSeconds);
+				List<string> firstLines = ReadLines(firstOrientationPath);
+				List<string> secondLines = ReadLines(secondOrientationPath);
+				string reportPath = outputPath + ".decisions.md";
+				string digest = DecisionBalanceReport.Write(firstLines, 1, secondLines, 2, options, families, reportPath, firstSeconds, secondSeconds);
 
-			Console.WriteLine($"arm available: {availableLines.Count} match(es) in {availableSeconds:F1}s ({availableLines.Count / Math.Max(0.001, availableSeconds):F2}/s)");
-			Console.WriteLine($"arm disabled:  {disabledLines.Count} match(es) in {disabledSeconds:F1}s ({disabledLines.Count / Math.Max(0.001, disabledSeconds):F2}/s)");
-			Console.WriteLine($"decisions: {reportPath}");
-			Console.WriteLine($"decisions json: {Path.ChangeExtension(reportPath, ".json")}");
-			Console.WriteLine(digest);
+				Console.WriteLine($"orientation seat 1 keeps the family: {firstLines.Count} match(es) in {firstSeconds:F1}s ({firstLines.Count / Math.Max(0.001, firstSeconds):F2}/s)");
+				Console.WriteLine($"orientation seat 2 keeps the family: {secondLines.Count} match(es) in {secondSeconds:F1}s ({secondLines.Count / Math.Max(0.001, secondSeconds):F2}/s)");
+				Console.WriteLine($"decisions: {reportPath}");
+				Console.WriteLine($"decisions json: {Path.ChangeExtension(reportPath, ".json")}");
+				Console.WriteLine(digest);
 
-			return availableFailures + disabledFailures > 0 ? 1 : 0;
-		}
+				return firstFailures + secondFailures > 0 ? 1 : 0;
+			}
 		finally
 		{
 			TryDeleteDirectory(workspace);
 		}
 	}
 
-	private static (double Seconds, int Failures) PlayArm(MatchRunOptions options, int firstSeed, int lastSeed, string outputPath, IReadOnlyList<string> disabledFamilies, string logPath)
+	private static (double Seconds, int Failures) PlayArm(MatchRunOptions options, int firstSeed, int lastSeed, string outputPath, IReadOnlyList<string> disabledFamilies, int disabledSeat, string logPath)
 	{
 		string processPath = Environment.ProcessPath ?? "dotnet";
 		bool runsThroughDotnet = string.Equals(Path.GetFileNameWithoutExtension(processPath), "dotnet", StringComparison.OrdinalIgnoreCase);
@@ -97,8 +97,8 @@ public static class DecisionBalance
 		if (!options.EngineDefaults) start.ArgumentList.Add("--no-engine-defaults");
 		for (int index = 0; index < disabledFamilies.Count; index++)
 		{
-			start.ArgumentList.Add("--disable-decision-family");
-			start.ArgumentList.Add(disabledFamilies[index]);
+			start.ArgumentList.Add("--seat-disable-family");
+			start.ArgumentList.Add($"{disabledSeat}={disabledFamilies[index]}");
 		}
 
 		start.ArgumentList.Add("--output");
@@ -106,9 +106,11 @@ public static class DecisionBalance
 
 		var clock = Stopwatch.StartNew();
 		using Process process = Process.Start(start) ?? throw new InvalidOperationException("could not start the match runner for a decision arm");
-		string standardOutput = process.StandardOutput.ReadToEnd();
-		string standardError = process.StandardError.ReadToEnd();
+		Task<string> standardOutputTask = process.StandardOutput.ReadToEndAsync();
+		Task<string> standardErrorTask = process.StandardError.ReadToEndAsync();
 		process.WaitForExit();
+		string standardOutput = standardOutputTask.GetAwaiter().GetResult();
+		string standardError = standardErrorTask.GetAwaiter().GetResult();
 		clock.Stop();
 
 		Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(logPath)) ?? Directory.GetCurrentDirectory());

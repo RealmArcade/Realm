@@ -31,6 +31,7 @@ public class ServerBots
 	private readonly HashSet<int> _reportedEmptyCandidates = new();
 	private bool _engineDefaultsEnabled = true;
 	private readonly List<string> _disabledDecisionFamilies = new();
+	private readonly Dictionary<int, string[]> _seatDisabledDecisionFamilies = new();
 
 	/// <summary>
 	/// Asks the authority to run a command the engine cannot perform from ECS state alone, such as a cast the map
@@ -65,7 +66,26 @@ public class ServerBots
 			}
 		}
 
-		foreach (BotController bot in _controllers.Values) ApplyControllerOptions(bot);
+		foreach (KeyValuePair<int, BotController> controller in _controllers) ApplyControllerOptions(controller.Key, controller.Value);
+	}
+
+	/// <summary>
+	/// Drops, for one seat only, the candidates whose grouping key starts with these prefixes. The decision A/B uses it
+	/// to seat the measured family against itself: the same match is then a controlled comparison instead of two
+	/// symmetric seats.
+	/// </summary>
+	public void SetSeatDisabledDecisionFamilies(int playerIndex, IEnumerable<string>? groupingKeyPrefixes)
+	{
+		if (groupingKeyPrefixes == null)
+		{
+			_seatDisabledDecisionFamilies.Remove(playerIndex);
+		}
+		else
+		{
+			_seatDisabledDecisionFamilies[playerIndex] = groupingKeyPrefixes.Where(prefix => !string.IsNullOrWhiteSpace(prefix)).ToArray();
+		}
+
+		foreach (KeyValuePair<int, BotController> controller in _controllers) ApplyControllerOptions(controller.Key, controller.Value);
 	}
 
 	public void Step(float deltaSeconds)
@@ -181,7 +201,7 @@ public class ServerBots
 			ApplyGenreDefaultPolicy(playerIndex, genreName, bot);
 			LoadSavedProfile(playerIndex, bot);
 			AttachMapCandidates(playerIndex, bot);
-			ApplyControllerOptions(bot);
+			ApplyControllerOptions(playerIndex, bot);
 			_log.Write($"player {playerIndex} now plays the '{genreName}' genre");
 			return;
 		}
@@ -193,7 +213,7 @@ public class ServerBots
 			LoadSavedProfile(playerIndex, created);
 			ApplyHandicap(playerIndex, created);
 			AttachMapCandidates(playerIndex, created);
-			ApplyControllerOptions(created);
+			ApplyControllerOptions(playerIndex, created);
 			_controllers[playerIndex] = created;
 		_log.Write($"player {playerIndex} seated with the '{genreName}' genre");
 	}
@@ -278,17 +298,24 @@ public class ServerBots
 		_log.Write($"player {playerIndex} has had no candidate action for {bot.ConsecutiveEmptyScans} consecutive decisions; the engine enumeration and the '{bot.GenreProvider.GenreName}' genre both came back empty");
 	}
 
-	private void ApplyControllerOptions(BotController bot)
+	private void ApplyControllerOptions(int playerIndex, BotController bot)
 	{
 		bot.EngineDefaultsEnabled = _engineDefaultsEnabled;
-		if (_disabledDecisionFamilies.Count == 0)
+		string[] disabled = DisabledPrefixesFor(playerIndex);
+		bot.CandidateFilter = disabled.Length == 0 ? null : candidate => !MatchesDisabledFamily(candidate, disabled);
+	}
+
+	private string[] DisabledPrefixesFor(int playerIndex)
+	{
+		if (!_seatDisabledDecisionFamilies.TryGetValue(playerIndex, out string[]? seatPrefixes) || seatPrefixes.Length == 0)
 		{
-			bot.CandidateFilter = null;
-			return;
+			return _disabledDecisionFamilies.Count == 0 ? Array.Empty<string>() : _disabledDecisionFamilies.ToArray();
 		}
 
-		string[] disabled = _disabledDecisionFamilies.ToArray();
-		bot.CandidateFilter = candidate => !MatchesDisabledFamily(candidate, disabled);
+		var combined = new List<string>(_disabledDecisionFamilies.Count + seatPrefixes.Length);
+		combined.AddRange(_disabledDecisionFamilies);
+		combined.AddRange(seatPrefixes);
+		return combined.ToArray();
 	}
 
 	private static bool MatchesDisabledFamily(GenericAffordance candidate, string[] disabledPrefixes)
@@ -364,7 +391,7 @@ public class ServerBots
 		LoadSavedProfile(playerIndex, bot);
 		ApplyHandicap(playerIndex, bot);
 		AttachMapCandidates(playerIndex, bot);
-		ApplyControllerOptions(bot);
+		ApplyControllerOptions(playerIndex, bot);
 		return bot;
 	}
 
@@ -378,7 +405,7 @@ public class ServerBots
 		_controllers[playerIndex] = created;
 		ApplyHandicap(playerIndex, created);
 		AttachMapCandidates(playerIndex, created);
-		ApplyControllerOptions(created);
+		ApplyControllerOptions(playerIndex, created);
 		return created;
 	}
 

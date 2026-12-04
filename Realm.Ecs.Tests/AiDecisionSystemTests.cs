@@ -330,6 +330,21 @@ namespace Realm.Ecs.Tests
 		}
 
 		[Test]
+		public void Curriculum_StartsShortAndEndsAtTheFullLength()
+		{
+			var curriculum = new TrainingCurriculum(4, 1800f);
+
+			Assert.That(curriculum.SecondsForGeneration(0), Is.EqualTo(450f).Within(0.01f));
+			Assert.That(curriculum.SecondsForGeneration(3), Is.EqualTo(1800f).Within(0.01f));
+			for (int generation = 1; generation < curriculum.Generations; generation++)
+			{
+				Assert.That(curriculum.SecondsForGeneration(generation), Is.GreaterThan(curriculum.SecondsForGeneration(generation - 1)));
+			}
+
+			Assert.That(new TrainingCurriculum(1, 900f).SecondsForGeneration(0), Is.EqualTo(900f));
+		}
+
+		[Test]
 		public void DecisionTelemetry_GroupsByStableKey()
 		{
 			var telemetry = new DecisionTelemetry();
