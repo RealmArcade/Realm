@@ -61,6 +61,20 @@
             The opportunities and choices recorded for one grouping key, which is the unit of per-decision evidence.
             </summary>
         </member>
+        <member name="T:Realm.Ecs.AI.Affordances.DecisionCostSnapshot">
+            <summary>
+            What one seat's decisions cost, in the units a performance budget is stated in: candidates generated per decision,
+            the decision itself, and the engine enumeration's own scan. Carried in the match outcome so a run can report the
+            cost of the enumeration instead of leaving it observable only in-process.
+            </summary>
+        </member>
+        <member name="M:Realm.Ecs.AI.Affordances.DecisionCostSnapshot.#ctor(System.Int32,System.Single,System.Single,System.Int32,System.Int32,System.Single,System.Single,System.Single,System.Int32)">
+            <summary>
+            What one seat's decisions cost, in the units a performance budget is stated in: candidates generated per decision,
+            the decision itself, and the engine enumeration's own scan. Carried in the match outcome so a run can report the
+            cost of the enumeration instead of leaving it observable only in-process.
+            </summary>
+        </member>
         <member name="T:Realm.Ecs.AI.Affordances.DecisionTelemetry">
             <summary>
             Records how often each grouping key was offered to the bot and how often it was chosen, so a match can report a
@@ -74,6 +88,12 @@
             a unit carries, the units and buildings its production declares, and the movement and combat orders every mobile
             unit can be given. Masking comes from ECS state and template metadata, never from reflection, and the enumeration
             is bounded with an explicit, documented order so a candidate id and its tie-break are predictable.
+            </summary>
+        </member>
+        <member name="P:Realm.Ecs.AI.Affordances.EngineCommandDecisionProvider.ScanCount">
+            <summary>
+            How many scans this provider ran, which is the n behind the aggregate cost below. The per-decision budget is one
+            second; these numbers are what a run reports instead of the cost being measurable only inside the process.
             </summary>
         </member>
         <member name="T:Realm.Ecs.AI.Affordances.EngineCommandExecutor">
@@ -131,6 +151,11 @@
             come from, the value model that ranks them, and the per-decision counters a balance run reads. Every decision is
             scored against the schema of the candidate that carries it, so a genre vector and an engine vector never share a
             meaning by accident.
+            </summary>
+        </member>
+        <member name="M:Realm.Ecs.AI.BotController.DecisionCosts">
+            <summary>
+            The cost of this seat's decisions so far, for a run that reports the enumeration's per-decision budget.
             </summary>
         </member>
         <member name="P:Realm.Ecs.AI.BotController.ScriptCommandExecutor">
