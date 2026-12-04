@@ -659,6 +659,11 @@ max_value = 48.0
 step = 0.5
 value = 0.0
 
+[node name="OptHeightFillDirection" type="OptionButton" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/HeightBox"]
+visible = false
+layout_mode = 2
+focus_mode = 0
+
 [node name="ToolSettingsAccordion" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer"]
 layout_mode = 2
 
@@ -770,6 +775,12 @@ layout_mode = 2
 focus_mode = 0
 button_pressed = true
 text = "HeightMap"
+
+[node name="ChkPasteWater" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox"]
+layout_mode = 2
+focus_mode = 0
+button_pressed = true
+text = "Water"
 
 [node name="ChkPasteTextures" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox"]
 layout_mode = 2

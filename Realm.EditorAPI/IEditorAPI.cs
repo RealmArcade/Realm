@@ -166,6 +166,43 @@ public interface IEditorAPI
 	bool ApplyReconstructedTerrain(int width, int depth, ReadOnlySpan<float> nodeHeights, ReadOnlySpan<int> groundMaterials, ReadOnlySpan<int> cliffMaterials, ReadOnlySpan<byte> waterModes, ReadOnlySpan<float> waterSurfaces, int waterProfileIndex);
 
 	/// <summary>
+	/// Replaces the whole terrain with reconstructed data exactly as <see cref="ApplyReconstructedTerrain(int,int,ReadOnlySpan{float},ReadOnlySpan{int},ReadOnlySpan{int},ReadOnlySpan{byte},ReadOnlySpan{float},int)"/>
+	/// does, but gives every cell its own water profile, so one map can carry unrelated liquids at once — a sea of
+	/// water in one basin and a pool of lava in another — in the single commit the terrain rebuild costs.
+	/// </summary>
+	/// <param name="width">Grid width in cells; must match <see cref="GetTerrainGridInfo"/>.</param>
+	/// <param name="depth">Grid depth in cells; must match <see cref="GetTerrainGridInfo"/>.</param>
+	/// <param name="nodeHeights">Row-major world-space height per grid node, (width + 1) * (depth + 1) values, X fastest.</param>
+	/// <param name="groundMaterials">Row-major ground swatch index per grid node, matching the node height layout.</param>
+	/// <param name="cliffMaterials">Row-major cliff swatch index per grid node, matching the node height layout.</param>
+	/// <param name="waterModes">Row-major water mode per cell (0 none, 1 shallow, 2 deep), matching the cell layout.</param>
+	/// <param name="waterSurfaces">Row-major world-space water surface per cell; ignored where the mode is none.</param>
+	/// <param name="waterProfiles">Row-major water profile index per cell, matching the cell layout; read only where the mode is not none.</param>
+	/// <returns>True when the layout matched the live grid and was committed; otherwise false.</returns>
+	bool ApplyReconstructedTerrain(int width, int depth, ReadOnlySpan<float> nodeHeights, ReadOnlySpan<int> groundMaterials, ReadOnlySpan<int> cliffMaterials, ReadOnlySpan<byte> waterModes, ReadOnlySpan<float> waterSurfaces, ReadOnlySpan<byte> waterProfiles);
+
+	/// <summary>
+	/// Replaces the whole terrain with reconstructed data exactly as <see cref="ApplyReconstructedTerrain(int,int,ReadOnlySpan{float},ReadOnlySpan{int},ReadOnlySpan{int},ReadOnlySpan{byte},ReadOnlySpan{float},ReadOnlySpan{byte})"/>
+	/// does, but leaves collision, navigation and the pathing overlay exactly as they were, so a caller can repaint the
+	/// map repeatedly while it decides what the final terrain should be.
+	/// </summary>
+	/// <remarks>
+	/// The visual mesh is still rebuilt, because that is the only way the caller sees what it is previewing. Physics
+	/// and navigation are rebuilt only by the full apply, and <see cref="ApplyAutomaticPathing"/> is left for the caller
+	/// to run once it commits, so a preview costs neither a solids rebuild nor a pathing pass per change.
+	/// </remarks>
+	/// <param name="width">Grid width in cells; must match <see cref="GetTerrainGridInfo"/>.</param>
+	/// <param name="depth">Grid depth in cells; must match <see cref="GetTerrainGridInfo"/>.</param>
+	/// <param name="nodeHeights">Row-major world-space height per grid node, (width + 1) * (depth + 1) values, X fastest.</param>
+	/// <param name="groundMaterials">Row-major ground swatch index per grid node, matching the node height layout.</param>
+	/// <param name="cliffMaterials">Row-major cliff swatch index per grid node, matching the node height layout.</param>
+	/// <param name="waterModes">Row-major water mode per cell (0 none, 1 shallow, 2 deep), matching the cell layout.</param>
+	/// <param name="waterSurfaces">Row-major world-space water surface per cell; ignored where the mode is none.</param>
+	/// <param name="waterProfiles">Row-major water profile index per cell, matching the cell layout; read only where the mode is not none.</param>
+	/// <returns>Success, or a refusal when the layout does not match the live grid.</returns>
+	EditorOperationResult ApplyReconstructedTerrainPreview(int width, int depth, ReadOnlySpan<float> nodeHeights, ReadOnlySpan<int> groundMaterials, ReadOnlySpan<int> cliffMaterials, ReadOnlySpan<byte> waterModes, ReadOnlySpan<float> waterSurfaces, ReadOnlySpan<byte> waterProfiles);
+
+	/// <summary>
 	/// Derives every cell's pathing code from its water state in one pass, so terrain a generator produced carries
 	/// the default traversal set: a dry cell allows ground, buildings and flying, while a liquid cell allows shallow
 	/// water, deep water and flying. Any pathing painted by hand is overwritten.
@@ -179,6 +216,13 @@ public interface IEditorAPI
 	/// </summary>
 	/// <returns>One entry per swatch slot, in splat index order.</returns>
 	TerrainTextureInfo[] GetTerrainTextureInfo();
+
+	/// <summary>
+	/// Reports every liquid profile of the open workspace with the colours it is drawn in, so an image-to-map
+	/// reconstructor can tell a lava pool from a lake instead of falling back to one profile for every body.
+	/// </summary>
+	/// <returns>One entry per profile the water tool offers, ordered by profile index.</returns>
+	WaterProfileInfo[] GetWaterProfiles();
 
 	/// <summary>
 	/// Rebuilds the terrain mesh and collision from the authoritative terrain state.
@@ -201,6 +245,14 @@ public interface IEditorAPI
 	/// reported as an external modification.
 	/// </summary>
 	void ResetWorkspaceFileWatchTimestamps();
+
+	/// <summary>
+	/// Removes every placed unit, prop, decal, effect and drop from the map while leaving the terrain, camera bounds,
+	/// coordinates, selection and undo history untouched, so a caller can rebuild the placements of an existing map
+	/// without discarding the rest of it.
+	/// </summary>
+	/// <returns>Success, or a refusal when the editor has no map open.</returns>
+	EditorOperationResult ClearPlacedEntities();
 
 	/// <summary>
 	/// Spawns a prop or resource node in the editor at a terrain-snapped world position.
@@ -232,6 +284,21 @@ public interface IEditorAPI
 	/// <param name="includeResources">True to also search the resource registry (trees and ore nodes live there).</param>
 	/// <returns>Matching template ids, or an empty list when nothing matches.</returns>
 	List<string> ResolvePropAssetIds(string[] keywords, bool includeResources);
+
+	/// <summary>
+	/// Resolves the model file a prop or resource template is drawn with, so an image-to-map reconstructor can read
+	/// the colours the asset itself shows instead of guessing them from its template name.
+	/// </summary>
+	/// <param name="templateId">Registry id of the prop or resource template.</param>
+	/// <returns>An absolute path to the model file, or an empty string when the template has no model on disk.</returns>
+	string GetPropModelPath(string templateId);
+
+	/// <summary>
+	/// Every prop and resource template the open workspace offers, so an image-to-map reconstructor can compare its
+	/// colours against every asset a re-import could place instead of against a keyword subset fixed in its own source.
+	/// </summary>
+	/// <returns>Template ids of every prop and resource, ordered by id.</returns>
+	List<string> GetPropAssetIds();
 
 	/// <summary>
 	/// Applies the active terrain-brush tool at a world position, including mirror copies and the deferred

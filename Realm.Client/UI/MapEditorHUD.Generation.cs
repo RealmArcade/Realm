@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using Godot;
 using Realm.Client.Services;
@@ -13,19 +14,18 @@ public partial class MapEditorHUD
 	private PopupMenu _popupRandomGen { get; set; } = null!;
 	private MapGenerationDialog _mapGenerationDialog { get; set; } = null!;
 	private MapRefactorDialog _mapRefactorDialog { get; set; } = null!;
+	private TerrainImageImportDialog _terrainImageImportDialog { get; set; } = null!;
 
 	private void SetupRandomGenerationMenu()
 	{
 		_btnRandomGen = GetNode<Button>("LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxGenOps/FileGrid2_GridContainer/BtnRandomGen");
-		SetupOptionButton(_btnRandomGen, $"{UnicodeIcons.DICE} " + TranslationServer.Translate("Random Gen"), ShowRandomGenerationPopup, 13, "Generate a new map from a seed, import terrain from a reference image, or reshape the open map's terrain with filters");
+		SetupOptionButton(_btnRandomGen, $"{UnicodeIcons.DICE} " + TranslationServer.Translate("Random Gen"), ShowRandomGenerationPopup, 13, "Generate a new map from a seed or import terrain from a reference image");
 
 		_popupRandomGen = new PopupMenu { Name = "PopupRandomGen" };
 		_popupRandomGen.AddItem($"{UnicodeIcons.DICE} " + TranslationServer.Translate("Procedural"), 0);
 		_popupRandomGen.SetItemTooltip(0, TranslationServer.Translate("Generate a new map from a seed and terrain sliders"));
 		_popupRandomGen.AddItem($"{UnicodeIcons.MAP_IMAGE} " + TranslationServer.Translate("From Image"), 1);
-		_popupRandomGen.SetItemTooltip(1, TranslationServer.Translate("Replace the map with terrain classified from a reference image"));
-		_popupRandomGen.AddItem($"{UnicodeIcons.WAND_SPARKLES} " + TranslationServer.Translate("Map Filters"), 2);
-		_popupRandomGen.SetItemTooltip(2, TranslationServer.Translate("Reshape the existing terrain's heights and textures"));
+		_popupRandomGen.SetItemTooltip(1, TranslationServer.Translate("Preview terrain classified from a reference image, with image filters"));
 		StylePopupMenu(_popupRandomGen);
 		_popupRandomGen.IdPressed += OnRandomGenerationMenuItemPressed;
 		AddChild(_popupRandomGen);
@@ -54,9 +54,6 @@ public partial class MapEditorHUD
 			case 1:
 				ImportTerrainFromImageAction();
 				break;
-			case 2:
-				OpenMapRefactorDialog();
-				break;
 		}
 	}
 
@@ -74,12 +71,10 @@ public partial class MapEditorHUD
 
 	private void ImportTerrainFromImageAction()
 	{
-		ShowConfirmationDialog(
-			TranslationServer.Translate("Are you sure you want to replace the entire map with terrain imported from an image? This will delete all placed entities and overwrite the terrain."),
-			OpenTerrainImagePicker);
+		PickTerrainImage(OpenTerrainImageImportDialog);
 	}
 
-	private void OpenTerrainImagePicker()
+	public void PickTerrainImage(Action<string> onSelected)
 	{
 		string initialFolder = ResolveTerrainImageFolder();
 		Error dialogError = DisplayServer.FileDialogShow(
@@ -96,7 +91,7 @@ public partial class MapEditorHUD
 				"*.webp ; WebP Images (*.webp)",
 				"*.gif ; GIF Images (*.gif)"
 			},
-			Callable.From((bool status, string[] selectedPaths, int selectedFilterIndex) => OnTerrainImageSelected(status, selectedPaths, initialFolder)));
+			Callable.From((bool status, string[] selectedPaths, int selectedFilterIndex) => OnTerrainImageSelected(status, selectedPaths, initialFolder, onSelected)));
 
 		if (dialogError != Error.Ok)
 		{
@@ -115,7 +110,7 @@ public partial class MapEditorHUD
 		return defaultLoadFolder;
 	}
 
-	private void OnTerrainImageSelected(bool status, string[] selectedPaths, string fallbackFolder)
+	private void OnTerrainImageSelected(bool status, string[] selectedPaths, string fallbackFolder, Action<string> onSelected)
 	{
 		if (!status || selectedPaths == null || selectedPaths.Length == 0)
 		{
@@ -126,10 +121,26 @@ public partial class MapEditorHUD
 		string? directory = Path.GetDirectoryName(imagePath);
 		GameContext.MapGenerationService.LastTerrainImageFolder = !string.IsNullOrWhiteSpace(directory) ? directory : fallbackFolder;
 
-		TerrainImageImportResult result = GameContext.MapGenerationService.ImportTerrainFromImage(imagePath);
-		if (result.Success)
+		onSelected(imagePath);
+	}
+
+	public bool IsEditorOverlaySuppressed { get; private set; }
+
+	public void SetEditorOverlaySuppression(bool active)
+	{
+		IsEditorOverlaySuppressed = active;
+		GameContext.Host?.SetEditorOverlaySuppression(active);
+	}
+
+	private void OpenTerrainImageImportDialog(string imagePath)
+	{
+		if (_terrainImageImportDialog != null && GodotObject.IsInstanceValid(_terrainImageImportDialog))
 		{
-			OpenMapRefactorDialog();
+			_terrainImageImportDialog.CancelAndClose();
+			_terrainImageImportDialog.QueueFree();
 		}
+
+		_terrainImageImportDialog = new TerrainImageImportDialog(this, imagePath);
+		_terrainImageImportDialog.OpenDialog();
 	}
 }

@@ -109,7 +109,7 @@ namespace Realm.Client.Core
 			var pathingBefore = (int[,])GroundTerrain.PathingCodes.Clone();
 
 			var pasteResult = GameContext.EditorService.BuildPasteAreaResult(
-				startX, startZ, GameContext.EditorService.Tools.PasteHeights, GameContext.EditorService.Tools.PasteTextures, GameContext.EditorService.Tools.PasteEntities, PasteOptionPathing,
+				startX, startZ, GameContext.EditorService.Tools.PasteHeights, GameContext.EditorService.Tools.PasteTextures, GameContext.EditorService.Tools.PasteEntities, PasteOptionPathing, GameContext.EditorService.Tools.PasteWater,
 				EditorMirrorMode, rotationDegrees, reflection);
 
 			ApplyPasteTerrainModifications(startX, startZ, pasteResult);
@@ -130,7 +130,7 @@ namespace Realm.Client.Core
 				foreach (var aff in affectedRegions) AlignAllEntitiesToTerrain(aff);
 			}
 
-			RequireGroundTerrain().UpdateMeshAndPhysics(pasteResult.HeightsModified, false, affectedRegions, pasteResult.HeightsModified);
+			RequireGroundTerrain().UpdateMeshAndPhysics(pasteResult.HeightsModified, false, affectedRegions, pasteResult.HeightsModified || pasteResult.WaterModified);
 
 			if (pasteResult.PathingModified) UpdatePathingOverlay();
 		}

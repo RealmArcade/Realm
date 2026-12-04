@@ -449,7 +449,7 @@ namespace Realm.Client.UI
 			_waterPanel = new WaterSettingsPanel();
 			_waterPanel.Build(new WaterSettingsHooks(
 				this, _brushPanel.Accordion, StyleAccordionHeader, SetupAccordion, _highlightStyle,
-				OpenWaterProfileDialog, dragging => _isDraggingSlider = dragging));
+				OpenWaterProfileDialog, OpenReplaceWaterProfileDialog, dragging => _isDraggingSlider = dragging));
 		}
 
 
@@ -654,6 +654,7 @@ namespace Realm.Client.UI
 			_proceduralAnimationStudioDialog = new ProceduralAnimationStudioDialog(this);
 			_authorSignatureDialog = new AuthorSignatureDialog(this);
 			_waterProfileDialog = new WaterProfileDialog(this);
+			_replaceWaterProfileDialog = new ReplaceWaterProfileDialog(this);
 			_environmentConfigDialog = new EnvironmentConfigDialog(this);
 			_replaceTextureDialog = new ReplaceTextureDialog(this);
 			_replaceObjectDialog = new ReplaceObjectDialog(this);
@@ -711,6 +712,12 @@ namespace Realm.Client.UI
 			}
 
 			_waterProfileDialog?.OpenWithProfiles(profilesList, targetIdx);
+		}
+
+		public void OpenReplaceWaterProfileDialog()
+		{
+			_replaceWaterProfileDialog ??= new ReplaceWaterProfileDialog(this);
+			_replaceWaterProfileDialog.OpenDialog();
 		}
 
 		public void OpenEnvironmentConfigDialog()

@@ -2,7 +2,7 @@
 
 namespace Realm.MapGeneration;
 
-public readonly record struct PropCatalogEntry(string TemplateId, string Name, PropCategory Category, float Scale)
+public readonly record struct PropCatalogEntry(string TemplateId, string Name, PropCategory Category, float Scale, string ModelPath)
 {
 	public static PropCategory Classify(string? templateId, string? name)
 	{

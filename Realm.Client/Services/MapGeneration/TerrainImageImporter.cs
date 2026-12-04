@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Godot;
 using Realm.EditorAPI;
@@ -12,24 +12,33 @@ public class TerrainImageImportResult
 
 	public string Message { get; init; } = string.Empty;
 
+	public string Warning { get; init; } = string.Empty;
+
 	public int PropCount { get; init; }
 }
 
 public class TerrainImageImporter
 {
-	private static readonly string[] TreeKeywords = { "tree", "palm", "conifer", "oak", "pine", "bush" };
-	private static readonly string[] NatureKeywords = { "fern", "flower", "mushroom", "grass", "reed", "bamboo", "vine" };
-	private static readonly string[] RockKeywords = { "rock", "boulder", "stone", "crystal", "ore", "rubble" };
-	private static readonly string[] StructureKeywords = { "column", "pillar", "statue", "wall", "gate", "tower", "altar", "shrine", "ruin", "crate", "barrel", "fence" };
+	private const float LiquidDeepColourWeight = 0.4f;
+	private const float PoorMatchWarningShare = 0.01f;
+
+	private IEditorAPI? _paletteSource;
+	private MapGenerationPalette? _palette;
+	private PropCatalog? _catalog;
 
 	public TerrainImageImportResult Import(IEditorAPI editorApi, string imagePath)
 	{
-		if (!TryLoadImage(imagePath, out MinimapImage? image, out string decodeError))
+		if (!TryLoad(imagePath, out MinimapImage? image, out string decodeError) || image == null)
 		{
 			return new TerrainImageImportResult { Success = false, Message = decodeError };
 		}
 
-		MapGenerationPalette palette = BuildPalette(editorApi);
+		return Import(editorApi, image, imagePath);
+	}
+
+	public TerrainImageImportResult Import(IEditorAPI editorApi, MinimapImage image, string sourceKey)
+	{
+		MapGenerationPalette palette = GetPalette(editorApi);
 		if (palette.IsEmpty)
 		{
 			return new TerrainImageImportResult { Success = false, Message = TranslationServer.Translate("The workspace has no terrain textures to paint with.") };
@@ -43,15 +52,8 @@ public class TerrainImageImporter
 			return new TerrainImageImportResult { Success = false, Message = TranslationServer.Translate("The editor has no terrain grid to import into.") };
 		}
 
-		PropCatalog catalog = BuildCatalog(editorApi);
-		var options = new TerrainReconstructionOptions
-		{
-			Width = gridInfo.Width,
-			Depth = gridInfo.Depth,
-			QuadSize = gridInfo.QuadSize,
-			TierHeight = gridInfo.TierHeight,
-			Seed = DeterministicSeed.HashText(imagePath)
-		};
+		PropCatalog catalog = GetCatalog(editorApi);
+		TerrainReconstructionOptions options = CreateOptions(gridInfo, sourceKey);
 
 		ReconstructedTerrain terrain = MinimapTerrainReconstructor.Reconstruct(image, palette, catalog, options);
 		if (!editorApi.ApplyReconstructedTerrain(
@@ -62,7 +64,7 @@ public class TerrainImageImporter
 			    terrain.CliffSplatIndices,
 			    terrain.WaterModes,
 			    terrain.WaterSurfaceHeights,
-			    terrain.WaterProfileIndex))
+			    terrain.WaterProfileIndices))
 		{
 			return new TerrainImageImportResult { Success = false, Message = TranslationServer.Translate("The imported terrain did not match the editor grid.") };
 		}
@@ -78,7 +80,110 @@ public class TerrainImageImporter
 		editorApi.RefreshEditorAfterTerrainChange(true);
 		editorApi.MarkDocumentModified();
 
-		return new TerrainImageImportResult { Success = true, Message = "Terrain imported from minimap image successfully!", PropCount = propCount };
+		string warning = BuildMatchWarning(terrain);
+		string successMessage = TranslationServer.Translate("Terrain imported from minimap image successfully!");
+		return new TerrainImageImportResult
+		{
+			Success = true,
+			Message = string.IsNullOrEmpty(warning) ? successMessage : successMessage + " " + warning,
+			Warning = warning,
+			PropCount = propCount
+		};
+	}
+
+	public TerrainImageImportResult Preview(IEditorAPI editorApi, MinimapImage image, string sourceKey)
+	{
+		TerrainGridInfo gridInfo = editorApi.GetTerrainGridInfo();
+		if (gridInfo.Width <= 0 || gridInfo.Depth <= 0)
+		{
+			return new TerrainImageImportResult { Success = false, Message = TranslationServer.Translate("The editor has no terrain grid to import into.") };
+		}
+
+		MapGenerationPalette palette = GetPalette(editorApi);
+		if (palette.IsEmpty)
+		{
+			return new TerrainImageImportResult { Success = false, Message = TranslationServer.Translate("The workspace has no terrain textures to paint with.") };
+		}
+
+		ReconstructedTerrain terrain = MinimapTerrainReconstructor.Reconstruct(image, palette, GetCatalog(editorApi), CreateOptions(gridInfo, sourceKey));
+		EditorOperationResult applied = editorApi.ApplyReconstructedTerrainPreview(
+			terrain.Width,
+			terrain.Depth,
+			terrain.VertexHeights,
+			terrain.SplatIndices,
+			terrain.CliffSplatIndices,
+			terrain.WaterModes,
+			terrain.WaterSurfaceHeights,
+			terrain.WaterProfileIndices);
+		if (!applied.Success)
+		{
+			return new TerrainImageImportResult { Success = false, Message = applied.Error };
+		}
+
+		EditorOperationResult cleared = editorApi.ClearPlacedEntities();
+		if (!cleared.Success)
+		{
+			return new TerrainImageImportResult { Success = false, Message = cleared.Error };
+		}
+
+		int propCount = PlaceProps(editorApi, terrain);
+
+		string warning = BuildMatchWarning(terrain);
+		return new TerrainImageImportResult
+		{
+			Success = true,
+			Message = warning,
+			Warning = warning,
+			PropCount = propCount
+		};
+	}
+
+	private static TerrainReconstructionOptions CreateOptions(TerrainGridInfo gridInfo, string sourceKey)
+	{
+		return new TerrainReconstructionOptions
+		{
+			Width = gridInfo.Width,
+			Depth = gridInfo.Depth,
+			QuadSize = gridInfo.QuadSize,
+			TierHeight = 1f,
+			Seed = DeterministicSeed.HashText(sourceKey)
+		};
+	}
+
+	private MapGenerationPalette GetPalette(IEditorAPI editorApi)
+	{
+		if (_palette == null || !ReferenceEquals(_paletteSource, editorApi))
+		{
+			_palette = BuildPalette(editorApi);
+			_paletteSource = editorApi;
+			_catalog = null;
+		}
+
+		return _palette;
+	}
+
+	private PropCatalog GetCatalog(IEditorAPI editorApi)
+	{
+		return _catalog ??= BuildCatalog(editorApi);
+	}
+
+	private static string BuildMatchWarning(ReconstructedTerrain terrain)
+	{
+		if (terrain.MatchedCellCount <= 0 || terrain.PoorlyMatchedCellCount <= 0)
+		{
+			return string.Empty;
+		}
+
+		float share = terrain.PoorlyMatchedCellCount / (float)terrain.MatchedCellCount;
+		if (share < PoorMatchWarningShare)
+		{
+			return string.Empty;
+		}
+
+		int percent = Math.Clamp((int)MathF.Round(share * 100f), 1, 100);
+		return string.Format(
+			TranslationServer.Translate("About {0}% of the imported area has no closely matching texture or liquid profile, so it was painted with the nearest colour available. Import more terrain textures or liquid profiles, then import the image again for a closer result."),
+			percent);
 	}
 
 	private static int PlaceProps(IEditorAPI editorApi, ReconstructedTerrain terrain)
@@ -110,8 +215,26 @@ public class TerrainImageImporter
 			}
 
 			var source = new MapTextureSource(texture.SwatchIndex, texture.Name, texture.TexturePath, 4f, 1f, 1f, 1f, 1f, 0);
-			MinimapTexture sampled = library.Get(source);
+			if (!library.TryGet(source, out MinimapTexture? sampled) || sampled == null)
+			{
+				continue;
+			}
+
 			palette.Add(texture.SwatchIndex, texture.Name, 0, sampled.AverageRed, sampled.AverageGreen, sampled.AverageBlue);
+		}
+
+		WaterProfileInfo[] profiles = editorApi.GetWaterProfiles();
+		for (int profileIndex = 0; profileIndex < profiles.Length; profileIndex++)
+		{
+			WaterProfileInfo profile = profiles[profileIndex];
+			(float shallowRed, float shallowGreen, float shallowBlue) = MapTextureSource.ParseTint(profile.ShallowColorHex);
+			(float deepRed, float deepGreen, float deepBlue) = MapTextureSource.ParseTint(profile.DeepColorHex);
+			palette.AddLiquid(
+				profile.ProfileIndex,
+				profile.Name,
+				shallowRed * (1f - LiquidDeepColourWeight) + deepRed * LiquidDeepColourWeight,
+				shallowGreen * (1f - LiquidDeepColourWeight) + deepGreen * LiquidDeepColourWeight,
+				shallowBlue * (1f - LiquidDeepColourWeight) + deepBlue * LiquidDeepColourWeight);
 		}
 
 		return palette;
@@ -121,19 +244,11 @@ public class TerrainImageImporter
 	{
 		var catalog = new PropCatalog();
 		var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-		AddIds(catalog, seen, editorApi.ResolvePropAssetIds(TreeKeywords, true));
-		AddIds(catalog, seen, editorApi.ResolvePropAssetIds(NatureKeywords, false));
-		AddIds(catalog, seen, editorApi.ResolvePropAssetIds(RockKeywords, false));
-		AddIds(catalog, seen, editorApi.ResolvePropAssetIds(StructureKeywords, false));
-		if (catalog.IsEmpty)
-		{
-			AddIds(catalog, seen, editorApi.ResolvePropAssetIds(new[] { string.Empty }, false));
-		}
-
+		AddIds(editorApi, catalog, seen, editorApi.GetPropAssetIds());
 		return catalog;
 	}
 
-	private static void AddIds(PropCatalog catalog, HashSet<string> seen, List<string> templateIds)
+	private static void AddIds(IEditorAPI editorApi, PropCatalog catalog, HashSet<string> seen, List<string> templateIds)
 	{
 		for (int templateIndex = 0; templateIndex < templateIds.Count; templateIndex++)
 		{
@@ -143,11 +258,11 @@ public class TerrainImageImporter
 				continue;
 			}
 
-			catalog.Add(templateId, templateId, 1f);
+			catalog.Add(templateId, templateId, 1f, editorApi.GetPropModelPath(templateId));
 		}
 	}
 
-	private static bool TryLoadImage(string imagePath, out MinimapImage? image, out string error)
+	public static bool TryLoad(string imagePath, out MinimapImage? image, out string error)
 	{
 		image = null;
 		error = string.Empty;
