@@ -1,7 +1,9 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://UI/InGameHUD.cs" id="1_script"]
 [ext_resource type="Script" path="res://UI/MinimapCameraIndicator.cs" id="2_camera_indicator"]
+[ext_resource type="Script" path="res://UI/InGame/RichTooltipPanel.cs" id="3_rich_tooltip_panel"]
+[ext_resource type="Script" path="res://UI/InGame/RichTooltipIcon.cs" id="4_rich_tooltip_icon"]
 
 [node name="InGameHUD" type="Control"]
 layout_mode = 3
@@ -183,6 +185,7 @@ anchor_right = 0.3641
 anchor_bottom = 0.95
 grow_horizontal = 2
 grow_vertical = 2
+script = ExtResource("3_rich_tooltip_panel")
 
 [node name="VBox" type="VBoxContainer" parent="BottomConsole/HBox/PortraitFrame"]
 layout_mode = 2
@@ -195,6 +198,7 @@ size_flags_horizontal = 4
 size_flags_vertical = 4
 expand_mode = 2
 stretch_mode = 5
+script = ExtResource("4_rich_tooltip_icon")
 
 [node name="UnitName" type="Label" parent="BottomConsole/HBox/PortraitFrame/VBox"]
 layout_mode = 2
