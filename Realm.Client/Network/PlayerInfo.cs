@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Text.Json.Serialization;
 using Godot;
+using Realm.Ecs;
 using Realm.Shared.Network;
 
 namespace Realm.Client.Network;

@@ -15,7 +15,7 @@ public struct ScriptPlayer
 	public byte ActiveByte;
 	public byte IsComputerByte;
 	public byte Placement;
-	public byte Reserved1;
+	public byte BotDifficultyByte;
 	public int Team;
 	public int NameStringId;
 	public int KillCount;
@@ -44,6 +44,12 @@ public struct ScriptPlayer
 	{
 		get => IsComputerByte != 0;
 		set => IsComputerByte = value ? (byte)1 : (byte)0;
+	}
+
+	public LobbyBotDifficulty BotDifficulty
+	{
+		get => (LobbyBotDifficulty)BotDifficultyByte;
+		set => BotDifficultyByte = (byte)value;
 	}
 
 	public string Name

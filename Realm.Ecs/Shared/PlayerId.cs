@@ -53,6 +53,15 @@ public readonly unsafe record struct PlayerId(int Value)
 	}
 
 	/// <summary>
+	/// Gets the bot difficulty the lobby's host set for this seat, which is what paces how quickly a computer spends what
+	/// it is given. A seat a person holds states <see cref="LobbyBotDifficulty.None"/>.
+	/// </summary>
+	public LobbyBotDifficulty BotDifficulty
+	{
+		get => Value >= 0 && Value < EcsSharedMemory.MAX_PLAYERS ? (LobbyBotDifficulty)EcsSharedMemory.GetComponent<ScriptPlayer>(ComponentIds.ScriptPlayer, Value)->BotDifficultyByte : LobbyBotDifficulty.None;
+	}
+
+	/// <summary>
 	/// Gets or sets the team index that this player belongs to.
 	/// </summary>
 	public int Team

@@ -13,6 +13,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
+using Realm.Ecs;
 using Realm.Client.Core;
 using Realm.Client.Services;
 using Realm.Client.UI;

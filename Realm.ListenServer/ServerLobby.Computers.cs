@@ -1,6 +1,7 @@
 ﻿using System.Numerics;
 using System.Security.Cryptography;
 using MemoryPack;
+using Realm.Ecs;
 using Realm.Shared.Distribution;
 using Realm.Shared.Maps;
 using Realm.Shared.Network;

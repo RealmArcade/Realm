@@ -65,6 +65,7 @@ public static class MatchRoster
 
 			players[index].Active = false;
 			players[index].IsComputer = false;
+			players[index].BotDifficulty = LobbyBotDifficulty.None;
 		}
 
 		for (int index = 0; index < seats.Count; index++)
@@ -78,6 +79,7 @@ public static class MatchRoster
 			players[seat.Slot].Name = name;
 			players[seat.Slot].Active = true;
 			players[seat.Slot].IsComputer = seat.IsComputer;
+			players[seat.Slot].BotDifficulty = seat.IsComputer ? LobbyBotDifficultyRules.Clamp(seat.Difficulty) : LobbyBotDifficulty.None;
 			players[seat.Slot].Team = seat.Team;
 			players[seat.Slot].TeamNameStringId = StringRegistry.GetOrAdd(teamName);
 			players[seat.Slot].Faction = LobbyLimits.IsRandomFaction(seat.Faction) ? string.Empty : seat.Faction ?? string.Empty;
