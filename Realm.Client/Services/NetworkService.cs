@@ -605,7 +605,8 @@ public class NetworkService
 		string? abilityId = string.IsNullOrEmpty(namedAbilityId) ? ResolveAbilityIdAt(localEntity, abilityIndex) : namedAbilityId;
 		if (abilityId == null) return false;
 
-		GameContext.RegistryService?.SetAbilityState(new UnitId(localEntity.Id), abilityId, (flags & 1) != 0, (flags & 2) != 0);
+		var unit = new UnitId(localEntity.Id);
+		GameContext.RegistryService?.SetAbilityState(unit, abilityId, (flags & 1) != 0, (flags & 2) != 0);
 		return true;
 	}
 
@@ -668,14 +669,18 @@ public class NetworkService
 	{
 		if (_mirror.Abilities.Count == 0 && _mirror.AbilitiesById.Count == 0) return;
 
+		// A replayed exception the unit cannot place yet is held for another attempt exactly as a delivered one is. The
+		// mirror is the only copy this screen has of it, and a unit whose list lands a description after its own spawn
+		// answered nothing here: without recording the unit, nothing tried again and the grid offered every ability the
+		// map withheld until the next description of everything.
 		foreach (var kvp in _mirror.Abilities)
 		{
-			ApplyAbilityStateToUnit(kvp.Key.ServerEntityId, kvp.Key.AbilityIndex, kvp.Value);
+			if (!ApplyAbilityStateToUnit(kvp.Key.ServerEntityId, kvp.Key.AbilityIndex, kvp.Value)) _unresolvedAbilityStateServerIds.Add(kvp.Key.ServerEntityId);
 		}
 
 		foreach (var kvp in _mirror.AbilitiesById)
 		{
-			ApplyAbilityStateToUnit(kvp.Key.ServerEntityId, -1, kvp.Value, kvp.Key.AbilityId);
+			if (!ApplyAbilityStateToUnit(kvp.Key.ServerEntityId, -1, kvp.Value, kvp.Key.AbilityId)) _unresolvedAbilityStateServerIds.Add(kvp.Key.ServerEntityId);
 		}
 
 		GameContext.RegistryService?.ClearAbilityStateDirty();
