@@ -176,8 +176,11 @@ public class UnitMetadata : PlaceableMetadata
 	[SchemaDescription("Experience the killer's owner is awarded for destroying the unit.")]
 	public float XpBounty { get; set; }
 
-	[SchemaDescription("Experience the unit needs to reach its next level, before any per-level growth is applied.")]
-	public float ExperiencePerLevel { get; set; }
+	[SchemaDescription("Experience points the unit needs to gain its first level. Zero means the unit never levels.")]
+	public int XPRequiredFirstLevel { get; set; }
+
+	[SchemaDescription("The percentage each level's experience requirement grows by over the level before it, so 25 raises it by a quarter each time.")]
+	public float XPRequiredIncreasePercentPerLevel { get; set; }
 
 	[SchemaDescription("The highest level the unit may reach. One means it never levels.")]
 	public int MaxLevel { get; set; }

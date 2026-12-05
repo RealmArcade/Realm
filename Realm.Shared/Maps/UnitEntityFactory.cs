@@ -398,7 +398,7 @@ public static class UnitEntityFactory
 		{
 			world.Add(entity, new Hero());
 			world.Add(entity, new Level(1));
-			world.Add(entity, new Experience(0f));
+			world.Add(entity, new Experience(0));
 		}
 
 		world.Add(entity, new Health(hp, hp, hpRegen, hpRegenCombatDelay));

@@ -139,7 +139,7 @@ public class MatchBountyService
 		if (!recipient.IsValid) recipient = killer;
 		if (!recipient.IsValid) return;
 
-		float current = _map.World.TryGet(new Entity(recipient.Value), out Experience experience) ? experience.Current : 0f;
+		int current = _map.World.TryGet(new Entity(recipient.Value), out Experience experience) ? experience.Current : 0;
 		_api.SetUnitExperience(recipient, current + bountyExperience);
 	}
 

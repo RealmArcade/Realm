@@ -13,6 +13,7 @@ using Realm.Ecs.Components.Core;
 using Realm.Ecs.Components.Meta;
 using Realm.Ecs.Components.Resources;
 using Realm.Ecs.Components.Stats;
+using Realm.Ecs.Services;
 using Realm.Shared.Abilities;
 using Realm.Shared.Metadata;
 
@@ -540,7 +541,9 @@ public class UnitStatsPanel
 		UnitMetadata? metadata = null;
 		GameHost.TryGetUnitOrBuildingMetadata(info.UnitId, out metadata);
 		string damageType = metadata != null && !string.IsNullOrEmpty(metadata.DamageType) ? metadata.DamageType : string.Empty;
-		float experiencePerLevel = metadata != null ? metadata.ExperiencePerLevel : 0f;
+		int experienceRequired = metadata != null
+			? LevelService.XPRequiredForLevel(metadata.XPRequiredFirstLevel, metadata.XPRequiredIncreasePercentPerLevel, level.Value > 0 ? level.Value : 1)
+			: 0;
 
 		_buffIds.Clear();
 		buffs.CopyKeys(_buffIds);
@@ -554,7 +557,7 @@ public class UnitStatsPanel
 		UpdateCapacityReadings(entity);
 
 		ulong signature = ComputeSignature(entity, stats, attributes, experience, level, attack, hasExperience, hasLevel, hasAttack,
-			damageType, experiencePerLevel, info.StateText, info.Player, metadata);
+			damageType, experienceRequired, info.StateText, info.Player, metadata);
 		if (!forceRefresh && signature == _lastSignature)
 		{
 			return;
@@ -569,7 +572,7 @@ public class UnitStatsPanel
 		_wisdomRow.SetValue(FormatAmount(ReadAttribute(stats, attributes, WisdomStat, AttributeType.Wisdom)));
 		_fortuneRow.SetValue(FormatAmount(ReadAttribute(stats, attributes, FortuneStat, AttributeType.Fortune)));
 
-		_experienceRow.SetValue(FormatExperience(experience.Current, level.Value, experiencePerLevel, hasLevel));
+		_experienceRow.SetValue(FormatExperience(experience.Current, experienceRequired, hasLevel));
 		_levelRow.SetValue(level.Value.ToString(CultureInfo.InvariantCulture));
 
 		// A bounty is the template's own number raised by the unit's level, which is what the match pays when the unit
@@ -619,7 +622,7 @@ public class UnitStatsPanel
 
 	private ulong ComputeSignature(Entity entity, in Stats stats, in UnitAttributes attributes,
 		in Experience experience, in Level level, in Attack attack, bool hasExperience, bool hasLevel, bool hasAttack,
-		string damageType, float experiencePerLevel, string? stateText, int playerIndex, UnitMetadata? metadata)
+		string damageType, int experienceRequired, string? stateText, int playerIndex, UnitMetadata? metadata)
 	{
 		ulong signature = SignatureSeed;
 		signature = Mix(signature, entity.Id);
@@ -635,7 +638,7 @@ public class UnitStatsPanel
 		signature = Mix(signature, ReadAttribute(stats, attributes, FortuneStat, AttributeType.Fortune));
 		signature = Mix(signature, experience.Current);
 		signature = Mix(signature, level.Value);
-		signature = Mix(signature, experiencePerLevel);
+		signature = Mix(signature, experienceRequired);
 		signature = Mix(signature, ReadStat(stats, AttackStat));
 		signature = Mix(signature, ReadStat(stats, AttackDelayStat));
 		signature = Mix(signature, ReadStat(stats, MovementSpeedStat));
@@ -846,15 +849,14 @@ public class UnitStatsPanel
 		return (fraction * 100f).ToString("0.#", CultureInfo.InvariantCulture) + "%";
 	}
 
-	private static string FormatExperience(float current, int level, float experiencePerLevel, bool hasLevel)
+	private static string FormatExperience(int current, int required, bool hasLevel)
 	{
-		if (!hasLevel || experiencePerLevel <= 0f)
+		if (!hasLevel || required <= 0)
 		{
 			return FormatAmount(current);
 		}
 
-		int nextLevelStep = level > 0 ? level : 1;
-		return $"{FormatAmount(current)} / {FormatAmount(nextLevelStep * experiencePerLevel)}";
+		return $"{FormatAmount(current)} / {FormatAmount(required)}";
 	}
 
 	private static string ToDisplayName(string identifier)

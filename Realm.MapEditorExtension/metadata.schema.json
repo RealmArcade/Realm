@@ -886,10 +886,15 @@
                 "title": "XpBounty",
                 "description": "Experience the killer's owner is awarded for destroying the unit."
               },
-              "ExperiencePerLevel": {
+              "XPRequiredFirstLevel": {
+                "type": "integer",
+                "title": "XPRequiredFirstLevel",
+                "description": "Experience points the unit needs to gain its first level. Zero means the unit never levels."
+              },
+              "XPRequiredIncreasePercentPerLevel": {
                 "type": "number",
-                "title": "ExperiencePerLevel",
-                "description": "Experience the unit needs to reach its next level, before any per-level growth is applied."
+                "title": "XPRequiredIncreasePercentPerLevel",
+                "description": "The percentage each level's experience requirement grows by over the level before it, so 25 raises it by a quarter each time."
               },
               "MaxLevel": {
                 "type": "integer",

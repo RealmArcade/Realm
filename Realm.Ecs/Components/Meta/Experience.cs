@@ -9,15 +9,15 @@ namespace Realm.Ecs.Components.Meta;
 [MapApiComponent]
 public struct Experience
 {
-	public float Current;
+	public int Current;
 
-	public Experience(float current)
+	public Experience(int current)
 	{
 		Current = current;
 	}
 
-	public float Value => Current;
+	public int Value => Current;
 
-	public static implicit operator float(Experience experience) => experience.Current;
-	public static implicit operator Experience(float current) => new(current);
+	public static implicit operator int(Experience experience) => experience.Current;
+	public static implicit operator Experience(int current) => new(current);
 }

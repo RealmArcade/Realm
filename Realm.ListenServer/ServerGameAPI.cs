@@ -498,14 +498,18 @@ public partial class ServerGameAPI : IGameAPI, IDisposable
 		Entity entity = ResolveUnit(unit);
 		if (entity == Entity.Null) return;
 
-		_context.World.SetOrAdd(entity, new Experience(Math.Max(0f, value)));
+		int experience = value <= 0f || float.IsNaN(value) ? 0
+			: value >= int.MaxValue ? int.MaxValue
+			: (int)MathF.Round(value, MidpointRounding.AwayFromZero);
+		_context.World.SetOrAdd(entity, new Experience(experience));
 		AdvanceLevelsFromExperience(entity);
 	}
 
 	/// <summary>
 	///     Spends a unit's accumulated experience on every level its template allows, applying that template's own growth
-	///     curve as each level is reached. A template that states no experience per level never advances, and one that
-	///     states no maximum level is not capped.
+	///     curve as each level is reached. Each level-up costs the template's first-level requirement grown by its
+	///     per-level percentage. A template that states no first-level requirement never advances, and one that states
+	///     no maximum level is not capped.
 	/// </summary>
 	/// <param name="entity">The unit whose experience is being spent.</param>
 	private void AdvanceLevelsFromExperience(Entity entity)
@@ -517,14 +521,18 @@ public partial class ServerGameAPI : IGameAPI, IDisposable
 		UnitMetadata? metadata = _map.Catalog.FindUnitOrBuilding(definitionId.Value);
 		if (metadata == null) return;
 
-		float experiencePerLevel = metadata.ExperiencePerLevel;
-		if (experiencePerLevel <= 0f) return;
+		int firstLevelExperience = metadata.XPRequiredFirstLevel;
+		if (firstLevelExperience <= 0) return;
 
+		float increasePercentPerLevel = metadata.XPRequiredIncreasePercentPerLevel;
 		int maximumLevel = metadata.MaxLevel > 0 ? metadata.MaxLevel : int.MaxValue;
 		int gainedLevels = 0;
-		while (experience.Current >= experiencePerLevel && level.Value < maximumLevel)
+		while (level.Value < maximumLevel)
 		{
-			experience.Current -= experiencePerLevel;
+			int required = LevelService.XPRequiredForLevel(firstLevelExperience, increasePercentPerLevel, level.Value);
+			if (required <= 0 || experience.Current < required) break;
+
+			experience.Current -= required;
 			level.Value++;
 			gainedLevels++;
 		}

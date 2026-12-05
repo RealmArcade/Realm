@@ -396,7 +396,7 @@ public class Unit_WasmRuntime : IEcsEntityWrapper
 		set
 		{
 			if (!_world.IsAlive(_entity)) return;
-			var expComp = new Experience(value);
+			var expComp = new Experience(value <= 0f || float.IsNaN(value) ? 0 : (int)MathF.Round(value));
 			_world.SetOrAdd(_entity, expComp);
 		}
 	}
