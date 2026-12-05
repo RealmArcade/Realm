@@ -173,8 +173,19 @@ public class SnapshotComponentApplier
 			int abilityListHandleAfter = world.Has<AbilityState>(targetEntity) ? world.Get<AbilityState>(targetEntity).Handle : 0;
 			if (abilityListHandleAfter != abilityListHandleBefore)
 			{
-				GameContext.RegistryService?.ClearAbilityStateForUnit(new UnitId(targetEntity.Id));
+				// The mirror holds the exceptions by slot, so the new list does invalidate it. The registry holds the same
+				// exceptions by ability identifier, which no renumbering touches: only the abilities this unit stopped
+				// listing mean nothing against the new one, and those are all that go. Clearing the unit's exceptions here
+				// instead left the grid drawing every ability the map withheld whenever a description re-registered the
+				// same list under a new identifier, and only the next description of everything brought them back.
 				_mirror.RemoveAbilitiesForEntity(delta.Key);
+
+				if (world.Has<AbilityState>(targetEntity))
+				{
+					var listedAbilityIds = new List<string>(world.Get<AbilityState>(targetEntity).Count);
+					world.Get<AbilityState>(targetEntity).CopyTo(listedAbilityIds);
+					GameContext.RegistryService?.PruneAbilityStatesForUnit(new UnitId(targetEntity.Id), listedAbilityIds);
+				}
 			}
 		}
 	}

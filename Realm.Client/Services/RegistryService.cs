@@ -265,6 +265,36 @@ public class RegistryService
 		DirtyAbilityStates.Clear();
 	}
 
+	/// <summary>
+	///     Drops the exceptions of the abilities a unit no longer lists, and keeps the rest. The table is keyed by ability
+	///     identifier rather than by the slot a description addressed it by, so a list that was re-registered - the same
+	///     abilities, numbered again - cannot misplace a single one of them, and throwing the unit's exceptions away for
+	///     that left the grid offering every ability the map withheld: the match records an exception as told once, so
+	///     nothing states a dropped one again until the next description of everything.
+	/// </summary>
+	public void PruneAbilityStatesForUnit(UnitId unit, ICollection<string> listedAbilityIds)
+	{
+		if (!unit.IsValid) return;
+
+		_abilityStateKeysToClear.Clear();
+		foreach (var key in UnitAbilityStates.Keys)
+		{
+			if (key.UnitUniqueId != unit.Value) continue;
+			if (listedAbilityIds.Contains(key.AbilityId)) continue;
+
+			_abilityStateKeysToClear.Add(key);
+		}
+
+		for (int index = 0; index < _abilityStateKeysToClear.Count; index++)
+		{
+			var key = _abilityStateKeysToClear[index];
+			UnitAbilityStates.Remove(key);
+			DirtyAbilityStates.Remove(key);
+		}
+
+		if (_abilityStateKeysToClear.Count > 0) AbilityStateRevision++;
+	}
+
 	public void ClearAbilityStateForUnit(UnitId unit)
 	{
 		if (!unit.IsValid) return;
