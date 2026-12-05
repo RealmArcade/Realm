@@ -30,6 +30,17 @@
       "description": "The workflow generation this map's data was authored against. A game reads maps of its own generation and upgrades older ones on a private copy, while a newer generation needs a newer game.",
       "x-realm-sensitive": true
     },
+    "Strings": {
+      "type": "object",
+      "title": "Strings",
+      "description": "Text the map writes once and shows in several places, keyed by the token that stands in for it. A description reads \"{{TOWER_WATCHTOWER}}\" and every template that shows that sentence carries the same token, so the wordings cannot drift apart. Keys are data and are not fixed by the model.",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
     "MapProperties": {
       "type": "object",
       "title": "MapProperties",

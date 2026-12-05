@@ -160,7 +160,12 @@ public static class MapFileService
 		}
 
 		string json = File.ReadAllText(targetPath);
-		return DeserializeOrExplain<MapMetadata>(json, MetadataJsonOptions, targetPath) ?? new MapMetadata();
+		MapMetadata metadata = DeserializeOrExplain<MapMetadata>(json, MetadataJsonOptions, targetPath) ?? new MapMetadata();
+
+		// The map's shared text is installed with the document it belongs to, so a token in any template resolves for
+		// the map that is loaded now rather than for whichever map was read last.
+		MapStringTable.Install(metadata.Strings);
+		return metadata;
 	}
 
 	public static MapMetadata LoadMetadataFromJson(string json)
@@ -170,7 +175,9 @@ public static class MapFileService
 			return new MapMetadata();
 		}
 
-		return JsonSerializer.Deserialize<MapMetadata>(json, MetadataJsonOptions) ?? new MapMetadata();
+		MapMetadata metadata = JsonSerializer.Deserialize<MapMetadata>(json, MetadataJsonOptions) ?? new MapMetadata();
+		MapStringTable.Install(metadata.Strings);
+		return metadata;
 	}
 
 	/// <summary>
