@@ -292,10 +292,10 @@ public class WasmEntryPoint
     }
 
     [UnmanagedCallersOnly(EntryPoint = "on-spell-cast")]
-    public static void OnSpellCast(int param, nint textPtr, int textLen, float positionX, float positionY, float positionZ)
+    public static void OnSpellCast(int param1, nint textPtr, int textLen, float positionX, float positionY, float positionZ, int param2)
     {
         string text = ReadString(textPtr, textLen);
-        if (_gameApi is GameAPI_WasmModule api) api.TriggerOnSpellCast(param, text, new Vector3(positionX, positionY, positionZ));
+        if (_gameApi is GameAPI_WasmModule api) api.TriggerOnSpellCast(param1, text, new Vector3(positionX, positionY, positionZ), param2);
     }
 
     [UnmanagedCallersOnly(EntryPoint = "on-spell-impact")]

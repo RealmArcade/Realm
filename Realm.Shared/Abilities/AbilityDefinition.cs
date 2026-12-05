@@ -19,6 +19,12 @@ public class AbilityDefinition
 	///     player reads, and pressing it does nothing because there is no cast to begin.
 	/// </summary>
 	public bool IsPassive { get; set; }
+
+	/// <summary>
+	///     Which units the ability accepts as its target, which the targeting screen colours the unit under the cursor
+	///     by. <see cref="Metadata.TargetType.None" /> is an ability aimed at open ground alone.
+	/// </summary>
+	public Metadata.TargetType TargetType { get; set; } = Metadata.TargetType.None;
 	public string Hotkey { get; set; } = "";
 	public int GridX { get; set; } = -1;
 	public int GridY { get; set; } = -1;

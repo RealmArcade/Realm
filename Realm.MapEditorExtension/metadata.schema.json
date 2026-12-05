@@ -2388,9 +2388,34 @@
                 "description": "How the ability is grouped when the command card decides what a hero's spells are for, such as damage, control or support."
               },
               "AbilityType": {
-                "type": "string",
                 "title": "AbilityType",
-                "description": "How the ability is aimed, such as at a point, at a unit or at no target at all."
+                "description": "How the ability is aimed, such as at a point, at a unit or at no target at all.",
+                "enum": [
+                  "target_spell",
+                  "instant_spell",
+                  "passive"
+                ],
+                "enumDescriptions": [
+                  "The player picks a point or a target on the board and the ability lands there, which is what a cross-hair is for.",
+                  "The ability fires from the caster the moment its card is pressed, so it never asks for a point or a target.",
+                  "The ability is part of the unit's kit without being castable: its card shows the icon and tooltip a player reads, and pressing it does nothing."
+                ]
+              },
+              "TargetType": {
+                "title": "TargetType",
+                "description": "Which units an aimed ability accepts as its target, which decides whether the unit under the cursor is marked as valid while the ability is armed.",
+                "enum": [
+                  "none",
+                  "ally",
+                  "enemy",
+                  "any"
+                ],
+                "enumDescriptions": [
+                  "The ability aims at open ground and accepts no unit, which is the default for a spell that lands where it is cast.",
+                  "The ability accepts a unit or building on the caster's own side, such as the tower a swap moves.",
+                  "The ability accepts a unit or building on the opposing side.",
+                  "The ability accepts any unit or building on the board, whichever side it is on."
+                ]
               },
               "IconPath": {
                 "type": [

@@ -21,7 +21,10 @@ public class AbilityMetadata
 	public string? Role { get; set; }
 
 	[SchemaDescription("How the ability is aimed, such as at a point, at a unit or at no target at all.")]
-	public string AbilityType { get; set; } = "target_spell";
+	public AbilityType AbilityType { get; set; } = AbilityType.TargetSpell;
+
+	[SchemaDescription("Which units an aimed ability accepts as its target, which decides whether the unit under the cursor is marked as valid while the ability is armed.")]
+	public TargetType TargetType { get; set; } = TargetType.None;
 
 	[SchemaDescription("Path to the icon shown for the ability on its command card.")]
 	[SchemaAsset(new[] { "rtex" }, new[] { "Assets/icons" })]

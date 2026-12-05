@@ -296,7 +296,7 @@ public partial class TemplateManagerDialog
 	private void AddResourceMetadata(MapMetadata m, string id, string slug) => m.AddOrUpdateResource(new ResourceMetadata { TemplateID = id, Name = slug, Description = "Harvestable resource deposit.", Scale = 1.0f, MaxCapacity = 2000.0f, HarvestRate = 10.0f, MaxWorkers = 5, PathingType = 255 });
 	private void AddPropMetadata(MapMetadata m, string id, string slug) => m.AddOrUpdateProp(new PropMetadata { TemplateID = id, Name = slug, Description = "Decorative prop.", Scale = 1.0f, PathingType = 255 });
 	private void AddWeaponMetadata(MapMetadata m, string id, string slug) => m.AddOrUpdateWeapon(new WeaponMetadata { TemplateID = id, Name = slug, Damage = 10, Range = 8.0f, AttackCooldown = 1.5f, AttackType = "ranged", ProjectileSpeed = 25.0f, ArcHeight = 2.0f, OrientToTrajectory = true });
-	private void AddAbilityMetadata(MapMetadata m, string id, string slug) => m.AddOrUpdateAbility(new AbilityMetadata { TemplateID = id, Name = slug, Description = "A new ability.", AbilityType = "target_spell", Cooldown = 10, AreaOfEffectRadius = 4.0f });
+	private void AddAbilityMetadata(MapMetadata m, string id, string slug) => m.AddOrUpdateAbility(new AbilityMetadata { TemplateID = id, Name = slug, Description = "A new ability.", AbilityType = AbilityType.TargetSpell, Cooldown = 10, AreaOfEffectRadius = 4.0f });
 	private void AddUpgradeMetadata(MapMetadata m, string id, string slug) => m.AddOrUpdateUpgrade(new UpgradeMetadata { TemplateID = id, Name = slug, Description = "A new upgrade." });
 	private void AddItemMetadata(MapMetadata m, string id, string slug) => m.AddOrUpdateItem(new ItemMetadata { TemplateID = id, Name = slug, Description = "A new item.", ItemClass = "consumable" });
 

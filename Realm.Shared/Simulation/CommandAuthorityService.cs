@@ -96,10 +96,11 @@ public ServerCommandResult ExecuteServerCommand(int peerId, NetworkCommand cmd)
 
 		string? spellId = needsSpellEffect ? cmd.ArgString : null;
 		Vector3 spellPosition = needsSpellEffect ? new Vector3(cmd.TargetPosition.X, cmd.TargetPosition.Y, cmd.TargetPosition.Z) : Vector3.Zero;
+		int spellTargetEntityId = needsSpellEffect ? cmd.TargetEntityId : 0;
 
 		return new ServerCommandResult(
 			needsBuildUnit, buildUnitType, buildPosition, buildPeerOwner, buildWorkerServerEntityId,
-			needsSpellEffect, spellId, spellPosition,
+			needsSpellEffect, spellId, spellPosition, spellTargetEntityId,
 			stopVelocityEntityIds, holdVelocityEntityIds,
 			rejectedServerEntityIds, rejectionReason);
 	}

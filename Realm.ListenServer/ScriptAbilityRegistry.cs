@@ -135,8 +135,9 @@ public class ScriptAbilityRegistry
 		definition.DisplayName = metadata.Name ?? string.Empty;
 		definition.TooltipTemplate = string.IsNullOrWhiteSpace(metadata.Role) ? description : $"[{metadata.Role.Trim()}] {description}";
 		definition.IconPath = metadata.IconPath ?? string.Empty;
-		definition.IsInstant = string.Equals(metadata.AbilityType, "instant_spell", StringComparison.OrdinalIgnoreCase);
-		definition.IsPassive = string.Equals(metadata.AbilityType, "passive", StringComparison.OrdinalIgnoreCase);
+		definition.IsInstant = metadata.AbilityType == AbilityType.InstantSpell;
+		definition.IsPassive = metadata.AbilityType == AbilityType.Passive;
+		definition.TargetType = metadata.TargetType;
 		definition.AutoCastEnabled = metadata.AutoCast?.Enabled ?? false;
 		definition.AutoCastTargetRule = metadata.AutoCast?.TargetRule ?? AutoCastTargetRule.NearestEnemy;
 		definition.AutoCastAllyHealthPercentBelow = metadata.AutoCast?.AllyHealthPercentBelow ?? 1f;

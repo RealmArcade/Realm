@@ -26,7 +26,19 @@ public partial class GameHost
 {
 	public void CastSpellAt(string spellId, Vector3 position)
 	{
-		ExecuteSpellCast(spellId, position);
+		ExecuteSpellCast(spellId, position, 0);
+	}
+
+	/// <summary>
+	///     Casts an ability at a point while naming the unit or building the player aimed at, which the map hears as the
+	///     target of the order instead of having to guess it from where the ground was hit.
+	/// </summary>
+	/// <param name="spellId">The ability being cast.</param>
+	/// <param name="position">The point the ability was aimed at.</param>
+	/// <param name="targetEntityId">The server entity id under the cursor, or zero when the ability was aimed at open ground.</param>
+	public void CastSpellAt(string spellId, Vector3 position, int targetEntityId)
+	{
+		ExecuteSpellCast(spellId, position, targetEntityId);
 	}
 
 	public void PlaceBuildingAt(string type, Vector3 position)
@@ -46,7 +58,96 @@ public partial class GameHost
 		}
 	}
 
-	private void ExecuteSpellCast(string spellId, Vector3 position)
+	/// <summary>The ring drawn around the unit the armed ability is pointed at, blue when it accepts it and red when it does not.</summary>
+	private Node3D? _spellTargetRing;
+
+	private static readonly Color SpellTargetValidColor = new(0.25f, 0.75f, 1f, 0.85f);
+	private static readonly Color SpellTargetInvalidColor = new(1f, 0.3f, 0.25f, 0.85f);
+
+	/// <summary>
+	///     Marks the unit or building under the cursor while an ability that accepts a target is armed, so a player reads
+	///     whether the click will land before making it instead of learning it from the refusal afterwards. An ability
+	///     aimed at open ground draws nothing, because there is no unit it could accept.
+	/// </summary>
+	private void UpdateSpellTargetHighlight()
+	{
+		string? armed = ActiveSpellTargeting;
+		AbilityDefinition? def = string.IsNullOrEmpty(armed) ? null : GetAbilityDefinition(armed);
+		if (def == null || def.TargetType == Realm.Shared.Metadata.TargetType.None || GameContext.PerspectiveFilter.IsSpectating)
+		{
+			HideSpellTargetRing();
+			return;
+		}
+
+		Unit3D? hovered = UnitUnderCursor();
+		if (hovered == null || !GodotObject.IsInstanceValid(hovered) || !World.IsAlive(hovered.Entity))
+		{
+			HideSpellTargetRing();
+			return;
+		}
+
+		ShowSpellTargetRing(hovered, IsValidSpellTarget(def.TargetType, hovered.Player));
+	}
+
+	private Unit3D? UnitUnderCursor()
+	{
+		Viewport? viewport = GetViewport();
+		if (viewport == null) return null;
+
+		Dictionary? hit = RaycastFromMouse(viewport.GetMousePosition());
+		if (hit == null || !hit.ContainsKey("collider")) return null;
+
+		return FindUnit3DInParentChain(hit["collider"].As<Node>());
+	}
+
+	/// <summary>
+	///     Whether the unit belongs to a side the ability accepts. A player always counts as allied to itself, and the
+	///     relationship table answers for every other seat, so a co-op ally's tower reads as valid for a swap and an
+	///     opponent's reads as invalid.
+	/// </summary>
+	private bool IsValidSpellTarget(Realm.Shared.Metadata.TargetType targetType, int playerIndex)
+	{
+		if (playerIndex <= 0) return false;
+
+		bool allied = playerIndex == LocalPlayerIndex || GameContext.SimulationService.ArePlayersAllied(LocalPlayerIndex, playerIndex);
+		return targetType switch
+		{
+			Realm.Shared.Metadata.TargetType.Ally => allied,
+			Realm.Shared.Metadata.TargetType.Enemy => !allied,
+			Realm.Shared.Metadata.TargetType.Any => true,
+			_ => false,
+		};
+	}
+
+	private void ShowSpellTargetRing(Unit3D hovered, bool valid)
+	{
+		if (_spellTargetRing == null || !GodotObject.IsInstanceValid(_spellTargetRing))
+		{
+			_spellTargetRing = CreateRingNode(SpellTargetValidColor);
+			_spellTargetRing.Name = "SpellTargetRing";
+			AddChild(_spellTargetRing);
+		}
+
+		Vector3 at = hovered.GlobalPosition;
+		float scale = World.Has<ModelScale>(hovered.Entity) ? World.Get<ModelScale>(hovered.Entity).Value : 1f;
+		_spellTargetRing.Position = new Vector3(at.X, at.Y + 0.05f, at.Z);
+		_spellTargetRing.Scale = Vector3.One * Mathf.Max(1f, scale * 1.35f);
+		_spellTargetRing.Visible = true;
+
+		Color color = valid ? SpellTargetValidColor : SpellTargetInvalidColor;
+		if (_spellTargetRing is MeshInstance3D mesh && mesh.MaterialOverride is StandardMaterial3D material)
+		{
+			material.AlbedoColor = color;
+			material.Emission = color * 0.5f;
+		}
+	}
+
+	private void HideSpellTargetRing()
+	{
+		if (_spellTargetRing != null && GodotObject.IsInstanceValid(_spellTargetRing)) _spellTargetRing.Visible = false;
+	}
+
+	private void ExecuteSpellCast(string spellId, Vector3 position, int targetEntityId)
 	{
 		if (GameContext.PerspectiveFilter.IsSpectating) return;
 
@@ -61,11 +162,11 @@ public partial class GameHost
 		// match this screen does not simulate, and it is the stream the command has to travel on.
 		if ((_multiplayerActive && !Multiplayer.IsServer()) || GameContext.ServerSession != null)
 		{
-			ExecuteClientMultiplayerSpellCast(spellId, def, position);
+			ExecuteClientMultiplayerSpellCast(spellId, def, position, targetEntityId);
 			return;
 		}
 
-		ExecuteLocalSpellCast(spellId, def, position);
+		ExecuteLocalSpellCast(spellId, def, position, targetEntityId);
 	}
 
 	private Unit3D? GetFocusedSelectedUnit()
@@ -82,7 +183,7 @@ public partial class GameHost
 			: UnitId.Invalid;
 	}
 
-	private void ExecuteClientMultiplayerSpellCast(string spellId, AbilityDefinition? def, Vector3 position)
+	private void ExecuteClientMultiplayerSpellCast(string spellId, AbilityDefinition? def, Vector3 position, int targetEntityId)
 	{
 		if (def != null)
 		{
@@ -95,10 +196,10 @@ public partial class GameHost
 			targetIds.Add(GetServerEntityId(SelectedUnits[0].Entity));
 		}
 
-		SubmitRemoteCommand("spell", targetIds, position, 0, spellId);
+		SubmitRemoteCommand("spell", targetIds, position, targetEntityId, spellId);
 	}
 
-	private void ExecuteLocalSpellCast(string spellId, AbilityDefinition? def, Vector3 position)
+	private void ExecuteLocalSpellCast(string spellId, AbilityDefinition? def, Vector3 position, int targetEntityId)
 	{
 		Unit3D? focusedUnit = GetFocusedSelectedUnit();
 
@@ -128,7 +229,7 @@ public partial class GameHost
 			GameContext.AudioService?.PlayUnitSound(focusedUnit.UnitId, UnitSoundEvent.SpellCast, position, 0f, AudioPriorityTier.Critical);
 		}
 
-		OnSpellCast?.Invoke(caster, spellId, new System.Numerics.Vector3(position.X, position.Y, position.Z));
+		OnSpellCast?.Invoke(caster, spellId, new System.Numerics.Vector3(position.X, position.Y, position.Z), targetEntityId > 0 ? new UnitId(targetEntityId) : UnitId.Invalid);
 
 		HandleSpellCastSuccess(spellId, def, position);
 	}
@@ -183,7 +284,7 @@ public partial class GameHost
 
 		if (GameContext.InputService.TryGetCasterPosition(SelectedUnits[0].Entity, out var pos))
 		{
-			ExecuteSpellCast(abilityId, new Vector3(pos.X, pos.Y, pos.Z));
+			ExecuteSpellCast(abilityId, new Vector3(pos.X, pos.Y, pos.Z), 0);
 		}
 	}
 

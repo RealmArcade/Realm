@@ -13,6 +13,11 @@ public partial class ServerGameAPI
 {
 	public void CastAbility(UnitId unit, string abilityId, Vector3 targetPosition)
 	{
+		CastAbility(unit, abilityId, targetPosition, UnitId.Invalid);
+	}
+
+	public void CastAbility(UnitId unit, string abilityId, Vector3 targetPosition, UnitId target)
+	{
 		Entity caster = ResolveUnit(unit);
 		if (caster == Entity.Null) return;
 
@@ -20,7 +25,7 @@ public partial class ServerGameAPI
 		Vector3 casterPosition = _context.World.TryGet<Position>(caster, out Position position) ? position.Value : targetPosition;
 
 		if (AbilityEffectRunner.HasEffects(definition)) _effects.Execute(caster, casterPosition, definition, targetPosition);
-		else OnSpellCast?.Invoke(unit, abilityId, targetPosition);
+		else OnSpellCast?.Invoke(unit, abilityId, targetPosition, target);
 
 		PublishCast(caster, unit, definition, casterPosition, targetPosition);
 	}

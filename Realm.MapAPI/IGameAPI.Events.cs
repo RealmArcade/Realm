@@ -36,9 +36,16 @@ public partial interface IGameAPI
 	event Action<UnitId, UnitId, float>? OnUnitDamagedBeforeMitigation;
 
 	/// <summary>
-	/// Triggered when a unit casts or channels a spell. Passes the caster unit, the spell ID, and the target position.
+	/// Triggered when a unit casts or channels a spell. Passes the caster unit, the spell ID, the target position, and the
+	/// unit or building the spell was aimed at.
 	/// </summary>
-	event Action<UnitId, string, Vector3>? OnSpellCast;
+	/// <remarks>
+	/// The last argument is the entity under the cursor when the order was given, which is <see cref="UnitId.Invalid" />
+	/// for a spell aimed at open ground or fired without aiming. It is the unit itself rather than a position, so a map
+	/// that acts on the click - a swap that moves the tower pointed at - reads what the player chose instead of guessing
+	/// from whatever is closest to where the ground was hit.
+	/// </remarks>
+	event Action<UnitId, string, Vector3, UnitId>? OnSpellCast;
 
 	/// <summary>
 	/// Triggered when a projectile an ability fired as its own visual reaches the point the ability was cast at, which

@@ -474,13 +474,20 @@ public static class RealmJsonSchemaExporter
 	{
 		foreach (FieldInfo field in fields)
 		{
-			if (string.Equals(field.Name, name, StringComparison.Ordinal))
+			// A string enum may rename a value in JSON, and the description belongs to the value a map meets on the wire
+			// rather than to the identifier behind it: target_spell is described by the member declared TargetSpell.
+			if (string.Equals(field.Name, name, StringComparison.Ordinal) || string.Equals(ReadEnumJsonName(field), name, StringComparison.Ordinal))
 			{
 				return ReadDescription(field);
 			}
 		}
 
 		return null;
+	}
+
+	private static string? ReadEnumJsonName(FieldInfo field)
+	{
+		return field.GetCustomAttribute<JsonStringEnumMemberNameAttribute>()?.Name;
 	}
 
 	private static void ApplyMemberVocabulary(JsonObject node, JsonPropertyInfo property, Type valueType)

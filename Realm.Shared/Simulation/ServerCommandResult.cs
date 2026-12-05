@@ -14,6 +14,7 @@ public readonly struct ServerCommandResult
 	public readonly bool NeedsSpellEffect;
 	public readonly string? SpellId;
 	public readonly Vector3 SpellPosition;
+	public readonly int SpellTargetEntityId;
 
 	public readonly List<int> StopVelocityEntityIds;
 	public readonly List<int> HoldVelocityEntityIds;
@@ -27,7 +28,7 @@ public readonly struct ServerCommandResult
 
 	public ServerCommandResult(
 		bool needsBuildUnit, string? buildUnitType, Vector3 buildPosition, int buildPeerOwner, int buildWorkerServerEntityId,
-		bool needsSpellEffect, string? spellId, Vector3 spellPosition,
+		bool needsSpellEffect, string? spellId, Vector3 spellPosition, int spellTargetEntityId,
 		List<int> stopVelocityEntityIds, List<int> holdVelocityEntityIds,
 		List<int> rejectedServerEntityIds, string rejectionReason, bool wasAlreadyAnswered = false)
 	{
@@ -39,6 +40,7 @@ public readonly struct ServerCommandResult
 		NeedsSpellEffect = needsSpellEffect;
 		SpellId = spellId;
 		SpellPosition = spellPosition;
+		SpellTargetEntityId = spellTargetEntityId;
 		StopVelocityEntityIds = stopVelocityEntityIds;
 		HoldVelocityEntityIds = holdVelocityEntityIds;
 		RejectedServerEntityIds = rejectedServerEntityIds;
