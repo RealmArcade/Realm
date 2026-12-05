@@ -516,7 +516,11 @@ public partial class ServerGameAPI : IGameAPI, IDisposable
 	{
 		if (!_context.World.TryGet<DefinitionId>(entity, out DefinitionId definitionId)) return;
 		if (!_context.World.TryGet<Experience>(entity, out Experience experience)) return;
-		if (!_context.World.TryGet<Level>(entity, out Level level)) return;
+
+		// Experience can be granted to a unit that was never placed at a level - a building revealed from a site, a prop
+		// a map levels by hand - and such a unit stands at level one rather than nowhere: skipping it here meant its
+		// experience was stored and never spent.
+		int currentLevel = _context.World.TryGet<Level>(entity, out Level level) ? Math.Max(1, level.Value) : 1;
 
 		UnitMetadata? metadata = _map.Catalog.FindUnitOrBuilding(definitionId.Value);
 		if (metadata == null) return;
@@ -527,21 +531,21 @@ public partial class ServerGameAPI : IGameAPI, IDisposable
 		float increasePercentPerLevel = metadata.XPRequiredIncreasePercentPerLevel;
 		int maximumLevel = metadata.MaxLevel > 0 ? metadata.MaxLevel : int.MaxValue;
 		int gainedLevels = 0;
-		while (level.Value < maximumLevel)
+		while (currentLevel < maximumLevel)
 		{
-			int required = LevelService.XPRequiredForLevel(firstLevelExperience, increasePercentPerLevel, level.Value);
+			int required = LevelService.XPRequiredForLevel(firstLevelExperience, increasePercentPerLevel, currentLevel);
 			if (required <= 0 || experience.Current < required) break;
 
 			experience.Current -= required;
-			level.Value++;
+			currentLevel++;
 			gainedLevels++;
 		}
 
 		if (gainedLevels == 0) return;
 
 		_context.World.Set(entity, experience);
-		_context.World.Set(entity, level);
-		LevelService.Apply(_context.World, entity, level.Value, ResolveLevelGrowth(entity));
+		_context.World.SetOrAdd(entity, new Level(currentLevel));
+		LevelService.Apply(_context.World, entity, currentLevel, ResolveLevelGrowth(entity));
 	}
 
 	/// <summary>
