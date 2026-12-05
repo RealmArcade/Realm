@@ -89,6 +89,7 @@ public partial class GameHost
 		GameContext.MapEditorHud?.UpdateBlockModeExternal(editor.BlockMode);
 		GameContext.MapEditorHud?.UpdateBlockLevelHeightExternal(editor.BlockLevelHeight);
 		GameContext.MapEditorHud?.UpdateCameraBoundsUI();
+		GameContext.MapEditorHud?.UpdateMirrorButtonText();
 		UpdateCameraBoundsOverlayVisibility();
 		UpdateGridOverlayVisibility();
 		UpdatePathingOverlay();

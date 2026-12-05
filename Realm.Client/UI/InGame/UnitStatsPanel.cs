@@ -1184,7 +1184,7 @@ public class UnitStatsPanel
 		Texture2D? texture = string.IsNullOrEmpty(iconPath) ? null : RtexIconLoader.Load(iconPath);
 		if (texture == null) return CreateGlyphIcon(glyph, tooltip);
 
-		var icon = new TextureRect();
+		var icon = new RichTooltipIcon();
 		icon.Name = "UnitStatsBuff_TextureRect";
 		icon.Texture = texture;
 		icon.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
@@ -1197,7 +1197,7 @@ public class UnitStatsPanel
 
 	private static Control CreateGlyphIcon(string glyph, string tooltip)
 	{
-		var label = new Label();
+		var label = new RichTooltipLabel();
 		label.Name = "UnitStatsBuffIcon_Label";
 		label.Text = glyph;
 		label.TooltipText = tooltip;
@@ -1213,7 +1213,7 @@ public class UnitStatsPanel
 
 	private static Control CreateTextureIcon(string iconPath, string tooltip)
 	{
-		var icon = new TextureRect();
+		var icon = new RichTooltipIcon();
 		icon.Name = "UnitStatsUpgrade_TextureRect";
 		icon.Texture = RtexIconLoader.Load(iconPath);
 		icon.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;

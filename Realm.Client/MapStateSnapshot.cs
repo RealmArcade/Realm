@@ -288,7 +288,7 @@ public class MapStateSnapshot
 				Id = decalId,
 				Position = decal.Position,
 				RotationY = decal.RotationDegrees.Y,
-				Scale = decal.Scale.X
+				Scale = decal is Decal3D sizedDecal ? sizedDecal.PlacementScale * sizedDecal.Scale.X : decal.Scale.X
 			});
 		}
 	}

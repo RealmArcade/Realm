@@ -630,23 +630,7 @@ public class MapEditorEntityPaletteController
 		}
 		else
 		{
-			EditorTool targetTool = EditorTool.PlaceProp;
-			if (category == "Characters" || category == "Buildings")
-			{
-				targetTool = EditorTool.PlaceUnit;
-			}
-			else if (category == "Decals")
-			{
-				targetTool = EditorTool.PlaceDecal;
-			}
-			else if (category == "VFX")
-			{
-				targetTool = EditorTool.PlaceVfx;
-			}
-			else if (category == "Items")
-			{
-				targetTool = EditorTool.PlaceItem;
-			}
+			EditorTool targetTool = GetEditorToolForCategory(category);
 
 			_hud.TriggerToolSelection(targetTool, _btnAddObject, filename);
 		}

@@ -499,7 +499,7 @@ public partial class DecalSettingsDialog : FloatingDialogBase
 		_distanceFadeEnd = GetFloat(resolvedData, "distance_fade_end", 30.0f);
 
 		_tint = Colors.White;
-		if (resolvedData.TryGetPropertyValue("tint", out var tNode) && tNode != null)
+		if (TryGetValue(resolvedData, "tint", out var tNode) && tNode != null)
 		{
 			string tStr = tNode.ToString();
 			if (tStr.StartsWith("#")) _tint = Color.FromHtml(tStr);
@@ -596,17 +596,35 @@ public partial class DecalSettingsDialog : FloatingDialogBase
 
 	private float GetFloat(JsonObject data, string key, float defaultVal)
 	{
-		return data.TryGetPropertyValue(key, out var node) && float.TryParse(node?.ToString(), out float val) ? val : defaultVal;
+		return TryGetValue(data, key, out var node) && float.TryParse(node?.ToString(), out float val) ? val : defaultVal;
 	}
 
 	private bool GetBool(JsonObject data, string key, bool defaultVal)
 	{
-		return data.TryGetPropertyValue(key, out var node) && bool.TryParse(node?.ToString(), out bool val) ? val : defaultVal;
+		return TryGetValue(data, key, out var node) && bool.TryParse(node?.ToString(), out bool val) ? val : defaultVal;
 	}
 
 	private string GetString(JsonObject data, string key, string defaultVal)
 	{
-		return data.TryGetPropertyValue(key, out var node) ? node?.ToString() ?? defaultVal : defaultVal;
+		return TryGetValue(data, key, out var node) ? node?.ToString() ?? defaultVal : defaultVal;
+	}
+
+	private static bool TryGetValue(JsonObject data, string key, out JsonNode? node)
+	{
+		if (data.TryGetPropertyValue(key, out node)) return true;
+
+		string normalizedKey = key.Replace("_", string.Empty, StringComparison.Ordinal);
+		foreach (var pair in data)
+		{
+			if (string.Equals(pair.Key.Replace("_", string.Empty, StringComparison.Ordinal), normalizedKey, StringComparison.OrdinalIgnoreCase))
+			{
+				node = pair.Value;
+				return true;
+			}
+		}
+
+		node = null;
+		return false;
 	}
 
 	private VfxPlacementMode GetPlacementMode(JsonObject data, string key, string alternateKey, VfxPlacementMode defaultVal)

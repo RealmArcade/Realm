@@ -18,6 +18,7 @@ public partial class Decal3D : Decal
 	private bool _normalEnabled = true;
 
 	private Vector3 _baseSize;
+	private float _placementScale = 1.0f;
 	private Color _baseModulate = Colors.White;
 	private float _baseEmissionEnergy = 0.0f;
 	private float _shroudLightFactor = 1f;
@@ -33,6 +34,8 @@ public partial class Decal3D : Decal
 	public bool GroundProjected => _groundProjected;
 
 	public float GroundOffset => _groundOffset;
+
+	public float PlacementScale => _placementScale;
 
 	public bool NormalEnabled
 	{
@@ -149,7 +152,19 @@ public partial class Decal3D : Decal
 		if (footprintSize <= 0.001f) return;
 
 		float height = projectionHeight > 0.001f ? projectionHeight : footprintSize;
-		SetBaseProperties(_baseModulate, _baseEmissionEnergy, new Vector3(footprintSize, footprintSize, height));
+		SetBaseProperties(_baseModulate, _baseEmissionEnergy, new Vector3(footprintSize, footprintSize, height) * _placementScale);
+		Size = _baseSize;
+	}
+
+	public void SetPlacementScale(float scale)
+	{
+		float normalized = scale <= 0.001f ? 1.0f : scale;
+		if (Mathf.IsEqualApprox(normalized, _placementScale)) return;
+
+		if (_baseSize.X <= 0.001f) _baseSize = Size;
+
+		_baseSize *= normalized / _placementScale;
+		_placementScale = normalized;
 		Size = _baseSize;
 	}
 
