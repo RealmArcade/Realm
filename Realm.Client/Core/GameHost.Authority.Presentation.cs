@@ -136,14 +136,10 @@ public partial class GameHost
 				PresentStaticText(message);
 				break;
 
-			case PresentationKind.LeaderboardVisible:
-			case PresentationKind.LeaderboardValue:
-			case PresentationKind.LeaderboardCleared:
 			case PresentationKind.LeaderboardBoard:
 			case PresentationKind.LeaderboardBoardCleared:
 			case PresentationKind.LeaderboardBoardGroup:
 			case PresentationKind.LeaderboardBoardRow:
-			case PresentationKind.LeaderboardRow:
 				PresentLeaderboard(message);
 				break;
 

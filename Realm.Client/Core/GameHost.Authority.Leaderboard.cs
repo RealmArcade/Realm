@@ -21,31 +21,6 @@ public partial class GameHost
 	{
 		switch ((PresentationKind)message.Kind)
 		{
-			case PresentationKind.LeaderboardVisible:
-				QueueLeaderboardOperation(new LeaderboardOperation
-				{
-					Kind = LeaderboardOperationKind.SetBoard,
-					BoardId = DefaultLeaderboardBoardId,
-					Title = message.Key,
-					Visible = message.Flag
-				});
-				break;
-
-			case PresentationKind.LeaderboardValue:
-				QueueLeaderboardOperation(new LeaderboardOperation
-				{
-					Kind = LeaderboardOperationKind.AddRow,
-					BoardId = DefaultLeaderboardBoardId,
-					GroupPlayerIndex = -1,
-					Label = message.Key,
-					Value = message.Text
-				});
-				break;
-
-			case PresentationKind.LeaderboardCleared:
-				QueueLeaderboardOperation(new LeaderboardOperation { Kind = LeaderboardOperationKind.ClearAll });
-				break;
-
 			case PresentationKind.LeaderboardBoard:
 				QueueLeaderboardOperation(new LeaderboardOperation
 				{
@@ -83,17 +58,6 @@ public partial class GameHost
 					GroupTitle = message.Text,
 					Label = message.Text2,
 					Value = message.Text3
-				});
-				break;
-
-			case PresentationKind.LeaderboardRow:
-				QueueLeaderboardOperation(new LeaderboardOperation
-				{
-					Kind = LeaderboardOperationKind.AddRow,
-					BoardId = string.IsNullOrWhiteSpace(message.Key) ? DefaultLeaderboardBoardId : message.Key,
-					GroupPlayerIndex = -1,
-					Label = message.Text,
-					Value = message.Text2
 				});
 				break;
 		}

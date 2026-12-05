@@ -2142,25 +2142,6 @@
             <param name="buffId">The buff identifier.</param>
             <returns>True if active; otherwise, false.</returns>
         </member>
-        <member name="M:Realm.MapAPI.IGameAPI.SetLeaderboardVisible(System.String,System.Boolean)">
-            <summary>
-            Declares the default leaderboard board used by maps that publish a single table.
-            </summary>
-            <param name="title">The header title of the leaderboard.</param>
-            <param name="visible">True to display the leaderboard, false to hide it.</param>
-        </member>
-        <member name="M:Realm.MapAPI.IGameAPI.SetLeaderboardValue(System.String,System.String)">
-            <summary>
-            Sets or updates a value on the leaderboard.
-            </summary>
-            <param name="label">The row label (e.g. player name or score metric).</param>
-            <param name="value">The value to display.</param>
-        </member>
-        <member name="M:Realm.MapAPI.IGameAPI.ClearLeaderboard">
-            <summary>
-            Clears every leaderboard board and its rows.
-            </summary>
-        </member>
         <member name="M:Realm.MapAPI.IGameAPI.SetLeaderboardBoard(System.String,System.String,System.Boolean)">
             <summary>
             Declares or updates a named leaderboard board that every client can switch between.
@@ -2247,15 +2228,6 @@
             </remarks>
             <param name="title">Short heading shown in the menu's ordering selector, such as "Drafting".</param>
             <param name="body">The page text shown under the selector. BBCode is allowed, so a page can bold a term or list its rules.</param>
-        </member>
-        <member name="M:Realm.MapAPI.IGameAPI.AddLeaderboardRow(System.String,System.String,System.Nullable{System.Numerics.Vector3})">
-            <summary>
-            Appends a new row to the default leaderboard board with the given label and value.
-            Must call <see cref="M:Realm.MapAPI.IGameAPI.SetLeaderboardVisible(System.String,System.Boolean)"/> first to make the panel visible.
-            </summary>
-            <param name="label">Row label text.</param>
-            <param name="value">Row value text.</param>
-            <param name="color">Optional RGB tint for the label text.</param>
         </member>
         <member name="M:Realm.MapAPI.IGameAPI.SpawnLootItem(System.String,System.Numerics.Vector2,System.Int32,System.Single)">
             <summary>

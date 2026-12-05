@@ -12,7 +12,7 @@ public static class RealmVersion
 	///     this number is playable here, and one above it was made for a newer engine and is refused with an update action
 	///     rather than opened and failed. It moves only when a change cannot be expressed additively on the map API.
 	/// </summary>
-	public const int EngineGeneration = 1;
+	public const int EngineGeneration = 2;
 	public static readonly string GameBinaryVersion = GetGameBinaryVersion();
 
 	public static string GetGameBinaryVersion(Assembly? assembly = null)

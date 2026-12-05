@@ -11,8 +11,6 @@ namespace Realm.ListenServer;
 
 public partial class ServerGameAPI
 {
-	private const string DefaultLeaderboardBoardId = "default";
-
 	private const int AllPlayers = ServerPresentationEvent.Everyone;
 
 	private const float ResourceNodeAmountPublishSeconds = 0.25f;
@@ -80,23 +78,6 @@ public partial class ServerGameAPI
 			start, target, Vector3.Zero, 0, 0, speed, 0f, 0f, false);
 	}
 
-	public void SetLeaderboardVisible(string title, bool visible)
-	{
-		_presentation.Write(PresentationKind.LeaderboardVisible, AllPlayers, 0, title, string.Empty, string.Empty, string.Empty, null,
-			Vector3.Zero, Vector3.Zero, Vector3.Zero, 0, 0, 0f, 0f, 0f, visible);
-	}
-
-	public void SetLeaderboardValue(string label, string value)
-	{
-		_presentation.Write(PresentationKind.LeaderboardValue, AllPlayers, 0, label, value, string.Empty, string.Empty, null,
-			Vector3.Zero, Vector3.Zero, Vector3.Zero, 0, 0, 0f, 0f, 0f, true);
-	}
-
-	public void ClearLeaderboard()
-	{
-		_presentation.Write(PresentationKind.LeaderboardCleared, AllPlayers, Vector3.Zero);
-	}
-
 	public void SetLeaderboardBoard(string boardId, string title, bool visible)
 	{
 		if (string.IsNullOrWhiteSpace(boardId)) return;
@@ -127,12 +108,6 @@ public partial class ServerGameAPI
 
 		_presentation.Write(PresentationKind.LeaderboardBoardRow, AllPlayers, 0, boardId, groupTitle, label, value, null,
 			Vector3.Zero, Vector3.Zero, Vector3.Zero, groupPlayerIndex, 0, 0f, 0f, 0f, false);
-	}
-
-	public void AddLeaderboardRow(string label, string value, Vector3? color = null)
-	{
-		_presentation.Write(PresentationKind.LeaderboardRow, AllPlayers, 0, DefaultLeaderboardBoardId, label, value, string.Empty, null,
-			Vector3.Zero, Vector3.Zero, color ?? Vector3.Zero, 0, 0, 0f, 0f, 0f, false);
 	}
 
 	public void ShowSummaryTable(string title, bool visible)

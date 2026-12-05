@@ -25,11 +25,8 @@ namespace Realm.Client.Core;
 
 public partial class GameHost
 {
-	private const string DefaultLeaderboardBoardId = "default";
-
 	private enum LeaderboardOperationKind : byte
 	{
-		ClearAll,
 		ClearBoard,
 		SetBoard,
 		SetGroup,
@@ -409,9 +406,6 @@ public partial class GameHost
 			LeaderboardOperation operation = _pendingLeaderboardOperations[i];
 			switch (operation.Kind)
 			{
-				case LeaderboardOperationKind.ClearAll:
-					hud.ClearLeaderboardBoards();
-					break;
 				case LeaderboardOperationKind.ClearBoard:
 					hud.ClearLeaderboardBoard(operation.BoardId);
 					break;
