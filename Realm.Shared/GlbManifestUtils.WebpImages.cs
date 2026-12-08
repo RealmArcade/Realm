@@ -1,4 +1,4 @@
-﻿using System.Buffers.Binary;
+using System.Buffers.Binary;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
@@ -83,7 +83,7 @@ public static partial class GlbManifestUtils
 				return TextureConverter.EncodeWebp(
 					workingImg,
 					lossless: isPbr,
-					quality: isPbr ? 100 : 80
+					quality: 100
 				);
 			}
 			finally
