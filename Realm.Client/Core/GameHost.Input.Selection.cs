@@ -24,6 +24,9 @@ using Realm.Shared.Abilities;
 namespace Realm.Client.Core;
 public partial class GameHost
 {
+	/// <summary>How long a unit that keeps being selected waits before it repeats its ready call.</summary>
+	private const float UnitReadySoundThrottleSeconds = 1f;
+
 	private void PerformSingleClickSelection(Vector2 clickPos)
 	{
 		GameLog.LogToConsole($"[GameHost] PerformSingleClickSelection at screen coordinate: {clickPos}");
@@ -482,6 +485,7 @@ public partial class GameHost
 			SelectedUnits.Add(unit);
 			unit.IsSelected = true;
 			GameContext.AudioService?.PlayUnitSound(unit.UnitId, UnitSoundEvent.Select, unit.GlobalPosition, 0f, AudioPriorityTier.Critical);
+			GameContext.AudioService?.PlayUnitSoundThrottled(unit.UnitId, UnitSoundEvent.Ready, unit.GlobalPosition, UnitReadySoundThrottleSeconds, 0f, AudioPriorityTier.Critical);
 			OnUnitSelected?.Invoke((UnitId)unit.Entity.Id);
 		}
 	}

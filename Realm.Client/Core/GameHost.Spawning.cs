@@ -147,7 +147,21 @@ public partial class GameHost
 
 		if (executeSpawnShader) ExecuteSpawnShader(unit3D, id);
 
+		PlayUnitSpawnSound(id, pos);
+
 		return unit3D;
+	}
+
+	/// <summary>
+	///     Plays the sound a unit makes as it arrives on the field, which is the metadata's ready call. The editor places
+	///     units without meaning them to speak, so it stays quiet there.
+	/// </summary>
+	/// <param name="id">The unit or building template that appeared.</param>
+	/// <param name="position">Where it appeared.</param>
+	private static void PlayUnitSpawnSound(string id, Vector3 position)
+	{
+		if (GameContext.SessionState.IsMapEditorMode) return;
+		GameContext.AudioService?.PlayUnitSound(id, UnitSoundEvent.Ready, position);
 	}
 
 	private void SetupUnitEntityComponents(Entity entity, string id, int playerIndex)

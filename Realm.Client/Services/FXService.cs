@@ -463,6 +463,11 @@ public class FXService
 		if (!string.IsNullOrEmpty(weaponId) && GameHost.WeaponRegistry.TryGetValue(weaponId, out var registeredWeapon))
 		{
 			projectile.Initialize(registeredWeapon, spawnPos, targetPos, targetEntity, p => VisualProjectilePool.Return(p), ownerPlayerIndex, honourDestination);
+
+			if (!GameContext.SessionState.IsMapEditorMode && !string.IsNullOrEmpty(registeredWeapon.AttackSound))
+			{
+				GameContext.AudioService?.PlaySound3D(registeredWeapon.AttackSound, spawnPos);
+			}
 		}
 		else if (GameHost.WeaponRegistry.TryGetValue("arrow", out var defaultArrow))
 		{

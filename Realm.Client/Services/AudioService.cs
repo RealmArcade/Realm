@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using Godot;
@@ -23,6 +23,7 @@ public class AudioService
 	public const int MaxPositionalVoices = 32;
 	public const int CriticalPositionalVoices = 8;
 	private const int MaxConcurrentPerSound = 4;
+	private const int MaxTrackedUnitSoundCooldowns = 2048;
 	private const float EvictionMargin = 0.5f;
 	private const ulong VoiceGracePeriodMs = 300;
 	private const float VolumeWriteThresholdDb = 0.05f;
@@ -32,6 +33,7 @@ public class AudioService
 	private readonly AudioStreamPlayer3D?[] _positionalPlayers = new AudioStreamPlayer3D?[MaxPositionalVoices];
 	private readonly PositionalVoiceState[] _positionalVoices = new PositionalVoiceState[MaxPositionalVoices];
 	private readonly Random _random = new();
+	private readonly Dictionary<string, ulong> _unitSoundLastPlayedMs = new(StringComparer.OrdinalIgnoreCase);
 
 	private AudioListener _listener = AudioListener.Default;
 	private AudioListener3D? _listenerNode;
@@ -278,6 +280,15 @@ public class AudioService
 		if (File.Exists(fullPath)) return fullPath;
 
 		string candRaud = Path.ChangeExtension(fullPath, ".raud");
+		if (File.Exists(candRaud)) return candRaud;
+
+		// The folder the metadata's assets are drawn from. Audio the map's author imported sits there, and the editors
+		// that name those sounds store the file name alone, so a bare name has to find it too.
+		fullPath = Path.Combine(wsPath, "Assets", "audio", "sfx", soundPath);
+
+		if (File.Exists(fullPath)) return fullPath;
+
+		candRaud = Path.ChangeExtension(fullPath, ".raud");
 		if (File.Exists(candRaud)) return candRaud;
 
 		fullPath = Path.Combine(wsPath, soundPath);
@@ -557,7 +568,7 @@ public class AudioService
 	public void PlayUnitSound(string unitId, UnitSoundEvent eventType, Vector3 position, float volumeDb = 0f, AudioPriorityTier tier = AudioPriorityTier.General)
 	{
 		if (string.IsNullOrEmpty(unitId)) return;
-		if (GameHost.UnitRegistry != null && GameHost.UnitRegistry.TryGetValue(unitId, out var meta))
+		if (GameHost.TryGetUnitOrBuildingMetadata(unitId, out var meta))
 		{
 			PlayUnitSound(meta, eventType, position, volumeDb, tier);
 		}
@@ -578,6 +589,48 @@ public class AudioService
 			: BuildRaudEntryKey(meta.Sounds.VoiceAsset, clip);
 
 		PlaySound3D(soundKey, position, volumeDb, 0.08f, AudioPlaybackChannel.Voice, tier, PositionalAudioProfile.VoiceMaxDistance);
+	}
+
+	/// <summary>
+	///     Plays the unit's sound for the event, unless the same unit already answered that event within the interval.
+	///     A selection that repeats - a double click, a boxing drag, a control group - lands within the interval and stays
+	///     quiet, while naming a different unit or waiting out the interval plays as usual.
+	/// </summary>
+	public void PlayUnitSoundThrottled(string unitId, UnitSoundEvent eventType, Vector3 position, float minIntervalSeconds, float volumeDb = 0f, AudioPriorityTier tier = AudioPriorityTier.General)
+	{
+		if (string.IsNullOrEmpty(unitId)) return;
+
+		if (minIntervalSeconds > 0f)
+		{
+			ulong nowMs = Time.GetTicksMsec();
+			ulong intervalMs = (ulong)MathF.Max(minIntervalSeconds * 1000f, 1f);
+			string key = unitId + "|" + (int)eventType;
+
+			if (_unitSoundLastPlayedMs.TryGetValue(key, out ulong lastMs) && nowMs >= lastMs && nowMs - lastMs < intervalMs) return;
+
+			if (_unitSoundLastPlayedMs.Count >= MaxTrackedUnitSoundCooldowns) PruneUnitSoundCooldowns(nowMs);
+			_unitSoundLastPlayedMs[key] = nowMs;
+		}
+
+		PlayUnitSound(unitId, eventType, position, volumeDb, tier);
+	}
+
+	private void PruneUnitSoundCooldowns(ulong nowMs)
+	{
+		const ulong expiryMs = 60000;
+		List<string>? staleKeys = null;
+		foreach (var entry in _unitSoundLastPlayedMs)
+		{
+			if (nowMs < entry.Value || nowMs - entry.Value < expiryMs) continue;
+			(staleKeys ??= new List<string>()).Add(entry.Key);
+		}
+
+		if (staleKeys != null)
+		{
+			foreach (string key in staleKeys) _unitSoundLastPlayedMs.Remove(key);
+		}
+
+		if (_unitSoundLastPlayedMs.Count >= MaxTrackedUnitSoundCooldowns) _unitSoundLastPlayedMs.Clear();
 	}
 
 	private string[]? GetSoundPool(UnitSoundsMetadata sounds, UnitSoundEvent eventType)
