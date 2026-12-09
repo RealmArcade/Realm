@@ -31,6 +31,13 @@
             while one family of decisions, such as a map's draft candidates, is played by luck instead.
             </summary>
         </member>
+        <member name="P:Realm.Ecs.AI.Simulation.MatchSeatOutcome.MapChoices">
+            <summary>
+            The map-defined candidates this seat's bot chose, as the map named them. A map that drafts through
+            <c>RegisterCustomBotDecision</c> (tower and creep cards, for instance) lands here, so a report can count
+            every piece a seat took and pair it with whether the seat won.
+            </summary>
+        </member>
         <member name="T:Realm.Ecs.ColdPayloadRegistry`1">
             <summary>
                 Resolves a cold payload handle in the ambient world's own store. Only one world is alive per process at a time,
@@ -2140,6 +2147,17 @@
             raise the bounty the unit pays, which is how a monster's worth follows its level.
             </summary>
         </member>
+        <member name="M:Realm.Ecs.Services.LevelService.XPRequiredForLevel(System.Int32,System.Single,System.Int32)">
+            <summary>
+            The experience a unit needs to reach the level after <paramref name="level"/>, given the template's
+            first-level requirement and the percentage each level raises it by. The first level-up costs the authored
+            requirement, and every later one costs the previous level's requirement raised by the percentage.
+            </summary>
+            <param name="firstLevel">The experience the first level-up costs; zero means the unit never levels.</param>
+            <param name="increasePercentPerLevel">The percentage each level's requirement grows by over the level before it.</param>
+            <param name="level">The level whose next level-up requirement to return.</param>
+            <returns>The experience needed to leave <paramref name="level"/>, or zero when the unit never levels.</returns>
+        </member>
         <member name="T:Realm.Ecs.Services.MapRulesCatalog">
             <summary>
                 The harvesting, placement and carry rules a match runs under, as the map declared them: which definition yields
@@ -3505,11 +3523,12 @@
             Sets the unit's accumulated experience points.
             </summary>
             <remarks>
-            The value is stored as given, without clamping, and is the total the progression system compares against level
-            thresholds. It does not level the unit by itself: reaching a threshold on a later tick is what grants the level.
+            The value is rounded to whole experience points, stored, and spent immediately on every level the unit's own
+            template allows, applying that template's growth curve as each level is reached. Each level-up costs the
+            template's first-level requirement grown by its per-level percentage.
             </remarks>
             <param name="unit">The hero or unit whose experience to change.</param>
-            <param name="value">Total experience points; negative values are stored as given.</param>
+            <param name="value">Total experience points; negative values are stored as zero.</param>
         </member>
         <member name="M:Realm.Ecs.IHandleCommands.SetUnitScale(Realm.Ecs.UnitId,System.Single)">
             <summary>
@@ -3752,6 +3771,24 @@
             host has assigned one, and an assignment made while it is null is dropped.
             </summary>
         </member>
+        <member name="T:Realm.Ecs.LobbyBotDifficulty">
+            <summary>
+                How accurately a lobby's computer seat follows the trained bot profile it plays. The lobby's host picks one per
+                computer seat, and the authority turns it into the handicap that seat plays with.
+            </summary>
+        </member>
+        <member name="F:Realm.Ecs.LobbyBotDifficulty.None">
+            <summary>A seat a person holds, which the lobby states no bot difficulty for.</summary>
+        </member>
+        <member name="F:Realm.Ecs.LobbyBotDifficulty.Easy">
+            <summary>The seat plays loosely, with most of its decisions thrown away for a random choice.</summary>
+        </member>
+        <member name="F:Realm.Ecs.LobbyBotDifficulty.Medium">
+            <summary>The seat plays with some of its decisions thrown away for a random choice.</summary>
+        </member>
+        <member name="F:Realm.Ecs.LobbyBotDifficulty.Hard">
+            <summary>The seat plays the trained profile exactly as it was trained.</summary>
+        </member>
         <member name="T:Realm.Ecs.LobbyRosterHeader">
             <summary>
                 The head of the lobby roster a map script reads from shared memory: how many player slots the lobby leaves open,
@@ -3926,6 +3963,12 @@
         <member name="P:Realm.Ecs.PlayerId.IsComputer">
             <summary>
             Gets or sets a value indicating whether this player slot is controlled by a computer AI.
+            </summary>
+        </member>
+        <member name="P:Realm.Ecs.PlayerId.BotDifficulty">
+            <summary>
+            Gets the bot difficulty the lobby's host set for this seat, which is what paces how quickly a computer spends what
+            it is given. A seat a person holds states <see cref="F:Realm.Ecs.LobbyBotDifficulty.None"/>.
             </summary>
         </member>
         <member name="P:Realm.Ecs.PlayerId.Team">

@@ -1028,6 +1028,16 @@
             <param name="abilityId">The identifier of the ability.</param>
             <param name="targetPosition">The target position in 3D world space.</param>
         </member>
+        <member name="M:Realm.MapAPI.IGameAPI.CastAbility(Realm.Ecs.UnitId,System.String,System.Numerics.Vector3,Realm.Ecs.UnitId)">
+            <summary>
+            Executes an ability generically by ID on a unit that was aimed at a unit or building, passing that target through
+            to <see cref="E:Realm.MapAPI.IGameAPI.OnSpellCast" /> as well as the point it was cast at.
+            </summary>
+            <param name="unit">The unit casting the ability.</param>
+            <param name="abilityId">The identifier of the ability.</param>
+            <param name="targetPosition">The target position in 3D world space.</param>
+            <param name="target">The unit or building the ability was aimed at, or <see cref="F:Realm.Ecs.UnitId.Invalid" /> when it was aimed at open ground.</param>
+        </member>
         <member name="M:Realm.MapAPI.IGameAPI.GetAbilityCooldown(Realm.Ecs.UnitId,System.String)">
             <summary>
             Gets the remaining cooldown of a unit's ability in seconds.
@@ -1978,8 +1988,15 @@
         </member>
         <member name="E:Realm.MapAPI.IGameAPI.OnSpellCast">
             <summary>
-            Triggered when a unit casts or channels a spell. Passes the caster unit, the spell ID, and the target position.
+            Triggered when a unit casts or channels a spell. Passes the caster unit, the spell ID, the target position, and the
+            unit or building the spell was aimed at.
             </summary>
+            <remarks>
+            The last argument is the entity under the cursor when the order was given, which is <see cref="F:Realm.Ecs.UnitId.Invalid" />
+            for a spell aimed at open ground or fired without aiming. It is the unit itself rather than a position, so a map
+            that acts on the click - a swap that moves the tower pointed at - reads what the player chose instead of guessing
+            from whatever is closest to where the ground was hit.
+            </remarks>
         </member>
         <member name="E:Realm.MapAPI.IGameAPI.OnSpellImpact">
             <summary>
@@ -6532,8 +6549,8 @@
         <member name="F:Realm.MapAPI.Components.ScriptPlayer.Placement">
             <summary>Final placement of the player's team in the match ranking, one for the team that outlasted the others and zero while no ranking has been recorded.</summary>
         </member>
-        <member name="F:Realm.MapAPI.Components.ScriptPlayer.Reserved1">
-            <summary>Reserved alignment padding byte.</summary>
+        <member name="F:Realm.MapAPI.Components.ScriptPlayer.BotDifficultyByte">
+            <summary>Backing byte for the bot difficulty a lobby's host set on a computer seat.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.ScriptPlayer.Team">
             <summary>Team identifier number.</summary>
@@ -6561,6 +6578,9 @@
         </member>
         <member name="P:Realm.MapAPI.Components.ScriptPlayer.IsComputer">
             <summary>Gets or sets a value indicating whether this player slot is controlled by computer AI.</summary>
+        </member>
+        <member name="P:Realm.MapAPI.Components.ScriptPlayer.BotDifficulty">
+            <summary>Gets or sets the BotDifficulty property.</summary>
         </member>
         <member name="P:Realm.MapAPI.Components.ScriptPlayer.Name">
             <summary>Gets or sets the player display name.</summary>
@@ -6596,16 +6616,16 @@
         <member name="F:Realm.MapAPI.Components.Experience.Current">
             <summary>Current accumulated experience points value.</summary>
         </member>
-        <member name="M:Realm.MapAPI.Components.Experience.#ctor(System.Single)">
+        <member name="M:Realm.MapAPI.Components.Experience.#ctor(System.Int32)">
             <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.Experience"/> struct.</summary>
         </member>
         <member name="P:Realm.MapAPI.Components.Experience.Value">
             <summary>Gets or sets the Value property.</summary>
         </member>
-        <member name="M:Realm.MapAPI.Components.Experience.op_Implicit(Realm.MapAPI.Components.Experience)~System.Single">
+        <member name="M:Realm.MapAPI.Components.Experience.op_Implicit(Realm.MapAPI.Components.Experience)~System.Int32">
             <summary>Converts the instance to or from its primitive representation.</summary>
         </member>
-        <member name="M:Realm.MapAPI.Components.Experience.op_Implicit(System.Single)~Realm.MapAPI.Components.Experience">
+        <member name="M:Realm.MapAPI.Components.Experience.op_Implicit(System.Int32)~Realm.MapAPI.Components.Experience">
             <summary>Converts the instance to or from its primitive representation.</summary>
         </member>
         <member name="T:Realm.MapAPI.Components.Level">
