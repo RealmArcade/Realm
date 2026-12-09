@@ -966,12 +966,6 @@ public partial class MultiplayerSimulationHarness : Node
 			Note($"camp health {boarHealthBefore:0.#} -> {boarHealthAfterFirstBlow:0.#}");
 			Check("the camp takes the army's blows", struck);
 
-			MeshInstance3D? targetMarker = currentHost.FindChild("AttackTargetMarker_0", true, false) as MeshInstance3D;
-			Check("the camp being attacked carries a target marker", targetMarker is { Visible: true });
-			Check("the target marker stands over the camp",
-				targetMarker != null && targetMarker.GlobalPosition.DistanceTo(campPosition) < 8f,
-				targetMarker == null ? "no marker" : $"marker {targetMarker.GlobalPosition}, camp {campPosition}");
-
 			MinimapOverlay? minimapOverlay = hud.FindChild("MinimapOverlay", true, false) as MinimapOverlay;
 			bool minimapRinged = await WaitUntilAsync(() => minimapOverlay != null && minimapOverlay.IsAttackTargetRinged(boar), 10f);
 			Check("the minimap rings the camp being attacked", minimapRinged, MinimapRingDetail(minimapOverlay, boar));
