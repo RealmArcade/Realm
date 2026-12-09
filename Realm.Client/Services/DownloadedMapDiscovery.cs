@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Text.Json;
 using Godot;
 using Realm.Client.Network;
 using Realm.Shared.Distribution;
@@ -207,7 +206,7 @@ public static class DownloadedMapDiscovery
 		}
 		else
 		{
-			ExtractFallbackManifestInfo(jsonText, fileName, mapFolderName, out mapName, out author, out version, out description, out manifestHash);
+			ExtractFallbackManifestInfo(manifest, jsonText, fileName, mapFolderName, out mapName, out author, out version, out description, out manifestHash);
 		}
 
 		if (string.IsNullOrWhiteSpace(mapName))
@@ -243,15 +242,14 @@ public static class DownloadedMapDiscovery
 		return allFilesOnDisk || missing.Count != manifest.Files.Count;
 	}
 
-	private static void ExtractFallbackManifestInfo(string jsonText, string fileName, string mapFolderName, out string mapName, out string author, out string version, out string description, out string manifestHash)
+	private static void ExtractFallbackManifestInfo(MapManifest? manifest, string jsonText, string fileName, string mapFolderName, out string mapName, out string author, out string version, out string description, out string manifestHash)
 	{
-		using var jsonDoc = JsonDocument.Parse(jsonText);
-		var root = jsonDoc.RootElement;
+		MapManifest stated = manifest ?? new MapManifest();
 
-		mapName = ExtractFallbackMapName(root, fileName, mapFolderName);
-		author = ExtractFallbackAuthor(root);
-		version = ExtractFallbackVersion(root);
-		description = ExtractFallbackDescription(root);
+		mapName = !string.IsNullOrWhiteSpace(stated.MapName) ? stated.MapName : TryExtractMapNameFromFileName(fileName, mapFolderName);
+		author = !string.IsNullOrWhiteSpace(stated.Author) ? stated.Author : "Unknown";
+		version = !string.IsNullOrWhiteSpace(stated.Version) ? stated.Version : "1.0.0";
+		description = !string.IsNullOrWhiteSpace(stated.Description) ? stated.Description : string.Empty;
 		manifestHash = string.Empty;
 
 		try
@@ -262,30 +260,6 @@ public static class DownloadedMapDiscovery
 		{
 			GameLog.LogError($"could not hash the map manifest, so change detection for this map is disabled: {ex.GetType().Name}: {ex.Message}");
 		}
-	}
-
-	private static string ExtractFallbackMapName(JsonElement root, string fileName, string mapFolderName)
-	{
-		string mapName = TryExtractMapNameFromJson(root);
-		if (!string.IsNullOrWhiteSpace(mapName))
-			return mapName;
-
-		return TryExtractMapNameFromFileName(fileName, mapFolderName);
-	}
-
-	private static string TryExtractMapNameFromJson(JsonElement root)
-	{
-		if (root.TryGetProperty("MapName", out var mnProp) && mnProp.ValueKind == JsonValueKind.String)
-		{
-			return mnProp.GetString() ?? string.Empty;
-		}
-
-		if (root.TryGetProperty("MapProperties", out var mp) && mp.TryGetProperty("MapName", out var mpn) && mpn.ValueKind == JsonValueKind.String)
-		{
-			return mpn.GetString() ?? string.Empty;
-		}
-
-		return string.Empty;
 	}
 
 	private static string TryExtractMapNameFromFileName(string fileName, string mapFolderName)
@@ -300,41 +274,6 @@ public static class DownloadedMapDiscovery
 			return fileName.Substring(0, fileName.Length - ".json".Length);
 
 		return mapFolderName;
-	}
-
-	private static string ExtractFallbackAuthor(JsonElement root)
-	{
-		if (root.TryGetProperty("Author", out var aProp) && aProp.ValueKind == JsonValueKind.String)
-		{
-			return aProp.GetString() ?? "Unknown";
-		}
-
-		return "Unknown";
-	}
-
-	private static string ExtractFallbackVersion(JsonElement root)
-	{
-		if (root.TryGetProperty("Version", out var vProp) && vProp.ValueKind == JsonValueKind.String)
-		{
-			return vProp.GetString() ?? "1.0.0";
-		}
-
-		return "1.0.0";
-	}
-
-	private static string ExtractFallbackDescription(JsonElement root)
-	{
-		if (root.TryGetProperty("Description", out var dProp) && dProp.ValueKind == JsonValueKind.String)
-		{
-			return dProp.GetString() ?? string.Empty;
-		}
-
-		if (root.TryGetProperty("MapProperties", out var mProps) && mProps.TryGetProperty("MapDescription", out var mdProp) && mdProp.ValueKind == JsonValueKind.String)
-		{
-			return mdProp.GetString() ?? string.Empty;
-		}
-
-		return string.Empty;
 	}
 
 	private static void UpdateMapDictionary(Dictionary<string, DownloadedMapInfo> mapDictionary, string versionDir, string mapName, string author, string description, List<string> tags, string manifestHash, string version, DownloadedMapVersionInfo versionInfo)

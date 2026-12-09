@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using System.Text.Json.Nodes;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Godot;
 using NSec.Cryptography;
@@ -60,22 +60,38 @@ public partial class LobbyRoom
 
 	private void ExtractAuthorsFromJson(string mapJsonPath)
 	{
-		string jsonContent = File.ReadAllText(mapJsonPath);
-		var mapDoc = JsonNode.Parse(jsonContent);
-		if (mapDoc == null) return;
-
-		if (mapDoc["Contributors"] is JsonArray contArr)
+		if (IsManifestMapFilePath(mapJsonPath))
 		{
-			foreach (var node in contArr)
-			{
-				if (node != null)
-				{
-					_otherAuthorsList.Add(node.GetValue<string>());
-				}
-			}
+			ShowStatedAuthor(ReadManifestAuthor(mapJsonPath));
+			return;
 		}
 
-		ShowStatedAuthor(ReadStatedAuthor(mapDoc, mapJsonPath));
+		MapMetadata metadata = MapFileService.LoadMetadata(mapJsonPath);
+		foreach (string contributor in metadata.Contributors ?? new List<string>())
+		{
+			if (string.IsNullOrWhiteSpace(contributor)) continue;
+			_otherAuthorsList.Add(contributor);
+		}
+
+		ShowStatedAuthor(ReadStatedAuthor(metadata, mapJsonPath));
+	}
+
+	private static bool IsManifestMapFilePath(string mapJsonPath)
+	{
+		return string.Equals(Path.GetFileName(mapJsonPath), "manifest.json", StringComparison.OrdinalIgnoreCase);
+	}
+
+	private static string? ReadManifestAuthor(string manifestJsonPath)
+	{
+		try
+		{
+			string author = MapFileService.LoadManifest(manifestJsonPath).Author;
+			return string.IsNullOrWhiteSpace(author) ? null : author;
+		}
+		catch (Exception exception) when (exception is IOException or JsonException)
+		{
+			return null;
+		}
 	}
 
 	private void ShowStatedAuthor(string? author)
@@ -91,23 +107,15 @@ public partial class LobbyRoom
 	///     while the manifest beside it is the file the lobby browser and the archive headers read the author from, so the
 	///     folder is asked in the order its own files describe it.
 	/// </summary>
-	private static string? ReadStatedAuthor(JsonNode mapDoc, string mapJsonPath)
+	private static string? ReadStatedAuthor(MapMetadata metadata, string mapJsonPath)
 	{
-		string? statedAuthor = mapDoc["MapProperties"]?["Author"]?.ToString();
-		if (string.IsNullOrWhiteSpace(statedAuthor)) statedAuthor = mapDoc["Author"]?.ToString();
+		string? statedAuthor = metadata.MapProperties?.Author;
 		if (!string.IsNullOrWhiteSpace(statedAuthor)) return statedAuthor;
 
 		string manifestJsonPath = Path.Combine(Path.GetDirectoryName(mapJsonPath) ?? string.Empty, "manifest.json");
 		if (!File.Exists(manifestJsonPath)) return null;
 
-		try
-		{
-			return JsonNode.Parse(File.ReadAllText(manifestJsonPath))?["Author"]?.ToString();
-		}
-		catch
-		{
-			return null;
-		}
+		return ReadManifestAuthor(manifestJsonPath);
 	}
 
 	/// <summary>
@@ -118,13 +126,18 @@ public partial class LobbyRoom
 	/// <param name="mapJsonPath">The map's metadata file.</param>
 	private Task VerifyAuthorSignatureAsync(string mapJsonPath)
 	{
-		byte[] fileBytes = File.ReadAllBytes(mapJsonPath);
-		var mapDoc = JsonNode.Parse(fileBytes);
-		bool claimsAuthorship = mapDoc?["signature"] != null || mapDoc?["author_key"] != null;
+		if (IsManifestMapFilePath(mapJsonPath))
+		{
+			if (IsCurrentAuthorshipMap(mapJsonPath)) ShowStatedAuthor(ReadManifestAuthor(mapJsonPath));
+			return Task.CompletedTask;
+		}
 
-		string? author = ReadStatedAuthor(mapDoc, mapJsonPath);
-		string? signatureBase64 = mapDoc?["signature"]?.ToString();
-		string? publicKeyBase64 = mapDoc?["author_key"]?.ToString();
+		MapMetadata metadata = MapFileService.LoadMetadata(mapJsonPath);
+		bool claimsAuthorship = metadata.Signature != null || metadata.AuthorKey != null;
+
+		string? author = ReadStatedAuthor(metadata, mapJsonPath);
+		string? signatureBase64 = metadata.Signature;
+		string? publicKeyBase64 = metadata.AuthorKey;
 
 		if (string.IsNullOrWhiteSpace(signatureBase64) || string.IsNullOrWhiteSpace(publicKeyBase64))
 		{
@@ -135,7 +148,6 @@ public partial class LobbyRoom
 		bool isValid;
 		try
 		{
-			MapMetadata metadata = GameContext.MetadataService.LoadMetadata(mapJsonPath);
 			byte[] unsignedBytes = Encoding.UTF8.GetBytes(MapFileService.SaveUnsignedMetadataToJson(metadata));
 			string mapBlake3 = RealmMetadataHelper.ComputeBlake3(unsignedBytes, ".json");
 

@@ -8,6 +8,8 @@ using System.Text.Json;
 using Godot;
 using Realm.Client.Services.Steam;
 using Realm.Shared;
+using Realm.Shared.Metadata;
+using Realm.Shared.Services;
 
 namespace Realm.Client.Services;
 
@@ -238,23 +240,12 @@ public class MapSessionCopyService
 
 		try
 		{
-			using JsonDocument document = JsonDocument.Parse(File.ReadAllText(metadataPath));
-			JsonElement root = document.RootElement;
-
-			int generation = root.TryGetProperty("EngineGeneration", out JsonElement generationElement) &&
-			                 generationElement.ValueKind == JsonValueKind.Number &&
-			                 generationElement.TryGetInt32(out int statedGeneration)
-				? statedGeneration
-				: 1;
-
-			string buildNumber = root.TryGetProperty("GameBuildNumber", out JsonElement buildElement) && buildElement.ValueKind == JsonValueKind.String
-				? buildElement.GetString() ?? string.Empty
-				: string.Empty;
+			MapMetadata metadata = MapFileService.LoadMetadata(metadataPath);
 
 			return new MapSessionIdentity
 			{
-				EngineGeneration = generation,
-				GameBuildNumber = buildNumber
+				EngineGeneration = metadata.EngineGeneration ?? 1,
+				GameBuildNumber = metadata.GameBuildNumber ?? string.Empty
 			};
 		}
 		catch (Exception exception)

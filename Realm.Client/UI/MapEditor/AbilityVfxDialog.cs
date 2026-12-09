@@ -52,7 +52,7 @@ public partial class AbilityVfxDialog : FloatingPreview3DDialogBase
 	private string _currentIconPath = "";
 	private float _currentAoeRadius = 4.0f;
 	private float _playbackSpeed = 1.0f;
-	private Action<JsonObject>? _onApplied;
+	private Action<string, AbilityMetadata>? _onApplied;
 
 	public AbilityVfxDialog(MapEditorHUD hud)
 		: base(hud, TranslationServer.Translate("Ability VFX & Audio Studio"), new Vector2(500, 720))
@@ -271,7 +271,7 @@ public partial class AbilityVfxDialog : FloatingPreview3DDialogBase
 		}
 	}
 
-	public void OpenForAbility(string abilityId, JsonObject? abilityData, Action<JsonObject>? onApplied = null)
+	public void OpenForAbility(string abilityId, AbilityMetadata? abilityData, Action<string, AbilityMetadata>? onApplied = null)
 	{
 		string effectiveId = GetEffectiveAbilityId(abilityId, abilityData);
 
@@ -324,22 +324,12 @@ public partial class AbilityVfxDialog : FloatingPreview3DDialogBase
 		ReloadVfx();
 	}
 
-	private string GetEffectiveAbilityId(string fallbackId, JsonObject? abilityData)
+	private static string GetEffectiveAbilityId(string fallbackId, AbilityMetadata? abilityData)
 	{
-		if (abilityData != null && abilityData.TryGetPropertyValue("TemplateID", out var tidNode) && !string.IsNullOrWhiteSpace(tidNode?.ToString()))
-		{
-			return tidNode.ToString();
-		}
-
-		if (abilityData != null && abilityData.TryGetPropertyValue("AbilityId", out var aidNode) && !string.IsNullOrWhiteSpace(aidNode?.ToString()))
-		{
-			return aidNode.ToString();
-		}
-
-		return fallbackId;
+		return string.IsNullOrWhiteSpace(abilityData?.TemplateID) ? fallbackId : abilityData.TemplateID;
 	}
 
-	private void ParseAbilityData(JsonObject? abilityData)
+	private void ParseAbilityData(AbilityMetadata? abilityData)
 	{
 		if (abilityData == null)
 		{
@@ -347,11 +337,11 @@ public partial class AbilityVfxDialog : FloatingPreview3DDialogBase
 			return;
 		}
 
-		_abilityName = GetStringProperty(abilityData, "Name", _abilityId);
-		_currentVisualEffect = GetStringProperty(abilityData, "VisualEffect", string.Empty);
-		_currentCastSound = GetStringProperty(abilityData, "CastSound", string.Empty);
+		_abilityName = string.IsNullOrWhiteSpace(abilityData.Name) ? _abilityId : abilityData.Name;
+		_currentVisualEffect = abilityData.VisualEffect ?? string.Empty;
+		_currentCastSound = abilityData.CastSound ?? string.Empty;
 		_currentIconPath = ParseIconPath(abilityData);
-		_currentAoeRadius = GetFloatProperty(abilityData, "AreaOfEffectRadius", 4.0f);
+		_currentAoeRadius = abilityData.AreaOfEffectRadius > 0.0f ? abilityData.AreaOfEffectRadius : 4.0f;
 
 		SyncInitialState();
 	}
@@ -366,27 +356,9 @@ public partial class AbilityVfxDialog : FloatingPreview3DDialogBase
 		SyncInitialState();
 	}
 
-	private string GetStringProperty(JsonObject data, string key, string defaultValue)
+	private static string ParseIconPath(AbilityMetadata data)
 	{
-		var node = data[key];
-		if (node == null)
-			return defaultValue;
-
-		return node.ToString() ?? defaultValue;
-	}
-
-	private float GetFloatProperty(JsonObject data, string key, float defaultValue)
-	{
-		var node = data[key];
-		if (node == null)
-			return defaultValue;
-
-		return (float)node;
-	}
-
-	private string ParseIconPath(JsonObject data)
-	{
-		string rawIcon = GetStringProperty(data, "IconPath", string.Empty);
+		string rawIcon = data.IconPath ?? string.Empty;
 
 		if (string.IsNullOrEmpty(rawIcon))
 			return string.Empty;
@@ -437,19 +409,17 @@ public partial class AbilityVfxDialog : FloatingPreview3DDialogBase
 				_currentAoeRadius
 			);
 
-			var updatedData = new JsonObject
+			var updatedData = new AbilityMetadata
 			{
-				["TemplateID"] = _abilityId,
-				["template_id"] = _abilityId,
-				["AbilityId"] = _abilityId,
-				["Name"] = _abilityName,
-				["VisualEffect"] = _currentVisualEffect,
-				["CastSound"] = _currentCastSound,
-				["IconPath"] = _currentIconPath,
-				["AreaOfEffectRadius"] = _currentAoeRadius
+				TemplateID = _abilityId,
+				Name = _abilityName,
+				VisualEffect = _currentVisualEffect,
+				CastSound = _currentCastSound,
+				IconPath = _currentIconPath,
+				AreaOfEffectRadius = _currentAoeRadius
 			};
 
-			_onApplied?.Invoke(updatedData);
+			_onApplied?.Invoke(_abilityId, updatedData);
 			Hud?.ShowFeedback(TranslationServer.Translate("Ability VFX and audio updated successfully."));
 		}
 

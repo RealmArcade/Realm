@@ -92,18 +92,7 @@ public partial class TemplateManagerDialog
 		var a = metaAbi.Templates.Abilities.FirstOrDefault(x => string.Equals(x.TemplateID, item.TemplateID, StringComparison.OrdinalIgnoreCase));
 		if (a == null) return;
 
-		var jsonObj = new JsonObject
-		{
-			["TemplateID"] = a.TemplateID,
-			["AbilityId"] = a.TemplateID,
-			["Name"] = a.Name,
-			["VisualEffect"] = a.VisualEffect,
-			["CastSound"] = a.CastSound,
-			["IconPath"] = a.IconPath,
-			["AreaOfEffectRadius"] = a.AreaOfEffectRadius
-		};
-
-		_abilityVfxDialog.OpenForAbility(a.TemplateID, jsonObj, updatedObj => HandleAbilityUpdate(item.TemplateID, a, updatedObj, wsPath));
+		_abilityVfxDialog.OpenForAbility(a.TemplateID, a, (newAbilityId, updatedAbility) => HandleAbilityUpdate(item.TemplateID, a, updatedAbility, newAbilityId, wsPath));
 		_abilityVfxDialog.SetRandomizeAssetsAction(() =>
 		{
 			_abilityVfxDialog.RandomizeAssets();
@@ -111,9 +100,8 @@ public partial class TemplateManagerDialog
 		});
 	}
 
-	private void HandleAbilityUpdate(string oldTemplateID, AbilityMetadata a, JsonObject updatedObj, string wsPath)
+	private void HandleAbilityUpdate(string oldTemplateID, AbilityMetadata a, AbilityMetadata updatedAbility, string newAbilityId, string wsPath)
 	{
-		string newAbilityId = GetNewAbilityId(updatedObj, oldTemplateID);
 		bool idChanged = !string.Equals(oldTemplateID, newAbilityId, StringComparison.OrdinalIgnoreCase);
 		bool hasOldId = !string.IsNullOrEmpty(oldTemplateID);
 
@@ -124,57 +112,33 @@ public partial class TemplateManagerDialog
 				m.RemoveAbility(oldTemplateID);
 			}
 
-			UpdateAbilityMetadata(a, updatedObj, newAbilityId);
+			ApplyAbilityMetadata(a, updatedAbility, newAbilityId);
 			m.AddOrUpdateAbility(a);
 		});
 		_currentPreviewTemplateID = newAbilityId;
 		RefreshObjectList();
 	}
 
-	private string GetNewAbilityId(JsonObject updatedObj, string oldTemplateID)
+	private static void ApplyAbilityMetadata(AbilityMetadata ability, AbilityMetadata updated, string newAbilityId)
 	{
-		if (updatedObj.TryGetPropertyValue("TemplateID", out var tNode))
-		{
-			if (tNode != null && !string.IsNullOrEmpty(tNode.ToString())) return tNode.ToString();
-		}
-
-		if (updatedObj.TryGetPropertyValue("AbilityId", out var aNode))
-		{
-			if (aNode != null && !string.IsNullOrEmpty(aNode.ToString())) return aNode.ToString();
-		}
-
-		return oldTemplateID;
-	}
-
-	private void UpdateAbilityMetadata(AbilityMetadata a, JsonObject updatedObj, string newAbilityId)
-	{
-		a.TemplateID = newAbilityId;
-
-		if (updatedObj.TryGetPropertyValue("VisualEffect", out var vNode)) a.VisualEffect = vNode?.ToString();
-		if (updatedObj.TryGetPropertyValue("CastSound", out var cNode)) a.CastSound = cNode?.ToString();
-		if (updatedObj.TryGetPropertyValue("IconPath", out var iNode)) a.IconPath = iNode?.ToString();
-
-		if (updatedObj.TryGetPropertyValue("AreaOfEffectRadius", out var rNode) && float.TryParse(rNode?.ToString(), out float radius))
-		{
-			a.AreaOfEffectRadius = radius;
-		}
+		ability.TemplateID = newAbilityId;
+		ability.Name = updated.Name;
+		ability.VisualEffect = updated.VisualEffect;
+		ability.CastSound = updated.CastSound;
+		ability.IconPath = updated.IconPath;
+		ability.AreaOfEffectRadius = updated.AreaOfEffectRadius;
 	}
 
 	private void OpenTerrainEditDialog(ObjectItemInfo item, string wsPath)
 	{
-		JsonObject curTerData = new JsonObject();
+		TextureMetadata? curTerData = null;
 		if (GameContext.MetadataService.TryLoadMetadata(wsPath, out var metaTer) && metaTer?.Textures != null)
 		{
-			TextureMetadata? tNode = FindTextureMetadata(metaTer, item);
-			if (tNode != null)
-			{
-				curTerData = JsonSerializer.SerializeToNode(tNode) as JsonObject ?? new JsonObject();
-			}
+			curTerData = FindTextureMetadata(metaTer, item);
 		}
 
-		_textureEditDialog.OpenForTexture(item.TemplateID, curTerData, updatedObj =>
+		_textureEditDialog.OpenForTexture(item.TemplateID, curTerData, (newId, updatedTexture) =>
 		{
-			string newId = updatedObj?["TemplateID"]?.ToString() ?? item.TemplateID;
 			_currentPreviewTemplateID = newId;
 			RefreshObjectList();
 		});
@@ -284,59 +248,32 @@ public partial class TemplateManagerDialog
 		foreach (var k in keysToRemove) m.VfxSpritesheets.Remove(k);
 	}
 
-	private JsonObject TryGetDecalData(string wsPath, string templateID)
+	private DecalMetadata? TryGetDecalData(string wsPath, string templateID)
 	{
 		if (!GameContext.MetadataService.TryLoadMetadata(wsPath, out var metaDec) || metaDec?.Decals == null)
 		{
-			return new JsonObject();
+			return null;
 		}
 
-		if (metaDec.Decals.TryGetValue(templateID, out var dNode) && dNode != null)
+		if (metaDec.Decals.TryGetValue(templateID, out var decalMeta) && decalMeta != null)
 		{
-			return SerializeDecalNode(dNode);
+			return decalMeta;
 		}
 
 		var (_, slug) = TemplateIDHelper.ParseTemplateID(templateID);
-		if (!string.IsNullOrEmpty(slug) && metaDec.Decals.TryGetValue(slug, out var sNode) && sNode != null)
+		if (!string.IsNullOrEmpty(slug) && metaDec.Decals.TryGetValue(slug, out var slugMeta) && slugMeta != null)
 		{
-			return SerializeDecalNode(sNode);
+			return slugMeta;
 		}
 
-		return new JsonObject();
-	}
-
-	private JsonObject SerializeDecalNode(object dNode)
-	{
-		var node = JsonSerializer.SerializeToNode(dNode);
-		if (node is JsonObject jObj) return jObj;
-		return new JsonObject();
-	}
-
-	private string GetDecalIdFromUpdatedObj(JsonObject updatedObj, string fallbackId)
-	{
-		if (updatedObj.TryGetPropertyValue("decal_id", out var idNode) && !string.IsNullOrWhiteSpace(idNode?.ToString()))
-		{
-			return idNode.ToString().Trim();
-		}
-
-		if (updatedObj.TryGetPropertyValue("DecalId", out var idNode2) && !string.IsNullOrWhiteSpace(idNode2?.ToString()))
-		{
-			return idNode2.ToString().Trim();
-		}
-
-		return fallbackId;
+		return null;
 	}
 
 	private void OpenDecalEditDialog(ObjectItemInfo item, string wsPath)
 	{
-		JsonObject curDecData = TryGetDecalData(wsPath, item.TemplateID);
-		_decalEditDialog.OpenForDecal(item.TemplateID, curDecData, updatedObj =>
+		DecalMetadata? curDecData = TryGetDecalData(wsPath, item.TemplateID);
+		_decalEditDialog.OpenForDecal(item.TemplateID, curDecData, (newDecalId, updatedDecal) =>
 		{
-			string newDecalId = GetDecalIdFromUpdatedObj(updatedObj, item.TemplateID);
-
-			var serializerOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-			var deserializedDecal = JsonSerializer.Deserialize<DecalMetadata>(updatedObj.ToJsonString(), serializerOptions) ?? new DecalMetadata();
-
 			GameContext.MetadataService.UpdateMetadata(wsPath, m =>
 			{
 				m.Decals ??= new(StringComparer.OrdinalIgnoreCase);
@@ -352,7 +289,7 @@ public partial class TemplateManagerDialog
 					}
 				}
 
-				m.Decals[newDecalId] = deserializedDecal;
+				m.Decals[newDecalId] = updatedDecal;
 			});
 			_currentPreviewTemplateID = newDecalId;
 			RefreshObjectList();

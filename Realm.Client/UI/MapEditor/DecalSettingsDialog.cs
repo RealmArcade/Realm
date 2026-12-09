@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using Godot;
 using Realm.Client.Core;
 using Realm.Client.Services;
+using Realm.Shared.Metadata;
 using Realm.Shared.Services;
 using Realm.Shared.Textures;
 
@@ -117,7 +118,7 @@ public partial class DecalSettingsDialog : FloatingDialogBase
 	private DecalSnapshot _initialSnapshot = null!;
 	private string? _initialTemplateJson = null;
 	private bool _templateExistedInitially = false;
-	private Action<JsonObject> _onApplied = null!;
+	private Action<string, DecalMetadata> _onApplied = null!;
 
 	private Label _lblDecalName = null!;
 	private TextureRect _previewRect = null!;
@@ -222,234 +223,105 @@ public partial class DecalSettingsDialog : FloatingDialogBase
 		return false;
 	}
 
-	public static JsonObject ResolveDecalMetadata(string decalKey, JsonObject? providedData = null)
+	public static DecalMetadata ResolveDecalMetadata(string decalKey, DecalMetadata? providedData = null)
 	{
-		var result = new JsonObject();
-		if (providedData != null)
+		DecalMetadata? metadataEntry = FindMetadataEntry(decalKey);
+		if (metadataEntry != null) return metadataEntry;
+
+		var result = providedData ?? new DecalMetadata
 		{
-			foreach (var kvp in providedData)
-			{
-				result[kvp.Key] = kvp.Value?.DeepClone();
-			}
-		}
-
-		ResolveFromMetadataJson(decalKey, result);
-		ResolveFromRtexFile(decalKey, result);
+			AlbedoMix = 1.0f,
+			Roughness = 1.0f,
+			OpacityPulseSpeed = 1.0f,
+			MinOpacity = 0.2f,
+			MaxOpacity = 1.0f,
+			EmissionPulseSpeed = 1.0f,
+			MaxEmission = 2.0f,
+			ScalePulseSpeed = 1.0f,
+			MinScaleRatio = 0.8f,
+			MaxScaleRatio = 1.2f,
+			UpperFade = 0.3f,
+			LowerFade = 0.3f
+		};
 		ResolveFromInWorldDecal(decalKey, result);
-
 		return result;
 	}
 
-	private static void ResolveFromMetadataJson(string decalKey, JsonObject result)
+	private static DecalMetadata? FindMetadataEntry(string decalKey)
 	{
 		try
 		{
 			string wsPath = MapWorkspaceService.GetActiveWorkspacePath();
-			var metadata = MapFileService.LoadMetadata(wsPath);
-			if (metadata?.Decals == null) return;
-
-			string key = Path.GetFileName(decalKey);
-			string baseKey = Path.GetFileNameWithoutExtension(decalKey);
-
-			DecalMetadata? foundMeta = null;
-			string[] candidates = new[] { decalKey, key, baseKey, $"{baseKey}.rtex", $"{baseKey}.png", $"{baseKey}.webp" };
-
-			foreach (var candidate in candidates)
-			{
-				if (metadata.Decals.TryGetValue(candidate, out var meta))
-				{
-					foundMeta = meta;
-					break;
-				}
-			}
-
-			if (foundMeta == null) return;
-
-			MergeMetadataJson(foundMeta, result);
+			MapMetadata metadata = MapFileService.LoadMetadata(wsPath);
+			return EditorDecalMetadata.FindDecalMetadata(metadata, decalKey, Path.GetFileName(decalKey), Path.GetFileNameWithoutExtension(decalKey));
 		}
 		catch
 		{
+			return null;
 		}
 	}
 
-	private static void MergeMetadataJson(DecalMetadata foundMeta, JsonObject result)
+	private static void ResolveFromInWorldDecal(string decalKey, DecalMetadata result)
 	{
-		var jsonMeta = JsonNode.Parse(JsonSerializer.Serialize(foundMeta)) as JsonObject;
-		if (jsonMeta == null) return;
+		if (GameContext.Host?.AllDecals == null) return;
 
-		foreach (var kvp in jsonMeta)
+		string baseKey = Path.GetFileNameWithoutExtension(decalKey);
+		foreach (var decal in GameContext.Host.AllDecals)
 		{
-			if (!result.ContainsKey(kvp.Key))
-			{
-				result[kvp.Key] = kvp.Value?.DeepClone();
-			}
+			if (!TryMatchDecal(decal, decalKey, baseKey, out Decal3D matched)) continue;
+
+			ApplyDecalStateToResult(matched, result);
+			return;
 		}
 	}
 
-	private static void ResolveFromRtexFile(string decalKey, JsonObject result)
+	private static bool TryMatchDecal(Decal? decal, string decalKey, string baseKey, out Decal3D matched)
 	{
-		if (result.ContainsKey("brightness") || result.ContainsKey("tint")) return;
+		matched = null!;
+		if (decal == null || !GodotObject.IsInstanceValid(decal) || decal is not Decal3D placementDecal) return false;
 
-		try
-		{
-			string targetTexture = GetTargetTexturePath(decalKey, result);
-			string wsPath = MapWorkspaceService.GetActiveWorkspacePath();
+		string decalId = placementDecal.DecalId;
+		string decalBaseKey = Path.GetFileNameWithoutExtension(decalId);
+		if (!decalId.Equals(decalKey, StringComparison.OrdinalIgnoreCase) && !decalBaseKey.Equals(baseKey, StringComparison.OrdinalIgnoreCase)) return false;
 
-			ResolveRtexCandidates(wsPath, targetTexture, result);
-		}
-		catch
-		{
-		}
-	}
-
-	private static string GetTargetTexturePath(string decalKey, JsonObject result)
-	{
-		if (result.TryGetPropertyValue("texture_path", out var tpNode) && !string.IsNullOrWhiteSpace(tpNode?.ToString()))
-		{
-			return tpNode.ToString()!;
-		}
-
-		if (result.TryGetPropertyValue("TexturePath", out var tpNode2) && !string.IsNullOrWhiteSpace(tpNode2?.ToString()))
-		{
-			return tpNode2.ToString()!;
-		}
-
-		return decalKey;
-	}
-
-	private static void ResolveRtexCandidates(string wsPath, string targetTexture, JsonObject result)
-	{
-		string filename = Path.GetFileName(targetTexture);
-		string baseKey = Path.GetFileNameWithoutExtension(targetTexture);
-		string[] candidates = new[]
-		{
-			Path.Combine(wsPath, "Assets", "decals", targetTexture),
-			Path.Combine(wsPath, "Assets", "decals", filename),
-			Path.Combine(wsPath, "Assets", "decals", $"{baseKey}.rtex"),
-			Path.Combine(wsPath, "Assets", $"{baseKey}.rtex")
-		};
-
-		foreach (var path in candidates)
-		{
-			if (TryResolveRtexFile(path, result)) break;
-		}
-	}
-
-	private static bool TryResolveRtexFile(string path, JsonObject result)
-	{
-		if (!File.Exists(path) || !path.EndsWith(".rtex", StringComparison.OrdinalIgnoreCase)) return false;
-
-		byte[] bytes = File.ReadAllBytes(path);
-		if (!RtexFile.IsRtexBytes(bytes)) return false;
-
-		var (customJson, _, _) = RtexFile.Parse(bytes);
-		if (string.IsNullOrEmpty(customJson)) return false;
-
-		var rtexMeta = JsonNode.Parse(customJson)?.AsObject();
-		if (rtexMeta == null) return false;
-
-		foreach (var kvp in rtexMeta)
-		{
-			if (!result.ContainsKey(kvp.Key))
-			{
-				result[kvp.Key] = kvp.Value?.DeepClone();
-			}
-		}
-
+		matched = placementDecal;
 		return true;
 	}
 
-	private static void ResolveFromInWorldDecal(string decalKey, JsonObject result)
+	private static void ApplyDecalStateToResult(Decal3D decal, DecalMetadata result)
 	{
-		if (result.ContainsKey("brightness")) return;
-		if (result.ContainsKey("tint")) return;
-		if (GameContext.Host == null) return;
-		if (GameContext.Host.AllDecals == null) return;
-
-		string baseKey = Path.GetFileNameWithoutExtension(decalKey);
-		foreach (var d in GameContext.Host.AllDecals)
-		{
-			if (TryMatchAndApplyDecal(d, decalKey, baseKey, result))
-			{
-				break;
-			}
-		}
+		result.AlbedoMix = decal.AlbedoMix;
+		result.Tint = $"#{decal.Modulate.ToHtml(false)}";
+		result.Opacity = decal.Modulate.A;
+		result.NormalStrength = decal.TextureNormal != null ? 1.0f : 0.0f;
+		result.Roughness = 1.0f;
+		result.Metallic = 0.0f;
+		result.UpperFade = decal.UpperFade;
+		result.LowerFade = decal.LowerFade;
+		result.NormalFade = decal.NormalFade;
+		result.DistanceFadeEnabled = decal.DistanceFadeEnabled;
+		result.DistanceFadeBegin = decal.DistanceFadeBegin;
+		result.DistanceFadeEnd = decal.DistanceFadeBegin + decal.DistanceFadeLength;
+		result.ProjectionSize = decal.Size.X;
+		result.ProjectionHeight = decal.Size.Z;
+		result.PlacementMode = decal.GroundProjected ? VfxPlacementMode.GroundProjected : VfxPlacementMode.Free;
+		result.GroundOffset = decal.GroundOffset;
+		result.BlendMode = decal.TextureEmission != null ? (decal.AlbedoMix <= 0.01f ? "Additive" : "Screen") : "Mix";
+		result.AnimateOpacity = decal.Animation.AnimateOpacity;
+		result.OpacityPulseSpeed = decal.Animation.OpacityPulseSpeed;
+		result.MinOpacity = decal.Animation.MinOpacity;
+		result.MaxOpacity = decal.Animation.MaxOpacity;
+		result.AnimateEmission = decal.Animation.AnimateEmission;
+		result.EmissionPulseSpeed = decal.Animation.EmissionPulseSpeed;
+		result.MinEmission = decal.Animation.MinEmission;
+		result.MaxEmission = decal.Animation.MaxEmission;
+		result.AnimateScale = decal.Animation.AnimateScale;
+		result.ScalePulseSpeed = decal.Animation.ScalePulseSpeed;
+		result.MinScaleRatio = decal.Animation.MinScaleRatio;
+		result.MaxScaleRatio = decal.Animation.MaxScaleRatio;
 	}
 
-	private static bool TryMatchAndApplyDecal(Decal d, string decalKey, string baseKey, JsonObject result)
-	{
-		if (d == null) return false;
-		if (!GodotObject.IsInstanceValid(d)) return false;
-		if (!(d is Decal3D d3d)) return false;
-
-		string dId = d3d.DecalId;
-		string dBase = Path.GetFileNameWithoutExtension(dId);
-
-		if (dId.Equals(decalKey, StringComparison.OrdinalIgnoreCase))
-		{
-			ApplyDecalStateToResult(d, result);
-			return true;
-		}
-
-		if (dBase.Equals(baseKey, StringComparison.OrdinalIgnoreCase))
-		{
-			ApplyDecalStateToResult(d, result);
-			return true;
-		}
-
-		return false;
-	}
-
-	private static void ApplyDecalStateToResult(Decal d, JsonObject result)
-	{
-		result["albedo_mix"] = d.AlbedoMix;
-		result["tint"] = $"#{d.Modulate.ToHtml(false)}";
-		result["opacity"] = d.Modulate.A;
-		result["normal_strength"] = (d.TextureNormal != null) ? 1.0f : 0.0f;
-		result["roughness"] = 1.0f;
-		result["metallic"] = 0.0f;
-		result["upper_fade"] = d.UpperFade;
-		result["lower_fade"] = d.LowerFade;
-		result["normal_fade"] = d.NormalFade;
-		result["distance_fade_enabled"] = d.DistanceFadeEnabled;
-		result["distance_fade_begin"] = d.DistanceFadeBegin;
-		result["distance_fade_end"] = d.DistanceFadeBegin + d.DistanceFadeLength;
-		result["projection_size"] = d.Size.X;
-		result["projection_height"] = d.Size.Z;
-
-		if (d is Decal3D placementDecal)
-		{
-			result["PlacementMode"] = (int)(placementDecal.GroundProjected ? VfxPlacementMode.GroundProjected : VfxPlacementMode.Free);
-			result["ground_offset"] = placementDecal.GroundOffset;
-		}
-
-		if (d.TextureEmission != null)
-		{
-			result["blend_mode"] = d.AlbedoMix <= 0.01f ? "Additive" : "Screen";
-		}
-		else
-		{
-			result["blend_mode"] = "Mix";
-		}
-
-		if (d is Decal3D d3dAnim)
-		{
-			result["animate_opacity"] = d3dAnim.Animation.AnimateOpacity;
-			result["opacity_pulse_speed"] = d3dAnim.Animation.OpacityPulseSpeed;
-			result["min_opacity"] = d3dAnim.Animation.MinOpacity;
-			result["max_opacity"] = d3dAnim.Animation.MaxOpacity;
-			result["animate_emission"] = d3dAnim.Animation.AnimateEmission;
-			result["emission_pulse_speed"] = d3dAnim.Animation.EmissionPulseSpeed;
-			result["min_emission"] = d3dAnim.Animation.MinEmission;
-			result["max_emission"] = d3dAnim.Animation.MaxEmission;
-			result["animate_scale"] = d3dAnim.Animation.AnimateScale;
-			result["scale_pulse_speed"] = d3dAnim.Animation.ScalePulseSpeed;
-			result["min_scale_ratio"] = d3dAnim.Animation.MinScaleRatio;
-			result["max_scale_ratio"] = d3dAnim.Animation.MaxScaleRatio;
-		}
-	}
-
-	public void OpenForDecal(string decalKey, JsonObject decalData, Action<JsonObject> onApplied)
+	public void OpenForDecal(string decalKey, DecalMetadata? decalData, Action<string, DecalMetadata> onApplied)
 	{
 		var (_, parsedSlug) = TemplateIDHelper.ParseTemplateID(decalKey);
 		_slug = !string.IsNullOrWhiteSpace(parsedSlug) ? TemplateIDHelper.ToSnakeCase(parsedSlug) : TemplateIDHelper.ToSnakeCase(decalKey);
@@ -457,53 +329,49 @@ public partial class DecalSettingsDialog : FloatingDialogBase
 		_onApplied = onApplied;
 		_lblDecalName.Text = TranslationServer.Translate("TemplateID:") + " " + _decalKey;
 
-		var resolvedData = ResolveDecalMetadata(decalKey, decalData);
+		DecalMetadata resolvedData = ResolveDecalMetadata(decalKey, decalData);
 
 		_texturePath = ResolveTexturePath(decalKey, resolvedData);
 
-		_brightness = GetFloat(resolvedData, "brightness", 1.0f);
-		_contrast = GetFloat(resolvedData, "contrast", 1.0f);
-		_saturation = GetFloat(resolvedData, "saturation", 1.0f);
-		_opacity = GetFloat(resolvedData, "opacity", 1.0f);
-		_albedoMix = GetFloat(resolvedData, "albedo_mix", 1.0f);
-		_normalStrength = GetFloat(resolvedData, "normal_strength", 0.0f);
-		_roughness = GetFloat(resolvedData, "roughness", 1.0f);
-		_metallic = GetFloat(resolvedData, "metallic", 0.0f);
-		_blendMode = GetString(resolvedData, "blend_mode", "Mix");
+		_brightness = resolvedData.Brightness;
+		_contrast = resolvedData.Contrast;
+		_saturation = resolvedData.Saturation;
+		_opacity = resolvedData.Opacity;
+		_albedoMix = resolvedData.AlbedoMix;
+		_normalStrength = resolvedData.NormalStrength;
+		_roughness = resolvedData.Roughness;
+		_metallic = resolvedData.Metallic;
+		_blendMode = string.IsNullOrWhiteSpace(resolvedData.BlendMode) ? "Mix" : resolvedData.BlendMode;
 
-		_animateOpacity = GetBool(resolvedData, "animate_opacity", false);
-		_opacityPulseSpeed = GetFloat(resolvedData, "opacity_pulse_speed", 1.0f);
-		_minOpacity = GetFloat(resolvedData, "min_opacity", 0.2f);
-		_maxOpacity = GetFloat(resolvedData, "max_opacity", 1.0f);
+		_animateOpacity = resolvedData.AnimateOpacity;
+		_opacityPulseSpeed = resolvedData.OpacityPulseSpeed;
+		_minOpacity = resolvedData.MinOpacity;
+		_maxOpacity = resolvedData.MaxOpacity;
 
-		_animateEmission = GetBool(resolvedData, "animate_emission", false);
-		_emissionPulseSpeed = GetFloat(resolvedData, "emission_pulse_speed", 1.0f);
-		_minEmission = GetFloat(resolvedData, "min_emission", 0.0f);
-		_maxEmission = GetFloat(resolvedData, "max_emission", 2.0f);
+		_animateEmission = resolvedData.AnimateEmission;
+		_emissionPulseSpeed = resolvedData.EmissionPulseSpeed;
+		_minEmission = resolvedData.MinEmission;
+		_maxEmission = resolvedData.MaxEmission;
 
-		_animateScale = GetBool(resolvedData, "animate_scale", false);
-		_scalePulseSpeed = GetFloat(resolvedData, "scale_pulse_speed", 1.0f);
-		_minScaleRatio = GetFloat(resolvedData, "min_scale_ratio", 0.8f);
-		_maxScaleRatio = GetFloat(resolvedData, "max_scale_ratio", 1.2f);
+		_animateScale = resolvedData.AnimateScale;
+		_scalePulseSpeed = resolvedData.ScalePulseSpeed;
+		_minScaleRatio = resolvedData.MinScaleRatio;
+		_maxScaleRatio = resolvedData.MaxScaleRatio;
 
-		_upperFade = GetFloat(resolvedData, "upper_fade", 0.3f);
-		_lowerFade = GetFloat(resolvedData, "lower_fade", 0.3f);
+		_upperFade = resolvedData.UpperFade;
+		_lowerFade = resolvedData.LowerFade;
 
-		_placementMode = GetPlacementMode(resolvedData, "PlacementMode", "placement_mode", VfxPlacementMode.Free);
-		_projectionSize = GetFloat(resolvedData, "projection_size", 0.0f);
-		_projectionHeight = GetFloat(resolvedData, "projection_height", 0.0f);
-		_groundOffset = GetFloat(resolvedData, "ground_offset", 0.05f);
-		_normalFade = GetFloat(resolvedData, "normal_fade", 0.0f);
-		_distanceFadeEnabled = GetBool(resolvedData, "distance_fade_enabled", false);
-		_distanceFadeBegin = GetFloat(resolvedData, "distance_fade_begin", 10.0f);
-		_distanceFadeEnd = GetFloat(resolvedData, "distance_fade_end", 30.0f);
+		_placementMode = resolvedData.PlacementMode;
+		_projectionSize = resolvedData.ProjectionSize;
+		_projectionHeight = resolvedData.ProjectionHeight;
+		_groundOffset = resolvedData.GroundOffset;
+		_normalFade = resolvedData.NormalFade;
+		_distanceFadeEnabled = resolvedData.DistanceFadeEnabled;
+		_distanceFadeBegin = resolvedData.DistanceFadeBegin;
+		_distanceFadeEnd = resolvedData.DistanceFadeEnd;
 
 		_tint = Colors.White;
-		if (TryGetValue(resolvedData, "tint", out var tNode) && tNode != null)
-		{
-			string tStr = tNode.ToString();
-			if (tStr.StartsWith("#")) _tint = Color.FromHtml(tStr);
-		}
+		if (!string.IsNullOrWhiteSpace(resolvedData.Tint) && resolvedData.Tint.StartsWith('#')) _tint = Color.FromHtml(resolvedData.Tint);
 
 		TrackOriginalDecalStates(decalKey);
 		TakeInitialSnapshot();
@@ -545,9 +413,9 @@ public partial class DecalSettingsDialog : FloatingDialogBase
 		UpdateLivePreviewAndWorld();
 	}
 
-	private string ResolveTexturePath(string decalKey, JsonObject resolvedData)
+	private string ResolveTexturePath(string decalKey, DecalMetadata resolvedData)
 	{
-		string rawTexturePath = GetRawTexturePath(resolvedData);
+		string rawTexturePath = resolvedData.TexturePath ?? string.Empty;
 
 		if (string.IsNullOrWhiteSpace(rawTexturePath) && decalKey.EndsWith(".rtex", StringComparison.OrdinalIgnoreCase))
 		{
@@ -560,21 +428,6 @@ public partial class DecalSettingsDialog : FloatingDialogBase
 		}
 
 		return rawTexturePath ?? string.Empty;
-	}
-
-	private string GetRawTexturePath(JsonObject resolvedData)
-	{
-		if (resolvedData.TryGetPropertyValue("texture_path", out var tpNode) && !string.IsNullOrWhiteSpace(tpNode?.ToString()))
-		{
-			return tpNode.ToString()!;
-		}
-
-		if (resolvedData.TryGetPropertyValue("TexturePath", out var tpNode2) && !string.IsNullOrWhiteSpace(tpNode2?.ToString()))
-		{
-			return tpNode2.ToString()!;
-		}
-
-		return string.Empty;
 	}
 
 	private string ResolveFallbackTexturePath()
@@ -592,60 +445,6 @@ public partial class DecalSettingsDialog : FloatingDialogBase
 		                        ?? candidates.FirstOrDefault(c => string.Equals(Path.GetFileNameWithoutExtension(c), _slug, StringComparison.OrdinalIgnoreCase));
 
 		return !string.IsNullOrEmpty(candidateMatch) ? candidateMatch : string.Empty;
-	}
-
-	private float GetFloat(JsonObject data, string key, float defaultVal)
-	{
-		return TryGetValue(data, key, out var node) && float.TryParse(node?.ToString(), out float val) ? val : defaultVal;
-	}
-
-	private bool GetBool(JsonObject data, string key, bool defaultVal)
-	{
-		return TryGetValue(data, key, out var node) && bool.TryParse(node?.ToString(), out bool val) ? val : defaultVal;
-	}
-
-	private string GetString(JsonObject data, string key, string defaultVal)
-	{
-		return TryGetValue(data, key, out var node) ? node?.ToString() ?? defaultVal : defaultVal;
-	}
-
-	private static bool TryGetValue(JsonObject data, string key, out JsonNode? node)
-	{
-		if (data.TryGetPropertyValue(key, out node)) return true;
-
-		string normalizedKey = key.Replace("_", string.Empty, StringComparison.Ordinal);
-		foreach (var pair in data)
-		{
-			if (string.Equals(pair.Key.Replace("_", string.Empty, StringComparison.Ordinal), normalizedKey, StringComparison.OrdinalIgnoreCase))
-			{
-				node = pair.Value;
-				return true;
-			}
-		}
-
-		node = null;
-		return false;
-	}
-
-	private VfxPlacementMode GetPlacementMode(JsonObject data, string key, string alternateKey, VfxPlacementMode defaultVal)
-	{
-		foreach (string candidateKey in new[] { key, alternateKey })
-		{
-			if (!data.TryGetPropertyValue(candidateKey, out var node) || node == null) continue;
-
-			string raw = node.ToString();
-			if (Enum.TryParse<VfxPlacementMode>(raw, true, out var parsedMode))
-			{
-				return parsedMode;
-			}
-
-			if (int.TryParse(raw, out int numericMode) && Enum.IsDefined(typeof(VfxPlacementMode), numericMode))
-			{
-				return (VfxPlacementMode)numericMode;
-			}
-		}
-
-		return defaultVal;
 	}
 
 

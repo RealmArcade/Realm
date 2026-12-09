@@ -8,7 +8,6 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
@@ -446,21 +445,12 @@ public class MapStorageService
 
 		try
 		{
-			var doc = JsonNode.Parse(File.ReadAllText(metaJsonPath));
-			if (doc == null) return (defaultTitle, defaultVersion);
+			MapMetadata metadata = MapFileService.LoadMetadata(metaJsonPath);
+			MapInfoMetadata properties = metadata.MapProperties;
 
-			if (doc["MapProperties"] is JsonObject props)
-			{
-				string title = props["MapTitle"]?.ToString() ?? props["MapName"]?.ToString() ?? defaultTitle;
-				string version = props["MapVersion"]?.ToString() ?? props["Version"]?.ToString() ?? defaultVersion;
-				return (title, version);
-			}
-			else
-			{
-				string title = doc["MapName"]?.ToString() ?? doc["MapTitle"]?.ToString() ?? defaultTitle;
-				string version = doc["Version"]?.ToString() ?? doc["MapVersion"]?.ToString() ?? defaultVersion;
-				return (title, version);
-			}
+			string title = !string.IsNullOrWhiteSpace(properties?.MapName) ? properties.MapName : defaultTitle;
+			string version = !string.IsNullOrWhiteSpace(properties?.Version) ? properties.Version : defaultVersion;
+			return (title, version);
 		}
 		catch
 		{

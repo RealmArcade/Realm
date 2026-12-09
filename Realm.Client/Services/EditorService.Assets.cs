@@ -2,9 +2,6 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Encodings.Web;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Realm.Client.Core;
 using Realm.Client.Utils;
 using Realm.EditorAPI;
@@ -28,8 +25,6 @@ public partial class EditorService
 	public static void RevertTemplateJson(string wsPath, string templateSlug, string? snapshotJson) =>
 		EditorAssetOperations.RevertTemplateJson(wsPath, templateSlug, snapshotJson);
 
-	public static string? GetTemplateSlugFromJsonObject(JsonObject obj) => TemplateJsonSearch.GetTemplateSlugFromJsonObject(obj);
-
 	public void AssignRandomAssetsToTemplate(string templateSlug, bool overwriteExisting = false)
 	{
 		if (string.IsNullOrWhiteSpace(templateSlug))
@@ -39,27 +34,19 @@ public partial class EditorService
 
 		string searchQuery = EditorAssetOperations.ExtractSearchQuery(templateSlug);
 		string wsPath = GetWorkspacePath();
-		string metaPath = MetadataService.ResolveMetadataPath(wsPath);
-		if (!File.Exists(metaPath))
+		if (!GameContext.MetadataService.TryLoadMetadata(wsPath, out MapMetadata metadata))
 		{
 			return;
 		}
 
-		string jsonContent = File.ReadAllText(metaPath);
-		var rootNode = JsonNode.Parse(jsonContent);
-		if (rootNode is not JsonObject rootObj)
-		{
-			return;
-		}
-
-		JsonObject? foundTemplateObj = TemplateJsonSearch.FindTemplateOrEntryObject(rootObj, templateSlug);
-		if (foundTemplateObj == null)
+		object? foundTemplate = TemplateObjectLocator.Find(metadata, templateSlug);
+		if (foundTemplate == null)
 		{
 			return;
 		}
 
 		var candidateProperties = new List<AssetPropertyTarget>();
-		EditorAssetOperations.CollectAssetProperties(foundTemplateObj, candidateProperties, overwriteExisting, templateSlug);
+		EditorAssetOperations.CollectAssetProperties(foundTemplate, candidateProperties, overwriteExisting, templateSlug);
 
 		if (candidateProperties.Count == 0)
 		{
@@ -87,7 +74,7 @@ public partial class EditorService
 			if (searchResults.Count > 0)
 			{
 				var chosen = searchResults[rng.Next(searchResults.Count)];
-				propTarget.Parent[propTarget.PropertyName] = chosen.FileName;
+				propTarget.SetValue(chosen.FileName);
 				chosenAssets.Add(chosen);
 			}
 		}
@@ -95,10 +82,13 @@ public partial class EditorService
 		if (chosenAssets.Count > 0)
 		{
 			EditorAssetOperations.ImportAssets(chosenAssets);
+			GameContext.MetadataService.SaveMetadata(wsPath, metadata);
 
-			var options = new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-			File.WriteAllText(metaPath, rootObj.ToJsonString(options));
-			this.LastMetadataSyncTime = File.GetLastWriteTimeUtc(metaPath).Ticks;
+			string metaPath = MetadataService.ResolveMetadataPath(wsPath);
+			if (File.Exists(metaPath))
+			{
+				this.LastMetadataSyncTime = File.GetLastWriteTimeUtc(metaPath).Ticks;
+			}
 		}
 	}
 
@@ -125,38 +115,21 @@ public partial class EditorService
 		}
 
 		string wsPath = GetWorkspacePath();
-		string metaPath = MetadataService.ResolveMetadataPath(wsPath);
-		if (!File.Exists(metaPath))
+		if (!GameContext.MetadataService.TryLoadMetadata(wsPath, out MapMetadata metadata))
 		{
 			return;
 		}
 
-		string jsonContent = File.ReadAllText(metaPath);
-		var rootNode = JsonNode.Parse(jsonContent);
-		if (rootNode is not JsonObject rootObj || !rootObj.TryGetPropertyValue("Templates", out var templatesNode) || templatesNode is not JsonObject templatesObj)
-		{
-			return;
-		}
-
-		var targetTypeNames = new HashSet<string>(templateTypes.Select(t => t.ToString()), StringComparer.OrdinalIgnoreCase);
 		var slugsToProcess = new List<string>();
 
-		foreach (var kvp in templatesObj)
+		foreach (TemplateType templateType in templateTypes)
 		{
-			if (!targetTypeNames.Contains(kvp.Key) || kvp.Value is not JsonArray arr)
+			foreach (object template in TemplateObjectLocator.EnumerateByType(metadata, templateType))
 			{
-				continue;
-			}
-
-			foreach (var item in arr)
-			{
-				if (item is JsonObject obj)
+				string? slug = TemplateObjectLocator.GetTemplateId(template);
+				if (!string.IsNullOrWhiteSpace(slug))
 				{
-					string? slug = GetTemplateSlugFromJsonObject(obj);
-					if (!string.IsNullOrWhiteSpace(slug))
-					{
-						slugsToProcess.Add(slug);
-					}
+					slugsToProcess.Add(slug);
 				}
 			}
 		}

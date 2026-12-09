@@ -49,98 +49,19 @@ public static class MapTextureMetadata
 		return 1.0f;
 	}
 
-	public static bool NormalizeTextureEntries(JsonObject root, string? wsPath = null)
+	public static bool NormalizeTextureEntries(MapMetadata metadata, string? wsPath = null)
 	{
-		if (root == null || !(root["textures"] is JsonObject texturesObj)) return false;
+		if (metadata?.Textures == null) return false;
 
 		bool modified = false;
-		modified |= ConvertSimpleHashesToObjects(texturesObj);
-		modified |= EnsureUniqueSwatchIndices(texturesObj);
-		modified |= EnsureScaleFactors(texturesObj, wsPath);
-
-		return modified;
-	}
-
-	private static bool ConvertSimpleHashesToObjects(JsonObject texturesObj)
-	{
-		bool modified = false;
-		var entriesToConvert = new List<(string Key, string Hash)>();
-
-		foreach (var kvp in texturesObj)
+		foreach (KeyValuePair<string, TextureMetadata> entry in metadata.Textures)
 		{
-			if (kvp.Value is JsonValue val && val.TryGetValue<string>(out string? hashStr) && hashStr != null)
-				entriesToConvert.Add((kvp.Key, hashStr));
-		}
+			TextureMetadata texture = entry.Value;
+			if (texture == null) continue;
+			if (texture.ScaleFactor > 0.0001f) continue;
 
-		foreach (var (k, h) in entriesToConvert)
-		{
-			texturesObj[k] = new JsonObject { ["hash"] = h };
+			texture.ScaleFactor = CalculateTextureScaleFactor(entry.Key, wsPath);
 			modified = true;
-		}
-
-		return modified;
-	}
-
-	private static void GatherUsedSwatchIndices(JsonObject texturesObj, HashSet<int> usedIndices)
-	{
-		foreach (var kvp in texturesObj)
-		{
-			if (kvp.Value is JsonObject texObj &&
-				texObj.TryGetPropertyValue("swatchIndex", out var sIdxNode) &&
-				sIdxNode != null && int.TryParse(sIdxNode.ToString(), out int parsedIdx) && parsedIdx >= 0)
-			{
-				usedIndices.Add(parsedIdx);
-			}
-		}
-	}
-
-	private static bool AssignMissingSwatchIndices(JsonObject texturesObj, HashSet<int> usedIndices)
-	{
-		bool modified = false;
-		int nextAvailable = 0;
-		foreach (var kvp in texturesObj)
-		{
-			if (kvp.Value is not JsonObject texObj) continue;
-
-			bool hasValidIdx = texObj.TryGetPropertyValue("swatchIndex", out var sIdxNode) &&
-							   sIdxNode != null && int.TryParse(sIdxNode.ToString(), out int parsedIdx) && parsedIdx >= 0;
-
-			if (hasValidIdx) continue;
-
-			while (usedIndices.Contains(nextAvailable))
-				nextAvailable++;
-
-			texObj["swatchIndex"] = nextAvailable;
-			usedIndices.Add(nextAvailable);
-			modified = true;
-		}
-
-		return modified;
-	}
-
-	private static bool EnsureUniqueSwatchIndices(JsonObject texturesObj)
-	{
-		var usedIndices = new HashSet<int>();
-		GatherUsedSwatchIndices(texturesObj, usedIndices);
-		return AssignMissingSwatchIndices(texturesObj, usedIndices);
-	}
-
-	private static bool EnsureScaleFactors(JsonObject texturesObj, string? wsPath)
-	{
-		bool modified = false;
-		foreach (var kvp in texturesObj)
-		{
-			if (kvp.Value is not JsonObject texObj) continue;
-
-			bool hasValidSf = texObj.TryGetPropertyValue("Scale_Factor", out var sfNode) &&
-							  sfNode != null && float.TryParse(sfNode.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedSf) && parsedSf > 0.0001f;
-
-			if (!hasValidSf)
-			{
-				float sf = CalculateTextureScaleFactor(kvp.Key, wsPath);
-				texObj["Scale_Factor"] = sf;
-				modified = true;
-			}
 		}
 
 		return modified;
@@ -192,6 +113,11 @@ public static class MapTextureMetadata
 		{
 			var assets = MapAssetHelper.LoadAssets(workspacePath);
 			NormalizeTextureEntries(assets, workspacePath);
+
+			MapMetadata metadata = MapFileService.LoadMetadata(workspacePath);
+			if (!NormalizeTextureEntries(metadata, workspacePath)) return;
+
+			MapFileService.SaveMetadata(workspacePath, metadata);
 		}
 		catch (Exception ex)
 		{
