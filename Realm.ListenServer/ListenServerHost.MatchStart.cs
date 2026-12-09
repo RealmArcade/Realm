@@ -90,12 +90,7 @@ public partial class ListenServerHost
 			// seat does not say hello again when the lobby hands it over.
 			if (_lobby != null && _lobby.TryGetSeat(peerId, out LobbySeat lobbySeat)) _simulation.SetPeerSteamId(peerId, lobbySeat.SteamId);
 
-			var assignment = new PeerRosterAssignment
-			{
-				PeerId = peerId,
-				PlayerSlot = slot,
-				Team = _simulation.ReadTeam(slot)
-			};
+			PeerRosterAssignment assignment = DescribeSeatFor(peerId, slot, _simulation.ReadTeam(slot));
 
 			_transport.Send(peerId, NetworkFrameKind.Roster, MemoryPackSerializer.Serialize(assignment));
 			_simulation.RequestBaseline(peerId);
@@ -138,6 +133,46 @@ public partial class ListenServerHost
 		}
 
 		return 0;
+	}
+
+	/// <summary>Describes the seat a peer is taking, which both ways of starting a match send the same way.</summary>
+	/// <param name="peerId">The peer taking the seat.</param>
+	/// <param name="playerSlot">The player slot it holds.</param>
+	/// <param name="team">The team the slot plays on.</param>
+	/// <returns>The assignment this peer is sent.</returns>
+	private static PeerRosterAssignment DescribeSeatFor(int peerId, int playerSlot, int team)
+	{
+		return new PeerRosterAssignment
+		{
+			PeerId = peerId,
+			PlayerSlot = playerSlot,
+			Team = team
+		};
+	}
+
+	/// <summary>
+	///     States this match's seat table to one peer, which is what a screen reads a map's own player colours and
+	///     standing-in statements from. It is the state an open lobby broadcasts, sent to the seat instead of to a room that
+	///     a started match does not hold.
+	/// </summary>
+	/// <param name="peerId">The peer being seated.</param>
+	private void SendMapSeatState(int peerId)
+	{
+		if (_mapSeatTable == null) return;
+
+		_transport.Send(peerId, NetworkFrameKind.LobbyState, MemoryPackSerializer.Serialize(_mapSeatTable.DescribeState()), FrameDelivery.Reliable);
+	}
+
+	/// <summary>
+	///     States this match's seat table to every seated peer, which a map's lobby rules raise whenever they change it.
+	/// </summary>
+	/// <param name="state">The state the seat table described.</param>
+	private void BroadcastMapSeatState(LobbyStateMessage state)
+	{
+		if (_seatedPeers.Count == 0) return;
+
+		byte[] payload = MemoryPackSerializer.Serialize(state);
+		foreach (int seatedPeerId in _seatedPeers.Keys) _transport.Send(seatedPeerId, NetworkFrameKind.LobbyState, payload, FrameDelivery.Reliable);
 	}
 
 	private MatchRosterSeat[] ReadRoster(out MatchShroudMode shroudMode, out LobbySettingSet settings)

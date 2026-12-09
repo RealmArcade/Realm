@@ -320,6 +320,20 @@ public partial class LobbyManager
 
 	private void OnLobbyState(LobbyStateMessage state)
 	{
+		// A match that started without a lobby states its seat table to this screen, which is the same state a lobby
+		// broadcasts. This screen holds no room then, so it reads only the colours and the standing-in statements the
+		// match's map made: the seats, the countdown and the map preparation belong to a lobby it never had.
+		if (!HoldsLobby)
+		{
+			if (state.Revision < _matchColorRevision) return;
+			_matchColorRevision = state.Revision;
+			ColorOverlays = NormaliseColorArray(state.ColorOverlays);
+			MinimapPlayerColors = NormaliseColorArray(state.MinimapPlayerColors);
+			MinimapTeamColors = NormaliseColorArray(state.MinimapTeamColors);
+			ProxyOwners = NormaliseIndexArray(state.ProxyOwners);
+			return;
+		}
+
 		if (state.Revision < _lobbyRevision) return;
 		_lobbyRevision = state.Revision;
 

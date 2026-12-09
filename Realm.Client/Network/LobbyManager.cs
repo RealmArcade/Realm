@@ -360,6 +360,7 @@ public partial class LobbyManager : BaseMapTransferNode
 		ChatReceived?.Invoke(TranslationServer.Translate("System"), message, false, DateTime.UtcNow.Ticks);
 	}
 	private long _lobbyRevision;
+	private long _matchColorRevision;
 	private bool _countdownActive;
 	private int _countdownRemaining;
 	private string? _countdownMapName;

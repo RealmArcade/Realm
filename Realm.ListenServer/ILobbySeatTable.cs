@@ -24,7 +24,7 @@ public interface ILobbySeatTable
 	/// <returns>Whether the slot is seated.</returns>
 	bool TryGetSeatBySlot(int slot, out LobbySeat seat);
 
-	/// <summary>States the table to whoever is watching it, which an open lobby's screens are and a started match is not.</summary>
+	/// <summary>States the table to whoever is watching it, which is an open lobby's screens and the screens a started match seats.</summary>
 	void BroadcastState();
 
 	/// <summary>Gives a seat a faction from the roster.</summary>

@@ -142,9 +142,12 @@ public partial class ListenServerHost
 	{
 		lobbyScript = null;
 		_mapLobbyRoster = null;
+		_mapSeatTable = null;
 		if (roster.Length == 0) return roster;
 
 		var seats = new MatchRosterSeatTable(roster, _log);
+		seats.StateDescribed = BroadcastMapSeatState;
+		_mapSeatTable = seats;
 		var publishedRoster = new ServerLobbyRoster(seats, _log, roster.Length);
 		publishedRoster.BindBoardCoordinates(world.SaveData.Coordinates);
 		lobbyScript = ServerLobbyScript.Start(world, paths, _log, publishedRoster, _arguments.WasmDebug, _arguments.WorkspacePath);

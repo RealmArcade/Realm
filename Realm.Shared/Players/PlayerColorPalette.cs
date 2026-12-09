@@ -1,3 +1,4 @@
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
@@ -58,6 +59,21 @@ public static class PlayerColorPalette
 	public static Vector3 GetColor(int playerIndex) => GetEntry(playerIndex).ToVector();
 
 	public static string GetName(int playerIndex) => GetEntry(playerIndex).Name;
+
+	/// <summary>
+	///     Reads one palette colour packed as 0xRRGGBBAA, which is how a lobby states a seat's colour and how a match that
+	///     never had a lobby still names the colour its players wear.
+	/// </summary>
+	/// <param name="playerIndex">The palette index.</param>
+	/// <returns>The colour, packed as 0xRRGGBBAA.</returns>
+	public static uint GetColorRgba(int playerIndex)
+	{
+		PlayerColorEntry entry = GetEntry(playerIndex);
+		uint red = (uint)Math.Clamp(MathF.Round(entry.Red * 255f), 0f, 255f);
+		uint green = (uint)Math.Clamp(MathF.Round(entry.Green * 255f), 0f, 255f);
+		uint blue = (uint)Math.Clamp(MathF.Round(entry.Blue * 255f), 0f, 255f);
+		return (red << 24) | (green << 16) | (blue << 8) | 255u;
+	}
 
 	public static string GetColorHex(int playerIndex)
 	{

@@ -39,6 +39,7 @@ public partial class ListenServerHost : IServerTransportSink
 	///     assignments are read from when that match is built. An open lobby keeps its own roster instead.
 	/// </summary>
 	private ServerLobbyRoster? _mapLobbyRoster;
+	private MatchRosterSeatTable? _mapSeatTable;
 
 	private bool _preparedLobbyWorldAttempted;
 
