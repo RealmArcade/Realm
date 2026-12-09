@@ -18,6 +18,13 @@ public class MatchSeatOutcome
 	public float FirstDraftTileX { get; set; }
 	public float FirstDraftTileZ { get; set; }
 	public List<string> HeroPickIds { get; set; } = new();
+
+	/// <summary>
+	/// The map-defined candidates this seat's bot chose, as the map named them. A map that drafts through
+	/// <c>RegisterCustomBotDecision</c> (tower and creep cards, for instance) lands here, so a report can count
+	/// every piece a seat took and pair it with whether the seat won.
+	/// </summary>
+	public List<string> MapChoices { get; set; } = new();
 }
 
 public class MatchOutcome
@@ -61,6 +68,10 @@ public class MatchOutcome
 				writer.WriteStartArray("heroPickIds");
 				for (int pickIndex = 0; pickIndex < seat.HeroPickIds.Count; pickIndex++)
 					writer.WriteStringValue(seat.HeroPickIds[pickIndex]);
+				writer.WriteEndArray();
+				writer.WriteStartArray("mapChoices");
+				for (int choiceIndex = 0; choiceIndex < seat.MapChoices.Count; choiceIndex++)
+					writer.WriteStringValue(seat.MapChoices[choiceIndex]);
 				writer.WriteEndArray();
 				writer.WriteEndObject();
 			}

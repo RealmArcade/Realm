@@ -40,6 +40,18 @@ public class MatchMetrics
 		_seats[seat].UnitsDrafted++;
 	}
 
+	/// <summary>
+	/// A map-defined candidate the seat's bot chose (a tower, a creep, a card). The action id is kept as the map
+	/// wrote it, so a report can count every piece a seat drafted and pair it with the result.
+	/// </summary>
+	public void RecordMapChoice(int seat, string actionId)
+	{
+		if (!IsTrackedSeat(seat) || string.IsNullOrEmpty(actionId)) return;
+		ref SeatCounters counters = ref _seats[seat];
+		counters.MapChoices ??= new List<string>();
+		counters.MapChoices.Add(actionId);
+	}
+
 	public void RecordHeroPick(int seat, string heroId, float tileX, float tileZ)
 	{
 		if (!IsTrackedSeat(seat)) return;
@@ -106,7 +118,8 @@ public class MatchMetrics
 				FirstDraftHeroId = counters.FirstDraftHeroId ?? string.Empty,
 				FirstDraftTileX = counters.FirstDraftTileX,
 				FirstDraftTileZ = counters.FirstDraftTileZ,
-				HeroPickIds = counters.HeroPickIds != null ? new List<string>(counters.HeroPickIds) : new List<string>()
+				HeroPickIds = counters.HeroPickIds != null ? new List<string>(counters.HeroPickIds) : new List<string>(),
+				MapChoices = counters.MapChoices != null ? new List<string>(counters.MapChoices) : new List<string>()
 			};
 		}
 
@@ -136,5 +149,6 @@ public class MatchMetrics
 		public float FirstDraftTileX;
 		public float FirstDraftTileZ;
 		public List<string>? HeroPickIds;
+		public List<string>? MapChoices;
 	}
 }
