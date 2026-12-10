@@ -623,15 +623,15 @@ text = "Step Height"
 [node name="LblBlockStepValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/StepBox/Header"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "3.0"
+text = "2.0"
 
 [node name="SldBlockStep" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/StepBox"]
 layout_mode = 2
 focus_mode = 0
-min_value = 3.0
+min_value = 2.0
 max_value = 16.0
-step = 3.0
-value = 3.0
+step = 2.0
+value = 2.0
 
 [node name="HeightBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush"]
 layout_mode = 2
@@ -658,6 +658,11 @@ min_value = -48.0
 max_value = 48.0
 step = 0.5
 value = 0.0
+
+[node name="OptHeightFillDirection" type="OptionButton" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/HeightBox"]
+visible = false
+layout_mode = 2
+focus_mode = 0
 
 [node name="ToolSettingsAccordion" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer"]
 layout_mode = 2
@@ -770,6 +775,12 @@ layout_mode = 2
 focus_mode = 0
 button_pressed = true
 text = "HeightMap"
+
+[node name="ChkPasteWater" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox"]
+layout_mode = 2
+focus_mode = 0
+button_pressed = true
+text = "Water"
 
 [node name="ChkPasteTextures" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox"]
 layout_mode = 2

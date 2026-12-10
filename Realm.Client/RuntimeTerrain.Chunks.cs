@@ -96,6 +96,18 @@ public partial class RuntimeTerrain
 	private bool _gridWanted;
 	private bool _polarWanted;
 	private bool _overlaySuppressed;
+	protected bool _terrainOverlaySuppressed;
+
+	public virtual void SetTerrainOverlaySuppressed(bool suppressed)
+	{
+		_terrainOverlaySuppressed = suppressed;
+		if (suppressed)
+		{
+			SetPathingVisible(false);
+			SetGridVisible(false);
+			SetPolarOverlayVisible(false);
+		}
+	}
 	private Vector2 _polarCenterWanted;
 	private float _polarRingSpacingWanted = 8.0f;
 	private float _polarRadialStepWanted = 45.0f;
@@ -110,19 +122,19 @@ public partial class RuntimeTerrain
 		_polarOverlayMaterial.SetShaderParameter("polar_radial_step_deg", _polarRadialStepWanted);
 		_polarOverlayMaterial.SetShaderParameter("terrain_size", _material.GetShaderParameter("terrain_size"));
 		_polarOverlayMaterial.SetShaderParameter("grid_spacing", _material.GetShaderParameter("grid_spacing"));
-		bool active = !_overlaySuppressed && (_gridWanted || _polarWanted);
+		bool active = !_overlaySuppressed && !_terrainOverlaySuppressed && (_gridWanted || _polarWanted);
 		_material.NextPass = active ? _polarOverlayMaterial : null;
 	}
 
 	public virtual void SetGridVisible(bool visible)
 	{
-		_gridWanted = visible;
+		_gridWanted = visible && !_terrainOverlaySuppressed;
 		ApplyOverlayPass();
 	}
 
 	public virtual void SetPolarOverlayVisible(bool visible)
 	{
-		_polarWanted = visible;
+		_polarWanted = visible && !_terrainOverlaySuppressed;
 		ApplyOverlayPass();
 	}
 

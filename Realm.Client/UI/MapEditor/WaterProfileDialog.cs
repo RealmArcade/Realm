@@ -29,8 +29,13 @@ public partial class WaterProfileDialog : FloatingDialogBase
 	private ColorPickerButton _cpFoam = null!;
 	private HSlider _sldMaxDepth = null!;
 	private HSlider _sldFoamDepth = null!;
+	private HSlider _sldShoreFoamReach = null!;
 	private HSlider _sldWaveSpeed = null!;
 	private HSlider _sldWaveStrength = null!;
+	private HSlider _sldSpecular = null!;
+	private HSlider _sldRoughness = null!;
+
+	private CheckBox _chkUseSurfacePattern = null!;
 
 	private CheckBox _chkUseNormal = null!;
 	private LineEdit _txtNormalPath = null!;

@@ -6,9 +6,9 @@ public class TerrainReconstructionOptions
 
 	public int Depth { get; set; } = 128;
 
-	public float TierHeight { get; set; } = 3f;
+	public float TierHeight { get; set; } = 1f;
 
-	public float BaseHeightTier { get; set; } = 1f;
+	public float BaseHeightTier { get; set; } = 3f;
 
 	public float QuadSize { get; set; } = 2f;
 
@@ -18,6 +18,8 @@ public class TerrainReconstructionOptions
 	public float MinimumLakeFraction { get; set; } = 0.0006f;
 
 	public float MinimumWaterFraction { get; set; } = 0.01f;
+
+	public int MaximumHeightSteps { get; set; } = 4;
 
 	public bool PlaceProps { get; set; } = true;
 

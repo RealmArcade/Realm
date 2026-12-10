@@ -16,7 +16,7 @@ public static class MapGenerationWorkflow
 		MapFolderTerrain template = MapFolderTerrainReader.Read(templateFolder);
 		var palette = template.BuildPalette(new MinimapTextureLibrary());
 		PropCatalog catalog = MapFolderTerrainReader.ReadPropCatalog(templateFolder);
-		var options = new TerrainReconstructionOptions { Width = width, Depth = depth, Seed = seed, QuadSize = 2f, TierHeight = 3f };
+		var options = new TerrainReconstructionOptions { Width = width, Depth = depth, Seed = seed, QuadSize = 2f, TierHeight = 1f };
 		return MinimapTerrainReconstructor.Reconstruct(image, palette, catalog, options);
 	}
 
@@ -61,7 +61,7 @@ public static class MapGenerationWorkflow
 			SplatIndices = terrain.SplatIndices,
 			CliffSplatIndices = terrain.SplatIndices,
 			PathingCodes = terrain.PathingCodes,
-			WaterProfileIndex = 0
+			WaterProfileIndices = new byte[terrain.Width * terrain.Depth]
 		};
 		for (int index = 0; index < terrain.Props.Count; index++)
 		{

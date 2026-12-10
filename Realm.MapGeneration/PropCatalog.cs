@@ -16,21 +16,21 @@ public class PropCatalog
 		_entries.Add(entry);
 	}
 
-	public void Add(string? templateId, string? name, float scale)
+	public void Add(string? templateId, string? name, float scale, string modelPath = "")
 	{
 		if (string.IsNullOrWhiteSpace(templateId))
 		{
 			return;
 		}
 
-		_entries.Add(new PropCatalogEntry(templateId, name ?? string.Empty, PropCatalogEntry.Classify(templateId, name), scale <= 0f ? 1f : scale));
+		_entries.Add(new PropCatalogEntry(templateId, name ?? string.Empty, PropCatalogEntry.Classify(templateId, name), scale <= 0f ? 1f : scale, modelPath ?? string.Empty));
 	}
 
 	public PropCatalogEntry FindForCategory(PropCategory category, int variation)
 	{
 		if (_entries.Count == 0)
 		{
-			return new PropCatalogEntry(string.Empty, string.Empty, category, 1f);
+			return new PropCatalogEntry(string.Empty, string.Empty, category, 1f, string.Empty);
 		}
 
 		var matches = new List<PropCatalogEntry>();

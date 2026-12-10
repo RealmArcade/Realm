@@ -239,6 +239,15 @@ namespace Realm.Client.Core
 
 		public void HideSelectionHighlight()
 		{
+			HideSelectionHighlightMeshes();
+
+			GameContext.EditorService?.Interaction.SetIsSelectingArea(false);
+			GameContext.EditorService?.Interaction.SetSelectionStart(null);
+			GameContext.EditorService?.Interaction.SetSelectionEnd(null);
+		}
+
+		private void HideSelectionHighlightMeshes()
+		{
 			if (_selectionHighlightMesh != null)
 			{
 				_selectionHighlightMesh.Visible = false;
@@ -251,10 +260,6 @@ namespace Realm.Client.Core
 					symMesh.Visible = false;
 				}
 			}
-
-			GameContext.EditorService?.Interaction.SetIsSelectingArea(false);
-			GameContext.EditorService?.Interaction.SetSelectionStart(null);
-			GameContext.EditorService?.Interaction.SetSelectionEnd(null);
 		}
 
 		public void UpdatePasteSelectionHighlights(int startX, int startZ, int targetWidth, int targetDepth)
@@ -292,8 +297,11 @@ namespace Realm.Client.Core
 
 					var meshInst = GetOrCreateSymmetryHighlightMesh(i);
 					BuildHighlightMeshForBounds(meshInst, rMinX, rMinZ, rMaxX, rMaxZ);
+					RecordSymmetryHighlightBounds(i, rMinX, rMinZ, rMaxX, rMaxZ);
 				}
 			}
+
+			TrimSymmetryHighlightBounds(symCount);
 
 			for (int i = symCount; i < _symmetryHighlightMeshes.Count; i++)
 			{

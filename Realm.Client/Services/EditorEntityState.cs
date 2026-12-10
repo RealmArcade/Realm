@@ -29,7 +29,7 @@ public static class EditorEntityState
 
 	public static float GetBlockLevelHeight(Entity worldEntity)
 	{
-		return World.GetFieldOrDefault<EditorState, float>(worldEntity, s => s.BlockLevelHeight, 3.0f);
+		return World.GetFieldOrDefault<EditorState, float>(worldEntity, s => s.BlockLevelHeight, 2.0f);
 	}
 
 	public static void SetBlockLevelHeight(Entity worldEntity, float value)

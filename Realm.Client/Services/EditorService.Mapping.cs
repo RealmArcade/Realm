@@ -4,6 +4,7 @@ using Godot;
 using Realm.Client.Core;
 using Realm.Ecs.Components.Terrain;
 using Realm.EditorAPI;
+using Realm.Shared.Metadata;
 
 namespace Realm.Client.Services;
 
@@ -25,6 +26,19 @@ public partial class EditorService
 
 	public List<string> ResolvePropAssetIds(string[] keywords, bool includeResources) =>
 		EditorMappingOperations.ResolvePropAssetIds(keywords, includeResources);
+
+	public List<string> GetPropAssetIds() => EditorMappingOperations.GetPropAssetIds();
+
+	public string GetPropModelPath(string templateId)
+	{
+		string path = PropModelPathResolver.ResolveRegistered(templateId);
+		if (string.IsNullOrEmpty(path))
+		{
+			return string.Empty;
+		}
+
+		return path.StartsWith("res://", StringComparison.Ordinal) ? ProjectSettings.GlobalizePath(path) : path;
+	}
 
 	public TerrainMaterialPalette GetTerrainMaterialPalette()
 	{
@@ -112,7 +126,58 @@ public partial class EditorService
 		return textures;
 	}
 
+	public WaterProfileInfo[] GetWaterProfiles()
+	{
+		IReadOnlyDictionary<byte, WaterProfileSaveData>? profiles = GameContext.Terrain?.GetWaterProfiles();
+		if (profiles == null || profiles.Count == 0)
+		{
+			return Array.Empty<WaterProfileInfo>();
+		}
+
+		var orderedIndices = new List<byte>(profiles.Keys);
+		orderedIndices.Sort();
+		var infos = new WaterProfileInfo[orderedIndices.Count];
+		for (int index = 0; index < orderedIndices.Count; index++)
+		{
+			WaterProfileSaveData profile = profiles[orderedIndices[index]];
+			infos[index] = new WaterProfileInfo(profile.ProfileIndex, profile.Name, profile.ShallowColorHex, profile.DeepColorHex);
+		}
+
+		return infos;
+	}
+
 	public bool ApplyReconstructedTerrain(int width, int depth, ReadOnlySpan<float> nodeHeights, ReadOnlySpan<int> groundMaterials, ReadOnlySpan<int> cliffMaterials, ReadOnlySpan<byte> waterModes, ReadOnlySpan<float> waterSurfaces, int waterProfileIndex)
+	{
+		var profiles = new byte[width * depth];
+		Array.Fill(profiles, (byte)Math.Clamp(waterProfileIndex, 0, 255));
+		return ApplyReconstructedTerrain(width, depth, nodeHeights, groundMaterials, cliffMaterials, waterModes, waterSurfaces, profiles);
+	}
+
+	public bool ApplyReconstructedTerrain(int width, int depth, ReadOnlySpan<float> nodeHeights, ReadOnlySpan<int> groundMaterials, ReadOnlySpan<int> cliffMaterials, ReadOnlySpan<byte> waterModes, ReadOnlySpan<float> waterSurfaces, ReadOnlySpan<byte> waterProfiles)
+	{
+		return ApplyReconstructedTerrainData(width, depth, nodeHeights, groundMaterials, cliffMaterials, waterModes, waterSurfaces, waterProfiles, true, true, true);
+	}
+
+	public EditorOperationResult ApplyReconstructedTerrainPreview(int width, int depth, ReadOnlySpan<float> nodeHeights, ReadOnlySpan<int> groundMaterials, ReadOnlySpan<int> cliffMaterials, ReadOnlySpan<byte> waterModes, ReadOnlySpan<float> waterSurfaces, ReadOnlySpan<byte> waterProfiles)
+	{
+		return ApplyReconstructedTerrainData(width, depth, nodeHeights, groundMaterials, cliffMaterials, waterModes, waterSurfaces, waterProfiles, false, false, false)
+			? EditorOperationResult.Succeeded()
+			: EditorOperationResult.Failed("The reconstructed terrain grid does not match the live editor grid.");
+	}
+
+	public EditorOperationResult ClearPlacedEntities()
+	{
+		GameHost? host = GameContext.Host;
+		if (host?.GroundTerrain == null)
+		{
+			return EditorOperationResult.Failed("The editor has no map open to clear placements from.");
+		}
+
+		host.ClearPlacedEntitiesExternal();
+		return EditorOperationResult.Succeeded();
+	}
+
+	private bool ApplyReconstructedTerrainData(int width, int depth, ReadOnlySpan<float> nodeHeights, ReadOnlySpan<int> groundMaterials, ReadOnlySpan<int> cliffMaterials, ReadOnlySpan<byte> waterModes, ReadOnlySpan<float> waterSurfaces, ReadOnlySpan<byte> waterProfiles, bool rebuildPhysics, bool rebuildNavMesh, bool updatePathingVisuals)
 	{
 		RuntimeTerrain? terrain = GameContext.Host?.GroundTerrain;
 		if (terrain == null || width <= 0 || depth <= 0)
@@ -129,7 +194,7 @@ public partial class EditorService
 		int nodeCount = (width + 1) * (depth + 1);
 		int cellCount = width * depth;
 		if (nodeHeights.Length != nodeCount || groundMaterials.Length != nodeCount || cliffMaterials.Length != nodeCount ||
-		    waterModes.Length != cellCount || waterSurfaces.Length != cellCount)
+		    waterModes.Length != cellCount || waterSurfaces.Length != cellCount || waterProfiles.Length != cellCount)
 		{
 			GameLog.LogError("[EditorService] Reconstructed terrain arrays do not match the live grid layout.");
 			return false;
@@ -139,7 +204,6 @@ public partial class EditorService
 		var pathingCodes = new int[width, depth];
 		var splatMap = new TerrainSplatWeights[width + 1, depth + 1];
 		var cliffSplatMap = new TerrainSplatWeights[width + 1, depth + 1];
-		byte profileIndex = (byte)Math.Clamp(waterProfileIndex, 0, 255);
 
 		for (int z = 0; z < depth; z++)
 		{
@@ -158,7 +222,7 @@ public partial class EditorService
 					if (waterHeightAboveTier > 0.001f)
 					{
 						cell.WaterMode = (WaterType)waterMode;
-						cell.WaterProfileIndex = profileIndex;
+						cell.WaterProfileIndex = waterProfiles[z * width + x];
 						cell.WaterHeight = waterHeightAboveTier;
 					}
 				}
@@ -184,9 +248,17 @@ public partial class EditorService
 		terrain.CliffSplatMap = cliffSplatMap;
 		Surface.AttachSplatMaps(splatMap, cliffSplatMap);
 
-		terrain.UpdateMeshAndPhysics(true, true);
-		terrain.UpdatePathingTexture();
-		GameContext.Host?.UpdatePathingOverlay();
+		terrain.UpdateMeshAndPhysics(rebuildPhysics, rebuildNavMesh);
+		if (updatePathingVisuals)
+		{
+			terrain.UpdatePathingTexture();
+			GameContext.Host?.UpdatePathingOverlay();
+		}
+		else
+		{
+			terrain.SetPathingVisible(false);
+		}
+
 		EditorWorkspaceWatcher.UpdateWatchedFileTimestamps();
 		return true;
 	}

@@ -23,6 +23,7 @@ namespace Realm.Client;
 public partial class RuntimeTerrain
 {
 	public const int CHUNK_SIZE = 16;
+	private const float BOUNDARY_SKIRT_INSET = 0.25f;
 	protected int _chunkedWidth = 0;
 	protected int _chunkedDepth = 0;
 
@@ -36,6 +37,8 @@ public partial class RuntimeTerrain
 	protected System.Collections.Generic.Dictionary<byte, WaterProfileSaveData> _waterProfiles = new();
 	protected System.Collections.Generic.Dictionary<byte, ShaderMaterial> _waterMaterials = new();
 	protected Shader _waterUberShader = null!;
+	private Texture2D? _surfacePatternTexture;
+	private int _waterQuality = 2;
 
 	public System.Collections.Generic.Dictionary<byte, WaterProfileSaveData> WaterProfiles => _waterProfiles;
 	public System.Collections.Generic.Dictionary<byte, ShaderMaterial> WaterMaterials => _waterMaterials;
@@ -157,12 +160,30 @@ public partial class RuntimeTerrain
 		mat.SetShaderParameter("foam_color", foam);
 	}
 
+	/// <summary>
+	///     Water is the only part of the look whose cost is per pixel rather than per mesh, so the graphics preset has
+	///     to reach into its shader. 0 keeps the colour ramp, shore foam and wave normals; 1 adds the surface pattern;
+	///     2 adds caustics and refraction. Everything else the profile declares applies at every level.
+	/// </summary>
+	public void ApplyWaterQuality(int qualityIdx)
+	{
+		_waterQuality = Math.Clamp(qualityIdx, 0, 2);
+		foreach (var mat in _waterMaterials.Values)
+		{
+			if (mat != null) mat.SetShaderParameter("water_quality", _waterQuality);
+		}
+	}
+
 	private void ApplyWaterBaseParameters(ShaderMaterial mat, WaterProfileSaveData profile)
 	{
+		mat.SetShaderParameter("water_quality", _waterQuality);
 		mat.SetShaderParameter("max_depth", profile.MaxDepth);
 		mat.SetShaderParameter("foam_depth", profile.FoamDepth);
+		mat.SetShaderParameter("shore_foam_reach", profile.ShoreFoamReach);
 		mat.SetShaderParameter("wave_speed", profile.WaveSpeed);
 		mat.SetShaderParameter("wave_strength", profile.WaveStrength);
+		mat.SetShaderParameter("specular_strength", profile.SpecularStrength);
+		mat.SetShaderParameter("surface_roughness", profile.Roughness);
 	}
 
 	private void ApplyWaterTextures(ShaderMaterial mat, WaterProfileSaveData profile)
@@ -211,6 +232,13 @@ public partial class RuntimeTerrain
 
 	private void ApplyWaterDetail(ShaderMaterial mat, WaterProfileSaveData profile)
 	{
+		bool useSurfacePattern = profile.UseSurfacePattern;
+		mat.SetShaderParameter("use_surface_pattern", useSurfacePattern);
+		if (useSurfacePattern)
+		{
+			_surfacePatternTexture ??= GD.Load<Texture2D>("res://Assets/textures/painted_ocean.webp");
+			mat.SetShaderParameter("surface_pattern", _surfacePatternTexture);
+		}
 		mat.SetShaderParameter("use_detail_texture", profile.UseDetailTexture && !string.IsNullOrEmpty(profile.DetailTexturePath));
 		if (profile.UseDetailTexture && !string.IsNullOrEmpty(profile.DetailTexturePath))
 		{
@@ -330,11 +358,10 @@ public partial class RuntimeTerrain
 			return ((cell.MacroTier * TerrainCell.TIER_HEIGHT) + delta, cell.WaterMode, cell.WaterProfileIndex);
 		}
 
-		float maxCornerH = Math.Max(Math.Max(cell.Y_NW, cell.Y_NE), Math.Max(cell.Y_SE, cell.Y_SW));
-		return FindAdjacentWaterInfo(x, z, cell, maxCornerH, cells, w, d);
+		return FindAdjacentWaterInfo(x, z, cell, cells, w, d);
 	}
 
-	private (float waterY, WaterType waterMode, byte waterProfileIndex) FindAdjacentWaterInfo(int x, int z, TerrainCell cell, float maxCornerH, TerrainCell[,] cells, int w, int d)
+	private (float waterY, WaterType waterMode, byte waterProfileIndex) FindAdjacentWaterInfo(int x, int z, TerrainCell cell, TerrainCell[,] cells, int w, int d)
 	{
 		float bestWaterY = float.MaxValue;
 		WaterType bestWaterMode = WaterType.None;
@@ -344,14 +371,14 @@ public partial class RuntimeTerrain
 		{
 			for (int dx = -1; dx <= 1; dx++)
 			{
-				EvaluateAdjacentWaterCell(x, z, dx, dz, cell, maxCornerH, cells, w, d, ref bestWaterY, ref bestWaterMode, ref bestProfileIndex);
+				EvaluateAdjacentWaterCell(x, z, dx, dz, cell, cells, w, d, ref bestWaterY, ref bestWaterMode, ref bestProfileIndex);
 			}
 		}
 
 		return bestWaterMode != WaterType.None ? (bestWaterY, bestWaterMode, bestProfileIndex) : (0f, WaterType.None, (byte)0);
 	}
 
-	private void EvaluateAdjacentWaterCell(int x, int z, int dx, int dz, TerrainCell cell, float maxCornerH, TerrainCell[,] cells, int w, int d, ref float bestWaterY, ref WaterType bestWaterMode, ref byte bestProfileIndex)
+	private void EvaluateAdjacentWaterCell(int x, int z, int dx, int dz, TerrainCell cell, TerrainCell[,] cells, int w, int d, ref float bestWaterY, ref WaterType bestWaterMode, ref byte bestProfileIndex)
 	{
 		if (dx == 0 && dz == 0) return;
 
@@ -365,7 +392,7 @@ public partial class RuntimeTerrain
 		float nWaterY = CalculateNeighborWaterY(nCell);
 		float sharedMinH = GetSharedMinHeight(cell, dx, dz);
 
-		if (ShouldSkipWaterEvaluation(sharedMinH, maxCornerH, nWaterY, bestWaterY)) return;
+		if (ShouldSkipWaterEvaluation(sharedMinH, nWaterY, bestWaterY)) return;
 
 		bestWaterY = nWaterY;
 		bestWaterMode = nCell.WaterMode;
@@ -380,9 +407,9 @@ public partial class RuntimeTerrain
 	}
 
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
-	private static bool ShouldSkipWaterEvaluation(float sharedMinH, float maxCornerH, float nWaterY, float bestWaterY)
+	private static bool ShouldSkipWaterEvaluation(float sharedMinH, float nWaterY, float bestWaterY)
 	{
-		return sharedMinH > nWaterY || maxCornerH <= nWaterY || nWaterY >= bestWaterY;
+		return sharedMinH > nWaterY || nWaterY >= bestWaterY;
 	}
 
 	private float GetSharedMinHeight(TerrainCell cell, int dx, int dz)
@@ -400,6 +427,56 @@ public partial class RuntimeTerrain
 		};
 	}
 
+	private float[] _shoreDistance = System.Array.Empty<float>();
+	private int _shoreStride;
+
+	private void BuildShoreDistance(TerrainCell[,] cells, int width, int depth, float spacing)
+	{
+		_shoreStride = width + 1;
+		int count = _shoreStride * (depth + 1);
+		if (_shoreDistance.Length != count) _shoreDistance = new float[count];
+		System.Array.Fill(_shoreDistance, 64f);
+		for (int z = 0; z < depth; z++)
+		for (int x = 0; x < width; x++)
+		{
+			var cell = cells[x, z];
+			var (waterHeight, mode, _) = GetCellWaterInfo(x, z, cells, width, depth);
+			int corner = z * _shoreStride + x;
+			if (mode == WaterType.None) waterHeight = float.NegativeInfinity;
+			if (cell.Y_NW >= waterHeight) _shoreDistance[corner] = 0f;
+			if (cell.Y_NE >= waterHeight) _shoreDistance[corner + 1] = 0f;
+			if (cell.Y_SW >= waterHeight) _shoreDistance[corner + _shoreStride] = 0f;
+			if (cell.Y_SE >= waterHeight) _shoreDistance[corner + _shoreStride + 1] = 0f;
+		}
+
+		SweepShoreDistance(width, depth, spacing, 1);
+		SweepShoreDistance(width, depth, spacing, -1);
+	}
+
+	private void SweepShoreDistance(int width, int depth, float spacing, int direction)
+	{
+		float diagonal = spacing * 1.41421356f;
+		int previousRow = direction * _shoreStride;
+		for (int row = 0; row <= depth; row++)
+		for (int column = 0; column <= width; column++)
+		{
+			int x = direction > 0 ? column : width - column;
+			int z = direction > 0 ? row : depth - row;
+			int index = z * _shoreStride + x;
+			float distance = _shoreDistance[index];
+			if (distance == 0f) continue;
+			if (column > 0) distance = Math.Min(distance, _shoreDistance[index - direction] + spacing);
+			if (row > 0)
+			{
+				int previous = index - previousRow;
+				distance = Math.Min(distance, _shoreDistance[previous] + spacing);
+				if (column > 0) distance = Math.Min(distance, _shoreDistance[previous - direction] + diagonal);
+				if (column < width) distance = Math.Min(distance, _shoreDistance[previous + direction] + diagonal);
+			}
+			_shoreDistance[index] = distance;
+		}
+	}
+
 	public void RegenerateWaterMesh()
 	{
 		EnsureWaterUberShader();
@@ -413,6 +490,8 @@ public partial class RuntimeTerrain
 		float quadSize = QuadSize;
 		float halfWQuadSize = (w / 2.0f) * quadSize;
 		float halfDQuadSize = (d / 2.0f) * quadSize;
+
+		BuildShoreDistance(cells, w, d, quadSize);
 
 		var profileVerts = new System.Collections.Generic.Dictionary<byte, List<Vector3>>();
 		var profileNorms = new System.Collections.Generic.Dictionary<byte, List<Vector3>>();
@@ -449,6 +528,23 @@ public partial class RuntimeTerrain
 		var (waterY1, activeWaterMode1, activeWaterProfile1) = GetCellWaterInfo(x, z, cells, w, d);
 		if (activeWaterMode1 == WaterType.None) return;
 
+		TerrainCell cell = cells[x, z];
+
+		bool westHasWater = HasWaterQuad(cells, w, d, x - 1, z);
+		bool eastHasWater = HasWaterQuad(cells, w, d, x + 1, z);
+		bool northHasWater = HasWaterQuad(cells, w, d, x, z - 1);
+		bool southHasWater = HasWaterQuad(cells, w, d, x, z + 1);
+
+		float westGround = GetWestEdgeGround(cell, cells, x, z);
+		float eastGround = GetEastEdgeGround(cell, cells, x, z, w);
+		float northGround = GetNorthEdgeGround(cell, cells, x, z);
+		float southGround = GetSouthEdgeGround(cell, cells, x, z, d);
+
+		bool westSkirt = !westHasWater && HasGroundDrop(waterY1, westGround);
+		bool eastSkirt = !eastHasWater && HasGroundDrop(waterY1, eastGround);
+		bool northSkirt = !northHasWater && HasGroundDrop(waterY1, northGround);
+		bool southSkirt = !southHasWater && HasGroundDrop(waterY1, southGround);
+
 		AddWaterQuad(x, z, waterY1, activeWaterProfile1, quadSize, halfWQuadSize, halfDQuadSize, profileVerts, profileNorms, profileUvs, profileIndices);
 
 		if (x + 1 < w)
@@ -460,6 +556,85 @@ public partial class RuntimeTerrain
 		{
 			AddWaterWall(x, z, waterY1, activeWaterProfile1, cells, w, d, quadSize, halfWQuadSize, halfDQuadSize, profileVerts, profileNorms, profileUvs, profileIndices, false);
 		}
+
+		if (westSkirt)
+		{
+			AddWaterEdgeWall(activeWaterProfile1, waterY1, westGround, new Vector3(x * quadSize - halfWQuadSize, 0f, z * quadSize - halfDQuadSize), new Vector3(x * quadSize - halfWQuadSize, 0f, (z + 1) * quadSize - halfDQuadSize), Vector3.Left, x > 0 ? 0f : BOUNDARY_SKIRT_INSET, profileVerts, profileNorms, profileUvs, profileIndices);
+		}
+
+		if (eastSkirt)
+		{
+			AddWaterEdgeWall(activeWaterProfile1, waterY1, eastGround, new Vector3((x + 1) * quadSize - halfWQuadSize, 0f, z * quadSize - halfDQuadSize), new Vector3((x + 1) * quadSize - halfWQuadSize, 0f, (z + 1) * quadSize - halfDQuadSize), Vector3.Right, x + 1 < w ? 0f : BOUNDARY_SKIRT_INSET, profileVerts, profileNorms, profileUvs, profileIndices);
+		}
+
+		if (northSkirt)
+		{
+			AddWaterEdgeWall(activeWaterProfile1, waterY1, northGround, new Vector3(x * quadSize - halfWQuadSize, 0f, z * quadSize - halfDQuadSize), new Vector3((x + 1) * quadSize - halfWQuadSize, 0f, z * quadSize - halfDQuadSize), Vector3.Forward, z > 0 ? 0f : BOUNDARY_SKIRT_INSET, profileVerts, profileNorms, profileUvs, profileIndices);
+		}
+
+		if (southSkirt)
+		{
+			AddWaterEdgeWall(activeWaterProfile1, waterY1, southGround, new Vector3(x * quadSize - halfWQuadSize, 0f, (z + 1) * quadSize - halfDQuadSize), new Vector3((x + 1) * quadSize - halfWQuadSize, 0f, (z + 1) * quadSize - halfDQuadSize), Vector3.Back, z + 1 < d ? 0f : BOUNDARY_SKIRT_INSET, profileVerts, profileNorms, profileUvs, profileIndices);
+		}
+	}
+
+	private bool HasWaterQuad(TerrainCell[,] cells, int w, int d, int x, int z)
+	{
+		if (x < 0 || x >= w || z < 0 || z >= d) return false;
+
+		var (_, mode, _) = GetCellWaterInfo(x, z, cells, w, d);
+		return mode != WaterType.None;
+	}
+
+	private static bool HasGroundDrop(float waterY, float groundY)
+	{
+		return waterY - groundY > 0.01f;
+	}
+
+	private static float GetWestEdgeGround(TerrainCell cell, TerrainCell[,] cells, int x, int z)
+	{
+		float ground = MathF.Min(cell.Y_NW, cell.Y_SW);
+		if (x > 0) ground = MathF.Min(ground, MathF.Min(cells[x - 1, z].Y_NE, cells[x - 1, z].Y_SE));
+		return ground;
+	}
+
+	private static float GetEastEdgeGround(TerrainCell cell, TerrainCell[,] cells, int x, int z, int w)
+	{
+		float ground = MathF.Min(cell.Y_NE, cell.Y_SE);
+		if (x + 1 < w) ground = MathF.Min(ground, MathF.Min(cells[x + 1, z].Y_NW, cells[x + 1, z].Y_SW));
+		return ground;
+	}
+
+	private static float GetNorthEdgeGround(TerrainCell cell, TerrainCell[,] cells, int x, int z)
+	{
+		float ground = MathF.Min(cell.Y_NW, cell.Y_NE);
+		if (z > 0) ground = MathF.Min(ground, MathF.Min(cells[x, z - 1].Y_SW, cells[x, z - 1].Y_SE));
+		return ground;
+	}
+
+	private static float GetSouthEdgeGround(TerrainCell cell, TerrainCell[,] cells, int x, int z, int d)
+	{
+		float ground = MathF.Min(cell.Y_SW, cell.Y_SE);
+		if (z + 1 < d) ground = MathF.Min(ground, MathF.Min(cells[x, z + 1].Y_NW, cells[x, z + 1].Y_NE));
+		return ground;
+	}
+
+	private void AddWaterEdgeWall(
+		byte wallProfile, float waterY, float groundY, Vector3 edgeStart, Vector3 edgeEnd, Vector3 wallNorm, float inset,
+		System.Collections.Generic.Dictionary<byte, List<Vector3>> profileVerts, System.Collections.Generic.Dictionary<byte, List<Vector3>> profileNorms, System.Collections.Generic.Dictionary<byte, List<Vector2>> profileUvs, System.Collections.Generic.Dictionary<byte, List<int>> profileIndices)
+	{
+		if (waterY - groundY <= 0.01f) return;
+
+		Vector3 inward = wallNorm * -inset;
+		edgeStart += inward;
+		edgeEnd += inward;
+
+		float buriedY = groundY - 1f;
+		Vector3 bottomStart = new Vector3(edgeStart.X, buriedY, edgeStart.Z);
+		Vector3 bottomEnd = new Vector3(edgeEnd.X, buriedY, edgeEnd.Z);
+		Vector3 topEnd = new Vector3(edgeEnd.X, waterY, edgeEnd.Z);
+		Vector3 topStart = new Vector3(edgeStart.X, waterY, edgeStart.Z);
+		AddWaterWallGeometry(wallProfile, profileVerts, profileNorms, profileUvs, profileIndices, bottomStart, bottomEnd, topEnd, topStart, wallNorm);
 	}
 
 	private void AddWaterQuad(
@@ -482,10 +657,15 @@ public partial class RuntimeTerrain
 		geom.norms.Add(normal);
 		geom.norms.Add(normal);
 		geom.norms.Add(normal);
-		geom.uvs.Add(new Vector2(0, 0));
-		geom.uvs.Add(new Vector2(1, 0));
-		geom.uvs.Add(new Vector2(1, 1));
-		geom.uvs.Add(new Vector2(0, 1));
+		int shore = z * _shoreStride + x;
+		float shoreNw = _shoreDistance[shore];
+		float shoreNe = _shoreDistance[shore + 1];
+		float shoreSe = _shoreDistance[shore + _shoreStride + 1];
+		float shoreSw = _shoreDistance[shore + _shoreStride];
+		geom.uvs.Add(new Vector2(shoreNw, 0f));
+		geom.uvs.Add(new Vector2(shoreNe, 0f));
+		geom.uvs.Add(new Vector2(shoreSe, 0f));
+		geom.uvs.Add(new Vector2(shoreSw, 0f));
 
 		geom.indices.Add(baseIdx + 0);
 		geom.indices.Add(baseIdx + 1);
@@ -627,6 +807,65 @@ public partial class RuntimeTerrain
 		return (vList, profileNorms[pIdx], profileUvs[pIdx], profileIndices[pIdx]);
 	}
 
+	// The shader needs the direction the shore distance grows in at every fragment. It used to take it from the
+	// screen-space derivative of the shore distance, which is one constant per triangle, so the value jumped across
+	// each quad diagonal and the foam wash and breaker slope stepped along it. Sampling the field on the CPU instead
+	// gives a value per vertex, which interpolates smoothly and leaves no seam to see.
+	private Vector2 ShoreGradientAtWorld(Vector3 position)
+	{
+		if (_shoreDistance.Length == 0 || _shoreStride <= 0) return Vector2.Zero;
+
+		float step = QuadSize;
+		if (step <= 0.0001f) return Vector2.Zero;
+		float left = SampleShoreDistance(position.X - step, position.Z);
+		float right = SampleShoreDistance(position.X + step, position.Z);
+		float north = SampleShoreDistance(position.X, position.Z - step);
+		float south = SampleShoreDistance(position.X, position.Z + step);
+		return new Vector2((right - left) / (2f * step), (south - north) / (2f * step));
+	}
+
+	private float SampleShoreDistance(float worldX, float worldZ)
+	{
+		float quadSize = QuadSize;
+		if (quadSize <= 0.0001f) return 0f;
+
+		int width = Width;
+		int depth = Depth;
+		float nx = Mathf.Clamp(worldX / quadSize + width * 0.5f, 0f, width);
+		float nz = Mathf.Clamp(worldZ / quadSize + depth * 0.5f, 0f, depth);
+		int x0 = (int)nx;
+		int z0 = (int)nz;
+		int x1 = Math.Min(x0 + 1, width);
+		int z1 = Math.Min(z0 + 1, depth);
+		float fx = nx - x0;
+		float fz = nz - z0;
+		float north = Mathf.Lerp(_shoreDistance[z0 * _shoreStride + x0], _shoreDistance[z0 * _shoreStride + x1], fx);
+		float south = Mathf.Lerp(_shoreDistance[z1 * _shoreStride + x0], _shoreDistance[z1 * _shoreStride + x1], fx);
+		return Mathf.Lerp(north, south, fz);
+	}
+
+	private Vector2[] BuildShoreGradientUv2(List<Vector3> verts)
+	{
+		var uv2 = new Vector2[verts.Count];
+		for (int i = 0; i < uv2.Length; i++) uv2[i] = ShoreGradientAtWorld(verts[i]);
+		return uv2;
+	}
+
+	// The vertex shader displaces water by its distance from the shore, so every vertex has to carry that distance
+	// where it actually sits. Walls used to carry a 0..1 parameterisation instead, which both stopped them following
+	// the wave and fed the shore terms the wrong number; sampling the field by position gives a wall vertex the same
+	// value as the surface vertex it meets, which is what keeps a waterfall lip welded to the face under it.
+	private Vector2[] BuildShoreDistanceUvs(List<Vector3> verts, List<Vector2> uvs)
+	{
+		var shoreUvs = new Vector2[verts.Count];
+		for (int i = 0; i < shoreUvs.Length; i++)
+		{
+			shoreUvs[i] = new Vector2(SampleShoreDistance(verts[i].X, verts[i].Z), uvs[i].Y);
+		}
+
+		return shoreUvs;
+	}
+
 	private void UpdateSingleWaterMesh(MeshInstance3D meshInstance, ArrayMesh arrayMesh, List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> indices)
 	{
 		if (meshInstance == null || arrayMesh == null) return;
@@ -647,7 +886,8 @@ public partial class RuntimeTerrain
 		surfaceArray.Resize((int)Mesh.ArrayType.Max);
 		surfaceArray[(int)Mesh.ArrayType.Vertex] = verts.ToArray();
 		surfaceArray[(int)Mesh.ArrayType.Normal] = norms.ToArray();
-		surfaceArray[(int)Mesh.ArrayType.TexUV] = uvs.ToArray();
+		surfaceArray[(int)Mesh.ArrayType.TexUV] = BuildShoreDistanceUvs(verts, uvs);
+		surfaceArray[(int)Mesh.ArrayType.TexUV2] = BuildShoreGradientUv2(verts);
 		surfaceArray[(int)Mesh.ArrayType.Index] = indices.ToArray();
 
 		arrayMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, surfaceArray);
@@ -727,6 +967,9 @@ public partial class RuntimeTerrain
 
 		_material.SetShaderParameter("blend_noise_strength", BlendNoiseStrength);
 		_material.SetShaderParameter("blend_noise_scale", BlendNoiseScale);
+
+		ApplyGrassQuality(qualityIdx);
+		ApplyWaterQuality(qualityIdx);
 	}
 
 }
