@@ -21,8 +21,16 @@ public partial class WorldVfx3D : Node3D
 	private const float UndatedLifetimeSeconds = 60f;
 	private const float WallRiseSeconds = 0.2f;
 	private const float WallSinkSeconds = 0.35f;
-	private const float RibbonRingMeshHeight = 0.6f;
 	private const float LightShaftMeshHeight = 3f;
+	private const float FunnelConeMeshHeight = 0.5f;
+	private const float CrossQuadMeshWidth = 0.4f;
+	private const float CrossQuadMeshHeight = 2f;
+	private const float AuraCapsuleMeshDiameter = 1f;
+	private const float AuraCapsuleMeshHeight = 2f;
+	private const float AuraCapsuleMeshCentreHeight = 1f;
+	private const float AuraSphereMeshDiameter = 1.6f;
+	private const float AuraSphereMeshHeight = 1.6f;
+	private const float AuraSphereMeshCentreHeight = 1f;
 	private const float GroundPlaneLift = 0.03f;
 	private const int WallSegments = 8;
 	private const int WallPlateColumns = 7;
@@ -39,7 +47,7 @@ public partial class WorldVfx3D : Node3D
 	private const float WallCoreTopShare = 0.78f;
 
 	private MeshInstance3D _meshInstance = null!;
-	private StandardMaterial3D _material = null!;
+	private Material _material = null!;
 
 	private Vector3 _size = Vector3.One;
 	private float _remainingSeconds;
@@ -50,8 +58,7 @@ public partial class WorldVfx3D : Node3D
 	private float _lastEmissionEnergy = -1f;
 	private VfxAttachmentConfig? _appearance;
 	private float _baseEmissionEnergy = DefaultEmissionEnergy;
-	private Vector2 _emissionUvScroll;
-	private bool _scrollEmission;
+	private float _fadeOutRemaining;
 
 	private bool _isWall;
 	private Node3D? _wallPivot;
@@ -106,23 +113,33 @@ public partial class WorldVfx3D : Node3D
 
 	public override void _Ready()
 	{
+		bool followsTerrain = _appearance?.PrimitiveType == VfxPrimitiveType.GroundPlane;
 		float backHeight = GlobalPosition.Y;
 		float frontHeight = GlobalPosition.Y;
 		float pitchDegrees = 0f;
 
 		if (GameContext.Terrain != null)
 		{
-			// The length runs along local +Z, so both ends are sampled: the centre alone leaves one end floating on a slope.
-			float yawRadians = Mathf.DegToRad(RotationDegrees.Y);
-			float halfLength = _size.Z * 0.5f;
-			float axisX = MathF.Sin(yawRadians);
-			float axisZ = MathF.Cos(yawRadians);
 			float centreX = GlobalPosition.X;
 			float centreZ = GlobalPosition.Z;
 
-			GameContext.Terrain.GetHeightAndNormal(centreX - axisX * halfLength, centreZ - axisZ * halfLength, out backHeight, out Vector3 _);
-			GameContext.Terrain.GetHeightAndNormal(centreX + axisX * halfLength, centreZ + axisZ * halfLength, out frontHeight, out Vector3 _);
-			pitchDegrees = Mathf.RadToDeg(MathF.Atan2(backHeight - frontHeight, _size.Z));
+						if (followsTerrain)
+			{
+				GameContext.Terrain.GetHeightAndNormal(centreX, centreZ, out backHeight, out Vector3 _);
+				frontHeight = backHeight;
+			}
+			else
+			{
+				// The length runs along local +Z, so both ends are sampled: the centre alone leaves one end floating on a slope.
+				float yawRadians = Mathf.DegToRad(RotationDegrees.Y);
+				float halfLength = _size.Z * 0.5f;
+				float axisX = MathF.Sin(yawRadians);
+				float axisZ = MathF.Cos(yawRadians);
+
+				GameContext.Terrain.GetHeightAndNormal(centreX - axisX * halfLength, centreZ - axisZ * halfLength, out backHeight, out Vector3 _);
+				GameContext.Terrain.GetHeightAndNormal(centreX + axisX * halfLength, centreZ + axisZ * halfLength, out frontHeight, out Vector3 _);
+				pitchDegrees = Mathf.RadToDeg(MathF.Atan2(backHeight - frontHeight, _size.Z));
+			}
 		}
 
 		GlobalPosition = new Vector3(GlobalPosition.X, (backHeight + frontHeight) * 0.5f, GlobalPosition.Z);
@@ -135,18 +152,25 @@ public partial class WorldVfx3D : Node3D
 			return;
 		}
 
-		_material = new StandardMaterial3D
+		if (_appearance != null)
 		{
-			Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-			CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-			AlbedoColor = new Color(0.34f, 0.24f, 0.18f, 0f),
-			EmissionEnabled = true,
-			Emission = new Color(1f, 0.42f, 0.12f),
-			EmissionEnergyMultiplier = DefaultEmissionEnergy,
-			DisableReceiveShadows = true
-		};
-
-		ApplyRegistryAppearance(_appearance);
+			_material = VfxShaderManager.CreateMaterial(_appearance);
+			_baseEmissionEnergy = MathF.Max(0.1f, _appearance.EmissionBoost);
+			_lastEmissionEnergy = _baseEmissionEnergy;
+		}
+		else
+		{
+			_material = new StandardMaterial3D
+			{
+				Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+				CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+				AlbedoColor = new Color(0.34f, 0.24f, 0.18f, 0f),
+				EmissionEnabled = true,
+				Emission = new Color(1f, 0.42f, 0.12f),
+				EmissionEnergyMultiplier = DefaultEmissionEnergy,
+				DisableReceiveShadows = true
+			};
+		}
 
 		BuildShapeMesh(_appearance, out Mesh mesh, out Vector3 meshScale, out float meshLift);
 
@@ -177,13 +201,21 @@ public partial class WorldVfx3D : Node3D
 
 		if (appearance == null) return;
 
-		switch (appearance.PrimitiveType)
-		{
-			case VfxPrimitiveType.RibbonRing:
-				mesh = ProceduralVfxMeshGenerator.GetMesh(appearance.PrimitiveType);
-				meshScale = new Vector3(_size.X * 0.5f, MathF.Max(0.05f, _size.Y / RibbonRingMeshHeight), _size.Z * 0.5f);
-				meshLift = _size.Y * 0.5f;
-				break;
+					switch (appearance.PrimitiveType)
+			{
+				case VfxPrimitiveType.GroundPlane:
+					mesh = BuildTerrainFollowingGroundMesh(_size);
+					meshScale = Vector3.One;
+					meshLift = 0f;
+					break;
+
+				case VfxPrimitiveType.RibbonRing:
+				case VfxPrimitiveType.VortexDisc:
+					mesh = ProceduralVfxMeshGenerator.GetMesh(appearance.PrimitiveType);
+					meshScale = new Vector3(_size.X * 0.5f, 1f, _size.Z * 0.5f);
+					meshLift = GroundPlaneLift;
+					break;
+
 
 			case VfxPrimitiveType.LightShaft:
 				mesh = ProceduralVfxMeshGenerator.GetMesh(appearance.PrimitiveType);
@@ -191,19 +223,103 @@ public partial class WorldVfx3D : Node3D
 				meshLift = 0f;
 				break;
 
-			case VfxPrimitiveType.GroundPlane:
+			case VfxPrimitiveType.FunnelCone:
 				mesh = ProceduralVfxMeshGenerator.GetMesh(appearance.PrimitiveType);
-				meshScale = new Vector3(_size.X * 0.5f, 1f, _size.Z * 0.5f);
-				meshLift = GroundPlaneLift;
+				meshScale = new Vector3(_size.X * 0.5f, MathF.Max(0.05f, _size.Y / FunnelConeMeshHeight), _size.Z * 0.5f);
+				float funnelDepth = FunnelConeMeshHeight * meshScale.Y;
+				meshLift = funnelDepth;
+				break;
+
+			case VfxPrimitiveType.CrossQuad:
+				mesh = ProceduralVfxMeshGenerator.GetMesh(appearance.PrimitiveType);
+				meshScale = new Vector3(_size.X / CrossQuadMeshWidth, MathF.Max(0.05f, _size.Y / CrossQuadMeshHeight), _size.Z / CrossQuadMeshWidth);
+				meshLift = 0f;
+				break;
+
+			case VfxPrimitiveType.AuraCapsule:
+				mesh = ProceduralVfxMeshGenerator.GetMesh(appearance.PrimitiveType);
+				meshScale = new Vector3(_size.X / AuraCapsuleMeshDiameter, MathF.Max(0.05f, _size.Y / AuraCapsuleMeshHeight), _size.Z / AuraCapsuleMeshDiameter);
+				meshLift = _size.Y * 0.5f - AuraCapsuleMeshCentreHeight * meshScale.Y;
+				break;
+
+			case VfxPrimitiveType.AuraSphere:
+				mesh = ProceduralVfxMeshGenerator.GetMesh(appearance.PrimitiveType);
+				meshScale = new Vector3(_size.X / AuraSphereMeshDiameter, MathF.Max(0.05f, _size.Y / AuraSphereMeshHeight), _size.Z / AuraSphereMeshDiameter);
+				meshLift = _size.Y * 0.5f - AuraSphereMeshCentreHeight * meshScale.Y;
 				break;
 		}
 	}
 
+	private ArrayMesh BuildTerrainFollowingGroundMesh(Vector3 size)
+	{
+		var tool = new SurfaceTool();
+		tool.Begin(Mesh.PrimitiveType.Triangles);
+
+		float halfWidth = size.X * 0.5f;
+		float halfLength = size.Z * 0.5f;
+		int columns = Mathf.Clamp((int)MathF.Ceiling(size.X * 2f), 8, 64);
+		int rows = Mathf.Clamp((int)MathF.Ceiling(size.Z * 2f), 8, 64);
+
+		Basis basis = GlobalTransform.Basis;
+		Vector3 origin = GlobalPosition;
+		bool hasTerrain = GameContext.Terrain != null;
+
+		for (int row = 0; row <= rows; row++)
+		{
+			float fractionZ = (float)row / rows;
+			float localZ = -halfLength + fractionZ * size.Z;
+
+			for (int column = 0; column <= columns; column++)
+			{
+				float fractionX = (float)column / columns;
+				float localX = -halfWidth + fractionX * size.X;
+				Vector3 worldXZ = basis * new Vector3(localX, 0f, localZ) + origin;
+
+				float localHeight = GroundPlaneLift;
+				if (hasTerrain)
+				{
+					GameContext.Terrain!.GetHeightAndNormal(worldXZ.X, worldXZ.Z, out float terrainHeight, out Vector3 _);
+					localHeight = terrainHeight - origin.Y + GroundPlaneLift;
+				}
+
+				tool.SetNormal(Vector3.Up);
+				tool.SetTangent(new Plane(1.0f, 0.0f, 0.0f, 1.0f));
+				tool.SetUV(new Vector2(fractionX, fractionZ));
+				tool.AddVertex(new Vector3(localX, localHeight, localZ));
+			}
+		}
+
+		int rowVertexCount = columns + 1;
+		for (int row = 0; row < rows; row++)
+		{
+			int currentRow = row * rowVertexCount;
+			int nextRow = (row + 1) * rowVertexCount;
+
+			for (int column = 0; column < columns; column++)
+			{
+				int topLeft = currentRow + column;
+				int topRight = currentRow + column + 1;
+				int bottomLeft = nextRow + column;
+				int bottomRight = nextRow + column + 1;
+
+				tool.AddIndex(topLeft);
+				tool.AddIndex(bottomLeft);
+				tool.AddIndex(topRight);
+
+				tool.AddIndex(topRight);
+				tool.AddIndex(bottomLeft);
+				tool.AddIndex(bottomRight);
+			}
+		}
+
+		return tool.Commit();
+	}
+
 	private void BuildWall()
 	{
-		Color bodyColor = ParseColor(_appearance?.BaseColor, new Color(0.09f, 0.085f, 0.078f));
-		Color emberColor = ParseColor(_appearance?.SecondaryColor, new Color(1f, 0.42f, 0.12f));
-		Color coreColor = ParseColor(_appearance?.CoreColor, new Color(1f, 0.86f, 0.62f));
+		Color bodyColor = VfxShaderManager.ParseColorSafe(_appearance?.BaseColor ?? string.Empty, new Color(0.09f, 0.085f, 0.078f));
+		Color emberColor = VfxShaderManager.ParseColorSafe(_appearance?.SecondaryColor ?? string.Empty, new Color(1f, 0.42f, 0.12f));
+		Color coreColor = VfxShaderManager.ParseColorSafe(_appearance?.CoreColor ?? string.Empty, new Color(1f, 0.86f, 0.62f));
 		float emissionBoost = MathF.Max(0.1f, _appearance?.EmissionBoost ?? DefaultEmissionEnergy);
 
 		var bodyMaterial = new StandardMaterial3D
@@ -573,30 +689,36 @@ public partial class WorldVfx3D : Node3D
 			_wallEmberCoreMaterial.AlbedoColor = new Color(0f, 0f, 0f, glowAlpha);
 	}
 
-	private void ApplyRegistryAppearance(VfxAttachmentConfig? config)
+	private void ApplyAppearanceAlpha(float alpha)
 	{
-		if (config == null || string.IsNullOrEmpty(config.BaseTexture)) return;
+		float clampedAlpha = Mathf.Clamp(alpha, 0f, 1f);
 
-		Texture2D? emissionTexture = VfxShaderManager.LoadTextureSafe(config.BaseTexture);
-		if (emissionTexture == null) return;
-
-		Color albedo = ParseColor(config.BaseColor, new Color(0.34f, 0.24f, 0.18f));
-		Color emission = ParseColor(config.SecondaryColor, new Color(1f, 0.42f, 0.12f));
-
-		_material.AlbedoColor = new Color(albedo.R, albedo.G, albedo.B, 0f);
-		_material.EmissionTexture = emissionTexture;
-		_material.Emission = emission;
-		_material.EmissionEnergyMultiplier = MathF.Max(0.1f, config.EmissionBoost);
-		_material.Uv1Scale = new Vector3(MathF.Max(0.01f, config.BaseUvScale.X), MathF.Max(0.01f, config.BaseUvScale.Y), 1f);
-
-		_baseEmissionEnergy = _material.EmissionEnergyMultiplier;
-		_lastEmissionEnergy = _baseEmissionEnergy;
-		_emissionUvScroll = new Vector2(config.BaseUvScroll.X, config.BaseUvScroll.Y);
-		_scrollEmission = _emissionUvScroll.LengthSquared() > 0f;
+		switch (_material)
+		{
+			case ShaderMaterial shaderMaterial:
+			{
+				Color baseColor = shaderMaterial.GetShaderParameter("base_color").AsColor();
+				shaderMaterial.SetShaderParameter("base_color", new Color(baseColor.R, baseColor.G, baseColor.B, clampedAlpha));
+				break;
+			}
+			case StandardMaterial3D standardMaterial:
+				standardMaterial.AlbedoColor = new Color(standardMaterial.AlbedoColor.R, standardMaterial.AlbedoColor.G, standardMaterial.AlbedoColor.B, clampedAlpha);
+				break;
+		}
 	}
 
-	private static Color ParseColor(string? value, Color fallback) =>
-		!string.IsNullOrWhiteSpace(value) && Color.HtmlIsValid(value) ? Color.FromHtml(value) : fallback;
+	private void ApplyAppearanceEmission(float energy)
+	{
+		switch (_material)
+		{
+			case ShaderMaterial shaderMaterial:
+				shaderMaterial.SetShaderParameter("emission_boost", MathF.Max(0f, energy));
+				break;
+			case StandardMaterial3D standardMaterial:
+				standardMaterial.EmissionEnergyMultiplier = energy;
+				break;
+		}
+	}
 
 	public override void _Process(double delta)
 	{
@@ -609,17 +731,24 @@ public partial class WorldVfx3D : Node3D
 			return;
 		}
 
+		if (_leaving)
+		{
+			_fadeOutRemaining -= step;
+			float leavingAlpha = Mathf.Clamp(_fadeOutRemaining / FadeOutSeconds, 0f, 1f) * MaximumAlpha;
+
+			ApplyAppearanceAlpha(leavingAlpha);
+			ApplyAppearanceEmission(_baseEmissionEnergy * leavingAlpha);
+
+			if (_fadeOutRemaining <= 0f) Finish();
+			return;
+		}
+
 		_remainingSeconds -= step;
 
 		if (_remainingSeconds <= 0f)
 		{
 			Leave();
 			return;
-		}
-
-		if (_scrollEmission)
-		{
-			_material.Uv1Offset += new Vector3(_emissionUvScroll.X, _emissionUvScroll.Y, 0f) * step;
 		}
 
 		float emissionEnergy = ComputeEmissionEnergy();
@@ -629,13 +758,13 @@ public partial class WorldVfx3D : Node3D
 
 		// The glow is scaled by the same fade, so an effect that is fading out does not keep the brightest part of itself
 		// lit until the frame it disappears.
-		_material.EmissionEnergyMultiplier = emissionEnergy * alpha;
+		ApplyAppearanceEmission(emissionEnergy * alpha);
 
 		if (Mathf.Abs(alpha - _lastAlpha) < 0.01f && Mathf.Abs(emissionEnergy - _lastEmissionEnergy) < 0.03f) return;
 
 		_lastAlpha = alpha;
 		_lastEmissionEnergy = emissionEnergy;
-		_material.AlbedoColor = new Color(_material.AlbedoColor.R, _material.AlbedoColor.G, _material.AlbedoColor.B, alpha);
+		ApplyAppearanceAlpha(alpha);
 	}
 
 	private void UpdateWall(float step)
@@ -701,12 +830,7 @@ public partial class WorldVfx3D : Node3D
 			return;
 		}
 
-		SetProcess(false);
-
-		Tween tween = CreateTween();
-		tween.TweenProperty(_material, "albedo_color:a", 0f, FadeOutSeconds);
-		tween.Parallel().TweenProperty(_material, "emission_energy_multiplier", 0f, FadeOutSeconds);
-		tween.TweenCallback(Callable.From(Finish));
+		_fadeOutRemaining = FadeOutSeconds;
 	}
 
 	private void Finish()

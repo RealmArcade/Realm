@@ -243,52 +243,39 @@ public class ProceduralVfxMeshGenerator
 		surfaceTool.Begin(Mesh.PrimitiveType.Triangles);
 
 		const int angularSegments = 48;
-		const int verticalSegments = 4;
-		const float radius = 1.0f;
-		const float height = 0.6f;
-		const float halfHeight = height * 0.5f;
+		const float outerRadius = 1.0f;
+		const float innerRadius = 0.74f;
 
-		for (int v = 0; v <= verticalSegments; v++)
+		surfaceTool.SetNormal(Vector3.Up);
+		for (int a = 0; a <= angularSegments; a++)
 		{
-			float heightFraction = (float)v / verticalSegments;
-			float posY = -halfHeight + heightFraction * height;
+			float angleFraction = (float)a / angularSegments;
+			float angleRadians = angleFraction * MathF.Tau;
+			float cosA = MathF.Cos(angleRadians);
+			float sinA = MathF.Sin(angleRadians);
 
-			for (int a = 0; a <= angularSegments; a++)
-			{
-				float angleFraction = (float)a / angularSegments;
-				float angleRadians = angleFraction * MathF.PI * 2.0f;
+			surfaceTool.SetTangent(new Plane(-sinA, 0.0f, cosA, 1.0f));
+			surfaceTool.SetUV(new Vector2(angleFraction, 0.0f));
+			surfaceTool.AddVertex(new Vector3(cosA * innerRadius, 0.0f, sinA * innerRadius));
 
-				float posX = MathF.Cos(angleRadians) * radius;
-				float posZ = MathF.Sin(angleRadians) * radius;
-
-				surfaceTool.SetNormal(new Vector3(MathF.Cos(angleRadians), 0.0f, MathF.Sin(angleRadians)));
-				surfaceTool.SetTangent(new Plane(-MathF.Sin(angleRadians), 0.0f, MathF.Cos(angleRadians), 1.0f));
-				surfaceTool.SetUV(new Vector2(angleFraction, heightFraction));
-				surfaceTool.AddVertex(new Vector3(posX, posY, posZ));
-			}
+			surfaceTool.SetUV(new Vector2(angleFraction, 1.0f));
+			surfaceTool.AddVertex(new Vector3(cosA * outerRadius, 0.0f, sinA * outerRadius));
 		}
 
-		int ringVertexCount = angularSegments + 1;
-		for (int v = 0; v < verticalSegments; v++)
+		for (int a = 0; a < angularSegments; a++)
 		{
-			int currentLevelOffset = v * ringVertexCount;
-			int nextLevelOffset = (v + 1) * ringVertexCount;
+			int innerLeft = a * 2;
+			int outerLeft = a * 2 + 1;
+			int innerRight = (a + 1) * 2;
+			int outerRight = (a + 1) * 2 + 1;
 
-			for (int a = 0; a < angularSegments; a++)
-			{
-				int bLeft = currentLevelOffset + a;
-				int bRight = currentLevelOffset + a + 1;
-				int tLeft = nextLevelOffset + a;
-				int tRight = nextLevelOffset + a + 1;
+			surfaceTool.AddIndex(innerLeft);
+			surfaceTool.AddIndex(innerRight);
+			surfaceTool.AddIndex(outerLeft);
 
-				surfaceTool.AddIndex(bLeft);
-				surfaceTool.AddIndex(tLeft);
-				surfaceTool.AddIndex(bRight);
-
-				surfaceTool.AddIndex(bRight);
-				surfaceTool.AddIndex(tLeft);
-				surfaceTool.AddIndex(tRight);
-			}
+			surfaceTool.AddIndex(innerRight);
+			surfaceTool.AddIndex(outerRight);
+			surfaceTool.AddIndex(outerLeft);
 		}
 
 		return surfaceTool.Commit();
