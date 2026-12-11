@@ -160,6 +160,7 @@ interface game-api {
     ping-player-minimap: func(player-index: s32, position-x: f32, position-y: f32, position-z: f32);
     play-player-click-sound: func(player-index: s32);
     play-player-warning-sound: func(player-index: s32);
+    play-sound-at: func(sound-id: string, position-x: f32, position-y: f32, position-z: f32);
     push-unit: func(unit-id: s32, from-x: f32, from-y: f32, from-z: f32, distance: f32, duration: f32, path-mode: s32);
     random-float: func(min: f32, max: f32) -> f32;
     random-int: func(min: s32, max: s32) -> s32;
@@ -296,6 +297,7 @@ interface game-api {
     spawn-directional-ground-wave: func(position-x: f32, position-y: f32, position-z: f32, direction-x: f32, direction-y: f32, direction-z: f32, max-radius: f32, speed: f32, duration: f32, color-x: f32, color-y: f32, color-z: f32);
     spawn-expanding-burst-sphere: func(position-x: f32, position-y: f32, position-z: f32, max-radius: f32, speed: f32, duration: f32, color-r: f32, color-g: f32, color-b: f32, color-has-color: bool);
     spawn-expanding-ground-ring: func(position-x: f32, position-y: f32, position-z: f32, max-radius: f32, speed: f32, duration: f32, color-r: f32, color-g: f32, color-b: f32, color-has-color: bool);
+    spawn-ground-decal: func(vfx-id: string, position-x: f32, position-y: f32, position-z: f32, size-x: f32, size-y: f32, size-z: f32, rotation-degrees: f32, duration: f32);
     spawn-loot-item: func(item-type-id: string, position-x: f32, position-y: f32, charges: s32, lifetime: f32) -> s32;
     spawn-projectile: func(projectile-type-id: string, start-x: f32, start-y: f32, start-z: f32, target-x: f32, target-y: f32, target-z: f32, speed: f32);
     spawn-resource-node: func(resource-type: string, position-x: f32, position-y: f32, position-z: f32, amount: f32);

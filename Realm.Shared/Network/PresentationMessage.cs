@@ -173,7 +173,14 @@ public enum PresentationKind : byte
 	///     States the shape, reach and duration of a cast that is about to land. It travels on the stream that cannot lose
 	///     it, because a telegraph a screen is allowed to miss is a cast nobody can dodge.
 	/// </summary>
-	CastTelegraph
+	CastTelegraph,
+
+	/// <summary>
+	///     States a short-lived mark a map placed on the ground, such as the scorch a hit leaves. It is a moment rather than
+	///     state: the screen draws it from its own copy of the effect and drops the oldest mark when it holds too many, so a
+	///     trail never uses up the world effects the authority keeps for things that block movement.
+	/// </summary>
+	GroundDecal
 }
 
 [MemoryPackable]

@@ -580,6 +580,56 @@ public class FXService
 
 	private void ForgetWorldVfx(int handle) => _worldVfxByHandle.Remove(handle);
 
+	private readonly Dictionary<int, WorldVfx3D> _groundDecals = new();
+	private readonly Queue<int> _groundDecalOrder = new();
+	private const int MaximumGroundDecals = 24;
+	private int _nextGroundDecalHandle = -1;
+
+	/// <summary>
+	///     Draws a short-lived mark on the ground, such as the scorch a hit leaves. The mark is drawn from this screen's own
+	///     copy of the effect and is never kept as world state, so a trail cannot use up the effects the authority holds for
+	///     walls and other things that block movement. The oldest mark is dropped when the screen holds too many.
+	/// </summary>
+	/// <param name="parent">The node the mark is drawn under.</param>
+	/// <param name="vfxId">The effect the map named.</param>
+	/// <param name="position">The centre of the mark, in world space.</param>
+	/// <param name="size">The mark's extents in metres, before the rotation.</param>
+	/// <param name="rotationDegrees">How far the mark is turned around the vertical axis.</param>
+	/// <param name="durationSeconds">How long the mark stays on the ground, in seconds.</param>
+	public void SpawnGroundDecal(Node3D parent, string vfxId, Vector3 position, Vector3 size, float rotationDegrees, float durationSeconds)
+	{
+		if (parent == null || !GodotObject.IsInstanceValid(parent)) return;
+		if (string.IsNullOrWhiteSpace(vfxId)) return;
+		if (durationSeconds <= 0f) return;
+
+		VfxAttachmentConfig? appearance = null;
+		var registry = GameContext.RegistryService?.VfxRegistry;
+		if (registry != null) registry.TryGetValue(vfxId, out appearance);
+
+		if (_groundDecals.Count >= MaximumGroundDecals) DropOldestGroundDecal();
+
+		int handle = _nextGroundDecalHandle--;
+		if (_nextGroundDecalHandle >= 0) _nextGroundDecalHandle = -1;
+
+		WorldVfx3D decal = WorldVfx3D.Create(parent, handle, position, size, rotationDegrees, durationSeconds, appearance);
+		decal.Finished = ForgetGroundDecal;
+		_groundDecals[handle] = decal;
+		_groundDecalOrder.Enqueue(handle);
+	}
+
+	private void DropOldestGroundDecal()
+	{
+		while (_groundDecalOrder.Count > 0)
+		{
+			int oldest = _groundDecalOrder.Dequeue();
+			if (!_groundDecals.Remove(oldest, out WorldVfx3D? decal)) continue;
+			if (GodotObject.IsInstanceValid(decal)) decal.QueueFree();
+			return;
+		}
+	}
+
+	private void ForgetGroundDecal(int handle) => _groundDecals.Remove(handle);
+
 	private int _activeCastTelegraphsCount;
 	private const int MaxActiveCastTelegraphs = 16;
 

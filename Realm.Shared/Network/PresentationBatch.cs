@@ -45,6 +45,7 @@ public partial struct PresentationBatch
 			PresentationKind.WarningSound => false,
 			PresentationKind.ClickSound => false,
 			PresentationKind.CastSound => false,
+			PresentationKind.GroundDecal => false,
 			PresentationKind.UnitMeshImpulse => false,
 			PresentationKind.ResourceMeshImpulse => false,
 			_ => true

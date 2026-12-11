@@ -90,6 +90,27 @@ public partial class GameHost
 		}).CallDeferred();
 	}
 
+	/// <summary>
+	///     Draws a short-lived mark the map placed on the ground. It is drawn from this screen's own copy of the effect, so
+	///     it never uses one of the world effects the authority keeps for things that block movement.
+	/// </summary>
+	/// <param name="message">The authority's statement.</param>
+	private void PresentGroundDecal(PresentationMessage message)
+	{
+		if (string.IsNullOrWhiteSpace(message.Key)) return;
+
+		var position = new Vector3(message.Position.X, message.Position.Y, message.Position.Z);
+		var size = new Vector3(message.Secondary.X, message.Secondary.Y, message.Secondary.Z);
+		float rotation = message.Value;
+		float duration = message.Duration;
+
+		Callable.From(() =>
+		{
+			if (!GodotObject.IsInstanceValid(this)) return;
+			GameContext.FXService.SpawnGroundDecal(this, message.Key, position, size, rotation, duration);
+		}).CallDeferred();
+	}
+
 	/// <summary>Takes down an effect the authority says has ended.</summary>
 	/// <param name="message">The authority's statement.</param>
 	private void PresentWorldVfxDestroyed(PresentationMessage message)

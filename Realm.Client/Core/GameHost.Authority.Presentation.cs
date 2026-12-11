@@ -104,6 +104,10 @@ public partial class GameHost
 				PresentWorldVfxDestroyed(message);
 				break;
 
+			case PresentationKind.GroundDecal:
+				PresentGroundDecal(message);
+				break;
+
 			case PresentationKind.CastTelegraph:
 				PresentCastTelegraph(message);
 				break;

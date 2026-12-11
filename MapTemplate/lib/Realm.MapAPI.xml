@@ -1963,6 +1963,28 @@
             </summary>
             <param name="handle">The handle returned by <see cref="M:Realm.MapAPI.IGameAPI.CreateStaticText(System.String,System.Numerics.Vector3,System.Numerics.Vector3,System.Int32)"/>.</param>
         </member>
+        <member name="M:Realm.MapAPI.IGameAPI.PlaySoundAt(System.String,System.Numerics.Vector3)">
+            <summary>
+            Plays a sound at a point in the world, so a hit is heard where it landed instead of at the same volume everywhere.
+            The engine mixes it with the sounds it already plays and drops the quietest voice when too many are playing, so a
+            map that plays a sound on every tick cannot silence the match.
+            </summary>
+            <param name="soundId">The sound to play, named by the map, such as "fireball_blast_roar.raud".</param>
+            <param name="position">Where the sound comes from, in world space.</param>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.SpawnGroundDecal(System.String,System.Numerics.Vector3,System.Numerics.Vector3,System.Single,System.Single)">
+            <summary>
+            Places a short-lived mark on the ground, such as the scorch a hit leaves. The mark is drawn by each screen from the
+            effect the map registered under that id and is never kept as world state, so a trail cannot use up the effects the
+            authority keeps for walls and other things that block movement. A screen holds a limited number of marks and drops
+            the oldest one first.
+            </summary>
+            <param name="vfxId">The effect to draw, named by the map.</param>
+            <param name="position">The centre of the mark, in world space.</param>
+            <param name="size">The mark's extents in metres, before the rotation: X is the thickness, Y the height and Z the length.</param>
+            <param name="rotationDegrees">How far the mark is turned around the vertical axis.</param>
+            <param name="duration">How long the mark stays on the ground, in seconds.</param>
+        </member>
         <member name="M:Realm.MapAPI.IGameAPI.StartCountdownTimer(System.Single,System.String)">
             <summary>
             Starts a countdown timer UI on the screen.

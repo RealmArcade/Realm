@@ -72,6 +72,38 @@ public partial class ServerGameAPI
 			Vector3.Zero, Vector3.Zero, Vector3.Zero, 0, 0, scale, 0f, 0f, false);
 	}
 
+	/// <summary>
+	///     Plays a sound at a point in the world. It travels as a moment rather than as state: a screen that misses it has
+	///     missed a sound, not a fact about the match.
+	/// </summary>
+	/// <param name="soundId">The sound the map named.</param>
+	/// <param name="position">Where the sound comes from, in world space.</param>
+	public void PlaySoundAt(string soundId, Vector3 position)
+	{
+		if (string.IsNullOrWhiteSpace(soundId)) return;
+
+		_presentation.Write(PresentationKind.CastSound, AllPlayers, 0, soundId, string.Empty, string.Empty, string.Empty, null,
+			position, Vector3.Zero, Vector3.Zero, 0, 0, 0f, 0f, 0f, false);
+	}
+
+	/// <summary>
+	///     Places a short-lived mark on the ground. It is not kept as world state, so it never takes one of the slots the
+	///     authority holds for effects that block movement.
+	/// </summary>
+	/// <param name="vfxId">The effect the map named.</param>
+	/// <param name="position">The centre of the mark, in world space.</param>
+	/// <param name="size">The mark's extents in metres, before the rotation.</param>
+	/// <param name="rotationDegrees">How far the mark is turned around the vertical axis.</param>
+	/// <param name="duration">How long the mark stays on the ground, in seconds.</param>
+	public void SpawnGroundDecal(string vfxId, Vector3 position, Vector3 size, float rotationDegrees, float duration)
+	{
+		if (string.IsNullOrWhiteSpace(vfxId)) return;
+		if (duration <= 0f) return;
+
+		_presentation.Write(PresentationKind.GroundDecal, AllPlayers, 0, vfxId, string.Empty, string.Empty, string.Empty, null,
+			position, size, Vector3.Zero, 0, 0, rotationDegrees, 0f, duration, false);
+	}
+
 	public void SpawnProjectile(string projectileTypeId, Vector3 start, Vector3 target, float speed)
 	{
 		if (string.IsNullOrWhiteSpace(projectileTypeId)) return;
