@@ -31,7 +31,7 @@ public partial class EditableTerrain : RuntimeTerrain
 	{
 		if (_material != null)
 		{
-			_material.SetShaderParameter("pathing_visible", visible);
+			_material.SetShaderParameter("pathing_visible", visible && !_terrainOverlaySuppressed);
 		}
 	}
 

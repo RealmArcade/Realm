@@ -1,4 +1,4 @@
-using Realm.Shared.Maps;
+﻿using Realm.Shared.Maps;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -33,7 +33,6 @@ using Realm.Shared.Distribution;
 using Realm.Shared.Services;
 using Realm.Shared.Textures;
 using Environment = System.Environment;
-using HttpClient = System.Net.Http.HttpClient;
 using Key = NSec.Cryptography.Key;
 using Timer = System.Threading.Timer;
 using Vector3 = System.Numerics.Vector3;
@@ -83,16 +82,6 @@ public partial class EditorService : IEditorAPI
 	public byte[]? GetRtexWebpBytes(string localRtex)
 	{
 		return EditorAssetImport.GetRtexWebpBytes(localRtex);
-	}
-
-	public async Task<string?> ProcessCreatorRegistrationAsync(string username, string pubKeyStr, Key key)
-	{
-		return await EditorAssetImport.ProcessCreatorRegistrationAsync(username, pubKeyStr, key);
-	}
-
-	public async Task<string?> RegisterCreatorAsync(string username, string pubKeyStr, Key key)
-	{
-		return await EditorAssetImport.RegisterCreatorAsync(username, pubKeyStr, key);
 	}
 
 	public bool IsTargetUnit(string unitId, string? targetId)
@@ -559,7 +548,7 @@ public partial class EditorService : IEditorAPI
 		_clump.Reset();
 	}
 
-	public Entity SpawnPropDomain(string propId, System.Numerics.Vector3 position, float rotationY, float scale, string cleanId, float defaultAmount, float terrainHeight, float collisionRadius)
+	public Entity SpawnPropDomain(string propId, System.Numerics.Vector3 position, float rotationY, float scale, string cleanId, float defaultAmount, float terrainHeight, float collisionRadius, int level = 0)
 	{
 		var entity = PropEntityFactory.CreateCore(
 			World,
@@ -569,7 +558,7 @@ public partial class EditorService : IEditorAPI
 			scale,
 			collisionRadius);
 
-		GameContext.RegistryService.TryAddResourceNodeComponent(entity, propId, cleanId, defaultAmount);
+		GameContext.RegistryService.TryAddResourceNodeComponent(entity, propId, cleanId, defaultAmount, level);
 		return entity;
 	}
 
@@ -605,10 +594,11 @@ public partial class EditorService : IEditorAPI
 		bool pasteTextures,
 		bool pasteEntities,
 		bool pastePathing,
+		bool pasteWater,
 		MirrorMode mirrorMode,
 		float rotationDegrees,
 		PasteReflection pasteReflection = PasteReflection.None) =>
-		_paste.Build(startX, startZ, pasteHeights, pasteTextures, pasteEntities, pastePathing, mirrorMode, rotationDegrees, pasteReflection, Symmetry.Pivot, Symmetry.Folds);
+		_paste.Build(startX, startZ, pasteHeights, pasteTextures, pasteEntities, pastePathing, pasteWater, mirrorMode, rotationDegrees, pasteReflection, Symmetry.Pivot, Symmetry.Folds);
 
 
 	public (float[,]? Heights, TerrainSplatWeights[,]? SplatMap, bool IsCliff) PerformFloodFill(
@@ -618,6 +608,12 @@ public partial class EditorService : IEditorAPI
 		MirrorMode mirrorMode,
 		bool isCliff = false) =>
 		_surface.PerformTextureFloodFill(clickPos, fillTextureIndex, cliffTextureIndex, mirrorMode, isCliff, Symmetry.Pivot, Symmetry.Folds);
+
+	public (TerrainCell[,]? BeforeCells, TerrainCell[,]? AfterCells) PerformHeightFill(
+		Godot.Vector3 clickPos,
+		float heightDelta,
+		MirrorMode mirrorMode) =>
+		_surface.PerformHeightFill(clickPos, heightDelta, mirrorMode, Symmetry.Pivot, Symmetry.Folds);
 
 	public (int[,]? Before, int[,]? After) PerformFloodFillPathing(Godot.Vector3 clickPos, int pathingMask, bool pathingAdd, MirrorMode mirrorMode) =>
 		_surface.PerformPathingFloodFill(clickPos, pathingMask, pathingAdd, mirrorMode, Symmetry.Pivot, Symmetry.Folds);
@@ -710,11 +706,11 @@ public partial class EditorService : IEditorAPI
 		GameContext.Host?.SelectCoordinateExternal(name);
 	}
 
-	public EditorOperationResult CommitSpawnAnchor(int player, int minCellX, int minCellZ, int maxCellX, int maxCellZ)
+	public EditorOperationResult CommitSpawnAnchor(int player, string coordinateName)
 	{
 		if (GameContext.Host == null) return EditorOperationResult.Failed("No map is open in the editor.");
 
-		return GameContext.Host.CommitSpawnAnchorExternal(player, minCellX, minCellZ, maxCellX, maxCellZ);
+		return GameContext.Host.CommitSpawnAnchorExternal(player, coordinateName);
 	}
 
 	public EditorOperationResult DeleteSpawnAnchor(int player)
@@ -944,7 +940,7 @@ public partial class EditorService : IEditorAPI
 
 		var loadedAnchors = GameContext.SaveLoadService.GetLastLoadedSpawnAnchors();
 		EditorSpawnAnchors.Clear();
-		EditorSpawnAnchors.AddRange(loadedAnchors.Select(r => new EditorSpawnAnchor { Player = r.Player, PositionX = r.PosX, PositionZ = r.PosZ }));
+		EditorSpawnAnchors.AddRange(loadedAnchors.Select(r => new EditorSpawnAnchor { Player = r.Player, CoordinateName = r.CoordinateName ?? string.Empty }));
 	}
 
 	public EditorSpawnAnchor? FindSpawnAnchor(int player)
@@ -1013,6 +1009,9 @@ public partial class EditorService : IEditorAPI
 		}
 
 		ref var ts = ref World.Get<Realm.Ecs.Components.Terrain.TerrainState>(GameContext.Simulation.WorldEntity);
+
+		ts.Width = defaultWidth;
+		ts.Depth = defaultDepth;
 		ts.SetHeights(defaultHeights);
 		ts.PathingCodes = defaultPathing;
 		World.Set(GameContext.Simulation.WorldEntity, ts);

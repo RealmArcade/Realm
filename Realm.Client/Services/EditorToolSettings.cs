@@ -23,6 +23,7 @@ public sealed class EditorToolSettings
 	public const float MinClumpScale = 0.0f;
 	public const float MaxClumpScale = 1.0f;
 	public const float MaxClumpDensity = MaxClumpCount;
+	public const float HeightFillStep = 1.0f;
 
 	public EditorTool ActiveTool { get; set; } = EditorTool.None;
 
@@ -34,6 +35,7 @@ public sealed class EditorToolSettings
 	public float WaterHeight { get; set; } = 0.9f;
 	public bool IsWaterRemove { get; set; } = false;
 	public float ExactHeight { get; set; } = 0.0f;
+	public bool HeightFillRaises { get; set; } = true;
 
 	public string PreviewType { get; set; } = "";
 	public float PlacementRotation { get; set; } = 0.0f;
@@ -58,6 +60,7 @@ public sealed class EditorToolSettings
 
 	public bool PasteTextures { get; set; } = true;
 	public bool PasteHeights { get; set; } = true;
+	public bool PasteWater { get; set; } = true;
 	public bool PasteEntities { get; set; } = true;
 	public bool PastePathing { get; set; } = true;
 	public float PasteRotation { get; set; } = 0.0f;
@@ -78,6 +81,10 @@ public sealed class EditorToolSettings
 	public Vector2 DragStartMousePos { get; set; }
 	public Godot.Vector3 DragStartGroundPos { get; set; }
 	public bool DragObjectHasMoved { get; set; }
+
+	public bool TerrainBrushAnchorActive { get; set; }
+	public Vector2 TerrainBrushAnchorMousePos { get; set; }
+	public Godot.Vector3 TerrainBrushAnchorWorldPos { get; set; }
 
 	public Rect2I? TerrainFlushRegion { get; set; }
 	public float TerrainMeshRebuildPeriodMs { get; set; } = 33.3f;

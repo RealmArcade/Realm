@@ -27,7 +27,6 @@ using Realm.Shared.ModelOptimization;
 using Realm.Shared.Services;
 using Realm.Shared.Textures;
 using Environment = System.Environment;
-using HttpClient = System.Net.Http.HttpClient;
 using Key = Godot.Key;
 using MirrorMode = Realm.Ecs.Components.Core.MirrorMode;
 using TerrainCell = Realm.Ecs.Components.Terrain.TerrainCell;
@@ -64,8 +63,8 @@ namespace Realm.Client.UI
 
 			if (_btnReplaceTexture != null)
 			{
-				_btnReplaceTexture.Text = $"{UnicodeIcons.UPLOAD} {TranslationServer.Translate("REPLACE TEXTURE")}";
-				_btnReplaceTexture.TooltipText = TranslationServer.Translate("Replace all instances of a texture with another texture across the map");
+				LocalizedText.Bind(_btnReplaceTexture, () => $"{UnicodeIcons.UPLOAD} {TranslationServer.Translate("REPLACE TEXTURE")}");
+				LocalizedText.SetTooltip(_btnReplaceTexture, "Replace all instances of a texture with another texture across the map");
 			}
 		}
 
@@ -74,7 +73,7 @@ namespace Realm.Client.UI
 			if (_brushPanel?.SizeBox == null || GameContext.Host == null) return;
 
 			var tool = GameContext.Host.ActiveEditorTool;
-			_brushPanel.SizeBox.Visible = tool != EditorTool.FloodFill && tool != EditorTool.FloodFillPathing;
+			_brushPanel.SizeBox.Visible = tool != EditorTool.FloodFill && tool != EditorTool.FloodFillPathing && tool != EditorTool.HeightFill;
 		}
 
 		private void UpdateBrushShapeVisibility()
@@ -82,7 +81,7 @@ namespace Realm.Client.UI
 			if (_brushPanel?.ShapeButton == null || GameContext.Host == null) return;
 
 			var tool = GameContext.Host.ActiveEditorTool;
-			_brushPanel.ShapeButton.Visible = tool != EditorTool.FloodFill && tool != EditorTool.FloodFillPathing;
+			_brushPanel.ShapeButton.Visible = tool != EditorTool.FloodFill && tool != EditorTool.FloodFillPathing && tool != EditorTool.HeightFill;
 		}
 
 		private void UpdateBrushStrengthVisibility()
@@ -101,7 +100,7 @@ namespace Realm.Client.UI
 				{
 					strengthParent.Visible = !blockModeEnabled;
 				}
-				else if (tool == EditorTool.Height)
+				else if (tool == EditorTool.Height || tool == EditorTool.HeightFill)
 				{
 					strengthParent.Visible = false;
 				}

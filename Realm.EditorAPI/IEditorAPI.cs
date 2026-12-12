@@ -33,34 +33,31 @@ public interface IEditorAPI
 	void SelectCoordinate(string name);
 
 	/// <summary>
-	/// Places the spawn anchor of a player slot, which is where that seat begins a match on this board.
+	/// Seats a player in a named coordinate, which is where that seat begins a match on this board.
 	/// </summary>
 	/// <remarks>
-	/// An anchor is authored the way a coordinate is: the coordinate tool draws a box on the terrain and the centre of that
-	/// box becomes the point the seat starts on. The editor keeps one anchor per slot, so committing a slot that already has
-	/// one moves it rather than adding a second. Anchors are written to the board's terrain file beside its coordinates,
-	/// which is where the authority reads them and where a rules script finds them through
-	/// <c>IGameAPI.GetSpawnAnchor</c>.
+	/// An anchor is a region, not a spot: the board states the coordinate a seat starts inside and the authority picks a
+	/// point within it when the match begins, so one board can seat players where their ground is and never twice on the
+	/// same step. The editor keeps one anchor per player, so seating a player who already has one moves it rather than
+	/// adding a second. Anchors are written to the board's terrain file beside its coordinates, which is where the
+	/// authority reads them and where a rules script finds them through <c>IGameAPI.GetSpawnAnchor</c>.
 	/// </remarks>
-	/// <param name="player">The player slot the anchor seats, from 1 to the largest slot a match can hold.</param>
-	/// <param name="minCellX">West grid cell boundary of the drawn area.</param>
-	/// <param name="minCellZ">South grid cell boundary of the drawn area.</param>
-	/// <param name="maxCellX">East grid cell boundary of the drawn area.</param>
-	/// <param name="maxCellZ">North grid cell boundary of the drawn area.</param>
+	/// <param name="player">The zero-based player index the anchor seats, as the board's placement player picker states it.</param>
+	/// <param name="coordinateName">The name of an authored coordinate, or empty to remove the player's anchor.</param>
 	/// <returns>A result stating whether the anchor was placed, and why not when it was not.</returns>
-	EditorOperationResult CommitSpawnAnchor(int player, int minCellX, int minCellZ, int maxCellX, int maxCellZ);
+	EditorOperationResult CommitSpawnAnchor(int player, string coordinateName);
 
 	/// <summary>
-	/// Removes the spawn anchor of a player slot, so that slot is not seated on this board.
+	/// Removes the spawn anchor of a player, so that player is not seated in a coordinate of this board.
 	/// </summary>
-	/// <param name="player">The player slot whose anchor is removed.</param>
+	/// <param name="player">The player whose anchor is removed.</param>
 	/// <returns>A result stating whether an anchor was removed, and why not when it was not.</returns>
 	EditorOperationResult DeleteSpawnAnchor(int player);
 
 	/// <summary>
-	/// Selects the spawn anchor of a player slot and shows where it stands on the terrain.
+	/// Selects the spawn anchor of a player and shows the coordinate it seats that player in.
 	/// </summary>
-	/// <param name="player">The player slot whose anchor is selected.</param>
+	/// <param name="player">The player whose anchor is selected.</param>
 	/// <returns>A result stating whether the anchor exists to be selected, and why not when it does not.</returns>
 	EditorOperationResult SelectSpawnAnchor(int player);
 
@@ -147,6 +144,87 @@ public interface IEditorAPI
 	bool ApplyGeneratedTerrain(int width, int depth, ReadOnlySpan<sbyte> tiers, ReadOnlySpan<int> groundMaterials, int cliffMaterialIndex);
 
 	/// <summary>
+	/// Replaces the whole terrain with reconstructed data that already carries its own heights, per-node
+	/// texture swatches, water bodies and pathing: the shape an image-to-map reconstructor produces, rather
+	/// than the coarse tier bands <see cref="ApplyGeneratedTerrain"/> accepts.
+	/// </summary>
+	/// <remarks>
+	/// Every node height is written as authored, so a reconstruction keeps its relief instead of snapping to
+	/// whole tiers; the cell's macro tier follows from the corner heights exactly as it does when a height is
+	/// painted by hand. Water is written per cell with its own surface, and pathing codes are derived from the
+	/// water mode the same way the water tool derives them.
+	/// </remarks>
+	/// <param name="width">Grid width in cells; must match <see cref="GetTerrainGridInfo"/>.</param>
+	/// <param name="depth">Grid depth in cells; must match <see cref="GetTerrainGridInfo"/>.</param>
+	/// <param name="nodeHeights">Row-major world-space height per grid node, (width + 1) * (depth + 1) values, X fastest.</param>
+	/// <param name="groundMaterials">Row-major ground swatch index per grid node, matching the node height layout.</param>
+	/// <param name="cliffMaterials">Row-major cliff swatch index per grid node, matching the node height layout.</param>
+	/// <param name="waterModes">Row-major water mode per cell (0 none, 1 shallow, 2 deep), matching the cell layout.</param>
+	/// <param name="waterSurfaces">Row-major world-space water surface per cell; ignored where the mode is none.</param>
+	/// <param name="waterProfileIndex">Water profile every reconstructed body uses.</param>
+	/// <returns>True when the layout matched the live grid and was committed; otherwise false.</returns>
+	bool ApplyReconstructedTerrain(int width, int depth, ReadOnlySpan<float> nodeHeights, ReadOnlySpan<int> groundMaterials, ReadOnlySpan<int> cliffMaterials, ReadOnlySpan<byte> waterModes, ReadOnlySpan<float> waterSurfaces, int waterProfileIndex);
+
+	/// <summary>
+	/// Replaces the whole terrain with reconstructed data exactly as <see cref="ApplyReconstructedTerrain(int,int,ReadOnlySpan{float},ReadOnlySpan{int},ReadOnlySpan{int},ReadOnlySpan{byte},ReadOnlySpan{float},int)"/>
+	/// does, but gives every cell its own water profile, so one map can carry unrelated liquids at once — a sea of
+	/// water in one basin and a pool of lava in another — in the single commit the terrain rebuild costs.
+	/// </summary>
+	/// <param name="width">Grid width in cells; must match <see cref="GetTerrainGridInfo"/>.</param>
+	/// <param name="depth">Grid depth in cells; must match <see cref="GetTerrainGridInfo"/>.</param>
+	/// <param name="nodeHeights">Row-major world-space height per grid node, (width + 1) * (depth + 1) values, X fastest.</param>
+	/// <param name="groundMaterials">Row-major ground swatch index per grid node, matching the node height layout.</param>
+	/// <param name="cliffMaterials">Row-major cliff swatch index per grid node, matching the node height layout.</param>
+	/// <param name="waterModes">Row-major water mode per cell (0 none, 1 shallow, 2 deep), matching the cell layout.</param>
+	/// <param name="waterSurfaces">Row-major world-space water surface per cell; ignored where the mode is none.</param>
+	/// <param name="waterProfiles">Row-major water profile index per cell, matching the cell layout; read only where the mode is not none.</param>
+	/// <returns>True when the layout matched the live grid and was committed; otherwise false.</returns>
+	bool ApplyReconstructedTerrain(int width, int depth, ReadOnlySpan<float> nodeHeights, ReadOnlySpan<int> groundMaterials, ReadOnlySpan<int> cliffMaterials, ReadOnlySpan<byte> waterModes, ReadOnlySpan<float> waterSurfaces, ReadOnlySpan<byte> waterProfiles);
+
+	/// <summary>
+	/// Replaces the whole terrain with reconstructed data exactly as <see cref="ApplyReconstructedTerrain(int,int,ReadOnlySpan{float},ReadOnlySpan{int},ReadOnlySpan{int},ReadOnlySpan{byte},ReadOnlySpan{float},ReadOnlySpan{byte})"/>
+	/// does, but leaves collision, navigation and the pathing overlay exactly as they were, so a caller can repaint the
+	/// map repeatedly while it decides what the final terrain should be.
+	/// </summary>
+	/// <remarks>
+	/// The visual mesh is still rebuilt, because that is the only way the caller sees what it is previewing. Physics
+	/// and navigation are rebuilt only by the full apply, and <see cref="ApplyAutomaticPathing"/> is left for the caller
+	/// to run once it commits, so a preview costs neither a solids rebuild nor a pathing pass per change.
+	/// </remarks>
+	/// <param name="width">Grid width in cells; must match <see cref="GetTerrainGridInfo"/>.</param>
+	/// <param name="depth">Grid depth in cells; must match <see cref="GetTerrainGridInfo"/>.</param>
+	/// <param name="nodeHeights">Row-major world-space height per grid node, (width + 1) * (depth + 1) values, X fastest.</param>
+	/// <param name="groundMaterials">Row-major ground swatch index per grid node, matching the node height layout.</param>
+	/// <param name="cliffMaterials">Row-major cliff swatch index per grid node, matching the node height layout.</param>
+	/// <param name="waterModes">Row-major water mode per cell (0 none, 1 shallow, 2 deep), matching the cell layout.</param>
+	/// <param name="waterSurfaces">Row-major world-space water surface per cell; ignored where the mode is none.</param>
+	/// <param name="waterProfiles">Row-major water profile index per cell, matching the cell layout; read only where the mode is not none.</param>
+	/// <returns>Success, or a refusal when the layout does not match the live grid.</returns>
+	EditorOperationResult ApplyReconstructedTerrainPreview(int width, int depth, ReadOnlySpan<float> nodeHeights, ReadOnlySpan<int> groundMaterials, ReadOnlySpan<int> cliffMaterials, ReadOnlySpan<byte> waterModes, ReadOnlySpan<float> waterSurfaces, ReadOnlySpan<byte> waterProfiles);
+
+	/// <summary>
+	/// Derives every cell's pathing code from its water state in one pass, so terrain a generator produced carries
+	/// the default traversal set: a dry cell allows ground, buildings and flying, while a liquid cell allows shallow
+	/// water, deep water and flying. Any pathing painted by hand is overwritten.
+	/// </summary>
+	/// <returns>Success, or a refusal when the editor has no terrain to derive pathing from.</returns>
+	EditorOperationResult ApplyAutomaticPathing();
+
+	/// <summary>
+	/// Reports every terrain texture swatch slot of the open workspace, including the ones left empty, so an
+	/// image-to-map reconstructor can match an image colour against the textures this map can be painted with.
+	/// </summary>
+	/// <returns>One entry per swatch slot, in splat index order.</returns>
+	TerrainTextureInfo[] GetTerrainTextureInfo();
+
+	/// <summary>
+	/// Reports every liquid profile of the open workspace with the colours it is drawn in, so an image-to-map
+	/// reconstructor can tell a lava pool from a lake instead of falling back to one profile for every body.
+	/// </summary>
+	/// <returns>One entry per profile the water tool offers, ordered by profile index.</returns>
+	WaterProfileInfo[] GetWaterProfiles();
+
+	/// <summary>
 	/// Rebuilds the terrain mesh and collision from the authoritative terrain state.
 	/// </summary>
 	void RebuildTerrain();
@@ -169,6 +247,14 @@ public interface IEditorAPI
 	void ResetWorkspaceFileWatchTimestamps();
 
 	/// <summary>
+	/// Removes every placed unit, prop, decal, effect and drop from the map while leaving the terrain, camera bounds,
+	/// coordinates, selection and undo history untouched, so a caller can rebuild the placements of an existing map
+	/// without discarding the rest of it.
+	/// </summary>
+	/// <returns>Success, or a refusal when the editor has no map open.</returns>
+	EditorOperationResult ClearPlacedEntities();
+
+	/// <summary>
 	/// Spawns a prop or resource node in the editor at a terrain-snapped world position.
 	/// </summary>
 	/// <param name="propId">Registry id of the prop or resource template.</param>
@@ -181,12 +267,38 @@ public interface IEditorAPI
 	bool PlaceProp(string propId, float x, float y, float z, float rotationY, float scale);
 
 	/// <summary>
+	/// Places an item template on the ground as a drop a unit can be sent to collect. The item is saved in
+	/// terrain.json and spawned as ground loot when the map is played, so it is the map's item and not a prop.
+	/// </summary>
+	/// <param name="itemId">Item template id the drop holds.</param>
+	/// <param name="x">World X position.</param>
+	/// <param name="y">World Y position of the drop.</param>
+	/// <param name="z">World Z position.</param>
+	/// <returns>True when the drop was placed; otherwise false, which is what an unknown item template reports.</returns>
+	bool PlaceItem(string itemId, float x, float y, float z);
+
+	/// <summary>
 	/// Resolves prop and resource template ids whose id, display name or model path matches any keyword.
 	/// </summary>
 	/// <param name="keywords">Case-insensitive keywords to match, for example "tree" or "palm".</param>
 	/// <param name="includeResources">True to also search the resource registry (trees and ore nodes live there).</param>
 	/// <returns>Matching template ids, or an empty list when nothing matches.</returns>
 	List<string> ResolvePropAssetIds(string[] keywords, bool includeResources);
+
+	/// <summary>
+	/// Resolves the model file a prop or resource template is drawn with, so an image-to-map reconstructor can read
+	/// the colours the asset itself shows instead of guessing them from its template name.
+	/// </summary>
+	/// <param name="templateId">Registry id of the prop or resource template.</param>
+	/// <returns>An absolute path to the model file, or an empty string when the template has no model on disk.</returns>
+	string GetPropModelPath(string templateId);
+
+	/// <summary>
+	/// Every prop and resource template the open workspace offers, so an image-to-map reconstructor can compare its
+	/// colours against every asset a re-import could place instead of against a keyword subset fixed in its own source.
+	/// </summary>
+	/// <returns>Template ids of every prop and resource, ordered by id.</returns>
+	List<string> GetPropAssetIds();
 
 	/// <summary>
 	/// Applies the active terrain-brush tool at a world position, including mirror copies and the deferred

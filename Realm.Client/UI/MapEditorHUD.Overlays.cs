@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.IO;
 using System.Text.Json.Nodes;
@@ -92,6 +92,9 @@ namespace Realm.Client.UI
 				() => GameContext.Host?.EditorHasUnsavedChanges ?? false,
 				() =>
 				{
+					// A save made outside the editor can introduce members this build does not state, so the document is
+					// brought to this build's shape before either refresh reads it.
+					CanonicalizeMetadataForOpen(GameContext.EditorService._editingDirectory);
 					ReadMetadataAndRefreshTextures();
 					ViewLoadMapProperties();
 					UpdateMapNameHeader();
@@ -118,7 +121,7 @@ namespace Realm.Client.UI
 				if (shouldShowInspector)
 				{
 					if (_contentInspector != null) _contentInspector.Visible = true;
-					if (_btnHeaderInspector != null) _btnHeaderInspector.Text = "▼ " + TranslationServer.Translate("Selected Object Inspector");
+					UpdateInspectorHeaderText();
 				}
 
 				_accordionContainer?.QueueSort();
@@ -177,6 +180,7 @@ namespace Realm.Client.UI
 		public void RefreshCoordinateListExternal()
 		{
 			_instanceManagerDialog?.RefreshIfOpen();
+			_spawnAnchorDialog?.RefreshIfOpen();
 		}
 
 
@@ -567,10 +571,7 @@ namespace Realm.Client.UI
 			GameContext.UserInterface?.ShowPopupMessage("MAP REQUIRES NEWER GAME VERSION", msg);
 		}
 
-		private void ShowGreenlightStatusDialog(string mapTitle, string mapVersion, int verifiedGoodReviews, int totalReviews, double averageRating, bool isGreenlit)
-		{
-			GreenlightStatusDialog.Show(this, mapTitle, mapVersion, verifiedGoodReviews, totalReviews, averageRating, isGreenlit);
-		}
+
 
 
 
@@ -627,15 +628,6 @@ namespace Realm.Client.UI
 
 		public void ToggleHelpPanelExternal() => HelpPanel.Toggle();
 
-		private CreatorRegistrationDialog? _creatorRegistrationDialog;
-
-		private CreatorRegistrationDialog CreatorRegistration => _creatorRegistrationDialog ??= new CreatorRegistrationDialog(
-			new CreatorRegistrationHooks(this,
-				(button, text, onClick, fontSize, tooltip) => SetupOptionButton(button, text, onClick, fontSize, tooltip),
-				ShowFeedback));
-
-		private void CheckCreatorRegistrationAndPrompt(Key key) => CreatorRegistration.CheckAsync(key);
-
 		public void UpdateMirrorButtonText() => UpdateMirrorDropdowns();
 
 		private void SetupSpokesDropdown(OptionButton opt, Action<int> onSpokesSelected, string tooltip = "")
@@ -650,6 +642,7 @@ namespace Realm.Client.UI
 			{
 				int count = EditorToolCatalog.SpokeCountOptions[i];
 				opt.AddItem($"{UnicodeIcons.COMPASS} " + string.Format(TranslationServer.Translate("SPOKES: {0}"), count), count);
+				LocalizedText.BindOptionItem(opt, i, () => $"{UnicodeIcons.COMPASS} " + string.Format(TranslationServer.Translate("SPOKES: {0}"), count));
 			}
 
 			if (!string.IsNullOrEmpty(tooltip))
@@ -743,7 +736,11 @@ namespace Realm.Client.UI
 
 			if (_brushPanel?.HeightBox != null)
 			{
-				_brushPanel.HeightBox.Visible = (tool == EditorTool.Height);
+				bool exactHeightTool = tool == EditorTool.Height;
+				_brushPanel.HeightBox.Visible = exactHeightTool || tool == EditorTool.HeightFill;
+				_brushPanel.HeightHeader.Visible = exactHeightTool;
+				_brushPanel.HeightSlider.Visible = exactHeightTool;
+				_brushPanel.HeightFillDirection.Visible = tool == EditorTool.HeightFill;
 			}
 		}
 
@@ -755,17 +752,6 @@ namespace Realm.Client.UI
 				shown => _agreementShownThisSession = shown));
 
 		private void ShowAgreementModal(Action? onAccepted = null) => Agreement.Show(onAccepted);
-
-
-		public void OpenAbilityVfxDialog(string abilityId, JsonObject? abilityData, Action<JsonObject>? onApplied = null)
-		{
-			if (_abilityVfxDialog == null)
-			{
-				_abilityVfxDialog = new AbilityVfxDialog(this);
-			}
-
-			_abilityVfxDialog.OpenForAbility(abilityId, abilityData, onApplied);
-		}
 
 
 		private MapEditorOverlayDismissal? _overlayDismissal;
@@ -801,6 +787,12 @@ namespace Realm.Client.UI
 			}
 
 			_instanceManagerDialog.OpenDialog(initialTypeFilter);
+		}
+
+		public void OpenSpawnAnchorDialog()
+		{
+			_spawnAnchorDialog ??= new SpawnAnchorDialog(this);
+			_spawnAnchorDialog.OpenDialog();
 		}
 
 		public void ApplyEditorPreferences(EditorPreferencesData prefs)

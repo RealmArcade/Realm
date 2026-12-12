@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -27,7 +27,6 @@ using Realm.Shared.ModelOptimization;
 using Realm.Shared.Services;
 using Realm.Shared.Textures;
 using Environment = System.Environment;
-using HttpClient = System.Net.Http.HttpClient;
 using Key = Godot.Key;
 using MirrorMode = Realm.Ecs.Components.Core.MirrorMode;
 using TerrainCell = Realm.Ecs.Components.Terrain.TerrainCell;
@@ -137,7 +136,7 @@ namespace Realm.Client.UI
 			_btnHeaderInspector = GetNode<Button>("RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/BtnHeaderInspector");
 			_contentInspector = GetNode<VBoxContainer>("RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector");
 			StyleAccordionHeader(_btnHeaderInspector);
-			SetupAccordion(_btnHeaderInspector, _contentInspector, TranslationServer.Translate("Selected Object Inspector"));
+			SetupAccordion(_btnHeaderInspector, _contentInspector, "Selected Object Inspector");
 
 			BuildPlacementAccordion();
 		}
@@ -273,7 +272,8 @@ namespace Realm.Client.UI
 
 				if (GameContext.SessionState.SavedActiveTool == EditorTool.PlaceUnit ||
 				    GameContext.SessionState.SavedActiveTool == EditorTool.PlaceProp ||
-				    GameContext.SessionState.SavedActiveTool == EditorTool.PlaceDecal)
+				    GameContext.SessionState.SavedActiveTool == EditorTool.PlaceDecal ||
+				    GameContext.SessionState.SavedActiveTool == EditorTool.PlaceItem)
 				{
 					_entityPaletteController?.SelectCategoryItemExternal(GameContext.SessionState.SavedEntityCategory, GameContext.SessionState.SavedActivePlaceId);
 				}
@@ -422,7 +422,8 @@ namespace Realm.Client.UI
 			_toolPanel.Build(new ToolAccordionHooks(
 				this, StyleAccordionHeader, SetupAccordion, SetupButton, SetupOptionButton, (tool, btn) => TriggerToolSelection(tool, btn),
 				GetFontAwesomeFont, () => _entityPaletteController?.TriggerAddObjectMode(), DeleteSelectedObjectAction,
-				ShowFeedback, RefreshCoordinateListExternal, OpenInstanceManagerDialog));
+				ShowFeedback, RefreshCoordinateListExternal, OpenInstanceManagerDialog, OpenSpawnAnchorDialog,
+				() => _replaceObjectDialog?.OpenDialog()));
 		}
 
 
@@ -448,7 +449,7 @@ namespace Realm.Client.UI
 			_waterPanel = new WaterSettingsPanel();
 			_waterPanel.Build(new WaterSettingsHooks(
 				this, _brushPanel.Accordion, StyleAccordionHeader, SetupAccordion, _highlightStyle,
-				OpenWaterProfileDialog, dragging => _isDraggingSlider = dragging));
+				OpenWaterProfileDialog, OpenReplaceWaterProfileDialog, dragging => _isDraggingSlider = dragging));
 		}
 
 
@@ -458,7 +459,7 @@ namespace Realm.Client.UI
 			_btnHeaderToolSettings = GetNode<Button>("RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/BtnHeaderToolSettings");
 			_contentToolSettings = GetNode<VBoxContainer>("RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings");
 			StyleAccordionHeader(_btnHeaderToolSettings);
-			SetupAccordion(_btnHeaderToolSettings, _contentToolSettings, TranslationServer.Translate("Tool Settings"));
+			SetupAccordion(_btnHeaderToolSettings, _contentToolSettings, "Tool Settings");
 
 			BuildTextureSettingsPanel();
 
@@ -598,6 +599,16 @@ namespace Realm.Client.UI
 		}
 
 
+		/// <summary>
+		/// Opens the item template editor, which is where a selected drop's ground model, icon, name and grants live. The
+		/// visual inspector has no item controls, so an item is never handed to it.
+		/// </summary>
+		/// <param name="templateId">The item template the selected drop is spawned from.</param>
+		public void OpenItemTemplateEditor(string templateId)
+		{
+			_templateManagerDialog?.OpenItemEditor(templateId);
+		}
+
 		/// <summary>Opens the visual template editor for the object selected in the inspector.</summary>
 		private void EditSelectedTemplate()
 		{
@@ -630,9 +641,6 @@ namespace Realm.Client.UI
 		{
 			_entityVisualEditDialog = new EntityVisualEditDialog(this);
 			_animationPreviewDialog = new AnimationPreviewDialog(this);
-			_weaponVfxDialog = new WeaponVfxDialog(this);
-			_modelPickerDialog = new ModelPickerDialog(this);
-			_abilityVfxDialog = new AbilityVfxDialog(this);
 			_assetManagerDialog = new AssetManagerDialog(this);
 			_importFromMapDialog = new ImportFromMapDialog(this);
 			_templateManagerDialog = new TemplateManagerDialog(this);
@@ -646,8 +654,10 @@ namespace Realm.Client.UI
 			_proceduralAnimationStudioDialog = new ProceduralAnimationStudioDialog(this);
 			_authorSignatureDialog = new AuthorSignatureDialog(this);
 			_waterProfileDialog = new WaterProfileDialog(this);
+			_replaceWaterProfileDialog = new ReplaceWaterProfileDialog(this);
 			_environmentConfigDialog = new EnvironmentConfigDialog(this);
 			_replaceTextureDialog = new ReplaceTextureDialog(this);
+			_replaceObjectDialog = new ReplaceObjectDialog(this);
 			_utilitiesDialog = new UtilitiesDialog(this);
 			_testSettingsDialog = new TestSettingsDialog(this);
 		}
@@ -702,6 +712,12 @@ namespace Realm.Client.UI
 			}
 
 			_waterProfileDialog?.OpenWithProfiles(profilesList, targetIdx);
+		}
+
+		public void OpenReplaceWaterProfileDialog()
+		{
+			_replaceWaterProfileDialog ??= new ReplaceWaterProfileDialog(this);
+			_replaceWaterProfileDialog.OpenDialog();
 		}
 
 		public void OpenEnvironmentConfigDialog()

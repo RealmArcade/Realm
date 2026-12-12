@@ -7,6 +7,7 @@ using Realm.Client.Core;
 using Realm.Client.Network;
 using Realm.Client.Services;
 using Realm.Ecs.Components.Core;
+using Realm.Ecs.Components.Resources;
 using Realm.Ecs.Components.Tags;
 using Realm.Ecs.Services;
 using Realm.Client.Utils;
@@ -23,7 +24,17 @@ public partial class CommandPanel
 
 		if (focusedUnit.IsBuilding && focusedUnit.IsUnderConstruction)
 		{
-			items.Add(CreateCancelConstructionItem());
+			// A site keeps every choice its map drew on it: a map that offers the buildings a site may become, or asks
+			// anything else of the player before it is raised, has nowhere else to put those.
+			foreach (var ability in focusedUnit.Abilities)
+			{
+				AddItem(items, CreateAbilityItem(ability, focusedUnit.Entity));
+			}
+
+			// Taking a site down is the engine's own command, so it is offered on the sites the engine is raising. A map
+			// holding one short of completion owns that site's grid and its own way out of it, and an engine cancel there
+			// would take the site out from under the map's rules.
+			if (IsRaisedByTheEngine(focusedUnit.Entity)) items.Add(CreateCancelConstructionItem(focusedUnit.Entity));
 			return items;
 		}
 
@@ -47,15 +58,31 @@ public partial class CommandPanel
 		if (item != null) items.Add(item);
 	}
 
-	private CommandCardItem CreateCancelConstructionItem()
+	/// <summary>
+	///     Reports whether a site is being raised by the engine rather than held short of completion by its map. A map
+	///     that states a lesser ceiling is holding the site itself, and the site is then the map's to finish or abandon.
+	/// </summary>
+	/// <param name="siteEntity">The site the grid is being drawn for.</param>
+	/// <returns>True when nothing but the site's own work stands between it and a finished building.</returns>
+	private static bool IsRaisedByTheEngine(Entity siteEntity)
+	{
+		EcsWorld? world = GameContext.World;
+		if (world == null || !world.IsAlive(siteEntity)) return false;
+		if (!world.TryGet<ConstructionState>(siteEntity, out ConstructionState construction)) return false;
+
+		return construction.CompletionCeilingFraction >= 1f;
+	}
+
+	private static CommandCardItem CreateCancelConstructionItem(Entity siteEntity)
 	{
 		return new CommandCardItem
 		{
-			Id = "stop",
+			Id = "cancel_construction",
 			IconPath = "res://Assets/UI/cancel_button_2.webp",
-			Tooltip = "[S] Cancel Construction",
+			IconTint = new Color(0.95f, 0.25f, 0.22f),
+			Tooltip = TranslationServer.Translate("[S] Cancel Construction — Takes this unfinished site down and refunds its full cost"),
 			HotkeyFromGrid = true,
-			Callback = () => { }
+			Callback = () => GameContext.Host?.CancelConstruction(siteEntity)
 		};
 	}
 
@@ -306,11 +333,11 @@ public partial class CommandPanel
 			}
 
 			string itemName = itemMeta != null && !string.IsNullOrEmpty(itemMeta.Name) ? MapText.TranslateName(itemMeta.Name) : itemId;
-			string itemDesc = itemMeta != null && !string.IsNullOrEmpty(itemMeta.Description) ? MapText.Translate(itemMeta.Description) : $"Buy {itemName} for a nearby combat unit";
+			string itemDesc = itemMeta != null && !string.IsNullOrEmpty(itemMeta.Description) ? MapText.Translate(itemMeta.Description) : string.Format(TranslationServer.Translate("Buy {0} for a nearby combat unit"), itemName);
 			float costGold = itemMeta?.CostGold ?? 0f;
 			string iconPath = itemMeta != null && !string.IsNullOrEmpty(itemMeta.IconPath) ? itemMeta.IconPath : "res://Assets/UI/alliance_flag.webp";
 
-			string header = $"Buy {UIHelper.BuildHeader(itemName, costGold, 0f, 0f)}";
+			string header = string.Format(TranslationServer.Translate("Buy {0}"), UIHelper.BuildHeader(itemName, costGold, 0f, 0f));
 			string statBlock = TooltipStatBlock.ForItem(itemMeta);
 			string tooltip = string.IsNullOrEmpty(itemDesc) ? header : $"{header}\n{itemDesc}";
 			if (statBlock.Length > 0) tooltip += "\n" + statBlock;
@@ -376,7 +403,7 @@ public partial class CommandPanel
 
 			string hotkeyPrefix = !hotkey.IsNone ? $"[{hotkey}] " : "";
 			string statBlock = TooltipStatBlock.ForUpgrade(upgMeta);
-			string header = $"{hotkeyPrefix}Upgrade {UIHelper.BuildHeader(name, gold, wood, stone)}";
+			string header = hotkeyPrefix + string.Format(TranslationServer.Translate("Upgrade {0}"), UIHelper.BuildHeader(name, gold, wood, stone));
 			string tooltip = string.IsNullOrEmpty(desc) ? header : $"{header}\n{desc}";
 			if (statBlock.Length > 0) tooltip += "\n" + statBlock;
 
@@ -400,7 +427,7 @@ public partial class CommandPanel
 				{
 					lvl = GameContext.Host?.GetPlayerTechLevel(localViewingIndex, upgradeId) ?? 0;
 				}
-				if (lvl > 0 && maxLevel > 1) return $"Lvl {lvl}";
+				if (lvl > 0 && maxLevel > 1) return string.Format(TranslationServer.Translate("Lvl {0}"), lvl);
 				return "";
 			};
 

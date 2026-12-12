@@ -31,6 +31,28 @@ public static class MapArchiveHelper
 		return AppendContentHashToRmapFileName(destinationRmapPath);
 	}
 
+	/// <summary>
+	///     Writes the canonical copy of a map folder into another folder: exactly the files an exported package carries,
+	///     laid out the way the map folder has them, in place of an archive. Steam Workshop takes a folder rather than a
+	///     package, and handing it the workspace itself would ship the author's build output, history and editor settings.
+	/// </summary>
+	/// <param name="sourceDirectory">The map workspace.</param>
+	/// <param name="destinationDirectory">The folder to write the copy into, which is emptied first.</param>
+	public static void StageCanonicalCopy(string sourceDirectory, string destinationDirectory)
+	{
+		if (Directory.Exists(destinationDirectory)) Directory.Delete(destinationDirectory, true);
+		Directory.CreateDirectory(destinationDirectory);
+
+		var filesToCopy = GetFilesToArchive(sourceDirectory, fullExport: true, excludedRelativePaths: null);
+		foreach (string file in filesToCopy)
+		{
+			string relativePath = Path.GetRelativePath(sourceDirectory, file).Replace('\\', '/');
+			string targetPath = Path.Combine(destinationDirectory, relativePath);
+			Directory.CreateDirectory(Path.GetDirectoryName(targetPath) ?? destinationDirectory);
+			File.Copy(file, targetPath, overwrite: true);
+		}
+	}
+
 	private static string AppendContentHashToRmapFileName(string rmapPath)
 	{
 		string blake3 = ComputeFileBlake3(rmapPath);
@@ -120,6 +142,7 @@ private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOn
 		{
 			string relativePath = Path.GetRelativePath(sourceDirectory, filePath).Replace('\\', '/');
 			if (string.Equals(relativePath, "manifest.json", StringComparison.OrdinalIgnoreCase)) continue;
+			if (MapManifest.IsGeneratedWorkspaceFile(relativePath)) continue;
 			if (listedFiles.ContainsKey(relativePath)) continue;
 
 			var archivedFile = new FileInfo(filePath);
@@ -147,13 +170,14 @@ private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOn
 
 	private static bool IsIgnoredPath(string relPath)
 	{
-		string[] prefixes = [".git/", ".backups/", "obj/", ".godot/", ".sidecarcache/", ".vscode/", ".vs/", $"bin/{MapFileService.DebugBuildFlavor}/", $"bin/{MapFileService.ReleaseBuildFlavor}/"];
+		string[] prefixes = [".git/", ".backups/", "obj/", ".godot/", ".sidecarcache/", ".vscode/", ".vs/", $"bin/{MapFileService.DebugBuildFlavor}/", $"bin/{MapFileService.ReleaseBuildFlavor}/", $"bin/{MapFileService.ScriptStagingDirectoryNamePrefix}"];
 		string[] suffixes = [".tmp", ".rmap", ".7z", ".zip", ".rar", ".tar", ".gz", ".bak", ".backup", ".rkey", ".elf", ".jit.elf"];
 
 		if (prefixes.Any(p => relPath.StartsWith(p, StringComparison.OrdinalIgnoreCase))) return true;
 		if (suffixes.Any(s => relPath.EndsWith(s, StringComparison.OrdinalIgnoreCase))) return true;
 		if (relPath.Contains("/obj/", StringComparison.OrdinalIgnoreCase)) return true;
-		if (string.Equals(Path.GetFileName(relPath), MapFileService.BuildFlavorFileName, StringComparison.OrdinalIgnoreCase)) return true;
+		if (string.Equals(Path.GetFileName(relPath), MapFileService.RetiredBuildFlavorFileName, StringComparison.OrdinalIgnoreCase)) return true;
+		if (MapFileService.IsDebugScriptFileName(relPath)) return true;
 
 		string fileName = Path.GetFileName(relPath);
 		if (string.Equals(fileName, MapMetadataMerger.MetadataPartialFileName, StringComparison.OrdinalIgnoreCase)) return true;
@@ -713,6 +737,16 @@ private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOn
 						catch (Exception exception)
 						{
 							Console.Error.WriteLine($"[MapArchiveHelper] could not remove the stale API library {file}: {exception.GetType().Name}: {exception.Message}");
+						}
+					}
+
+					string retiredFlavorMarker = Path.Combine(scriptDirectory, MapFileService.RetiredBuildFlavorFileName);
+					if (File.Exists(retiredFlavorMarker))
+					{
+						try { File.Delete(retiredFlavorMarker); }
+						catch (Exception exception)
+						{
+							Console.Error.WriteLine($"[MapArchiveHelper] could not remove the retired build marker {retiredFlavorMarker}: {exception.GetType().Name}: {exception.Message}");
 						}
 					}
 				}

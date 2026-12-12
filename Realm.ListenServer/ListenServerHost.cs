@@ -34,13 +34,19 @@ public partial class ListenServerHost : IServerTransportSink
 
 	private ServerLobbyScript? _lobbyScript;
 
+	/// <summary>
+	///     The roster a match started without a lobby ran its map's lobby rules on, which is where the map's team spawn
+	///     assignments are read from when that match is built. An open lobby keeps its own roster instead.
+	/// </summary>
+	private ServerLobbyRoster? _mapLobbyRoster;
+
 	private bool _preparedLobbyWorldAttempted;
 
 	private readonly HashSet<int> _connectedPeers = new();
 
 	private readonly Dictionary<int, string> _peerLanguages = new();
 
-	private readonly Dictionary<string, int> _sessionTokenSlots = new();
+	private readonly Dictionary<ulong, int> _steamIdSlots = new();
 
 	private double _lastTickSeconds;
 	private double _nextTickTime;
@@ -80,6 +86,7 @@ public partial class ListenServerHost : IServerTransportSink
 	private readonly byte[][] _publishedFrames = new byte[EcsWorld.MAX_PLAYERS][];
 	private readonly bool[] _pendingBaselineRequests = new bool[EcsWorld.MAX_PLAYERS];
 	private readonly bool[] _pendingDescribeInFull = new bool[EcsWorld.MAX_PLAYERS];
+	private readonly bool[] _pendingStatementRefresh = new bool[EcsWorld.MAX_PLAYERS];
 	private readonly bool[] _pendingSkippedPeers = new bool[EcsWorld.MAX_PLAYERS];
 	private PublishLaneWorkers? _publishLaneWorkers;
 	private readonly Dictionary<int, SnapshotFrameRing> _frameRings = new();
@@ -190,6 +197,10 @@ public partial class ListenServerHost : IServerTransportSink
 		ServerLobbyRoster? roster = _lobby?.Roster;
 		if (roster == null) return;
 
+		// The board's coordinates are in place before the script runs, because a map seats its teams in them while its
+		// lobby starts and the roster refuses a team seated in ground the board does not author.
+		roster.BindBoardCoordinates(world.SaveData.Coordinates);
+
 		var paths = ServerMatchPaths.From(_arguments);
 		_lobbyScript = ServerLobbyScript.Start(world, paths, _log, roster, _arguments.WasmDebug, _arguments.WorkspacePath);
 	}
@@ -219,7 +230,7 @@ public partial class ListenServerHost : IServerTransportSink
 		}
 	}
 
-	private readonly Dictionary<string, int> _lobbySessionSlots = new(StringComparer.Ordinal);
+	private readonly Dictionary<ulong, int> _lobbySessionSlots = new();
 	private long _deliveredPresentationCount;
 	private int _rateLimitedCommandCount;
 	private long _nextRateLimitReportTicks;

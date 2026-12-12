@@ -172,6 +172,14 @@ public static class EditorGridSnapping
 		return new Godot.Vector3(worldX, height, worldZ);
 	}
 
+	public static Godot.Vector3 SnapToBrushCenter(Godot.Vector3 worldPos, float brushRadius, float quadSize)
+	{
+		if (quadSize <= 0.0001f) return SnapToVertex(worldPos);
+
+		float cells = brushRadius / quadSize;
+		return MathF.Abs(cells - MathF.Round(cells)) < 0.001f ? SnapToCellCenter(worldPos) : SnapToVertex(worldPos);
+	}
+
 	public static (int vx, int vz) WorldPosToVertexCoords(Godot.Vector3 worldPos)
 	{
 		ref var terrain = ref EditorService.GetTerrainState();

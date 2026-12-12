@@ -183,6 +183,7 @@ public class SnapshotTimeline
 	private int _delayFloorSequences = MinimumDelaySequences;
 	private int _delayCeilingSequences = InitialCeilingSequences;
 	private bool _isStarved;
+	private bool _debuggerHold;
 
 	/// <summary>
 	///     When this screen last stuttered on its own frames, or zero for none. It is kept for a moment because the
@@ -242,6 +243,7 @@ public class SnapshotTimeline
 		_delayFloorSequences = MinimumDelaySequences;
 		_delayCeilingSequences = InitialCeilingSequences;
 		_isStarved = false;
+		_debuggerHold = false;
 		_stalledAtSeconds = 0d;
 		_evaluationSeconds = 0f;
 		_cleanWindowsInARow = 0;
@@ -342,7 +344,15 @@ public class SnapshotTimeline
 		// A run that arrived faster than it was written is the same story with a different cause: a process that stepped
 		// several ticks in one call, or a screen that stopped reading for a moment and then drained what it had been sent.
 		// Both look exactly like a link that fell behind, and neither is fixed by holding the cursor further back.
-		if (NewestSequence >= 0 && _starvationsSinceArrival > 0)
+		//
+		// A debugger holding the authority is neither: the descriptions did not arrive late, the match did not write any
+		// while it was stopped. The window this resumes is not one the link was measured on.
+		if (_debuggerHold)
+		{
+			_debuggerHold = false;
+			_starvationsSinceArrival = 0;
+		}
+		else if (NewestSequence >= 0 && _starvationsSinceArrival > 0)
 		{
 			bool arrivedAsABurst = elapsedSpan < publishedSpan * ArrivalBurstFraction;
 			if (!arrivedAsABurst)
@@ -356,6 +366,17 @@ public class SnapshotTimeline
 
 		NewestSequence = sequence;
 		if (_cursor < 0f) _cursor = sequence - _delaySequences;
+	}
+
+	/// <summary>
+	///     States that the silence about to end was a debugger holding the authority rather than the link. The window that
+	///     follows is not measured as lateness, so a breakpoint never deepens the buffer it would look like a stall to.
+	/// </summary>
+	public void NoteDebuggerHold()
+	{
+		_debuggerHold = true;
+		_isStarved = false;
+		_starvationsSinceArrival = 0;
 	}
 
 	public void Advance(float delta)
@@ -644,7 +665,7 @@ public class SnapshotTimeline
 				}
 			}
 
-			position = ReleaseBackwards(entityId, position);
+			position = ReleaseBackwards(entityId, position, velocity);
 			return true;
 		}
 
@@ -666,7 +687,7 @@ public class SnapshotTimeline
 			rotationY = InterpolateAngle(_rotations[olderIndex], _rotations[newerIndex], fraction);
 			velocity = ResolveVelocity(_positions[olderIndex], _positions[newerIndex], span);
 
-			position = ReleaseBackwards(entityId, position);
+			position = ReleaseBackwards(entityId, position, velocity);
 			return true;
 		}
 
@@ -675,7 +696,7 @@ public class SnapshotTimeline
 		position = _positions[oldestIndex];
 		rotationY = _rotations[oldestIndex];
 		velocity = ResolveVelocity(_positions[oldestIndex], _positions[baseIndex + (oldestOffset + 1) % SamplesPerUnit], _sequences[baseIndex + (oldestOffset + 1) % SamplesPerUnit] - _sequences[oldestIndex]);
-		position = ReleaseBackwards(entityId, position);
+		position = ReleaseBackwards(entityId, position, velocity);
 		return true;
 	}
 
@@ -708,7 +729,7 @@ public class SnapshotTimeline
 	///     with nothing added. Only a description that genuinely places a unit behind its last drawn sample is eased, and
 	///     only for as long as that distance takes at <see cref="MaximumReleaseMetersPerSecond" />.
 	/// </remarks>
-	private Vector3 ReleaseBackwards(int entityId, Vector3 sampled)
+	private Vector3 ReleaseBackwards(int entityId, Vector3 sampled, Vector3 velocity)
 	{
 		if (!_hasDrawnPosition[entityId])
 		{
@@ -728,7 +749,7 @@ public class SnapshotTimeline
 
 		// Nothing but the last drawn position is compared, so a unit that is reset - which forgets it - is drawn wherever
 		// its new descriptions put it rather than crawling there from wherever it used to be.
-		if (backwardsMeters > allowedMeters && backwardsMeters > 0.0001f)
+		if (backwardsMeters > allowedMeters && backwardsMeters > 0.0001f && Vector3.Dot(step, velocity) <= 0f)
 		{
 			LagProbe.RecordWorst(LagEvent.ClientReleaseBackwardsSamples, backwardsMeters);
 			sampled = drawn - backwards * (allowedMeters / backwardsMeters);

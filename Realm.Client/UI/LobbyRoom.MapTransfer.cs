@@ -9,13 +9,11 @@ using NSec.Cryptography;
 using Realm.Client.Network;
 using Realm.Shared;
 using Realm.Shared.Network;
-using HttpClient = System.Net.Http.HttpClient;
 using static Godot.Control;
 using static Godot.CanvasItem;
 using Realm.Client.Utils;
 using Realm.Client.UI.InGame;
 using Realm.Client.Services;
-using Realm.Shared.Accounts;
 
 namespace Realm.Client.UI;
 
@@ -49,7 +47,7 @@ public partial class LobbyRoom
 		_downloadProgress.AddThemeFontSizeOverride("font_size", 12);
 		AddChild(_downloadProgress);
 
-		bool isReady = !string.IsNullOrEmpty(Lobby.ActiveMapName) && MapAssetManager.IsMapDownloaded(Lobby.ActiveMapName);
+		bool isReady = Lobby.HoldsActiveMapPackage;
 		if (isReady)
 		{
 			_downloadProgress.Value = 100.0f;
@@ -105,38 +103,4 @@ public partial class LobbyRoom
 
 	private void OnStartButtonMouseEntered() => GameContext.UserInterface?.PlayHoverSound();
 
-	private void CreateSpectatorDelayUI()
-	{
-		_spectatorDelayCheck = new CheckBox();
-		_spectatorDelayCheck.Name = "SpectatorDelayCheck_CheckBox";
-		_spectatorDelayCheck.Text = Tr("Spectator Delay (5m)");
-		_spectatorDelayCheck.Position = new Vector2(1450, 770);
-		_spectatorDelayCheck.Size = new Vector2(340, 40);
-		_spectatorDelayCheck.ButtonPressed = Lobby.SpectatorDelay;
-		_spectatorDelayCheck.Disabled = !Lobby.IsHost;
-
-		if (_connectingPopup != null && GodotObject.IsInstanceValid(_connectingPopup))
-		{
-			_spectatorDelayCheck.Visible = false;
-		}
-
-		UIStyle.ApplyCheckboxStyle(_spectatorDelayCheck);
-
-		_spectatorDelayCheck.Pressed += () =>
-		{
-			GameContext.UserInterface?.PlayClickSound();
-			Lobby.UpdateSpectatorDelay(_spectatorDelayCheck.ButtonPressed);
-		};
-
-		_spectatorDelayCheck.MouseEntered += () => GameContext.UserInterface?.PlayHoverSound();
-		AddChild(_spectatorDelayCheck);
-	}
-
-	private void OnSpectatorDelayChanged(bool enabled)
-	{
-		if (_spectatorDelayCheck != null)
-		{
-			_spectatorDelayCheck.ButtonPressed = enabled;
-		}
-	}
 }

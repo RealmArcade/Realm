@@ -62,6 +62,7 @@ public partial class GameHost
 		GameContext.PropMultiMesh?.Clear();
 		AllDecals.Clear();
 		AllVfx.Clear();
+		ClearPlacedLootItems();
 		GameContext.FXService.ClearActivePings();
 		EntityToUnit3D.Clear();
 		EntityIdToUnit3D.Clear();
@@ -77,7 +78,25 @@ public partial class GameHost
 		}
 	}
 
+	public void ClearPlacedEntitiesExternal()
+	{
+		if (GroundTerrain == null) return;
+
+		ClearAllEntities();
+		ClearPlacedNodes();
+	}
+
 	private void ClearAllNodesAndTerrain()
+	{
+		ClearPlacedNodes();
+
+		if (GroundTerrain != null)
+		{
+			ResetTerrainData();
+		}
+	}
+
+	private void ClearPlacedNodes()
 	{
 		var childrenCopy = new List<Node>(GetChildren());
 		foreach (var child in childrenCopy)
@@ -88,11 +107,6 @@ public partial class GameHost
 			{
 				DeleteNodeExternal(child);
 			}
-		}
-
-		if (GroundTerrain != null)
-		{
-			ResetTerrainData();
 		}
 	}
 

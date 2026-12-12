@@ -27,7 +27,6 @@ using Realm.Shared.ModelOptimization;
 using Realm.Shared.Services;
 using Realm.Shared.Textures;
 using Environment = System.Environment;
-using HttpClient = System.Net.Http.HttpClient;
 using Key = Godot.Key;
 using MirrorMode = Realm.Ecs.Components.Core.MirrorMode;
 using TerrainCell = Realm.Ecs.Components.Terrain.TerrainCell;
@@ -93,6 +92,7 @@ namespace Realm.Client.UI
 			{
 				float spacing = EditorService.PolarRingSpacingOptions[i];
 				opt.AddItem($"{UnicodeIcons.CIRCLE} " + string.Format(TranslationServer.Translate("RINGS: {0:F0}T"), spacing), (int)spacing);
+				LocalizedText.BindOptionItem(opt, i, () => $"{UnicodeIcons.CIRCLE} " + string.Format(TranslationServer.Translate("RINGS: {0:F0}T"), spacing));
 			}
 
 			if (!string.IsNullOrEmpty(tooltip))

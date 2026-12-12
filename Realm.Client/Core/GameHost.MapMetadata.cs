@@ -150,6 +150,16 @@ public partial class GameHost
 		string? explicitPath = TryResolveExplicitPath(norm);
 		if (explicitPath != null) return explicitPath;
 
+		// A lobby plays the private copy it prepared, not the installed package it was made from, so everything the client
+		// reads for the active map - metadata, terrain, presentation assets - comes from the copy the authority was given.
+		string sessionDirectory = GameContext.Lobby?.ActiveMapSessionDirectory ?? string.Empty;
+		if (sessionDirectory.Length > 0 &&
+		    string.Equals(norm, GameContext.Lobby?.ActiveMapName, StringComparison.OrdinalIgnoreCase) &&
+		    Directory.Exists(sessionDirectory))
+		{
+			return sessionDirectory;
+		}
+
 		string? targetVersion = !string.IsNullOrWhiteSpace(version) ? version : GameContext.Lobby?.ActiveMapVersion;
 		string? manifestPath = MapAssetManager.FindManifestPath(norm, targetVersion) ?? MapAssetManager.FindManifestPath(norm, null);
 
@@ -205,10 +215,12 @@ public partial class GameHost
 			GD.PushWarning(combatTuningWarnings[index]);
 		}
 
-		UnitRegistry.Clear();
-		BuildingRegistry.Clear();
-		PropRegistry.Clear();
-		ResourceRegistry.Clear();
+		// The plate a unit draws and the slots it may fill are the match's rules rather than a screen preference, so this
+		// process states them from the same map the authority states them from: a screen that skipped this drew no mana
+		// bar, no level badge and the wrong carry capacity until the authority's own catalog reached it.
+		MapWorldLoader.ApplyMapRules(GameContext.Simulation.MapRules, metadata.MapProperties);
+
+		GameContext.RegistryService?.Placeables.Clear();
 		WeaponRegistry.Clear();
 		AttachmentRegistry.Clear();
 		ItemRegistry.Clear();
@@ -328,7 +340,7 @@ public partial class GameHost
 		RegisterTemplates(PropRegistry, catalog.Props);
 	}
 
-	private static void RegisterTemplates<T>(Dictionary<StringName, T> registry, IReadOnlyDictionary<string, T> templates)
+	private static void RegisterTemplates<T>(PlaceableView<T> registry, IReadOnlyDictionary<string, T> templates) where T : PlaceableMetadata
 	{
 		foreach (KeyValuePair<string, T> entry in templates)
 		{

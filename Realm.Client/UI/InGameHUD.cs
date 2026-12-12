@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -12,6 +12,7 @@ using Realm.Client.Services;
 using Realm.Client.UI.InGame;
 using Realm.Client.Utils;
 using Realm.Ecs.Common;
+using Realm.Ecs.Components.Resources;
 using Realm.Ecs.Components.Terrain;
 using Realm.Ecs.Services;
 using Vector3 = Godot.Vector3;
@@ -107,6 +108,7 @@ public partial class InGameHUD : Control
 
 	private VBoxContainer _productionBox = null!;
 	private Label _productionTitle = null!;
+	private Label _productionCapacity = null!;
 	private ProgressBar _productionProgress = null!;
 	private Label _productionQueueLabel = null!;
 	private HBoxContainer _queueSlotsContainer = null!;
@@ -140,6 +142,8 @@ public partial class InGameHUD : Control
 
 	private Label _feedbackLabel = null!;
 	private Label _connectionWarningLabel = null!;
+	private bool _connectionWarningVisible;
+	private bool _connectionWarningWaiting;
 	private Control _minimapArea = null!;
 	private MinimapCameraIndicator _cameraIndicator = null!;
 
@@ -240,10 +244,39 @@ public partial class InGameHUD : Control
 		ApplySpectatorAndReplayOverrides();
 		ApplySavedHudVisibilityOverrides();
 		SubscribeToLobbyCountdown();
+		SetupPlaytestVoteChip();
 
 		// The match may have been running before this screen was built - a map tested from the editor starts its
 		// authority first - so what it declared about its rules and its standings is replayed now that there is a HUD.
 		GameContext.Host?.OnInGameHudReady();
+	}
+
+	private PlaytestVoteChip? _playtestVoteChip;
+
+	/// <summary>
+	///     Offers the people playing a hosted map the one control this feature adds: whether the map held up. It is built for a
+	///     lobby match only, because a test run from the editor, a replay and a screen watching somebody else's match have no
+	///     author waiting for the answer.
+	/// </summary>
+	private void SetupPlaytestVoteChip()
+	{
+		if (!ShouldOfferPlaytestVote()) return;
+
+		_playtestVoteChip = PlaytestVoteChip.Create();
+		AddChild(_playtestVoteChip.Root);
+	}
+
+	private static bool ShouldOfferPlaytestVote()
+	{
+		if (GameContext.SessionState.IsTestMode) return false;
+		if (GameContext.ReplayPlayback.IsPlayingReplay) return false;
+
+		ClientServerSession? session = GameContext.ServerSession;
+		if (session is not { IsRunning: true }) return false;
+
+		if (session.IsDebugSession) return false;
+
+		return GameContext.Lobby is { HasLobbyState: true } || GameContext.SessionState.IsSinglePlayerLobbyMode;
 	}
 
 	private void SubscribeToLobbyCountdown()
@@ -426,7 +459,7 @@ public partial class InGameHUD : Control
 		_portraitPanelController = new PortraitPanel(
 			_portraitFrame, _selectionFrame, _unitsContainer, _unitButtons, _statsContainer,
 			_unitStatsPanel,
-			_productionBox, _productionTitle, _productionProgress, _productionQueueLabel, _queueSlotsContainer,
+			_productionBox, _productionTitle, _productionCapacity, _productionProgress, _productionQueueLabel, _queueSlotsContainer,
 			_armyCompositionLabel, GetNode<Label>("BottomConsole/HBox/PortraitFrame/VBox/UnitName"),
 			GetNodeOrNull<TextureRect>("BottomConsole/HBox/PortraitFrame/VBox/PortraitTexture") != null ? GetNode<TextureRect>("BottomConsole/HBox/PortraitFrame/VBox/PortraitTexture") : null
 		);
@@ -501,6 +534,8 @@ public partial class InGameHUD : Control
 
 	public override void _ExitTree()
 	{
+		_playtestVoteChip?.Dispose();
+		_playtestVoteChip = null;
 		UnsubscribeFromLobbyCountdown();
 		GameContext.UnregisterInGameHud(this);
 		if (GameContext.Lobby != null)
@@ -521,6 +556,7 @@ public partial class InGameHUD : Control
 		_unitStatsPanel = nodes.StatsPanel;
 		_productionBox = nodes.ProductionBox;
 		_productionTitle = nodes.ProductionTitle;
+		_productionCapacity = nodes.ProductionCapacity;
 		_productionProgress = nodes.ProductionProgress;
 		_productionQueueLabel = nodes.ProductionQueueLabel;
 		_queueSlotsContainer = nodes.QueueSlots;
@@ -531,14 +567,47 @@ public partial class InGameHUD : Control
 		if (_unitVitalsBars == null) return;
 
 		List<SelectedUnitInfo> selectedUnits = _viewModel.SelectedUnits;
-		if (selectedUnits == null || selectedUnits.Count != 1)
+		if (selectedUnits != null && selectedUnits.Count == 1)
 		{
-			_unitVitalsBars.Hide();
+			int index = _viewModel.CycleSelectionIndex < selectedUnits.Count ? _viewModel.CycleSelectionIndex : 0;
+			_unitVitalsBars.UpdateSingleSelection(selectedUnits[index]);
 			return;
 		}
 
-		int index = _viewModel.CycleSelectionIndex < selectedUnits.Count ? _viewModel.CycleSelectionIndex : 0;
-		_unitVitalsBars.UpdateSingleSelection(selectedUnits[index]);
+		if (selectedUnits == null || selectedUnits.Count == 0)
+		{
+			Entity selectedResourceNode = ResolveSelectedResourceNodeEntity();
+			if (selectedResourceNode != Entity.Null)
+			{
+				_unitVitalsBars.UpdateResourceNode(selectedResourceNode);
+				return;
+			}
+		}
+
+		_unitVitalsBars.Hide();
+	}
+
+	/// <summary>
+	///     Names the resource node the local player is reading, whether it was picked out of the shared multimesh every
+	///     mine and tree is drawn by or clicked as a placed prop of its own. Its capacity is what its health bar states, so
+	///     the bottom console reads a node the same way it reads a unit.
+	/// </summary>
+	/// <returns>The selected node's entity, or <see cref="Entity.Null" /> when nothing selected is a node.</returns>
+	private Entity ResolveSelectedResourceNodeEntity()
+	{
+		if (GameContext.World is not { } world) return Entity.Null;
+
+		Entity nodeEntity = _viewModel.SelectedResourceNode;
+		if (nodeEntity != Entity.Null && world.IsAlive(nodeEntity) && world.Has<ResourceNode>(nodeEntity)) return nodeEntity;
+
+		Prop3D? selectedProp = _viewModel.SelectedProp;
+		if (selectedProp != null && GodotObject.IsInstanceValid(selectedProp))
+		{
+			Entity propEntity = selectedProp.Entity;
+			if (propEntity != Entity.Null && world.IsAlive(propEntity) && world.Has<ResourceNode>(propEntity)) return propEntity;
+		}
+
+		return Entity.Null;
 	}
 
 	public void RefreshUI(List<Unit3D>? selectedUnits)
@@ -556,6 +625,9 @@ public partial class InGameHUD : Control
 		ResetBuildSubMenuOnSelectionChange(selectedUnits);
 
 		_viewModel.SelectedProp = GameContext.Host?.SelectedProp;
+		_viewModel.SelectedLootItem = GameContext.Host?.SelectedLootItem;
+		_viewModel.SelectedResourceNode = GameContext.Host?.SelectedResourceNodeEntity ?? Entity.Null;
+		_viewModel.SelectedResourceNodePropId = GameContext.Host?.SelectedResourceNodePropId ?? string.Empty;
 		_viewModel.UpdateSelectedUnits(selectedUnits);
 		_portraitPanelController?.Update(_viewModel);
 		UpdateUnitVitalsBars();
@@ -582,11 +654,23 @@ public partial class InGameHUD : Control
 	{
 		float dt = (float)delta;
 
+		_playtestVoteChip?.Update(GameContext.Host?.GameElapsedTime ?? 0f);
 		_unitHealthBarOverlay?.Refresh(_camera3D ?? GetViewport()?.GetCamera3D());
 		_minimapPanelController?.UpdateMinimapIndicator();
 		if (_connectionWarningLabel != null)
 		{
-			_connectionWarningLabel.Visible = _viewModel.IsConnectionLost;
+			bool waiting = _viewModel.IsWaitingForAuthorityDebugger;
+			bool visible = waiting || _viewModel.IsConnectionLost;
+			if (visible != _connectionWarningVisible || waiting != _connectionWarningWaiting)
+			{
+				_connectionWarningVisible = visible;
+				_connectionWarningWaiting = waiting;
+				_connectionWarningLabel.Text = waiting
+					? TranslationServer.Translate("Waiting for the authority debugger ... the match is paused")
+					: TranslationServer.Translate("Connection to host lost ... Reconnecting");
+				_connectionWarningLabel.AddThemeColorOverride("font_color", waiting ? new Color(0.95f, 0.75f, 0.2f) : new Color(0.95f, 0.2f, 0.2f));
+				_connectionWarningLabel.Visible = visible;
+			}
 		}
 
 		_tacticalTimer += dt;

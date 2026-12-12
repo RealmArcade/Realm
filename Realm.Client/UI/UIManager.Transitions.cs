@@ -1,4 +1,4 @@
-// Screen transitions end to end: the fade overlay, the pre-transition state fixups, the screen music,
+﻿// Screen transitions end to end: the fade overlay, the pre-transition state fixups, the screen music,
 // clearing the old screen, instancing and configuring the new one, and the scene lookups that decide
 // what to instantiate. The fade callbacks sit at both ends because that is where the order matters.
 
@@ -84,7 +84,6 @@ public partial class UIManager
 		       screen == GameScreen.LobbyRoom ||
 		       screen == GameScreen.Settings ||
 		       screen == GameScreen.MapDiscovery ||
-		       screen == GameScreen.CreatorDiscovery ||
 		       screen == GameScreen.MapDetails ||
 		       screen == GameScreen.Storage;
 	}
@@ -282,14 +281,6 @@ public partial class UIManager
 		{
 			mapDetails.SetMapData(_selectedMapData);
 		}
-		else if (_currentScreen is LobbyCreate lobbyCreate && !string.IsNullOrWhiteSpace(_preselectedLobbyMapName))
-		{
-			string mapName = _preselectedLobbyMapName;
-			string? mapVersion = _preselectedLobbyMapVersion;
-			_preselectedLobbyMapName = null;
-			_preselectedLobbyMapVersion = null;
-			lobbyCreate.PreselectMap(mapName, mapVersion);
-		}
 	}
 
 	private PackedScene? GetSceneOrLoad(PackedScene? cachedScene, string path)
@@ -317,7 +308,6 @@ public partial class UIManager
 			GameScreen.Settings => GetSceneOrLoad(SettingsScene, "res://UI/SettingsMenu.tscn"),
 			GameScreen.InGameHUD => GetSceneOrLoad(InGameHUDScene, "res://UI/InGameHUD.tscn"),
 			GameScreen.GameOver => GetSceneOrLoad(GameOverScene, "res://UI/GameOver.tscn"),
-			GameScreen.CreatorDiscovery => GetSceneOrLoad(null, "res://UI/CreatorDiscovery.tscn"),
 			GameScreen.ReplayList => GetSceneOrLoad(ReplayListScene, "res://UI/ReplayListPanel.tscn"),
 			GameScreen.Storage => GetSceneOrLoad(StorageScene, "res://UI/StorageMenu.tscn"),
 			_ => null

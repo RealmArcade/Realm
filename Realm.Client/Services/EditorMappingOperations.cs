@@ -85,6 +85,27 @@ public static class EditorMappingOperations
 	}
 
 
+	public static bool PlaceItem(string itemId, float x, float y, float z)
+	{
+		if (string.IsNullOrWhiteSpace(itemId) || GameContext.Host == null)
+		{
+			return false;
+		}
+
+		return GameContext.Host.SpawnItemExternal(itemId, new Godot.Vector3(x, y, z)) != null;
+	}
+
+
+	public static List<string> GetPropAssetIds()
+	{
+		var matches = new List<string>();
+		CollectRegistryIds(GameHost.PropRegistry, matches);
+		CollectRegistryIds(GameHost.ResourceRegistry, matches);
+		matches.Sort(StringComparer.OrdinalIgnoreCase);
+		return matches;
+	}
+
+
 	public static List<string> ResolvePropAssetIds(string[] keywords, bool includeResources)
 	{
 		var matches = new List<string>();
@@ -104,7 +125,25 @@ public static class EditorMappingOperations
 	}
 
 
-	public static void CollectMatchingRegistryIds<TMetadata>(Dictionary<StringName, TMetadata> registry, string[] keywords, List<string> matches) where TMetadata : Realm.Shared.Metadata.PlaceableMetadata
+	public static void CollectRegistryIds<TMetadata>(PlaceableView<TMetadata> registry, List<string> matches) where TMetadata : Realm.Shared.Metadata.PlaceableMetadata
+	{
+		foreach (KeyValuePair<StringName, TMetadata> entry in registry)
+		{
+			string templateId = entry.Key.ToString();
+			if (string.IsNullOrWhiteSpace(templateId) || entry.Value == null)
+			{
+				continue;
+			}
+
+			if (!matches.Exists(existingId => string.Equals(existingId, templateId, StringComparison.OrdinalIgnoreCase)))
+			{
+				matches.Add(templateId);
+			}
+		}
+	}
+
+
+	public static void CollectMatchingRegistryIds<TMetadata>(PlaceableView<TMetadata> registry, string[] keywords, List<string> matches) where TMetadata : Realm.Shared.Metadata.PlaceableMetadata
 	{
 		foreach (KeyValuePair<StringName, TMetadata> entry in registry)
 		{

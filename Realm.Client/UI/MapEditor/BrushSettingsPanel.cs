@@ -46,8 +46,10 @@ public sealed class BrushSettingsPanel
 	public Slider StepSlider { get; private set; } = null!;
 	public Label StepValue { get; private set; } = null!;
 	public Control HeightBox { get; private set; } = null!;
+	public HBoxContainer HeightHeader { get; private set; } = null!;
 	public Slider HeightSlider { get; private set; } = null!;
 	public Label HeightValue { get; private set; } = null!;
+	public OptionButton HeightFillDirection { get; private set; } = null!;
 
 	public void Build(BrushSettingsHooks hooks)
 	{
@@ -66,7 +68,7 @@ public sealed class BrushSettingsPanel
 		Header = hooks.Owner.GetNode<Button>(BasePath + "/BtnHeaderBrush");
 		Content = hooks.Owner.GetNode<VBoxContainer>(BasePath + "/ContentBrush");
 		hooks.StyleAccordionHeader(Header);
-		hooks.SetupAccordion(Header, Content, TranslationServer.Translate("Global Brush Properties"));
+		hooks.SetupAccordion(Header, Content, "Global Brush Properties");
 	}
 
 	private void BuildSizeControls(BrushSettingsHooks hooks)
@@ -141,9 +143,18 @@ public sealed class BrushSettingsPanel
 		HeightSlider.MaxValue = TerrainCell.MAX_Y;
 		HeightSlider.DragStarted += () => hooks.SetSliderDragging(true);
 		HeightSlider.DragEnded += (valueChanged) => hooks.SetSliderDragging(false);
+		HeightHeader = hooks.Owner.GetNode<HBoxContainer>(BasePath + "/ContentBrush/HeightBox/Header");
 		HeightValue = hooks.Owner.GetNode<Label>(BasePath + "/ContentBrush/HeightBox/Header/LblHeightValue");
 		var lblHeightTitle = hooks.Owner.GetNodeOrNull<Label>(BasePath + "/ContentBrush/HeightBox/Header/LblHeightTitle");
 		if (lblHeightTitle != null) lblHeightTitle.Text = TranslationServer.Translate("Height (Alt + Mouse_Wheel)");
+
+		HeightFillDirection = hooks.Owner.GetNode<OptionButton>(BasePath + "/ContentBrush/HeightBox/OptHeightFillDirection");
+		HeightFillDirection.Clear();
+		HeightFillDirection.AddItem(TranslationServer.Translate("Raise"), 0);
+		HeightFillDirection.AddItem(TranslationServer.Translate("Lower"), 1);
+		HeightFillDirection.Selected = 0;
+		HeightFillDirection.TooltipText = TranslationServer.Translate("Raise or lower the flooded texture area by one metre per click");
+		HeightFillDirection.ItemSelected += direction => GameContext.EditorService.Tools.HeightFillRaises = direction == 0;
 	}
 
 	public void StyleControls()
@@ -171,6 +182,13 @@ public sealed class BrushSettingsPanel
 				MirrorOption.CustomMinimumSize = new Vector2(0, 32);
 				MirrorOption.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 				MirrorOption.AddThemeFontSizeOverride("font_size", 10);
+			}
+
+			if (HeightFillDirection != null)
+			{
+				HeightFillDirection.CustomMinimumSize = new Vector2(0, 32);
+				HeightFillDirection.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+				HeightFillDirection.AddThemeFontSizeOverride("font_size", 10);
 			}
 		}
 	}

@@ -26,5 +26,7 @@ public enum EditorTool
 	FloodFillPathing,
 	DrawCoordinate,
 	Water,
-	Measure
+	HeightFill,
+	Measure,
+	PlaceItem
 }

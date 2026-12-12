@@ -1,7 +1,9 @@
 using System.Numerics;
 using Realm.Ecs;
+using Realm.Ecs.Common;
 using Realm.Ecs.Components.Core;
 using Realm.MapAPI;
+using Realm.Shared.Abilities;
 using Realm.Shared.Metadata;
 using Realm.Shared.Network;
 
@@ -35,15 +37,23 @@ public partial class ServerGameAPI
 
 		AbilityMetadata? ability = _map.Catalog.FindAbility(abilityId);
 		UnitMetadata? unit = ability == null ? _map.Catalog.FindUnitOrBuilding(abilityId) : null;
+		AbilityDefinition definition = _abilities.GetDefinition(abilityId);
 
-		string displayName = ability?.Name ?? unit?.Name ?? GetUnitName(abilityId);
-		string tooltip = ability?.Description ?? unit?.Description ?? string.Empty;
-		string iconPath = ability?.IconPath ?? string.Empty;
+		// A script that registered the ability first owns its name and tooltip. Handing that same ability to a unit
+		// type publishes the registration again so every peer sees it on the unit, and taking the catalog's fallback
+		// there would replace the wording the script wrote with the identifier of an ability the catalog never held.
+		string displayName = !string.IsNullOrWhiteSpace(definition.DisplayName)
+			? definition.DisplayName
+			: ability?.Name ?? unit?.Name ?? GetUnitName(abilityId);
+		string tooltip = !string.IsNullOrWhiteSpace(definition.TooltipTemplate)
+			? definition.TooltipTemplate
+			: ability?.Description ?? unit?.Description ?? string.Empty;
+		string iconPath = !string.IsNullOrWhiteSpace(definition.IconPath) ? definition.IconPath : ability?.IconPath ?? string.Empty;
 
 		// A template ability the map hands to a unit keeps whatever the map or the ability template said about it,
 		// including whether it is a self cast. Publishing it as a location spell took the instant flag away from
 		// every ability a script added to a template, so an instant ability asked the player for a target instead.
-		bool isInstant = _abilities.GetDefinition(abilityId).IsInstant;
+		bool isInstant = definition.IsInstant;
 
 		_presentation.Write(PresentationKind.AbilityRegistered, AllPlayers, 0, abilityId, displayName, tooltip, iconPath, null,
 			Vector3.Zero, Vector3.Zero, Vector3.Zero, isInstant ? 1 : 0, 0, 0f, 0f, 0f, isInstant);
@@ -57,6 +67,51 @@ public partial class ServerGameAPI
 
 		UnitMetadata? template = _map.Catalog.FindUnitOrBuilding(unitTypeId);
 		return template?.Abilities ?? Array.Empty<string>();
+	}
+
+	private static readonly HashSet<string> TemplateStatFieldNames = new(StringComparer.OrdinalIgnoreCase)
+	{
+		"Range", "AttackCooldown", "ScanRadius", "SightRange", "AcquisitionRange", "CostGold", "PopCost"
+	};
+	public float GetUnitTypeStat(string unitTypeId, string statName)
+	{
+		if (string.IsNullOrWhiteSpace(unitTypeId) || string.IsNullOrWhiteSpace(statName)) return 0f;
+
+		UnitMetadata? template = _map.Catalog.FindUnitOrBuilding(unitTypeId);
+		if (template == null) return 0f;
+		if (!TemplateStatFieldNames.Contains(statName))
+		{
+			StatKeys.WarnIfUnknown("a map script reading a unit type stat", statName);
+		}
+
+		return statName switch
+		{
+			StatKeys.MaxHp => template.MaxHp,
+			StatKeys.Armor => template.Armor,
+			StatKeys.Attack => template.Damage,
+			StatKeys.MovementSpeed => template.Speed,
+			StatKeys.MaxMana => template.MaxMana,
+			StatKeys.ManaRegen => template.ManaRegen,
+			StatKeys.HpRegen => template.HpRegen,
+			StatKeys.MagicResistance => template.MagicResistance,
+			StatKeys.CritChance => template.CritChance,
+			StatKeys.CritMultiplier => template.CritMultiplier,
+			StatKeys.Strength => template.Strength,
+			StatKeys.Agility => template.Agility,
+			StatKeys.Vitality => template.Vitality,
+			StatKeys.Intelligence => template.Intelligence,
+			StatKeys.Wisdom => template.Wisdom,
+			StatKeys.Fortune => template.Fortune,
+			"Range" => template.Range,
+			"AttackCooldown" => template.AttackCooldown,
+			StatKeys.AttackSpeed => template.AttackCooldown > 0f ? 1f / template.AttackCooldown : 0f,
+			"ScanRadius" => template.ScanRadius,
+			"SightRange" => template.SightRange,
+			"AcquisitionRange" => template.AcquisitionRange,
+			"CostGold" => template.CostGold,
+			"PopCost" => template.PopCost,
+			_ => 0f
+		};
 	}
 
 	public string GetUnitName(string unitTypeId)

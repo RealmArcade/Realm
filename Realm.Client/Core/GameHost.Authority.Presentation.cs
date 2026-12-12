@@ -1,8 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using Godot;
 using Realm.Client.Services;
+using Realm.Client.Services.Steam;
 using Realm.Client.UI;
 using Realm.Client.VFX;
 using Realm.Ecs;
@@ -185,6 +186,35 @@ public partial class GameHost
 				clientRpc.ResetPlayerCameraBounds(message.PlayerIndex);
 				break;
 
+			case PresentationKind.CameraFollowUnitSet:
+				clientRpc.SetPlayerCameraFollowUnit(
+					message.PlayerIndex,
+					message.Handle,
+					position.X,
+					position.Y,
+					position.Z,
+					secondary.X,
+					secondary.Z > 0.5f,
+					secondary.Y,
+					message.Flag);
+				break;
+
+			case PresentationKind.CameraViewSet:
+				clientRpc.SetPlayerCameraView(message.PlayerIndex, position.X, position.Y, position.Z, message.Flag);
+				break;
+
+			case PresentationKind.CameraReset:
+				clientRpc.ResetPlayerCamera(message.PlayerIndex);
+				break;
+
+			case PresentationKind.PlayerKeyBindingSet:
+				clientRpc.BindPlayerKeyToAbility(message.PlayerIndex, message.Handle, message.Key, message.Text, message.Text2);
+				break;
+
+			case PresentationKind.PlayerKeyBindingsCleared:
+				clientRpc.ClearPlayerKeyBindings(message.PlayerIndex);
+				break;
+
 			case PresentationKind.HudElementVisible:
 				clientRpc.SetPlayerHudElementVisible(message.PlayerIndex, (HudElement)message.Count, message.Flag);
 				break;
@@ -231,6 +261,7 @@ public partial class GameHost
 				break;
 
 			case PresentationKind.UnitAnimationSet:
+			case PresentationKind.UnitAnimationPulse:
 				PresentUnitAnimation(message);
 				break;
 
@@ -244,6 +275,14 @@ public partial class GameHost
 
 			case PresentationKind.ResourceMeshImpulse:
 				PresentResourceImpulse(message);
+				break;
+
+			case PresentationKind.ResourceNodeDepleted:
+				PresentResourceNodeDepleted(message);
+				break;
+
+			case PresentationKind.ResourceNodeAmountChanged:
+				PresentResourceNodeAmount(message);
 				break;
 
 			case PresentationKind.PlayerAbilityRegistered:
@@ -293,6 +332,30 @@ public partial class GameHost
 
 			case PresentationKind.PlayerKicked:
 				clientRpc.ShowFeedbackText(message.PlayerIndex, message.Text, color);
+				break;
+
+			case PresentationKind.CameraScriptLockChanged:
+			case PresentationKind.CameraScriptMoveTo:
+			case PresentationKind.CameraScriptFollowUnit:
+			case PresentationKind.CameraScriptFollowStopped:
+			case PresentationKind.CameraScriptReleased:
+			case PresentationKind.CinematicBarsVisibility:
+			case PresentationKind.CinematicSubtitle:
+			case PresentationKind.ScreenFadeSet:
+				ApplyCinematicPresentation(in message);
+				break;
+
+			case PresentationKind.SteamAchievementUnlocked:
+			case PresentationKind.SteamAchievementProgress:
+			case PresentationKind.SteamStatIntSet:
+			case PresentationKind.SteamStatIntAdd:
+			case PresentationKind.SteamStatFloatSet:
+			case PresentationKind.SteamCloudFilesRequested:
+			case PresentationKind.SteamCloudFileWritten:
+			case PresentationKind.SteamCloudFileDeleted:
+				// The map asked this screen's Steam account for something. The bridge checks the seat itself, because an
+				// ally's or a spectator's own Steam account is not the one the map meant.
+				SteamScriptBridge.Apply(in message);
 				break;
 
 			default:

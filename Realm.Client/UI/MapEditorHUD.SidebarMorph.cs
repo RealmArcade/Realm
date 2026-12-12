@@ -27,7 +27,6 @@ using Realm.Shared.ModelOptimization;
 using Realm.Shared.Services;
 using Realm.Shared.Textures;
 using Environment = System.Environment;
-using HttpClient = System.Net.Http.HttpClient;
 using Key = Godot.Key;
 using MirrorMode = Realm.Ecs.Components.Core.MirrorMode;
 using TerrainCell = Realm.Ecs.Components.Terrain.TerrainCell;
@@ -93,6 +92,7 @@ namespace Realm.Client.UI
 			                tool == EditorTool.Noise ||
 			                tool == EditorTool.PaintPathing ||
 			                tool == EditorTool.FloodFillPathing ||
+			                tool == EditorTool.HeightFill ||
 			                tool == EditorTool.PlacePropClump ||
 			                ((tool == EditorTool.PlaceUnit || tool == EditorTool.PlaceProp || tool == EditorTool.PlaceDecal) && isClumpActive))
 			               && tool != EditorTool.Water;
@@ -112,8 +112,9 @@ namespace Realm.Client.UI
 					                         tool != EditorTool.Smooth &&
 					                         tool != EditorTool.Noise &&
 					                         tool != EditorTool.Ramp &&
-					                         tool != EditorTool.PlacePropClump &&
-					                         tool != EditorTool.Height &&
+					                         						                         tool != EditorTool.PlacePropClump &&
+						                         tool != EditorTool.Height &&
+						                         tool != EditorTool.HeightFill &&
 					                         !isClumpActive);
 				}
 
@@ -157,7 +158,8 @@ namespace Realm.Client.UI
 			                    tool == EditorTool.PlaceProp ||
 			                    tool == EditorTool.PlacePropClump ||
 			                    tool == EditorTool.PlaceDecal ||
-			                    tool == EditorTool.PlaceVfx);
+			                    tool == EditorTool.PlaceVfx ||
+			                    tool == EditorTool.PlaceItem);
 
 			bool categorySelectorVisible = _containerCategorySelector != null && isPlacement;
 			if (_containerCategorySelector != null) _containerCategorySelector.Visible = categorySelectorVisible;

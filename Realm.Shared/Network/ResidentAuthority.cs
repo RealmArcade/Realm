@@ -23,6 +23,15 @@ public record ResidentAuthorityLaunchRequest(ServerLaunchTarget Target, string L
 {
 	public int ParentProcessId { get; init; } = Environment.ProcessId;
 
+	/// <summary>
+	///     The Steam application the screen is running as, or <c>0</c> when the screen has no Steam identity. The
+	///     authority is a process of its own, and the Steamworks SDK looks for the application id in the directory that
+	///     process starts from - which is the authority's own folder rather than the screen's. Stating the id here keeps both
+	///     processes on the one application Steam launched, instead of asking for a second app id file beside the authority
+	///     that could disagree with the screen's.
+	/// </summary>
+	public uint SteamAppId { get; init; }
+
 	public int ReadyTimeoutMilliseconds { get; init; } = 60000;
 
 	public int ShutdownTimeoutMilliseconds { get; init; } = 5000;
@@ -145,7 +154,14 @@ public class ResidentAuthority : IDisposable
 	///     Hands one command over and waits for the answer that belongs to it. The command travels on a queue a writer
 	///     thread drains, so a screen asking for a match is never held by the authority's input pipe.
 	/// </summary>
-	public Task<ServerControlReply> SendAsync(ServerControlCommand command)
+	/// <param name="command">The command to hand over.</param>
+	/// <param name="timeoutMilliseconds">
+	///     How long to wait for its answer, or zero to use the authority's own bound. A debug match waits without one,
+	///     because the answer is written after the map script starts and a breakpoint there can hold it for as long as a
+	///     person leaves it. A process that ends still answers, so the wait is not unbounded in the one case it should not
+	///     be.
+	/// </param>
+	public Task<ServerControlReply> SendAsync(ServerControlCommand command, int timeoutMilliseconds = 0)
 	{
 		if (_disposed || !IsRunning) return Task.FromResult(Refused(command.RequestId, DescribeStop()));
 
@@ -160,16 +176,17 @@ public class ResidentAuthority : IDisposable
 			return Task.FromResult(Refused(requestId, "the local authority is not taking commands right now"));
 		}
 
-		return AwaitReplyAsync(requestId, pending);
+		return AwaitReplyAsync(requestId, pending, timeoutMilliseconds);
 	}
 
-	private async Task<ServerControlReply> AwaitReplyAsync(int requestId, TaskCompletionSource<ServerControlReply> pending)
+	private async Task<ServerControlReply> AwaitReplyAsync(int requestId, TaskCompletionSource<ServerControlReply> pending, int timeoutMilliseconds)
 	{
-		Task answered = await Task.WhenAny(pending.Task, Task.Delay(_request.CommandTimeoutMilliseconds)).ConfigureAwait(false);
+		int effectiveTimeoutMilliseconds = timeoutMilliseconds == 0 ? _request.CommandTimeoutMilliseconds : timeoutMilliseconds;
+		Task answered = await Task.WhenAny(pending.Task, Task.Delay(effectiveTimeoutMilliseconds)).ConfigureAwait(false);
 		if (answered == pending.Task) return await pending.Task.ConfigureAwait(false);
 
 		_pendingReplies.TryRemove(requestId, out _);
-		return Refused(requestId, $"the local authority did not answer within {_request.CommandTimeoutMilliseconds}ms; see '{LogPath}' and '{ConsoleLogPath}'");
+		return Refused(requestId, $"the local authority did not answer within {effectiveTimeoutMilliseconds}ms; see '{LogPath}' and '{ConsoleLogPath}'");
 	}
 
 	public string DescribeStop()
@@ -242,6 +259,12 @@ public class ResidentAuthority : IDisposable
 		{
 			startInfo.ArgumentList.Add(ServerControlProtocol.ParentProcessIdFlag);
 			startInfo.ArgumentList.Add(request.ParentProcessId.ToString(CultureInfo.InvariantCulture));
+		}
+
+		if (request.SteamAppId > 0)
+		{
+			startInfo.ArgumentList.Add(ServerControlProtocol.SteamAppIdFlag);
+			startInfo.ArgumentList.Add(request.SteamAppId.ToString(CultureInfo.InvariantCulture));
 		}
 
 		try

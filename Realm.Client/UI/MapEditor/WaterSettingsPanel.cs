@@ -18,6 +18,7 @@ public sealed record WaterSettingsHooks(
 	Action<Button, Control, string> SetupAccordion,
 	StyleBoxFlat HighlightStyle,
 	Action OpenProfiles,
+	Action OpenProfileSwap,
 	Action<bool> SetSliderDragging);
 
 /// <summary>
@@ -36,6 +37,7 @@ public sealed class WaterSettingsPanel
 	public VBoxContainer ModeBox { get; private set; } = null!;
 	public OptionButton ModeOption { get; private set; } = null!;
 	public Button ProfilesButton { get; private set; } = null!;
+	public Button SwapProfilesButton { get; private set; } = null!;
 	public Button ActionAdd { get; private set; } = null!;
 	public Button ActionRemove { get; private set; } = null!;
 
@@ -71,7 +73,7 @@ public sealed class WaterSettingsPanel
 		}
 
 		hooks.StyleAccordionHeader(Header);
-		hooks.SetupAccordion(Header, Content, TranslationServer.Translate("Liquid / Water Config"));
+		hooks.SetupAccordion(Header, Content, "Liquid / Water Config");
 	}
 
 	private void BuildHeightSlider(WaterSettingsHooks hooks)
@@ -223,6 +225,17 @@ public sealed class WaterSettingsPanel
 		ProfilesButton.AddThemeFontSizeOverride("font_size", 11);
 		ProfilesButton.Pressed += () => hooks.OpenProfiles();
 		Content.AddChild(ProfilesButton);
+
+		SwapProfilesButton = new Button();
+		SwapProfilesButton.Name = "BtnWaterProfileSwap";
+		SwapProfilesButton.Set("icon_max_width", 0);
+		SwapProfilesButton.Text = "🔀 " + TranslationServer.Translate("Swap / Replace");
+		SwapProfilesButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+		SwapProfilesButton.TooltipText = TranslationServer.Translate("Swap or replace every terrain tile painted with one liquid profile with another");
+		SwapProfilesButton.FocusMode = Control.FocusModeEnum.None;
+		SwapProfilesButton.AddThemeFontSizeOverride("font_size", 11);
+		SwapProfilesButton.Pressed += () => hooks.OpenProfileSwap();
+		Content.AddChild(SwapProfilesButton);
 	}
 
 	/// <summary>

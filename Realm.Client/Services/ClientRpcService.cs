@@ -80,6 +80,55 @@ public class ClientRpcService
 		host.ResetCameraBoundsInternal();
 	}
 
+	public void SetPlayerCameraFollowUnit(
+		int playerIndex,
+		int serverUnitId,
+		float distance,
+		float heightOffset,
+		float pitchDegrees,
+		float yawOffsetDegrees,
+		bool alignToUnitFacing,
+		float smoothing,
+		bool lockCameraInput)
+	{
+		if (!TryResolveLocalPlayer(playerIndex, out var host))
+			return;
+
+		host.SetCameraFollowUnitInternal(serverUnitId, distance, heightOffset, pitchDegrees, yawOffsetDegrees, alignToUnitFacing, smoothing, lockCameraInput);
+	}
+
+	public void SetPlayerCameraView(int playerIndex, float yawDegrees, float pitchDegrees, float height, bool lockCameraInput)
+	{
+		if (!TryResolveLocalPlayer(playerIndex, out var host))
+			return;
+
+		host.SetCameraViewInternal(yawDegrees, pitchDegrees, height, lockCameraInput);
+	}
+
+	public void ResetPlayerCamera(int playerIndex)
+	{
+		if (!TryResolveLocalPlayer(playerIndex, out var host))
+			return;
+
+		host.ResetCameraInternal();
+	}
+
+	public void BindPlayerKeyToAbility(int playerIndex, int serverUnitId, string keyName, string pressAbilityId, string releaseAbilityId)
+	{
+		if (!TryResolveLocalPlayer(playerIndex, out var host))
+			return;
+
+		host.BindScriptKeyToAbilityInternal(serverUnitId, keyName, pressAbilityId, releaseAbilityId);
+	}
+
+	public void ClearPlayerKeyBindings(int playerIndex)
+	{
+		if (!TryResolveLocalPlayer(playerIndex, out var host))
+			return;
+
+		host.ClearScriptKeyBindingsInternal();
+	}
+
 	public void SetPlayerHudElementVisible(int playerIndex, HudElement element, bool visible)
 	{
 		var host = GameContext.Host;
@@ -117,7 +166,7 @@ public class ClientRpcService
 	{
 		GameLog.LogToConsole($"[MAP MESSAGE P{playerIndex}] {message}");
 
-		ShowFeedbackText(playerIndex, message, new Vector3(0.9f, 0.9f, 0.9f));
+		ShowPlayerText(playerIndex, message, new Vector3(0.9f, 0.9f, 0.9f), isMapMessage: true);
 	}
 
 	public void BroadcastMessage(string message)
@@ -127,11 +176,22 @@ public class ClientRpcService
 			return;
 
 		GameLog.LogToConsole($"[MAP BROADCAST] {message}");
-		BroadcastFeedbackText(message, new Vector3(0.9f, 0.9f, 0.9f));
+
+		if (GameContext.InGameHud != null)
+		{
+			var textColor = new Color(0.9f, 0.9f, 0.9f);
+			Callable.From(() => GameContext.InGameHud?.ShowMapMessageText(message, textColor)).CallDeferred();
+		}
+
 		GameContext.NetworkService?.BroadcastMessageDomainLogic(message);
 	}
 
 	public void ShowFeedbackText(int playerIndex, string text, Vector3 color)
+	{
+		ShowPlayerText(playerIndex, text, color, isMapMessage: false);
+	}
+
+	private static void ShowPlayerText(int playerIndex, string text, Vector3 color, bool isMapMessage)
 	{
 		if (!TryResolveLocalPlayer(playerIndex, out _))
 			return;
@@ -140,7 +200,10 @@ public class ClientRpcService
 			return;
 
 		var textColor = new Color(color.X, color.Y, color.Z);
-		Callable.From(() => GameContext.InGameHud?.ShowFeedbackText(text, textColor)).CallDeferred();
+		if (isMapMessage)
+			Callable.From(() => GameContext.InGameHud?.ShowMapMessageText(text, textColor)).CallDeferred();
+		else
+			Callable.From(() => GameContext.InGameHud?.ShowFeedbackText(text, textColor)).CallDeferred();
 	}
 
 	public void BroadcastFeedbackText(string text, Vector3 color)

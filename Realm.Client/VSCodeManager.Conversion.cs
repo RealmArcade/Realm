@@ -29,7 +29,6 @@ using Realm.Shared.Services;
 using Realm.Shared.Textures;
 using Environment = System.Environment;
 using FileAccess = Godot.FileAccess;
-using HttpClient = System.Net.Http.HttpClient;
 using Vector3 = System.Numerics.Vector3;
 
 namespace Realm.Client;
@@ -164,6 +163,32 @@ public partial class VSCodeManager
 		}
 	}
 
+	private void HandleExtractRmeshSourceImage(JsonNode? node, JsonObject responseObj)
+	{
+		string inputPath = node?["inputPath"]?.ToString() ?? node?["filePath"]?.ToString() ?? "";
+		string outputPath = node?["outputPath"]?.ToString() ?? "";
+
+		try
+		{
+			var res = ModelConverter.ExtractSourceProfileImageFromRmesh(inputPath, outputPath);
+			responseObj["action"] = "extractRmeshSourceImageResult";
+			responseObj["type"] = "extractRmeshSourceImageResult";
+			responseObj["success"] = res.Success;
+
+			if (!res.Success)
+			{
+				responseObj["error"] = res.ErrorMessage;
+				return;
+			}
+
+			responseObj["outputPath"] = res.OutputPath;
+		}
+		catch (Exception ex)
+		{
+			PopulateErrorResponse(responseObj, "extractRmeshSourceImageResult", ex.Message);
+		}
+	}
+
 	private void SaveGlbBytes(string outputPath, byte[] glbBytes)
 	{
 		if (string.IsNullOrEmpty(outputPath)) return;
@@ -203,14 +228,6 @@ public partial class VSCodeManager
 		var val = node[key];
 		if (val == null) return defaultValue;
 		return (int)val;
-	}
-
-	private float GetFloatProperty(JsonNode? node, string key, float defaultValue = 0f)
-	{
-		if (node == null) return defaultValue;
-		var val = node[key];
-		if (val == null) return defaultValue;
-		return (float)val;
 	}
 
 	private void HandleConvertRaud(JsonNode? node, JsonObject responseObj)

@@ -24,7 +24,9 @@ public sealed record ToolAccordionHooks(
 	Action DeleteSelectedObjectRequested,
 	Action<string> ShowFeedback,
 	Action RefreshCoordinateList,
-	Action<string> OpenInstanceManager);
+	Action<string> OpenInstanceManager,
+	Action OpenSpawnAnchors,
+	Action OpenReplaceObjectDialog);
 
 /// <summary>
 /// The tool accordion in the editor's right panel: the per-module card grids (terrain, texture, pathing, objects,
@@ -54,13 +56,16 @@ public sealed class ToolAccordionPanel
 	public Button RampButton { get; private set; } = null!;
 	public Button NoiseButton { get; private set; } = null!;
 	public Button WaterButton { get; private set; } = null!;
+	public Button HeightFillButton { get; private set; } = null!;
 	public Button TextureBrushButton { get; private set; } = null!;
 	public Button FloodFillButton { get; private set; } = null!;
 	public Button SelectAreaButton { get; private set; } = null!;
+	public Button SelectAllButton { get; private set; } = null!;
 	public Button CutButton { get; private set; } = null!;
 	public Button CopyButton { get; private set; } = null!;
 	public Button PasteButton { get; private set; } = null!;
 	public Button EraseAreaButton { get; private set; } = null!;
+	public Button MapFiltersButton { get; private set; } = null!;
 	public Button PathingBrushButton { get; private set; } = null!;
 	public Button FloodFillPathingButton { get; private set; } = null!;
 	public Button SelectMoveButton { get; private set; } = null!;
@@ -70,8 +75,7 @@ public sealed class ToolAccordionPanel
 	public LineEdit CoordinateNameInput { get; private set; } = null!;
 	public Button CommitCoordinateButton { get; private set; } = null!;
 	public Button ViewCoordinatesButton { get; private set; } = null!;
-	public OptionButton SpawnAnchorPlayerOption { get; private set; } = null!;
-	public Button CommitSpawnAnchorButton { get; private set; } = null!;
+	public Button OpenSpawnAnchorsButton { get; private set; } = null!;
 
 	public void Build(ToolAccordionHooks hooks)
 	{
@@ -102,6 +106,8 @@ public sealed class ToolAccordionPanel
 		PasteButton = CreateToolCard(hooks, clipGrid, "BtnPaste", UnicodeIcons.PASTE, "Paste", () => hooks.SelectTool(EditorTool.PasteArea, PasteButton), "Paste clipboard contents onto terrain (Ctrl+V)");
 
 		EraseAreaButton = CreateToolCard(hooks, clipGrid, "BtnEraseArea", UnicodeIcons.TRASH, "Erase Area", () => GameContext.EditorService.EraseSelectedArea(), "Erase heights, textures and objects within selection (Delete)");
+
+		MapFiltersButton = CreateToolCard(hooks, clipGrid, "BtnMapFilters", UnicodeIcons.WAND_SPARKLES, TranslationServer.Translate("Map Filters"), () => GameContext.MapEditorHud?.OpenMapRefactorDialog(), TranslationServer.Translate("Reshape the selected area's heights, water, textures and pathing (Clipboard module, F6)"));
 	}
 
 	private void BuildAccordion(ToolAccordionHooks hooks)
@@ -110,7 +116,7 @@ public sealed class ToolAccordionPanel
 		Header = hooks.Owner.GetNode<Button>(BasePath + "/BtnHeaderTool");
 		Content = hooks.Owner.GetNode<VBoxContainer>(ContentPath);
 		hooks.StyleAccordionHeader(Header);
-		hooks.SetupAccordion(Header, Content, TranslationServer.Translate("Tool"));
+		hooks.SetupAccordion(Header, Content, "Tool");
 
 		TerrainPanel = hooks.Owner.GetNode<VBoxContainer>(ContentPath + "/PanelTerrainVBox");
 		DecoPanel = hooks.Owner.GetNode<VBoxContainer>(ContentPath + "/PanelDecoVBox");
@@ -137,11 +143,19 @@ public sealed class ToolAccordionPanel
 		NoiseButton = CreateToolCard(hooks, terrainGrid, "BtnNoise", UnicodeIcons.NOISE, "Noise", () => hooks.SelectTool(EditorTool.Noise, NoiseButton), "Add random height variations/noise to terrain (7)");
 
 		WaterButton = CreateToolCard(hooks, terrainGrid, "BtnWater", UnicodeIcons.WATER, "Water", () => hooks.SelectTool(EditorTool.Water, WaterButton), "Flood fill water mesh bounded by cliff walls (0)");
+
+		HeightFillButton = CreateToolCard(hooks, terrainGrid, "BtnHeightFill", UnicodeIcons.FILL_DRIP, "Height Fill", () => hooks.SelectTool(EditorTool.HeightFill, HeightFillButton), "Raise or lower a flooded texture area by one metre per click");
 	}
 
 	private void BuildAreaAndPathingToolCards(ToolAccordionHooks hooks, GridContainer clipGrid, GridContainer pathGrid)
 	{
 		SelectAreaButton = CreateToolCard(hooks, clipGrid, "BtnSelectArea", UnicodeIcons.EXPAND_ARROWS, "Select Area", () => hooks.SelectTool(EditorTool.SelectArea, SelectAreaButton), "Select rectangular area");
+
+		SelectAllButton = CreateToolCard(hooks, clipGrid, "BtnSelectAll", UnicodeIcons.VECTOR_SQUARE, TranslationServer.Translate("Select All"), () =>
+		{
+			hooks.SelectTool(EditorTool.SelectArea, SelectAllButton);
+			GameContext.Host?.SelectWholeMapArea();
+		}, TranslationServer.Translate("Select the whole map as the clipboard area"));
 
 		PathingBrushButton = CreateToolCard(hooks, pathGrid, "BtnPathingBrush", UnicodeIcons.BRUSH_ALT, "Brush", () => hooks.SelectTool(EditorTool.PaintPathing, PathingBrushButton), "Paint pathing attributes onto the terrain map");
 
@@ -161,6 +175,8 @@ public sealed class ToolAccordionPanel
 			else
 				hooks.SelectTool(EditorTool.DeleteObject, DeleteObjectButton);
 		}, "Erase units, props, or decals");
+
+		CreateToolCard(hooks, objGrid, "BtnReplaceObject", UnicodeIcons.REFRESH, TranslationServer.Translate("Swap / Replace"), () => hooks.OpenReplaceObjectDialog(), TranslationServer.Translate("Swap or replace every instance of one object with another"));
 	}
 
 	private void BuildCoordinatePanel(ToolAccordionHooks hooks)
@@ -190,37 +206,21 @@ public sealed class ToolAccordionPanel
 			if (ok)
 			{
 				hooks.RefreshCoordinateList();
-				hooks.ShowFeedback($"Coordinate '{name}' created.");
+				hooks.ShowFeedback(string.Format(TranslationServer.Translate("Coordinate '{0}' created."), name));
 				CoordinateNameInput?.Text = "";
 			}
 		};
 		ViewCoordinatesButton = hooks.Owner.GetNode<Button>(ContentPath + "/PanelCoordinatesVBox/BtnViewCoordinates");
 		hooks.SetupOptionButton(ViewCoordinatesButton, $"{UnicodeIcons.LIST} View Existing Coordinates", () => hooks.OpenInstanceManager("Coordinates"), 11, "Open instance manager to view and locate existing defined coordinates");
 
-		SpawnAnchorPlayerOption = hooks.Owner.GetNode<OptionButton>(ContentPath + "/PanelCoordinatesVBox/SpawnAnchorRow/OptSpawnAnchorPlayer");
-		for (int slot = 1; slot <= EcsWorld.MAX_PLAYERS; slot++)
-		{
-			SpawnAnchorPlayerOption.AddItem(string.Format(TranslationServer.Translate("Slot {0}"), slot), slot);
-		}
+		Label spawnAnchorsTitle = hooks.Owner.GetNode<Label>(ContentPath + "/PanelCoordinatesVBox/LblSpawnAnchorTitle");
+		spawnAnchorsTitle.Text = TranslationServer.Translate("SPAWN ANCHORS");
 
-		CommitSpawnAnchorButton = hooks.Owner.GetNode<Button>(ContentPath + "/PanelCoordinatesVBox/BtnCommitSpawnAnchor");
-		hooks.SetupButton(CommitSpawnAnchorButton, $"{UnicodeIcons.PIN} SEAT AREA", null, 11, "Seat the drawn area's centre as the spawn anchor of the selected player slot");
-		CommitSpawnAnchorButton.Pressed += () =>
-		{
-			int slot = (int)SpawnAnchorPlayerOption.GetItemId(SpawnAnchorPlayerOption.Selected);
-			var result = GameContext.IEditorAPI?.CommitSpawnAnchor(slot,
-				GameContext.EditorService.Tools.PendingCoordinateMinX, GameContext.EditorService.Tools.PendingCoordinateMinZ,
-				GameContext.EditorService.Tools.PendingCoordinateMaxX, GameContext.EditorService.Tools.PendingCoordinateMaxZ);
+		Label spawnAnchorsInstructions = hooks.Owner.GetNode<Label>(ContentPath + "/PanelCoordinatesVBox/LblSpawnAnchorInstructions");
+		spawnAnchorsInstructions.Text = TranslationServer.Translate("Seat each player in a coordinate. A match starts that player somewhere inside it.");
 
-			if (result == null || !result.Value.Success)
-			{
-				hooks.ShowFeedback(result?.Error ?? TranslationServer.Translate("Draw an area with the coordinate tool first."));
-				return;
-			}
-
-			hooks.RefreshCoordinateList();
-			hooks.ShowFeedback(string.Format(TranslationServer.Translate("Slot {0} now starts at the drawn area."), slot));
-		};
+		OpenSpawnAnchorsButton = hooks.Owner.GetNode<Button>(ContentPath + "/PanelCoordinatesVBox/BtnOpenSpawnAnchors");
+		hooks.SetupButton(OpenSpawnAnchorsButton, $"{UnicodeIcons.PIN} SPAWN ANCHORS", () => hooks.OpenSpawnAnchors(), 11, "Seat players in the coordinates they begin a match inside");
 	}
 
 	/// <summary>

@@ -17,11 +17,11 @@ using Realm.Client.Core;
 using Realm.Client.Network;
 using Realm.Client.Utils;
 using Realm.Shared;
+using Realm.Client.Services.Steam;
 using Realm.Shared.Distribution;
 using Realm.Shared.Services;
 using Environment = System.Environment;
 using FileAccess = System.IO.FileAccess;
-using HttpClient = System.Net.Http.HttpClient;
 using Key = NSec.Cryptography.Key;
 
 namespace Realm.Client.Services;
@@ -42,22 +42,11 @@ public class MapStorageService
 		return $"{cleanMapName}_{cleanMapVersion}_{shortHash}.rmap";
 	}
 
-	public (bool Success, List<string> MissingAssets, List<(string RelativePath, long SizeBytes, double SizeMB)> OversizedAssets) ValidateWorkspaceForExportDomain(string wsPath)
+	public (bool Success, List<string> MissingAssets) ValidateWorkspaceAssetsForExportDomain(string wsPath)
 	{
 		MapAssetHelper.PruneNonExistentAssetsFromManifest(wsPath);
 		var (assetsValid, missingAssets) = MapAssetHelper.ValidateWorkspaceAssets(wsPath);
-		if (!assetsValid)
-		{
-			return (false, missingAssets, new List<(string RelativePath, long SizeBytes, double SizeMB)>());
-		}
-
-		var (sizesValid, oversizedAssets) = MapAssetHelper.ValidateWorkspaceAssetSizes(wsPath);
-		if (!sizesValid)
-		{
-			return (false, new List<string>(), oversizedAssets);
-		}
-
-		return (true, new List<string>(), new List<(string RelativePath, long SizeBytes, double SizeMB)>());
+		return (assetsValid, missingAssets);
 	}
 
 	public string ResolveExportDestinationPath(string destinationPath, string mapTitle, string mapVersion, string manifestBlake3)
@@ -164,9 +153,14 @@ public class MapStorageService
 			return false;
 		}
 
+		if (!DirectoryDeletion.TryDelete(targetDir, out string deletionError))
+		{
+			MapAssetManager.LogErr($"[MapStorageService] Error deleting map version '{mapTitle}' v{mapVersion}: {deletionError}");
+			return false;
+		}
+
 		try
 		{
-			Directory.Delete(targetDir, true);
 			CleanupEmptyParentDirectories(targetDir);
 
 			if (!string.IsNullOrEmpty(manifestHash))
@@ -227,78 +221,53 @@ public class MapStorageService
 		}
 	}
 
+	/// <summary>
+	///     Asks the Workshop whether the newest published item for a map is newer than the copies on this machine.
+	/// </summary>
+	/// <param name="mapTitle">The map's folder name.</param>
+	/// <param name="localVersions">The versions already on this machine.</param>
+	/// <param name="cancellationToken">Gives up the query.</param>
+	/// <returns>Whether a newer version exists, which version it is, and the item it is published as.</returns>
 	public async Task<(bool HasNewer, string? NewerVersion, string? MapId)> CheckForNewerVersionAsync(
 		string mapTitle,
 		List<string> localVersions,
-		string? registryServerUrl = null,
 		CancellationToken cancellationToken = default)
 	{
 		if (string.IsNullOrWhiteSpace(mapTitle)) return (false, null, null);
 
-		string serverUrl = GetRegistryServerUrl(registryServerUrl);
-		var distClient = new DistributionClient(serverUrl);
-
 		try
 		{
-			var discoveryResult = await CheckDiscoveryMapsAsync(distClient, mapTitle, localVersions, cancellationToken);
-			if (discoveryResult.MapId != null) return discoveryResult;
+			WorkshopMapEntry? published = await SteamWorkshopService.FindByMapNameAsync(mapTitle, cancellationToken);
+			if (published is not { } item) return (false, null, null);
 
-			return await CheckManifestAsync(distClient, mapTitle, localVersions, cancellationToken);
+			string publishedVersion = item.Identity.Version;
+			if (string.IsNullOrWhiteSpace(publishedVersion)) return (false, null, item.PublishedFileId.ToString());
+
+			bool isNewer = IsVersionNewer(publishedVersion, localVersions);
+			return (isNewer, isNewer ? publishedVersion : null, item.PublishedFileId.ToString());
 		}
-		catch
+		catch (Exception exception)
 		{
+			MapAssetManager.LogErr($"[MapStorageService] Reading the Workshop for '{mapTitle}' failed: {exception.Message}");
 			return (false, null, null);
 		}
 	}
 
-	private string GetRegistryServerUrl(string? registryServerUrl)
-	{
-		return !string.IsNullOrWhiteSpace(registryServerUrl)
-			? registryServerUrl
-			: (GodotObject.IsInstanceValid(GameContext.Lobby) ? GameContext.Lobby.RegistryServerUrl : ServersConfigHelper.GetDefaultServerUrl());
-	}
-
-	private async Task<(bool HasNewer, string? NewerVersion, string? MapId)> CheckDiscoveryMapsAsync(DistributionClient distClient, string mapTitle, List<string> localVersions, CancellationToken cancellationToken)
-	{
-		var discoveryMaps = await distClient.GetDiscoveryMapsAsync(cancellationToken);
-		var matchingDto = discoveryMaps.FirstOrDefault(m =>
-			string.Equals(m.Title, mapTitle, StringComparison.OrdinalIgnoreCase) ||
-			string.Equals(m.MapId, mapTitle, StringComparison.OrdinalIgnoreCase) ||
-			string.Equals(m.Title.Replace('_', ' '), mapTitle.Replace('_', ' '), StringComparison.OrdinalIgnoreCase));
-
-		if (matchingDto != null && !string.IsNullOrWhiteSpace(matchingDto.Version))
-		{
-			bool isNewer = IsVersionNewer(matchingDto.Version, localVersions);
-			return (isNewer, isNewer ? matchingDto.Version : null, matchingDto.MapId);
-		}
-
-		return (false, null, null);
-	}
-
-	private async Task<(bool HasNewer, string? NewerVersion, string? MapId)> CheckManifestAsync(DistributionClient distClient, string mapTitle, List<string> localVersions, CancellationToken cancellationToken)
-	{
-		var manifest = await distClient.GetManifestAsync(mapTitle, cancellationToken);
-		if (manifest != null && !string.IsNullOrWhiteSpace(manifest.Version))
-		{
-			bool isNewer = IsVersionNewer(manifest.Version, localVersions);
-			return (isNewer, isNewer ? manifest.Version : null, mapTitle);
-		}
-
-		return (false, null, null);
-	}
-
+	/// <summary>
+	///     Subscribes to the Workshop item a newer version is published as and waits for Steam to install it.
+	/// </summary>
+	/// <param name="mapId">The Workshop item id, as the version check reported it.</param>
+	/// <param name="progressCallback">How much of the download Steam has taken.</param>
+	/// <param name="cancellationToken">Gives up waiting.</param>
+	/// <returns>True when the newer version is on this machine afterwards.</returns>
 	public async Task<bool> DownloadUpdatedVersionAsync(
 		string mapId,
-		string? registryServerUrl = null,
 		Action<float>? progressCallback = null,
 		CancellationToken cancellationToken = default)
 	{
-		string serverUrl = !string.IsNullOrWhiteSpace(registryServerUrl)
-			? registryServerUrl
-			: (GodotObject.IsInstanceValid(GameContext.Lobby) ? GameContext.Lobby.RegistryServerUrl : ServersConfigHelper.GetDefaultServerUrl());
+		if (!ulong.TryParse(mapId, out ulong publishedFileId) || publishedFileId == 0) return false;
 
-		var distClient = new MapDistributionClient();
-		return await distClient.DownloadMapPackageFromRegistryAsync(mapId, serverUrl, progressCallback, cancellationToken);
+		return await SteamWorkshopService.InstallAsync(publishedFileId, progressCallback, cancellationToken);
 	}
 
 	public async Task<bool> ExportMapAsync(string sourceDirectory, string destinationRmapPath, Action<float, string>? progressCallback = null, int compressionLevel = 1)
@@ -559,6 +528,7 @@ public class MapStorageService
 			string csprojName = Path.GetFileName(csproj);
 			string configuration = isDebug ? MapWorkspaceService.DebugBuildFlavor : MapWorkspaceService.ReleaseBuildFlavor;
 			string scriptOutputDirectory = MapWorkspaceService.GetScriptOutputDirectory(workspace);
+			string stagingDirectory = MapWorkspaceService.GetScriptStagingDirectory(workspace, isDebug);
 			string dotnetExecutablePath = DotnetSdkResolver.ResolveSdkExecutablePath();
 			if (string.IsNullOrEmpty(dotnetExecutablePath))
 			{
@@ -566,11 +536,11 @@ public class MapStorageService
 				return (false, -1, true);
 			}
 
-			ClearScriptOutput(workspace, scriptOutputDirectory);
+			ClearStagingOutput(stagingDirectory);
 
 			var compileProcess = new Process();
 			compileProcess.StartInfo.FileName = dotnetExecutablePath;
-			compileProcess.StartInfo.Arguments = $"publish \"{csprojName}\" -c {configuration} -r wasi-wasm -o \"{scriptOutputDirectory}\" -p:WASI_SDK_PATH=\"{resolvedWasiSdk}\"";
+			compileProcess.StartInfo.Arguments = $"publish \"{csprojName}\" -c {configuration} -r wasi-wasm -o \"{stagingDirectory}\" -p:WASI_SDK_PATH=\"{resolvedWasiSdk}\"{ResolveBuildPropertyOverrides(isDebug)}";
 			compileProcess.StartInfo.EnvironmentVariables["WASI_SDK_PATH"] = resolvedWasiSdk;
 			compileProcess.StartInfo.WorkingDirectory = workspace;
 			compileProcess.StartInfo.CreateNoWindow = true;
@@ -616,74 +586,118 @@ public class MapStorageService
 			compileProcess.WaitForExit();
 
 			bool succeeded = compileProcess.ExitCode == 0 && !streamHadErrors;
-			if (succeeded) RecordScriptOutput(workspace, scriptOutputDirectory, isDebug);
+			if (succeeded) succeeded = PublishCompiledScript(scriptOutputDirectory, stagingDirectory, isDebug, onError);
 
 			return (succeeded, compileProcess.ExitCode, streamHadErrors);
 		});
 	}
 
-	private static void ClearScriptOutput(string workspace, string scriptOutputDirectory)
+	private const string DebugBuildPropertyOverrides = " -p:Optimize=false -p:DebugSymbols=true -p:DebugType=embedded -p:StripSymbols=false -p:IlcGenerateCompleteTypeMetadata=true";
+
+	private const string ReleaseBuildPropertyOverrides = " -p:Optimize=true -p:DebugSymbols=false -p:DebugType=none -p:StripSymbols=true";
+
+	private static string ResolveBuildPropertyOverrides(bool isDebug) => isDebug ? DebugBuildPropertyOverrides : ReleaseBuildPropertyOverrides;
+
+	private static void ClearStagingOutput(string stagingDirectory)
 	{
 		try
 		{
-			if (Directory.Exists(scriptOutputDirectory)) Directory.Delete(scriptOutputDirectory, true);
-			string legacyBinRoot = Path.Combine(workspace, "bin");
-			if (!Directory.Exists(legacyBinRoot)) return;
-
-			foreach (string strayScript in Directory.GetFiles(legacyBinRoot, "*.wasm", SearchOption.TopDirectoryOnly))
-			{
-				File.Delete(strayScript);
-			}
+			if (Directory.Exists(stagingDirectory)) Directory.Delete(stagingDirectory, true);
 		}
 		catch (Exception exception)
 		{
-			GameLog.LogError($"[MapStorageService] Could not clear the previous script output: {exception.Message}");
+			GameLog.LogError($"[MapStorageService] Could not clear the previous build folder '{stagingDirectory}': {exception.Message}");
 		}
 	}
 
-	private static void RecordScriptOutput(string workspace, string scriptOutputDirectory, bool isDebug)
+	/// <summary>
+	///     Moves the script a build produced out of its staging folder and into the one the map runs its scripts from,
+	///     under the name that states its flavor. The other flavor's artifact is left exactly as it was, so a playtest and a
+	///     release build of the same workspace both stay available.
+	/// </summary>
+	/// <param name="scriptOutputDirectory">The folder the map's scripts are published into.</param>
+	/// <param name="stagingDirectory">The folder this build wrote into.</param>
+	/// <param name="isDebug">Whether this build carries debug information.</param>
+	/// <param name="onError">Reports why the artifact could not be published.</param>
+	/// <returns>Whether the artifact was published.</returns>
+	private static bool PublishCompiledScript(string scriptOutputDirectory, string stagingDirectory, bool isDebug, Action<string>? onError)
+	{
+		string? builtScript = null;
+		if (Directory.Exists(stagingDirectory))
+		{
+			foreach (string candidate in Directory.GetFiles(stagingDirectory, "*.wasm", SearchOption.TopDirectoryOnly))
+			{
+				builtScript = candidate;
+				break;
+			}
+		}
+
+		if (builtScript == null)
+		{
+			onError?.Invoke("[COMPILER ERROR] The build reported success but wrote no compiled script.");
+			return false;
+		}
+
+		try
+		{
+			Directory.CreateDirectory(scriptOutputDirectory);
+			string publishedName = MapFileService.ScriptFileNameForFlavor(Path.GetFileName(builtScript), isDebug);
+			File.Move(builtScript, Path.Combine(scriptOutputDirectory, publishedName), true);
+			RemoveStaleLibraryCopies(scriptOutputDirectory);
+			return true;
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+			onError?.Invoke("[COMPILER ERROR] The compiled script could not be put in place: " + exception.Message);
+			return false;
+		}
+		finally
+		{
+			ClearStagingOutput(stagingDirectory);
+		}
+	}
+
+	private static void RemoveStaleLibraryCopies(string scriptOutputDirectory)
 	{
 		try
 		{
-			MapWorkspaceService.WriteBuildFlavorDomain(workspace, isDebug);
-
 			foreach (string copiedLibraryFile in Directory.GetFiles(scriptOutputDirectory, "Realm.*", SearchOption.TopDirectoryOnly))
 			{
 				File.Delete(copiedLibraryFile);
 			}
+
+			string retiredFlavorMarker = Path.Combine(scriptOutputDirectory, MapFileService.RetiredBuildFlavorFileName);
+			if (File.Exists(retiredFlavorMarker)) File.Delete(retiredFlavorMarker);
 		}
 		catch (Exception exception)
 		{
-			GameLog.LogError($"[MapStorageService] Could not record the script output of '{workspace}': {exception.Message}");
+			GameLog.LogError($"[MapStorageService] Could not clean '{scriptOutputDirectory}': {exception.Message}");
 		}
 	}
 
-	public async Task<bool> SignMapMetadataAsync(string workspace, string mapTitle, string mapVersion, string authorName, Key authorshipKey, string publicKeyBase64, string seedServerUrl)
+	public async Task<bool> SignMapMetadataAsync(string workspace, string mapTitle, string mapVersion, string authorName, Key authorshipKey, string publicKeyBase64)
 	{
 		string metadataJsonPath = Path.Combine(workspace, "metadata.json");
 		if (!File.Exists(metadataJsonPath)) return false;
 
 		try
-		{
-			if (JsonNode.Parse(File.ReadAllText(metadataJsonPath)) is not JsonObject mapDoc) return false;
+			{
+				MapMetadata metadata = GameContext.MetadataService.LoadMetadata(metadataJsonPath);
 
-			var contributorsList = ExtractExistingContributors(mapDoc);
-			if (!string.IsNullOrWhiteSpace(authorName)) contributorsList.Add(authorName);
+				var contributorsList = ExtractExistingContributors(metadata);
+				if (!string.IsNullOrWhiteSpace(authorName)) contributorsList.Add(authorName);
 
-			var authorCounts = await CollectWorkspaceAssetAuthorsAsync(workspace, mapTitle, mapVersion, authorName, seedServerUrl, contributorsList);
+				var authorCounts = CollectWorkspaceAssetAuthors(workspace, mapTitle, mapVersion, authorName, contributorsList);
 
-			UpdateMetadataContributorsAndAttributions(mapDoc, contributorsList, authorCounts, publicKeyBase64);
+				ApplyContributorsAndAttributions(metadata, contributorsList, authorCounts, publicKeyBase64);
 
-			string lineEnding = MapJsonFormatter.DetectLineEnding(metadataJsonPath);
-			byte[] unsignedBytes = Encoding.UTF8.GetBytes(ApplyLineEnding(MapJsonFormatter.FormatNode(mapDoc), lineEnding));
-			string mapBlake3 = RealmMetadataHelper.ComputeBlake3(unsignedBytes, ".json");
-			byte[] signatureBytes = SignatureAlgorithm.Ed25519.Sign(authorshipKey, Encoding.UTF8.GetBytes($"{mapBlake3}.json"));
+				byte[] unsignedBytes = Encoding.UTF8.GetBytes(MapFileService.SaveUnsignedMetadataToJson(metadata));
+				string mapBlake3 = RealmMetadataHelper.ComputeBlake3(unsignedBytes, ".json");
+				byte[] signatureBytes = SignatureAlgorithm.Ed25519.Sign(authorshipKey, Encoding.UTF8.GetBytes($"{mapBlake3}.json"));
 
-			mapDoc["signature"] = Convert.ToBase64String(signatureBytes);
-			AtomicFileWriter.WriteAllBytes(metadataJsonPath, Encoding.UTF8.GetBytes(ApplyLineEnding(MapJsonFormatter.FormatNode(mapDoc), lineEnding)));
-			MapFileService.NotifyFileWritten(metadataJsonPath);
-			return true;
-		}
+				MapFileService.SaveSignedMetadata(metadataJsonPath, metadata, Convert.ToBase64String(signatureBytes));
+				return true;
+			}
 		catch (Exception exception)
 		{
 			GameLog.LogError($"[MapStorageService] Could not sign '{metadataJsonPath}': {exception.Message}");
@@ -691,15 +705,20 @@ public class MapStorageService
 		}
 	}
 
-	private static string ApplyLineEnding(string text, string lineEnding)
-	{
-		return lineEnding == "\r\n" ? text.Replace("\n", "\r\n") : text;
-	}
-
-	private async Task<Dictionary<string, int>> CollectWorkspaceAssetAuthorsAsync(string workspace, string mapTitle, string mapVersion, string authorName, string seedServerUrl, HashSet<string> contributorsList)
+	/// <summary>
+	///     Counts who made the assets a map ships, so the credit a published map states names the people whose work is in
+	///     it. Each asset carries its own author in its metadata, which is read here instead of being asked of a server:
+	///     the file itself is the record.
+	/// </summary>
+	/// <param name="workspace">The map folder being signed.</param>
+	/// <param name="mapTitle">The map's title.</param>
+	/// <param name="mapVersion">The map's version.</param>
+	/// <param name="authorName">The map's own author.</param>
+	/// <param name="contributorsList">Everyone already credited, which is extended with the asset authors found.</param>
+	/// <returns>How many of the map's assets each author contributed.</returns>
+	private static Dictionary<string, int> CollectWorkspaceAssetAuthors(string workspace, string mapTitle, string mapVersion, string authorName, HashSet<string> contributorsList)
 	{
 		var authorCounts = new Dictionary<string, int>();
-		if (string.IsNullOrWhiteSpace(seedServerUrl)) return authorCounts;
 
 		List<string> referencedHashes;
 		try
@@ -712,72 +731,46 @@ public class MapStorageService
 			return authorCounts;
 		}
 
-		using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
-		return await CollectAssetAuthorsAsync(referencedHashes, seedServerUrl, httpClient, contributorsList);
-	}
-
-	public HashSet<string> ExtractExistingContributors(JsonObject mapDoc)
-	{
-		var contributorsList = new HashSet<string>();
-		if (mapDoc.TryGetPropertyValue("Contributors", out var contNode) && contNode is JsonArray arr)
+		foreach (string hash in referencedHashes)
 		{
-			foreach (var node in arr)
-			{
-				if (node != null) contributorsList.Add(node.GetValue<string>());
-			}
-		}
+			string? assetPath = MapAssetManager.Storage.FindAssetFilePath(hash);
+			if (assetPath == null || !File.Exists(assetPath)) continue;
 
-		return contributorsList;
-	}
+			string? author = RealmMetadataHelper.ExtractAuthor(assetPath);
+			if (string.IsNullOrWhiteSpace(author)) continue;
 
-	public async Task<Dictionary<string, int>> CollectAssetAuthorsAsync(List<string> referencedHashes, string seedServerUrl, HttpClient httpClient, HashSet<string> contributorsList)
-	{
-		var authorCounts = new Dictionary<string, int>();
-		foreach (var hash in referencedHashes)
-		{
-			await ProcessAssetAuthorAsync(hash, seedServerUrl, httpClient, contributorsList, authorCounts);
+			contributorsList.Add(author);
+			authorCounts[author] = authorCounts.TryGetValue(author, out int count) ? count + 1 : 1;
 		}
 
 		return authorCounts;
 	}
 
-	public async Task ProcessAssetAuthorAsync(string hash, string seedServerUrl, HttpClient httpClient, HashSet<string> contributorsList, Dictionary<string, int> authorCounts)
+	public HashSet<string> ExtractExistingContributors(MapMetadata metadata)
 	{
-		try
+		var contributorsList = new HashSet<string>();
+		if (metadata?.Contributors == null) return contributorsList;
+
+		foreach (string contributor in metadata.Contributors)
 		{
-			var assetAuthorRes = await httpClient.GetAsync(seedServerUrl + "/api/publish_map/asset_author/" + hash);
-			if (!assetAuthorRes.IsSuccessStatusCode) return;
-
-			var assetAuthorJson = await assetAuthorRes.Content.ReadAsStringAsync();
-			var assetMeta = JsonNode.Parse(assetAuthorJson);
-			string? author = assetMeta?["AuthorUsername"]?.GetValue<string>();
-
-			if (string.IsNullOrEmpty(author)) return;
-
-			contributorsList.Add(author);
-			if (!authorCounts.ContainsKey(author)) authorCounts[author] = 0;
-			authorCounts[author]++;
+			if (!string.IsNullOrWhiteSpace(contributor)) contributorsList.Add(contributor);
 		}
-		catch
-		{
-		}
+
+		return contributorsList;
 	}
 
-	public void UpdateMetadataContributorsAndAttributions(JsonObject mapDoc, HashSet<string> contributorsList, Dictionary<string, int> authorCounts, string pubKeyStr)
+	public void ApplyContributorsAndAttributions(MapMetadata metadata, HashSet<string> contributorsList, Dictionary<string, int> authorCounts, string pubKeyStr)
 	{
-		var newContributorsArr = new JsonArray();
-		foreach (var cont in contributorsList) newContributorsArr.Add(cont);
-		mapDoc["Contributors"] = newContributorsArr;
+		metadata.Contributors = contributorsList.ToList();
 
-		var attributionsArr = new JsonArray();
 		var sortedAuthors = authorCounts.Keys.ToList();
 		sortedAuthors.Sort((a, b) => authorCounts[b].CompareTo(authorCounts[a]));
-		foreach (var a in sortedAuthors) attributionsArr.Add(a);
-		mapDoc["Attributions"] = attributionsArr;
-		mapDoc["EngineVersion"] = RealmVersion.GameBinaryVersion;
-		mapDoc["author_key"] = pubKeyStr;
-		if (mapDoc.ContainsKey("signature")) mapDoc.Remove("signature");
+		metadata.Attributions = sortedAuthors;
+		metadata.EngineVersion = RealmVersion.GameBinaryVersion;
+		metadata.AuthorKey = pubKeyStr;
+		metadata.Signature = null;
 	}
+
 	public string ResolveMapDirectoryDomain(string customPath, string currentDir, string defaultPath, bool ensureGlbOptimized, Func<string, string> globalizePath)
 	{
 		string path = string.IsNullOrEmpty(customPath) ? Path.Combine(currentDir ?? defaultPath, "terrain.json") : customPath;

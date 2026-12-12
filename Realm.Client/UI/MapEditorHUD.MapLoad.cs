@@ -17,7 +17,6 @@ using Realm.Client.UI.MapEditor;
 using Realm.Ecs.Services;
 using Realm.Shared.Distribution;
 using Environment = System.Environment;
-using HttpClient = System.Net.Http.HttpClient;
 using Key = NSec.Cryptography.Key;
 using static Godot.Control;
 using Realm.Client.Utils;
@@ -59,6 +58,8 @@ namespace Realm.Client.UI
 			catch (Exception ex)
 			{
 				GameLog.LogError($"[MapEditorHUD] Failed to load map folder: {ex.Message}");
+				_lastMapLoadFailure = string.Format(TranslationServer.Translate("The map cannot be loaded: {0}"), ex.Message);
+				ShowFeedback(_lastMapLoadFailure);
 				return false;
 			}
 		}
@@ -126,6 +127,7 @@ namespace Realm.Client.UI
 
 		private bool PerformMapLoad(string selectedFolder)
 		{
+			CanonicalizeMetadataForOpen(GameContext.EditorService._editingDirectory);
 			MapWorkspaceService.EnsureGlbAssetsOptimized(GameContext.EditorService._editingDirectory);
 			MapWorkspaceService.EnsurePngAssetsConverted(GameContext.EditorService._editingDirectory);
 			ViewLoadMapProperties();
@@ -145,11 +147,20 @@ namespace Realm.Client.UI
 			return success;
 		}
 
+		private void CanonicalizeMetadataForOpen(string editingDirectory)
+		{
+			if (string.IsNullOrEmpty(editingDirectory)) return;
+
+			var repair = GameContext.MetadataService.CanonicalizeMetadataFile(Path.Combine(editingDirectory, "metadata.json"));
+			if (!repair.Success || !repair.Changed) return;
+
+			ShowFeedback(TranslationServer.Translate("metadata.json was brought to this build's format; the members that were added or removed are listed in the console."));
+		}
+
 		private void OnMapLoadedSuccessfully(string selectedFolder, string terrainPath)
 		{
 			if (OperatingSystem.IsWindows())
 			{
-				GameContext.VSCode.SaveRecentMapDir(selectedFolder);
 				GameContext.VSCode.QueueWorkspaceMetadataReload();
 			}
 
@@ -206,6 +217,7 @@ namespace Realm.Client.UI
 					_lastMapLoadFailure = TranslationServer.Translate("The map folder cannot be written to.");
 					return false;
 				}
+				CanonicalizeMetadataForOpen(GameContext.EditorService._editingDirectory);
 				string terrainPath = Path.Combine(GameContext.EditorService._editingDirectory, "terrain.json");
 				string metadataPath = Path.Combine(GameContext.EditorService._editingDirectory, "metadata.json");
 				GameContext.EditorService.LastTerrainSyncTime = GameContext.EditorService.GetMaxTerrainWriteTime(terrainPath);
@@ -220,7 +232,8 @@ namespace Realm.Client.UI
 			catch (Exception ex)
 			{
 				GameLog.LogError($"[MapEditorHUD] Failed to load map folder: {ex.Message}");
-				_lastMapLoadFailure = ex.Message;
+				_lastMapLoadFailure = string.Format(TranslationServer.Translate("The map cannot be loaded: {0}"), ex.Message);
+				ShowFeedback(_lastMapLoadFailure);
 				return false;
 			}
 			finally
@@ -271,7 +284,6 @@ namespace Realm.Client.UI
 			{
 				if (OperatingSystem.IsWindows())
 				{
-					GameContext.VSCode.SaveRecentMapDir(selectedFolder);
 					GameContext.VSCode.QueueWorkspaceMetadataReload();
 				}
 

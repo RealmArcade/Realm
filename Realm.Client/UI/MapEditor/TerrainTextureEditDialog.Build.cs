@@ -27,6 +27,7 @@ public partial class TerrainTextureEditDialog
 		BuildIdentitySection(contentVBox);
 		BuildColorSection(contentVBox);
 		BuildHeightmapSection(contentVBox);
+		BuildGrassSection(contentVBox);
 		BuildTilingSection(contentVBox);
 		BuildPathingSection(contentVBox);
 		BuildDecalSection(contentVBox);
@@ -178,6 +179,27 @@ public partial class TerrainTextureEditDialog
 			140f
 		);
 		_iconHelpCrevicePower = CreateHelpTooltipIcon(_sldCrevicePower);
+	}
+
+	private void BuildGrassSection(VBoxContainer contentVBox)
+	{
+		AddSectionHeader(contentVBox, "🌱 " + TranslationServer.Translate("GROUND COVER"), new Color(0.55f, 0.85f, 0.4f));
+
+		(_sldGrassBladeHeight, _lblGrassBladeHeight) = AddSlider(
+			contentVBox,
+			TranslationServer.Translate("Blade Height:"),
+			0.0f,
+			1.5f,
+			0.01f,
+			_grassBladeHeight,
+			(val) =>
+			{
+				_grassBladeHeight = val;
+				GameContext.Host?.GroundTerrain?.SetGrassBladeHeight(_textureFileName, val);
+			},
+			"0.00 m",
+			140f
+		);
 	}
 
 	private void BuildTilingSection(VBoxContainer contentVBox)

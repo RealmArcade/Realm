@@ -1,4 +1,4 @@
-// Event wiring. Each Register* group pairs a set of children with the callbacks that move the
+﻿// Event wiring. Each Register* group pairs a set of children with the callbacks that move the
 // page: carousel arrows, the download button, the smooth scroll containers, and the hover rows.
 
 using System;
@@ -31,9 +31,8 @@ public partial class MapDetails
 	{
 		_btnLeftArrow.Pressed += () =>
 		{
-			int mediaCount = GetCarouselMediaCount();
-			if (mediaCount <= 1) return;
-			_carouselIndex = (_carouselIndex - 1 + mediaCount) % mediaCount;
+			if (_mapData?.PreviewImages == null || _mapData.PreviewImages.Length == 0) return;
+			_carouselIndex = (_carouselIndex - 1 + _mapData.PreviewImages.Length) % _mapData.PreviewImages.Length;
 			_carouselSlider.Value = _carouselIndex;
 			UpdateCarousel();
 			GameContext.UserInterface?.PlayClickSound();
@@ -41,9 +40,8 @@ public partial class MapDetails
 
 		_btnRightArrow.Pressed += () =>
 		{
-			int mediaCount = GetCarouselMediaCount();
-			if (mediaCount <= 1) return;
-			_carouselIndex = (_carouselIndex + 1) % mediaCount;
+			if (_mapData?.PreviewImages == null || _mapData.PreviewImages.Length == 0) return;
+			_carouselIndex = (_carouselIndex + 1) % _mapData.PreviewImages.Length;
 			_carouselSlider.Value = _carouselIndex;
 			UpdateCarousel();
 			GameContext.UserInterface?.PlayClickSound();
@@ -69,14 +67,8 @@ public partial class MapDetails
 			GameContext.UserInterface?.PlayClickSound();
 			if (MapProvisioningService.IsLocalCopyPresent(_mapData))
 			{
-				if (_mapData != null && !string.IsNullOrWhiteSpace(_mapData.Title))
-				{
-					GameContext.UserInterface?.TransitionToLobbyCreateWithMap(_mapData.Title, _mapData.Version);
-				}
-				else
-				{
-					GameContext.UserInterface?.TransitionTo(GameScreen.LobbyCreate);
-				}
+				GameLog.LogToConsole("Playing map: " + _mapData?.Title);
+				GameContext.UserInterface?.TransitionTo(GameScreen.MainMenu);
 			}
 			else
 			{

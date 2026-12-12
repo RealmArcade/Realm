@@ -2,6 +2,7 @@ using Realm.Ecs;
 using Realm.Ecs.Common;
 using Realm.Ecs.Components.Core;
 using Realm.Ecs.Replication;
+using Realm.Ecs.Services;
 using Realm.Shared.Abilities;
 using Realm.Shared.Diagnostics;
 using Realm.Shared.Maps;
@@ -61,6 +62,27 @@ public class ScriptAbilityRegistry
 
 	public bool Knows(string abilityId) => !string.IsNullOrWhiteSpace(abilityId);
 
+	/// <summary>
+	///     Answers what the authority needs to accept a cast of this ability. A definition the map registered while it ran
+	///     is as real as one a template declared, and returning false only for the latter is what made every
+	///     script-created card a command the gate called undefined.
+	/// </summary>
+	public bool TryGetRules(string abilityId, out AbilityRules rules)
+	{
+		rules = default;
+		if (string.IsNullOrWhiteSpace(abilityId)) return false;
+
+		string key = NormalizeKey(abilityId);
+		if (!_definitions.TryGetValue(key, out AbilityDefinition? definition))
+		{
+			if (_catalog.FindAbility(abilityId) == null) return false;
+			definition = GetDefinition(abilityId);
+		}
+
+		rules = new AbilityRules(definition.ManaCost, definition.Cooldown, definition.TargetRange);
+		return true;
+	}
+
 	public bool Register(string abilityId, string displayName, string tooltip, string iconPath, bool isInstant)
 	{
 		if (string.IsNullOrWhiteSpace(abilityId)) return false;
@@ -113,8 +135,9 @@ public class ScriptAbilityRegistry
 		definition.TooltipTemplate = string.IsNullOrWhiteSpace(metadata.Role) ? description : $"[{metadata.Role.Trim()}] {description}";
 		definition.IconPath = metadata.IconPath ?? string.Empty;
 		definition.IsInstant = string.Equals(metadata.AbilityType, "instant_spell", StringComparison.OrdinalIgnoreCase);
-		definition.AutoCastEnabled = metadata.AutoCast?.Enabled ?? true;
-		definition.AutoCastRequiresEnemy = metadata.AutoCast?.RequiresEnemyTarget ?? true;
+		definition.IsPassive = string.Equals(metadata.AbilityType, "passive", StringComparison.OrdinalIgnoreCase);
+		definition.AutoCastEnabled = metadata.AutoCast?.Enabled ?? false;
+		definition.AutoCastTargetRule = metadata.AutoCast?.TargetRule ?? AutoCastTargetRule.NearestEnemy;
 		definition.AutoCastAllyHealthPercentBelow = metadata.AutoCast?.AllyHealthPercentBelow ?? 1f;
 		definition.AutoCastManaReserve = metadata.AutoCast?.ManaReserve ?? 0f;
 		definition.AutoCastMinManaPercent = metadata.AutoCast?.MinManaPercent ?? 0f;
@@ -128,6 +151,7 @@ public class ScriptAbilityRegistry
 		definition.VisualEffect = metadata.VisualEffect;
 		definition.ProjectileId = metadata.ProjectileId;
 		definition.CastSound = metadata.CastSound;
+		definition.PlacementTemplateId = metadata.PlacementTemplateId;
 		definition.GridX = metadata.GridX;
 		definition.GridY = metadata.GridY;
 		definition.Hotkey = metadata.Hotkey ?? string.Empty;
@@ -294,7 +318,10 @@ public class ScriptAbilityRegistry
 		// stated again in full. What every peer was told about those units by name is kept, because a name is not a slot
 		// and a list moving cannot change what it means - and it is the only record of which exceptions a screen holds, so
 		// dropping it lost the change that makes an ability visible again, since a state the map stopped withholding is
-		// stated by the delta that clears it and by nothing else.
+		// stated by the delta that clears it and by nothing else. It is kept, but the unit owes those names again too: a
+		// screen that a replaced list makes forget a unit's exceptions cannot tell the renumbered ones from the rest, so
+		// it drops the exceptions the list never touched, and a withheld build option the map declared by name stayed
+		// withheld on the screen that kept them and was offered again on the screen that lost them.
 		if (abilityListsChanged)
 		{
 			for (int index = 0; index < _changedAbilityListUnitIds.Count; index++)
@@ -402,8 +429,12 @@ public class ScriptAbilityRegistry
 
 		foreach (var entry in _currentIdFlags)
 		{
+			// A unit whose ability list moved is restated by name as well as by slot, because a screen throws away what it
+			// holds for a unit whose list was replaced: it cannot tell which of those exceptions the list renumbered and
+			// which it did not, so it drops both, and a name-only exception it drops is one no slot restatement brings back.
+			bool restatedForUnit = !restateEverything && _unitsOwedAbilityRestatement.Contains(entry.Key.UnitId);
 			bool alreadyStatedOnce = told.TryGetValue(entry.Key, out byte toldFlags) && toldFlags == entry.Value;
-			if (!restateEverything && alreadyStatedOnce && !IsOwedAnotherStatement(restatements, entry.Key)) continue;
+			if (!restateEverything && !restatedForUnit && alreadyStatedOnce && !IsOwedAnotherStatement(restatements, entry.Key)) continue;
 
 			deltas.Add(new AbilityStateDelta
 			{
@@ -414,7 +445,7 @@ public class ScriptAbilityRegistry
 			});
 
 			told[entry.Key] = entry.Value;
-			if (restateEverything || !alreadyStatedOnce) restatements[entry.Key] = RestatedDescriptionCount;
+			if (restateEverything || restatedForUnit || !alreadyStatedOnce) restatements[entry.Key] = RestatedDescriptionCount;
 		}
 
 		_clearedNamedKeys.Clear();
