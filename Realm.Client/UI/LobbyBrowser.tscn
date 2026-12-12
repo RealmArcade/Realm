@@ -1,8 +1,8 @@
-﻿[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://dl0swwg7pdqae"]
 
-[ext_resource type="Script" path="res://UI/LobbyBrowser.cs" id="1_script"]
+[ext_resource type="Script" uid="uid://ced2csacgq7jv" path="res://UI/LobbyBrowser.cs" id="1_script"]
 
-[node name="LobbyBrowser" type="Control"]
+[node name="LobbyBrowser" type="Control" unique_id=1902142829]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,7 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_script")
 
-[node name="Background" type="Panel" parent="."]
+[node name="Background" type="Panel" parent="." unique_id=945548139]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -19,15 +19,14 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="LeftPillar" type="Panel" parent="."]
-custom_minimumSize = Vector2(100, 0)
+[node name="LeftPillar" type="Panel" parent="." unique_id=782373888]
 layout_mode = 1
 anchors_preset = 9
 anchor_bottom = 1.0
 offset_right = 100.0
 grow_vertical = 2
 
-[node name="RuneContainer" type="VBoxContainer" parent="LeftPillar"]
+[node name="RuneContainer" type="VBoxContainer" parent="LeftPillar" unique_id=932538775]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -36,8 +35,7 @@ grow_horizontal = 2
 grow_vertical = 2
 alignment = 1
 
-[node name="RightPillar" type="Panel" parent="."]
-custom_minimumSize = Vector2(100, 0)
+[node name="RightPillar" type="Panel" parent="." unique_id=626729556]
 layout_mode = 1
 anchors_preset = 11
 anchor_left = 1.0
@@ -47,7 +45,7 @@ offset_left = -100.0
 grow_horizontal = 0
 grow_vertical = 2
 
-[node name="RuneContainer" type="VBoxContainer" parent="RightPillar"]
+[node name="RuneContainer" type="VBoxContainer" parent="RightPillar" unique_id=1507750298]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -56,8 +54,7 @@ grow_horizontal = 2
 grow_vertical = 2
 alignment = 1
 
-[node name="BackButton" type="Button" parent="."]
-custom_minimumSize = Vector2(110, 110)
+[node name="BackButton" type="Button" parent="." unique_id=1414088385]
 layout_mode = 0
 offset_left = 48.0
 offset_top = 14.0
@@ -66,8 +63,7 @@ offset_bottom = 124.0
 pivot_offset = Vector2(55, 55)
 focus_mode = 0
 
-[node name="RefreshButton" type="Button" parent="."]
-custom_minimumSize = Vector2(110, 110)
+[node name="RefreshButton" type="Button" parent="." unique_id=173611631]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
@@ -76,10 +72,11 @@ offset_left = -158.0
 offset_top = 14.0
 offset_right = -48.0
 offset_bottom = 124.0
+grow_horizontal = 0
 pivot_offset = Vector2(55, 55)
 focus_mode = 0
 
-[node name="BrowserTitle" type="Label" parent="."]
+[node name="BrowserTitle" type="Label" parent="." unique_id=1548835302]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -90,99 +87,98 @@ offset_right = 400.0
 offset_bottom = 110.0
 grow_horizontal = 2
 
-[node name="SearchBar" type="LineEdit" parent="."]
+[node name="SearchBar" type="LineEdit" parent="." unique_id=1912328863]
 layout_mode = 0
 offset_left = 630.0
 offset_top = 120.0
 offset_right = 1290.0
 offset_bottom = 220.0
 
-[node name="FilterPanel" type="PanelContainer" parent="."]
+[node name="FilterPanel" type="PanelContainer" parent="." unique_id=2041184771]
 layout_mode = 0
 offset_left = 130.0
 offset_top = 235.0
 offset_right = 370.0
 offset_bottom = 815.0
 
-[node name="VBoxContainer" type="VBoxContainer" parent="FilterPanel"]
+[node name="VBoxContainer" type="VBoxContainer" parent="FilterPanel" unique_id=654761230]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="FilterTitle" type="Label" parent="FilterPanel/VBoxContainer"]
+[node name="FilterTitle" type="Label" parent="FilterPanel/VBoxContainer" unique_id=698476829]
 layout_mode = 2
 text = "FILTER"
 horizontal_alignment = 1
 
-[node name="FilterSpacer" type="Control" parent="FilterPanel/VBoxContainer"]
+[node name="FilterSpacer" type="Control" parent="FilterPanel/VBoxContainer" unique_id=1952870044]
 custom_minimum_size = Vector2(0, 135)
 layout_mode = 2
 
-[node name="TagFilters" type="VBoxContainer" parent="FilterPanel/VBoxContainer"]
+[node name="TagFilters" type="VBoxContainer" parent="FilterPanel/VBoxContainer" unique_id=1252215484]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="TrustedOnlyCheck" type="CheckBox" parent="FilterPanel/VBoxContainer"]
+[node name="TrustedOnlyCheck" type="CheckBox" parent="FilterPanel/VBoxContainer" unique_id=23139086]
 layout_mode = 2
 focus_mode = 0
 text = "Trusted maps only"
 
-[node name="LobbyPanel" type="PanelContainer" parent="."]
+[node name="LobbyPanel" type="PanelContainer" parent="." unique_id=1818851077]
 layout_mode = 0
 offset_left = 400.0
 offset_top = 235.0
 offset_right = 1790.0
 offset_bottom = 815.0
 
-[node name="VBoxContainer" type="VBoxContainer" parent="LobbyPanel"]
+[node name="VBoxContainer" type="VBoxContainer" parent="LobbyPanel" unique_id=7494100]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="TableHeader" type="HBoxContainer" parent="LobbyPanel/VBoxContainer"]
-custom_minimumSize = Vector2(0, 40)
+[node name="TableHeader" type="HBoxContainer" parent="LobbyPanel/VBoxContainer" unique_id=732781019]
 layout_mode = 2
 
-[node name="MapCol" type="Label" parent="LobbyPanel/VBoxContainer/TableHeader"]
+[node name="MapCol" type="Label" parent="LobbyPanel/VBoxContainer/TableHeader" unique_id=44553800]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "  MAP"
 vertical_alignment = 2
 
-[node name="SizeCol" type="Label" parent="LobbyPanel/VBoxContainer/TableHeader"]
+[node name="SizeCol" type="Label" parent="LobbyPanel/VBoxContainer/TableHeader" unique_id=861011335]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "CODE"
 vertical_alignment = 2
 
-[node name="ModeCol" type="Label" parent="LobbyPanel/VBoxContainer/TableHeader"]
+[node name="ModeCol" type="Label" parent="LobbyPanel/VBoxContainer/TableHeader" unique_id=199149110]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "MODE"
 vertical_alignment = 2
 
-[node name="PlayersCol" type="Label" parent="LobbyPanel/VBoxContainer/TableHeader"]
+[node name="PlayersCol" type="Label" parent="LobbyPanel/VBoxContainer/TableHeader" unique_id=1561959889]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "PLAYERS"
 vertical_alignment = 2
 
-[node name="BuildCol" type="Label" parent="LobbyPanel/VBoxContainer/TableHeader"]
+[node name="BuildCol" type="Label" parent="LobbyPanel/VBoxContainer/TableHeader" unique_id=416104306]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "BUILD  "
 horizontal_alignment = 2
 vertical_alignment = 2
 
-[node name="ScrollContainer" type="ScrollContainer" parent="LobbyPanel/VBoxContainer"]
+[node name="ScrollContainer" type="ScrollContainer" parent="LobbyPanel/VBoxContainer" unique_id=1786168359]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="LobbyListContainer" type="VBoxContainer" parent="LobbyPanel/VBoxContainer/ScrollContainer"]
+[node name="LobbyListContainer" type="VBoxContainer" parent="LobbyPanel/VBoxContainer/ScrollContainer" unique_id=1261533629]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
-[node name="HostButton" type="Button" parent="."]
+[node name="HostButton" type="Button" parent="." unique_id=98762404]
 layout_mode = 0
 offset_left = 1490.0
 offset_top = 835.0

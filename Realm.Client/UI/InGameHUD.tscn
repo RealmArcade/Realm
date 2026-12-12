@@ -1,11 +1,11 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3 uid="uid://bh5wr68qfnb6l"]
 
-[ext_resource type="Script" path="res://UI/InGameHUD.cs" id="1_script"]
-[ext_resource type="Script" path="res://UI/MinimapCameraIndicator.cs" id="2_camera_indicator"]
-[ext_resource type="Script" path="res://UI/InGame/RichTooltipPanel.cs" id="3_rich_tooltip_panel"]
-[ext_resource type="Script" path="res://UI/InGame/RichTooltipIcon.cs" id="4_rich_tooltip_icon"]
+[ext_resource type="Script" uid="uid://c535px58oidjb" path="res://UI/InGameHUD.cs" id="1_script"]
+[ext_resource type="Script" uid="uid://ddgp5acb5wgot" path="res://UI/MinimapCameraIndicator.cs" id="2_camera_indicator"]
+[ext_resource type="Script" uid="uid://05mcexq3exlf" path="res://UI/InGame/RichTooltipPanel.cs" id="3_rich_tooltip_panel"]
+[ext_resource type="Script" uid="uid://co5exwtsi1ddo" path="res://UI/InGame/RichTooltipIcon.cs" id="4_rich_tooltip_icon"]
 
-[node name="InGameHUD" type="Control"]
+[node name="InGameHUD" type="Control" unique_id=1008746035]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -13,7 +13,8 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_script")
-[node name="ResourceContainer" type="PanelContainer" parent="."]
+
+[node name="ResourceContainer" type="PanelContainer" parent="." unique_id=220642232]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -24,137 +25,128 @@ offset_right = 420.0
 offset_bottom = 80.0
 grow_horizontal = 2
 
-[node name="ResourceBackground" type="TextureRect" parent="ResourceContainer"]
+[node name="ResourceBackground" type="TextureRect" parent="ResourceContainer" unique_id=75973823]
 layout_mode = 2
 mouse_filter = 2
 expand_mode = 1
 
-[node name="HBox" type="HBoxContainer" parent="ResourceContainer"]
+[node name="HBox" type="HBoxContainer" parent="ResourceContainer" unique_id=1925008756]
 layout_mode = 2
 theme_override_constants/separation = 40
 alignment = 1
 
-[node name="GoldBox" type="HBoxContainer" parent="ResourceContainer/HBox"]
+[node name="GoldBox" type="HBoxContainer" parent="ResourceContainer/HBox" unique_id=412063539]
 layout_mode = 2
 size_flags_vertical = 4
 theme_override_constants/separation = 6
 
-[node name="GoldIcon" type="TextureRect" parent="ResourceContainer/HBox/GoldBox"]
+[node name="GoldIcon" type="TextureRect" parent="ResourceContainer/HBox/GoldBox" unique_id=1576711665]
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 size_flags_vertical = 4
 expand_mode = 2
 stretch_mode = 5
 
-[node name="GoldLabel" type="Label" parent="ResourceContainer/HBox/GoldBox"]
+[node name="GoldLabel" type="Label" parent="ResourceContainer/HBox/GoldBox" unique_id=1774456291]
 layout_mode = 2
-size_flags_vertical = 4
 text = "0"
 vertical_alignment = 1
 
-[node name="WoodBox" type="HBoxContainer" parent="ResourceContainer/HBox"]
+[node name="WoodBox" type="HBoxContainer" parent="ResourceContainer/HBox" unique_id=1075251121]
 layout_mode = 2
 size_flags_vertical = 4
 theme_override_constants/separation = 6
 
-[node name="WoodIcon" type="TextureRect" parent="ResourceContainer/HBox/WoodBox"]
+[node name="WoodIcon" type="TextureRect" parent="ResourceContainer/HBox/WoodBox" unique_id=1304253499]
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 size_flags_vertical = 4
 expand_mode = 2
 stretch_mode = 5
 
-[node name="WoodLabel" type="Label" parent="ResourceContainer/HBox/WoodBox"]
+[node name="WoodLabel" type="Label" parent="ResourceContainer/HBox/WoodBox" unique_id=1715054729]
 layout_mode = 2
-size_flags_vertical = 4
 text = "0"
 vertical_alignment = 1
 
-[node name="StoneBox" type="HBoxContainer" parent="ResourceContainer/HBox"]
+[node name="StoneBox" type="HBoxContainer" parent="ResourceContainer/HBox" unique_id=1651606130]
 layout_mode = 2
 size_flags_vertical = 4
 theme_override_constants/separation = 6
 
-[node name="StoneIcon" type="TextureRect" parent="ResourceContainer/HBox/StoneBox"]
+[node name="StoneIcon" type="TextureRect" parent="ResourceContainer/HBox/StoneBox" unique_id=771249858]
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 size_flags_vertical = 4
 expand_mode = 2
 stretch_mode = 5
 
-[node name="StoneLabel" type="Label" parent="ResourceContainer/HBox/StoneBox"]
+[node name="StoneLabel" type="Label" parent="ResourceContainer/HBox/StoneBox" unique_id=841026930]
 layout_mode = 2
-size_flags_vertical = 4
 text = "0"
 vertical_alignment = 1
 
-[node name="SupplyBox" type="HBoxContainer" parent="ResourceContainer/HBox"]
+[node name="SupplyBox" type="HBoxContainer" parent="ResourceContainer/HBox" unique_id=294504105]
 layout_mode = 2
 size_flags_vertical = 4
 theme_override_constants/separation = 6
 
-[node name="SupplyIcon" type="TextureRect" parent="ResourceContainer/HBox/SupplyBox"]
+[node name="SupplyIcon" type="TextureRect" parent="ResourceContainer/HBox/SupplyBox" unique_id=1633574572]
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 size_flags_vertical = 4
 expand_mode = 2
 stretch_mode = 5
 
-[node name="SupplyLabel" type="Label" parent="ResourceContainer/HBox/SupplyBox"]
+[node name="SupplyLabel" type="Label" parent="ResourceContainer/HBox/SupplyBox" unique_id=1060476238]
 layout_mode = 2
-size_flags_vertical = 4
 text = "0 / 0"
 vertical_alignment = 1
 
-[node name="ClockBox" type="HBoxContainer" parent="ResourceContainer/HBox"]
+[node name="ClockBox" type="HBoxContainer" parent="ResourceContainer/HBox" unique_id=1427348701]
 layout_mode = 2
 size_flags_vertical = 4
 theme_override_constants/separation = 6
 
-[node name="ClockIcon" type="TextureRect" parent="ResourceContainer/HBox/ClockBox"]
+[node name="ClockIcon" type="TextureRect" parent="ResourceContainer/HBox/ClockBox" unique_id=1167195594]
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 size_flags_vertical = 4
 expand_mode = 2
 stretch_mode = 5
 
-[node name="ClockLabel" type="Label" parent="ResourceContainer/HBox/ClockBox"]
+[node name="ClockLabel" type="Label" parent="ResourceContainer/HBox/ClockBox" unique_id=757794316]
 layout_mode = 2
-size_flags_vertical = 4
 text = "0:00 (Day)"
 vertical_alignment = 1
 
-[node name="BtnSettings" type="Button" parent="ResourceContainer/HBox"]
+[node name="BtnSettings" type="Button" parent="ResourceContainer/HBox" unique_id=225220522]
 custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
 size_flags_vertical = 4
 focus_mode = 0
 
-[node name="BottomConsole" type="PanelContainer" parent="."]
+[node name="BottomConsole" type="PanelContainer" parent="." unique_id=1233484455]
 layout_mode = 1
 anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 0.0
 offset_top = -240.0
-offset_right = 0.0
-offset_bottom = 0.0
 grow_horizontal = 2
 grow_vertical = 0
 
-[node name="ConsoleBackground" type="TextureRect" parent="BottomConsole"]
+[node name="ConsoleBackground" type="TextureRect" parent="BottomConsole" unique_id=1893078789]
 layout_mode = 2
 mouse_filter = 2
 expand_mode = 1
-stretch_mode = 0
 
-[node name="HBox" type="Control" parent="BottomConsole"]
+[node name="HBox" type="Control" parent="BottomConsole" unique_id=809510455]
 layout_mode = 2
 
-[node name="MinimapFrame" type="PanelContainer" parent="BottomConsole/HBox"]
+[node name="MinimapFrame" type="PanelContainer" parent="BottomConsole/HBox" unique_id=976080181]
 layout_mode = 1
-anchors_preset = 15
+anchors_preset = -1
 anchor_left = 0.0381
 anchor_top = 0.18
 anchor_right = 0.1738
@@ -162,12 +154,12 @@ anchor_bottom = 0.94
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="MinimapArea" type="Control" parent="BottomConsole/HBox/MinimapFrame"]
+[node name="MinimapArea" type="Control" parent="BottomConsole/HBox/MinimapFrame" unique_id=973033638]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 
-[node name="Indicator" type="Control" parent="BottomConsole/HBox/MinimapFrame/MinimapArea"]
+[node name="Indicator" type="Control" parent="BottomConsole/HBox/MinimapFrame/MinimapArea" unique_id=66825290]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -176,9 +168,9 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("2_camera_indicator")
 
-[node name="PortraitFrame" type="PanelContainer" parent="BottomConsole/HBox"]
+[node name="PortraitFrame" type="PanelContainer" parent="BottomConsole/HBox" unique_id=504663962]
 layout_mode = 1
-anchors_preset = 15
+anchors_preset = -1
 anchor_left = 0.2762
 anchor_top = 0.22
 anchor_right = 0.3641
@@ -187,11 +179,11 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("3_rich_tooltip_panel")
 
-[node name="VBox" type="VBoxContainer" parent="BottomConsole/HBox/PortraitFrame"]
+[node name="VBox" type="VBoxContainer" parent="BottomConsole/HBox/PortraitFrame" unique_id=580608456]
 layout_mode = 2
 alignment = 1
 
-[node name="PortraitTexture" type="TextureRect" parent="BottomConsole/HBox/PortraitFrame/VBox"]
+[node name="PortraitTexture" type="TextureRect" parent="BottomConsole/HBox/PortraitFrame/VBox" unique_id=1050745736]
 custom_minimum_size = Vector2(80, 80)
 layout_mode = 2
 size_flags_horizontal = 4
@@ -200,14 +192,14 @@ expand_mode = 2
 stretch_mode = 5
 script = ExtResource("4_rich_tooltip_icon")
 
-[node name="UnitName" type="Label" parent="BottomConsole/HBox/PortraitFrame/VBox"]
+[node name="UnitName" type="Label" parent="BottomConsole/HBox/PortraitFrame/VBox" unique_id=385147770]
 layout_mode = 2
 text = "Soldier"
 horizontal_alignment = 1
 
-[node name="SelectionFrame" type="PanelContainer" parent="BottomConsole/HBox"]
+[node name="SelectionFrame" type="PanelContainer" parent="BottomConsole/HBox" unique_id=999225296]
 layout_mode = 1
-anchors_preset = 15
+anchors_preset = -1
 anchor_left = 0.3856
 anchor_top = 0.38
 anchor_right = 0.6228
@@ -215,14 +207,14 @@ anchor_bottom = 0.94
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="UnitsContainer" type="HBoxContainer" parent="BottomConsole/HBox/SelectionFrame"]
+[node name="UnitsContainer" type="HBoxContainer" parent="BottomConsole/HBox/SelectionFrame" unique_id=1793468443]
 layout_mode = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="InventoryFrame" type="PanelContainer" parent="BottomConsole/HBox"]
+[node name="InventoryFrame" type="PanelContainer" parent="BottomConsole/HBox" unique_id=1207966060]
 layout_mode = 1
-anchors_preset = 15
+anchors_preset = -1
 anchor_left = 0.6272
 anchor_top = 0.36
 anchor_right = 0.7469
@@ -230,7 +222,7 @@ anchor_bottom = 0.92
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="InventoryGrid" type="GridContainer" parent="BottomConsole/HBox/InventoryFrame"]
+[node name="InventoryGrid" type="GridContainer" parent="BottomConsole/HBox/InventoryFrame" unique_id=1989411646]
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
@@ -238,9 +230,9 @@ theme_override_constants/h_separation = 4
 theme_override_constants/v_separation = 4
 columns = 2
 
-[node name="CommandFrame" type="PanelContainer" parent="BottomConsole/HBox"]
+[node name="CommandFrame" type="PanelContainer" parent="BottomConsole/HBox" unique_id=1821134523]
 layout_mode = 1
-anchors_preset = 15
+anchors_preset = -1
 anchor_left = 0.7691
 anchor_top = 0.16
 anchor_right = 0.9885
@@ -248,7 +240,7 @@ anchor_bottom = 0.92
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="GridContainer" type="GridContainer" parent="BottomConsole/HBox/CommandFrame"]
+[node name="GridContainer" type="GridContainer" parent="BottomConsole/HBox/CommandFrame" unique_id=1579246944]
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
@@ -256,27 +248,27 @@ theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 6
 columns = 4
 
-[node name="BtnMove" type="Button" parent="BottomConsole/HBox/CommandFrame/GridContainer"]
+[node name="BtnMove" type="Button" parent="BottomConsole/HBox/CommandFrame/GridContainer" unique_id=255567225]
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
 focus_mode = 0
 
-[node name="BtnStop" type="Button" parent="BottomConsole/HBox/CommandFrame/GridContainer"]
+[node name="BtnStop" type="Button" parent="BottomConsole/HBox/CommandFrame/GridContainer" unique_id=1459142675]
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
 focus_mode = 0
 
-[node name="BtnHold" type="Button" parent="BottomConsole/HBox/CommandFrame/GridContainer"]
+[node name="BtnHold" type="Button" parent="BottomConsole/HBox/CommandFrame/GridContainer" unique_id=1821560235]
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
 focus_mode = 0
 
-[node name="BtnBuild" type="Button" parent="BottomConsole/HBox/CommandFrame/GridContainer"]
+[node name="BtnBuild" type="Button" parent="BottomConsole/HBox/CommandFrame/GridContainer" unique_id=891144459]
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
 focus_mode = 0
 
-[node name="FeedbackLabel" type="Label" parent="."]
+[node name="FeedbackLabel" type="Label" parent="." unique_id=1260188816]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -293,7 +285,7 @@ theme_override_font_sizes/font_size = 32
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="ChatPanel" type="PanelContainer" parent="."]
+[node name="ChatPanel" type="PanelContainer" parent="." unique_id=1916893058]
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
@@ -304,15 +296,15 @@ offset_right = 620.0
 offset_bottom = -255.0
 grow_vertical = 0
 
-[node name="ChatContainer" type="VBoxContainer" parent="ChatPanel"]
+[node name="ChatContainer" type="VBoxContainer" parent="ChatPanel" unique_id=2007480720]
 layout_mode = 2
 
-[node name="ChatLog" type="RichTextLabel" parent="ChatPanel/ChatContainer"]
+[node name="ChatLog" type="RichTextLabel" parent="ChatPanel/ChatContainer" unique_id=1226286218]
 layout_mode = 2
 size_flags_vertical = 3
 bbcode_enabled = true
 scroll_following = true
 
-[node name="ChatInput" type="LineEdit" parent="ChatPanel/ChatContainer"]
+[node name="ChatInput" type="LineEdit" parent="ChatPanel/ChatContainer" unique_id=1910899125]
 layout_mode = 2
 placeholder_text = "Press Enter to chat or type a cheat..."

@@ -14,7 +14,7 @@ public partial class CommandCardButton : Button
 	/// </summary>
 	public event Action? RightClicked;
 
-	public override Control _MakeCustomTooltip(string forText)
+	public override GodotObject _MakeCustomTooltip(string forText)
 	{
 		return RichTooltip.Create(forText, TooltipContext);
 	}

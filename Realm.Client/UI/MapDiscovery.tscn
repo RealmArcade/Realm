@@ -1,8 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://dixh61oxa68r0"]
 
-[ext_resource type="Script" path="res://UI/MapDiscovery.cs" id="1_script"]
+[ext_resource type="Script" uid="uid://dyccvb30j5bsm" path="res://UI/MapDiscovery.cs" id="1_script"]
 
-[node name="MapDiscovery" type="Control"]
+[node name="MapDiscovery" type="Control" unique_id=1635833579]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,7 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_script")
 
-[node name="Background" type="Panel" parent="."]
+[node name="Background" type="Panel" parent="." unique_id=109794580]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -19,16 +19,14 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="LeftPillar" type="Panel" parent="."]
-custom_minimumSize = Vector2(100, 0)
+[node name="LeftPillar" type="Panel" parent="." unique_id=1277808725]
 layout_mode = 1
 anchors_preset = 9
 anchor_bottom = 1.0
 offset_right = 100.0
 grow_vertical = 2
 
-[node name="RightPillar" type="Panel" parent="."]
-custom_minimumSize = Vector2(100, 0)
+[node name="RightPillar" type="Panel" parent="." unique_id=1491885451]
 layout_mode = 1
 anchors_preset = 11
 anchor_left = 1.0
@@ -38,7 +36,7 @@ offset_left = -100.0
 grow_horizontal = 0
 grow_vertical = 2
 
-[node name="BackButton" type="Button" parent="."]
+[node name="BackButton" type="Button" parent="." unique_id=439654249]
 custom_minimum_size = Vector2(130, 42)
 layout_mode = 0
 offset_left = 130.0
@@ -48,66 +46,59 @@ offset_bottom = 82.0
 focus_mode = 0
 text = "◀ BACK"
 
-[node name="FilterPanel" type="PanelContainer" parent="."]
+[node name="FilterPanel" type="PanelContainer" parent="." unique_id=1511616026]
 layout_mode = 0
 offset_left = 130.0
 offset_top = 140.0
 offset_right = 510.0
 offset_bottom = 990.0
 
-[node name="VBoxContainer" type="VBoxContainer" parent="FilterPanel"]
+[node name="VBoxContainer" type="VBoxContainer" parent="FilterPanel" unique_id=1822244984]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="SearchBar" type="LineEdit" parent="FilterPanel/VBoxContainer"]
-layout_mode = 2
-focus_mode = 2
-
-[node name="Spacer" type="Control" parent="FilterPanel/VBoxContainer"]
-custom_minimumSize = Vector2(0, 10)
+[node name="SearchBar" type="LineEdit" parent="FilterPanel/VBoxContainer" unique_id=187377148]
 layout_mode = 2
 
-[node name="CatAll" type="Button" parent="FilterPanel/VBoxContainer"]
-custom_minimumSize = Vector2(0, 45)
+[node name="Spacer" type="Control" parent="FilterPanel/VBoxContainer" unique_id=1101374254]
+layout_mode = 2
+
+[node name="CatAll" type="Button" parent="FilterPanel/VBoxContainer" unique_id=1228936985]
 layout_mode = 2
 focus_mode = 0
 
-[node name="CatFeatured" type="Button" parent="FilterPanel/VBoxContainer"]
-custom_minimumSize = Vector2(0, 45)
+[node name="CatFeatured" type="Button" parent="FilterPanel/VBoxContainer" unique_id=2112519826]
 layout_mode = 2
 focus_mode = 0
 
-[node name="CatTD" type="Button" parent="FilterPanel/VBoxContainer"]
-custom_minimumSize = Vector2(0, 45)
+[node name="CatTD" type="Button" parent="FilterPanel/VBoxContainer" unique_id=2058096680]
 layout_mode = 2
 focus_mode = 0
 
-[node name="CatMelee" type="Button" parent="FilterPanel/VBoxContainer"]
-custom_minimumSize = Vector2(0, 45)
+[node name="CatMelee" type="Button" parent="FilterPanel/VBoxContainer" unique_id=252323653]
 layout_mode = 2
 focus_mode = 0
 
-[node name="CatCampaign" type="Button" parent="FilterPanel/VBoxContainer"]
-custom_minimumSize = Vector2(0, 45)
+[node name="CatCampaign" type="Button" parent="FilterPanel/VBoxContainer" unique_id=1017075251]
 layout_mode = 2
 focus_mode = 0
 
-[node name="MapListPanel" type="PanelContainer" parent="."]
+[node name="MapListPanel" type="PanelContainer" parent="." unique_id=1984095233]
 layout_mode = 0
 offset_left = 510.0
 offset_top = 140.0
 offset_right = 1790.0
 offset_bottom = 990.0
 
-[node name="VBoxContainer" type="VBoxContainer" parent="MapListPanel"]
+[node name="VBoxContainer" type="VBoxContainer" parent="MapListPanel" unique_id=864000577]
 layout_mode = 2
 
-[node name="ScrollContainer" type="ScrollContainer" parent="MapListPanel/VBoxContainer"]
+[node name="ScrollContainer" type="ScrollContainer" parent="MapListPanel/VBoxContainer" unique_id=388667206]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="MapGrid" type="GridContainer" parent="MapListPanel/VBoxContainer/ScrollContainer"]
+[node name="MapGrid" type="GridContainer" parent="MapListPanel/VBoxContainer/ScrollContainer" unique_id=1811417978]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
@@ -115,7 +106,7 @@ theme_override_constants/h_separation = 20
 theme_override_constants/v_separation = 20
 columns = 2
 
-[node name="DiscoveryTitle" type="Label" parent="."]
+[node name="DiscoveryTitle" type="Label" parent="." unique_id=1035239051]
 layout_mode = 0
 offset_left = 960.0
 offset_top = 240.0

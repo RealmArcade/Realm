@@ -1,14 +1,14 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b5m3w1a6aqelf"]
 
 [ext_resource type="Script" uid="uid://kjqov402cc08" path="res://UI/UIManager.cs" id="1_script"]
-[ext_resource type="PackedScene" path="res://UI/MainMenu.tscn" id="2_menu"]
-[ext_resource type="PackedScene" path="res://UI/LobbyBrowser.tscn" id="3_browser"]
-[ext_resource type="PackedScene" path="res://UI/LobbyRoom.tscn" id="4_room"]
-[ext_resource type="PackedScene" path="res://UI/SettingsMenu.tscn" id="5_settings"]
-[ext_resource type="PackedScene" path="res://UI/InGameHUD.tscn" id="6_hud"]
-[ext_resource type="PackedScene" path="res://UI/GameOver.tscn" id="7_gameover"]
+[ext_resource type="PackedScene" uid="uid://8dnlgdwxh4wp" path="res://UI/MainMenu.tscn" id="2_menu"]
+[ext_resource type="PackedScene" uid="uid://dl0swwg7pdqae" path="res://UI/LobbyBrowser.tscn" id="3_browser"]
+[ext_resource type="PackedScene" uid="uid://cay2xxtunbkpa" path="res://UI/LobbyRoom.tscn" id="4_room"]
+[ext_resource type="PackedScene" uid="uid://bblvibcbvhji3" path="res://UI/SettingsMenu.tscn" id="5_settings"]
+[ext_resource type="PackedScene" uid="uid://bh5wr68qfnb6l" path="res://UI/InGameHUD.tscn" id="6_hud"]
+[ext_resource type="PackedScene" uid="uid://d36wvk4yax2rj" path="res://UI/GameOver.tscn" id="7_gameover"]
 
-[node name="UIManager" type="Control"]
+[node name="UIManager" type="Control" unique_id=1400897150]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0

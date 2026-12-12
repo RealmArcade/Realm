@@ -1,8 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bnsxxdesi18m0"]
 
-[ext_resource type="Script" path="res://UI/LobbyCreate.cs" id="1_script"]
+[ext_resource type="Script" uid="uid://bgo6cp22oqv6c" path="res://UI/LobbyCreate.cs" id="1_script"]
 
-[node name="LobbyCreate" type="Control"]
+[node name="LobbyCreate" type="Control" unique_id=1466688783]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,7 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_script")
 
-[node name="Background" type="Panel" parent="."]
+[node name="Background" type="Panel" parent="." unique_id=904143477]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -19,15 +19,14 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="LeftPillar" type="Panel" parent="."]
-custom_minimumSize = Vector2(100, 0)
+[node name="LeftPillar" type="Panel" parent="." unique_id=1948693711]
 layout_mode = 1
 anchors_preset = 9
 anchor_bottom = 1.0
 offset_right = 100.0
 grow_vertical = 2
 
-[node name="RuneContainer" type="VBoxContainer" parent="LeftPillar"]
+[node name="RuneContainer" type="VBoxContainer" parent="LeftPillar" unique_id=1584321632]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -36,8 +35,7 @@ grow_horizontal = 2
 grow_vertical = 2
 alignment = 1
 
-[node name="RightPillar" type="Panel" parent="."]
-custom_minimumSize = Vector2(100, 0)
+[node name="RightPillar" type="Panel" parent="." unique_id=1222175324]
 layout_mode = 1
 anchors_preset = 11
 anchor_left = 1.0
@@ -47,7 +45,7 @@ offset_left = -100.0
 grow_horizontal = 0
 grow_vertical = 2
 
-[node name="RuneContainer" type="VBoxContainer" parent="RightPillar"]
+[node name="RuneContainer" type="VBoxContainer" parent="RightPillar" unique_id=1917441375]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -56,7 +54,7 @@ grow_horizontal = 2
 grow_vertical = 2
 alignment = 1
 
-[node name="BackButton" type="Button" parent="."]
+[node name="BackButton" type="Button" parent="." unique_id=2100053785]
 custom_minimum_size = Vector2(130, 42)
 layout_mode = 0
 offset_left = 130.0
@@ -66,7 +64,7 @@ offset_bottom = 82.0
 focus_mode = 0
 text = "◀ BACK"
 
-[node name="Title" type="Label" parent="."]
+[node name="Title" type="Label" parent="." unique_id=1768225717]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -77,7 +75,7 @@ offset_right = 400.0
 offset_bottom = 110.0
 grow_horizontal = 2
 
-[node name="CentralPanel" type="PanelContainer" parent="."]
+[node name="CentralPanel" type="PanelContainer" parent="." unique_id=1509551445]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -91,42 +89,39 @@ offset_bottom = 350.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="CardBg" type="TextureRect" parent="CentralPanel"]
+[node name="CardBg" type="TextureRect" parent="CentralPanel" unique_id=998015376]
 layout_mode = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="ContentContainer" type="VBoxContainer" parent="CentralPanel"]
+[node name="ContentContainer" type="VBoxContainer" parent="CentralPanel" unique_id=988526289]
 layout_mode = 2
 theme_override_constants/separation = 24
 alignment = 1
 
-[node name="MapLibraryButton" type="Button" parent="CentralPanel/ContentContainer"]
-custom_minimumSize = Vector2(240, 46)
+[node name="MapLibraryButton" type="Button" parent="CentralPanel/ContentContainer" unique_id=2001926385]
 layout_mode = 2
 size_flags_horizontal = 4
-text = "SELECT MAP"
 focus_mode = 0
+text = "SELECT MAP"
 
-[node name="BriefingPanel" type="PanelContainer" parent="CentralPanel/ContentContainer"]
-custom_minimumSize = Vector2(820, 280)
+[node name="BriefingPanel" type="PanelContainer" parent="CentralPanel/ContentContainer" unique_id=10622560]
 layout_mode = 2
 size_flags_horizontal = 4
 
-[node name="MapThumbnail" type="TextureRect" parent="CentralPanel/ContentContainer/BriefingPanel"]
+[node name="MapThumbnail" type="TextureRect" parent="CentralPanel/ContentContainer/BriefingPanel" unique_id=177266097]
 layout_mode = 2
 expand_mode = 1
 stretch_mode = 6
 
-[node name="TextPanelWrapper" type="PanelContainer" parent="CentralPanel/ContentContainer/BriefingPanel"]
+[node name="TextPanelWrapper" type="PanelContainer" parent="CentralPanel/ContentContainer/BriefingPanel" unique_id=243030959]
 layout_mode = 2
 
-[node name="BriefingText" type="RichTextLabel" parent="CentralPanel/ContentContainer/BriefingPanel/TextPanelWrapper"]
+[node name="BriefingText" type="RichTextLabel" parent="CentralPanel/ContentContainer/BriefingPanel/TextPanelWrapper" unique_id=1844552623]
 layout_mode = 2
 bbcode_enabled = true
 
-[node name="CreateButton" type="Button" parent="CentralPanel/ContentContainer"]
-custom_minimumSize = Vector2(300, 60)
+[node name="CreateButton" type="Button" parent="CentralPanel/ContentContainer" unique_id=1018295964]
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
