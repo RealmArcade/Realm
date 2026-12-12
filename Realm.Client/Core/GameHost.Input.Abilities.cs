@@ -383,6 +383,8 @@ public partial class GameHost
 			ScriptKeyBinding binding = _scriptKeyBindings[index];
 			if (binding.BoundKey != keyEvent.Keycode) continue;
 
+			if (keyEvent.Pressed && keyEvent.Echo) return true;
+
 			string abilityId = keyEvent.Pressed ? binding.PressAbilityId : binding.ReleaseAbilityId;
 			if (!string.IsNullOrWhiteSpace(abilityId)) CastScriptBoundAbility(binding.ServerUnitId, abilityId);
 

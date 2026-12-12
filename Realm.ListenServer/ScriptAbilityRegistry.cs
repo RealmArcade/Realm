@@ -407,7 +407,19 @@ public class ScriptAbilityRegistry
 		{
 			if (_currentFlags.ContainsKey(entry.Key)) continue;
 
-			_clearedKeys.Add(entry.Key);
+			bool alreadyCleared = entry.Value == 0;
+			if (!restateEverything && alreadyCleared && !IsOwedAnotherStatement(restatements, entry.Key))
+			{
+				_clearedKeys.Add(entry.Key);
+				continue;
+			}
+
+			if (!alreadyCleared || restateEverything)
+			{
+				told[entry.Key] = 0;
+				restatements[entry.Key] = RestatedDescriptionCount;
+			}
+
 			deltas.Add(new AbilityStateDelta
 			{
 				ServerEntityId = entry.Key.UnitId,
@@ -468,7 +480,19 @@ public class ScriptAbilityRegistry
 		{
 			if (_currentIdFlags.ContainsKey(entry.Key)) continue;
 
-			_clearedNamedKeys.Add(entry.Key);
+			bool alreadyCleared = entry.Value == 0;
+			if (!restateEverything && alreadyCleared && !IsOwedAnotherStatement(restatements, entry.Key))
+			{
+				_clearedNamedKeys.Add(entry.Key);
+				continue;
+			}
+
+			if (!alreadyCleared || restateEverything)
+			{
+				told[entry.Key] = 0;
+				restatements[entry.Key] = RestatedDescriptionCount;
+			}
+
 			deltas.Add(new AbilityStateDelta
 			{
 				ServerEntityId = entry.Key.UnitId,
