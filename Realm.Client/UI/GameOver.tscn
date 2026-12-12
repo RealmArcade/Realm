@@ -1,9 +1,9 @@
-﻿[gd_scene load_steps=3 format=3]
+[gd_scene format=3 uid="uid://d36wvk4yax2rj"]
 
-[ext_resource type="Script" path="res://UI/GameOver.cs" id="1_script"]
-[ext_resource type="Script" path="res://UI/TimelineGraph.cs" id="3_graph"]
+[ext_resource type="Script" uid="uid://iprno5ttl102" path="res://UI/GameOver.cs" id="1_script"]
+[ext_resource type="Script" uid="uid://cxdr42hnmn6uy" path="res://UI/TimelineGraph.cs" id="3_graph"]
 
-[node name="GameOver" type="Control"]
+[node name="GameOver" type="Control" unique_id=510116657]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -12,7 +12,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_script")
 
-[node name="Background" type="Panel" parent="."]
+[node name="Background" type="Panel" parent="." unique_id=1366927037]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -20,15 +20,14 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="LeftPillar" type="Panel" parent="."]
-custom_minimumSize = Vector2(100, 0)
+[node name="LeftPillar" type="Panel" parent="." unique_id=1714841280]
 layout_mode = 1
 anchors_preset = 9
 anchor_bottom = 1.0
 offset_right = 100.0
 grow_vertical = 2
 
-[node name="RuneContainer" type="VBoxContainer" parent="LeftPillar"]
+[node name="RuneContainer" type="VBoxContainer" parent="LeftPillar" unique_id=170590201]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -37,8 +36,7 @@ grow_horizontal = 2
 grow_vertical = 2
 alignment = 1
 
-[node name="RightPillar" type="Panel" parent="."]
-custom_minimumSize = Vector2(100, 0)
+[node name="RightPillar" type="Panel" parent="." unique_id=27979907]
 layout_mode = 1
 anchors_preset = 11
 anchor_left = 1.0
@@ -48,7 +46,7 @@ offset_left = -100.0
 grow_horizontal = 0
 grow_vertical = 2
 
-[node name="RuneContainer" type="VBoxContainer" parent="RightPillar"]
+[node name="RuneContainer" type="VBoxContainer" parent="RightPillar" unique_id=1455643036]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -57,7 +55,7 @@ grow_horizontal = 2
 grow_vertical = 2
 alignment = 1
 
-[node name="MainPanel" type="PanelContainer" parent="."]
+[node name="MainPanel" type="PanelContainer" parent="." unique_id=1906443266]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -71,98 +69,92 @@ offset_bottom = 423.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="VBox" type="VBoxContainer" parent="MainPanel"]
+[node name="VBox" type="VBoxContainer" parent="MainPanel" unique_id=1918329816]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="TabContainer" type="HBoxContainer" parent="MainPanel/VBox"]
-custom_minimumSize = Vector2(0, 45)
+[node name="TabContainer" type="HBoxContainer" parent="MainPanel/VBox" unique_id=1965947088]
 layout_mode = 2
 theme_override_constants/separation = 12
 alignment = 1
 
-[node name="BtnOverview" type="Button" parent="MainPanel/VBox/TabContainer"]
-custom_minimumSize = Vector2(150, 40)
+[node name="BtnOverview" type="Button" parent="MainPanel/VBox/TabContainer" unique_id=341037540]
 layout_mode = 2
 focus_mode = 0
 
-[node name="BtnEconomy" type="Button" parent="MainPanel/VBox/TabContainer"]
-custom_minimumSize = Vector2(150, 40)
+[node name="BtnEconomy" type="Button" parent="MainPanel/VBox/TabContainer" unique_id=796864511]
 layout_mode = 2
 focus_mode = 0
 
-[node name="BtnMilitary" type="Button" parent="MainPanel/VBox/TabContainer"]
-custom_minimumSize = Vector2(150, 40)
+[node name="BtnMilitary" type="Button" parent="MainPanel/VBox/TabContainer" unique_id=2065081014]
 layout_mode = 2
 focus_mode = 0
 
-[node name="TableFrame" type="PanelContainer" parent="MainPanel/VBox"]
+[node name="TableFrame" type="PanelContainer" parent="MainPanel/VBox" unique_id=1302720071]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="VBox" type="VBoxContainer" parent="MainPanel/VBox/TableFrame"]
+[node name="VBox" type="VBoxContainer" parent="MainPanel/VBox/TableFrame" unique_id=1130073253]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="TableHeader" type="HBoxContainer" parent="MainPanel/VBox/TableFrame/VBox"]
-custom_minimumSize = Vector2(0, 32)
+[node name="TableHeader" type="HBoxContainer" parent="MainPanel/VBox/TableFrame/VBox" unique_id=1695318752]
 layout_mode = 2
 
-[node name="PlayerCol" type="Label" parent="MainPanel/VBox/TableFrame/VBox/TableHeader"]
+[node name="PlayerCol" type="Label" parent="MainPanel/VBox/TableFrame/VBox/TableHeader" unique_id=43196567]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "  PLAYER"
 vertical_alignment = 2
 
-[node name="FactionCol" type="Label" parent="MainPanel/VBox/TableFrame/VBox/TableHeader"]
+[node name="FactionCol" type="Label" parent="MainPanel/VBox/TableFrame/VBox/TableHeader" unique_id=1681406394]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "FACTION"
 vertical_alignment = 2
 
-[node name="ScoreCol" type="Label" parent="MainPanel/VBox/TableFrame/VBox/TableHeader"]
+[node name="ScoreCol" type="Label" parent="MainPanel/VBox/TableFrame/VBox/TableHeader" unique_id=1817625898]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "TOTAL SCORE"
 vertical_alignment = 2
 
-[node name="KillsCol" type="Label" parent="MainPanel/VBox/TableFrame/VBox/TableHeader"]
+[node name="KillsCol" type="Label" parent="MainPanel/VBox/TableFrame/VBox/TableHeader" unique_id=2044628617]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "UNITS KILLED"
 vertical_alignment = 2
 
-[node name="ResourcesCol" type="Label" parent="MainPanel/VBox/TableFrame/VBox/TableHeader"]
+[node name="ResourcesCol" type="Label" parent="MainPanel/VBox/TableFrame/VBox/TableHeader" unique_id=1924000584]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "RESOURCES GATHERED  "
 horizontal_alignment = 2
 vertical_alignment = 2
 
-[node name="TableRowsContainer" type="VBoxContainer" parent="MainPanel/VBox/TableFrame/VBox"]
+[node name="TableRowsContainer" type="VBoxContainer" parent="MainPanel/VBox/TableFrame/VBox" unique_id=577609757]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 12
 
-[node name="GraphFrame" type="PanelContainer" parent="MainPanel/VBox"]
-custom_minimumSize = Vector2(0, 260)
+[node name="GraphFrame" type="PanelContainer" parent="MainPanel/VBox" unique_id=1904709030]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="VBox" type="VBoxContainer" parent="MainPanel/VBox/GraphFrame"]
+[node name="VBox" type="VBoxContainer" parent="MainPanel/VBox/GraphFrame" unique_id=84320681]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="GraphHeaderLabel" type="Label" parent="MainPanel/VBox/GraphFrame/VBox"]
+[node name="GraphHeaderLabel" type="Label" parent="MainPanel/VBox/GraphFrame/VBox" unique_id=923273029]
 layout_mode = 2
 text = "TIMELINE PROGRESSION"
 
-[node name="TimelineGraph" type="Control" parent="MainPanel/VBox/GraphFrame/VBox"]
+[node name="TimelineGraph" type="Control" parent="MainPanel/VBox/GraphFrame/VBox" unique_id=300549971]
 layout_mode = 2
 size_flags_vertical = 3
 script = ExtResource("3_graph")
 
-[node name="TitleLabel" type="Label" parent="."]
+[node name="TitleLabel" type="Label" parent="." unique_id=200453887]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -179,7 +171,7 @@ theme_override_font_sizes/font_size = 56
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="BottomButtons" type="HBoxContainer" parent="."]
+[node name="BottomButtons" type="HBoxContainer" parent="." unique_id=1864482583]
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5
@@ -195,13 +187,12 @@ grow_vertical = 0
 theme_override_constants/separation = 20
 alignment = 1
 
-[node name="CloseButton" type="Button" parent="BottomButtons"]
+[node name="CloseButton" type="Button" parent="BottomButtons" unique_id=1679104672]
 custom_minimum_size = Vector2(300, 60)
 layout_mode = 2
 focus_mode = 0
 
-[node name="BtnReportCopyright" type="Button" parent="BottomButtons"]
+[node name="BtnReportCopyright" type="Button" parent="BottomButtons" unique_id=94681422]
 custom_minimum_size = Vector2(300, 60)
 layout_mode = 2
 focus_mode = 0
-

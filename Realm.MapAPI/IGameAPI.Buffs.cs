@@ -105,6 +105,19 @@ public partial interface IGameAPI
 	void CastAbility(UnitId unit, string abilityId, Vector3 targetPosition);
 
 	/// <summary>
+	/// Executes an ability generically by ID on a unit that was aimed at a unit or building, passing that target through
+	/// to <see cref="OnSpellCast" /> as well as the point it was cast at.
+	/// </summary>
+	/// <param name="unit">The unit casting the ability.</param>
+	/// <param name="abilityId">The identifier of the ability.</param>
+	/// <param name="targetPosition">The target position in 3D world space.</param>
+	/// <param name="target">The unit or building the ability was aimed at, or <see cref="UnitId.Invalid" /> when it was aimed at open ground.</param>
+	void CastAbility(UnitId unit, string abilityId, Vector3 targetPosition, UnitId target)
+	{
+		CastAbility(unit, abilityId, targetPosition);
+	}
+
+	/// <summary>
 	/// Gets the remaining cooldown of a unit's ability in seconds.
 	/// </summary>
 	/// <param name="unit">The unit identifier.</param>

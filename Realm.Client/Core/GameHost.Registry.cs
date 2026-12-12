@@ -154,7 +154,7 @@ public partial class GameHost
 	public event Action<UnitId>? OnUnitCreated;
 	public event Action<UnitId, UnitId>? OnUnitDied;
 	public event Action<UnitId, UnitId, float>? OnUnitDamaged;
-	public event Action<UnitId, string, System.Numerics.Vector3>? OnSpellCast;
+	public event Action<UnitId, string, System.Numerics.Vector3, UnitId>? OnSpellCast;
 	public event Action<UnitId>? OnUnitSelected;
 	public event Action<UnitId, UnitId>? OnUnitAttacked;
 

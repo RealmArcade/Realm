@@ -61,6 +61,7 @@ public partial class LobbyManager
 		JoinCodeRequired = false;
 		JoinCodeSeatHeld = false;
 		_lobbyRevision = 0;
+		_matchColorRevision = 0;
 		_downloadingMapName = null;
 		PlayerList.Clear();
 		PlayerListUpdated?.Invoke();

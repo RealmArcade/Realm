@@ -24,6 +24,7 @@ public class ScriptAbilityRegistry
 	private readonly Dictionary<int, int> _publishedAbilityListHandles = new();
 	private readonly List<AbilityStateDelta> _deltas = new();
 	private readonly Dictionary<(int UnitId, short AbilityIndex), byte> _currentFlags = new();
+	private readonly Dictionary<(int UnitId, short AbilityIndex), string> _currentSlotIds = new();
 	private readonly Dictionary<(int UnitId, string AbilityId), byte> _currentIdFlags = new();
 	private readonly Dictionary<int, Dictionary<(int UnitId, short AbilityIndex), byte>> _toldByPeer = new();
 	private readonly Dictionary<int, Dictionary<(int UnitId, string AbilityId), byte>> _toldIdFlagsByPeer = new();
@@ -134,8 +135,9 @@ public class ScriptAbilityRegistry
 		definition.DisplayName = metadata.Name ?? string.Empty;
 		definition.TooltipTemplate = string.IsNullOrWhiteSpace(metadata.Role) ? description : $"[{metadata.Role.Trim()}] {description}";
 		definition.IconPath = metadata.IconPath ?? string.Empty;
-		definition.IsInstant = string.Equals(metadata.AbilityType, "instant_spell", StringComparison.OrdinalIgnoreCase);
-		definition.IsPassive = string.Equals(metadata.AbilityType, "passive", StringComparison.OrdinalIgnoreCase);
+		definition.IsInstant = metadata.AbilityType == AbilityType.InstantSpell;
+		definition.IsPassive = metadata.AbilityType == AbilityType.Passive;
+		definition.TargetType = metadata.TargetType;
 		definition.AutoCastEnabled = metadata.AutoCast?.Enabled ?? false;
 		definition.AutoCastTargetRule = metadata.AutoCast?.TargetRule ?? AutoCastTargetRule.NearestEnemy;
 		definition.AutoCastAllyHealthPercentBelow = metadata.AutoCast?.AllyHealthPercentBelow ?? 1f;
@@ -372,11 +374,24 @@ public class ScriptAbilityRegistry
 			bool alreadyStatedOnce = told.TryGetValue(entry.Key, out byte toldFlags) && toldFlags == entry.Value;
 			if (!restateEverything && !restatedForUnit && alreadyStatedOnce && !IsOwedAnotherStatement(restatements, entry.Key)) continue;
 
+			// A slot only names an ability against the list it was numbered in, and a unit whose list just moved is owed
+			// these because this screen cannot know which list the peer applies them against: a description's unit
+			// records, its ability list and its exceptions travel together, and the exception that arrives first is
+			// resolved against whatever list the screen still holds. Placed on the list the unit had before, every one of
+			// them hides an ability the unit no longer lists and leaves the ones it does list offered, which is the grid
+			// drawing every ability the map withheld until the exception is stated again. A name has no such trouble, so a
+			// list that moved is stated by name until it settles.
+			string? slotAbilityId = null;
+			bool addressByName = (restateEverything || restatedForUnit)
+			                    && _currentSlotIds.TryGetValue(entry.Key, out slotAbilityId)
+			                    && !string.IsNullOrEmpty(slotAbilityId);
+
 			deltas.Add(new AbilityStateDelta
 			{
 				ServerEntityId = entry.Key.UnitId,
-				AbilityIndex = entry.Key.AbilityIndex,
-				Flags = entry.Value
+				AbilityIndex = addressByName ? (short)-1 : entry.Key.AbilityIndex,
+				Flags = entry.Value,
+				AbilityId = addressByName ? slotAbilityId : null
 			});
 
 			told[entry.Key] = entry.Value;
@@ -392,7 +407,19 @@ public class ScriptAbilityRegistry
 		{
 			if (_currentFlags.ContainsKey(entry.Key)) continue;
 
-			_clearedKeys.Add(entry.Key);
+			bool alreadyCleared = entry.Value == 0;
+			if (!restateEverything && alreadyCleared && !IsOwedAnotherStatement(restatements, entry.Key))
+			{
+				_clearedKeys.Add(entry.Key);
+				continue;
+			}
+
+			if (!alreadyCleared || restateEverything)
+			{
+				told[entry.Key] = 0;
+				restatements[entry.Key] = RestatedDescriptionCount;
+			}
+
 			deltas.Add(new AbilityStateDelta
 			{
 				ServerEntityId = entry.Key.UnitId,
@@ -453,7 +480,19 @@ public class ScriptAbilityRegistry
 		{
 			if (_currentIdFlags.ContainsKey(entry.Key)) continue;
 
-			_clearedNamedKeys.Add(entry.Key);
+			bool alreadyCleared = entry.Value == 0;
+			if (!restateEverything && alreadyCleared && !IsOwedAnotherStatement(restatements, entry.Key))
+			{
+				_clearedNamedKeys.Add(entry.Key);
+				continue;
+			}
+
+			if (!alreadyCleared || restateEverything)
+			{
+				told[entry.Key] = 0;
+				restatements[entry.Key] = RestatedDescriptionCount;
+			}
+
 			deltas.Add(new AbilityStateDelta
 			{
 				ServerEntityId = entry.Key.UnitId,
@@ -556,6 +595,7 @@ public class ScriptAbilityRegistry
 	private void CollectExceptionFlags(EcsWorld world)
 	{
 		_currentFlags.Clear();
+		_currentSlotIds.Clear();
 		_currentIdFlags.Clear();
 
 		foreach (var entry in _unitAbilityStates)
@@ -572,6 +612,7 @@ public class ScriptAbilityRegistry
 
 			var key = (entry.Key.UnitId, abilityIndex);
 			_currentFlags[key] = (byte)(_currentFlags.TryGetValue(key, out byte existing) ? existing | flags : flags);
+			_currentSlotIds[key] = entry.Value.DeclaredId;
 		}
 	}
 

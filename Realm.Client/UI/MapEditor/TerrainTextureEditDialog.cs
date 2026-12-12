@@ -41,7 +41,7 @@ public partial class TerrainTextureEditDialog : FloatingDialogBase
 	private TerrainTextureSnapshot _initialSnapshot = null!;
 	private string? _initialTemplateJson = null;
 	private bool _templateExistedInitially = false;
-	private Action<JsonObject> _onApplied = null!;
+	private Action<string, TextureMetadata> _onApplied = null!;
 
 	private Label _lblObjectTypePrefix = null!;
 	private LineEdit _txtSlug = null!;
@@ -330,7 +330,7 @@ public partial class TerrainTextureEditDialog : FloatingDialogBase
 		}
 	}
 
-	public void OpenForTexture(string fileName, JsonObject textureData, Action<JsonObject> onApplied)
+	public void OpenForTexture(string fileName, TextureMetadata? textureData, Action<string, TextureMetadata> onApplied)
 	{
 		_textureFileName = fileName ?? string.Empty;
 		var (parsedType, parsedSlug) = TemplateIDHelper.ParseTemplateID(_textureFileName);
@@ -341,7 +341,6 @@ public partial class TerrainTextureEditDialog : FloatingDialogBase
 		DetermineRtexAsset(textureData);
 		ResetDefaultValues();
 		LoadMetadataProperties();
-		LoadTextureDataProperties(textureData);
 		DetermineSwatchIndex();
 		TakeInitialSnapshot();
 		ApplyValuesToUIControls();
@@ -378,9 +377,9 @@ public partial class TerrainTextureEditDialog : FloatingDialogBase
 		ApplyLiveTerrainUpdate();
 	}
 
-	private void DetermineRtexAsset(JsonObject textureData)
+	private void DetermineRtexAsset(TextureMetadata? textureData)
 	{
-		_rtexAsset = textureData?.TryGetPropertyValue("TexturePath", out var tpNode) == true && tpNode != null ? tpNode.ToString() : string.Empty;
+		_rtexAsset = textureData?.TexturePath ?? string.Empty;
 
 		if (!string.IsNullOrEmpty(_rtexAsset))
 		{

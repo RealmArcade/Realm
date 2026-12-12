@@ -10,6 +10,8 @@ using Realm.Client.Core;
 using Realm.Client.Services;
 using Realm.EditorAPI;
 using Realm.Shared.Audio;
+using Realm.Shared.Distribution;
+using Realm.Shared.Services;
 using Realm.Shared.Textures;
 using Realm.Client.Utils;
 
@@ -35,11 +37,7 @@ public partial class AssetManagerDialog
 
 		try
 		{
-			string manifestJson = File.ReadAllText(manifestPath);
-			if (!string.IsNullOrWhiteSpace(manifestJson))
-			{
-				ProcessManifestAssets(manifestJson, wsPath);
-			}
+			ProcessManifestAssets(manifestPath, wsPath);
 		}
 		catch (Exception ex)
 		{
@@ -61,35 +59,32 @@ public partial class AssetManagerDialog
 		UpdateSelectedAssetDisplay();
 	}
 
-	private void ProcessManifestAssets(string manifestJson, string wsPath)
+	private void ProcessManifestAssets(string manifestPath, string wsPath)
 	{
-		var manifestDoc = JsonNode.Parse(manifestJson)?.AsObject();
-		if (manifestDoc?["Assets"] is not JsonObject assetsObj) return;
+		MapManifest manifest = MapFileService.LoadManifest(manifestPath);
+		if (manifest.Assets == null) return;
 
-		foreach (var categoryKvp in assetsObj)
+		foreach (KeyValuePair<string, Dictionary<string, string>> category in manifest.Assets.GetAllCategories())
 		{
-			if (categoryKvp.Value is JsonObject categoryDict)
-			{
-				ProcessCategoryItems(categoryDict, categoryKvp.Key, wsPath);
-			}
+			ProcessCategoryItems(category.Value, category.Key, wsPath);
 		}
 	}
 
-	private void ProcessCategoryItems(JsonObject categoryDict, string categoryKey, string wsPath)
+	private void ProcessCategoryItems(Dictionary<string, string> categoryDict, string categoryKey, string wsPath)
 	{
 		string groupKey = categoryKey.ToLowerInvariant();
 		string normalizedCategory = MapAssetHelper.NormalizeCategoryKey(categoryKey);
 
-		foreach (var itemKvp in categoryDict)
+		foreach (KeyValuePair<string, string> itemKvp in categoryDict)
 		{
 			ProcessSingleAsset(itemKvp, groupKey, normalizedCategory, wsPath);
 		}
 	}
 
-	private void ProcessSingleAsset(KeyValuePair<string, JsonNode?> itemKvp, string groupKey, string normalizedCategory, string wsPath)
+	private void ProcessSingleAsset(KeyValuePair<string, string> itemKvp, string groupKey, string normalizedCategory, string wsPath)
 	{
 		string fileName = itemKvp.Key;
-		string itemAssetType = DetermineItemAssetType(itemKvp, groupKey, normalizedCategory, fileName);
+		string itemAssetType = DetermineItemAssetType(groupKey, normalizedCategory, fileName);
 
 		if (_selectedAssetType != "All" && !string.Equals(_selectedAssetType, itemAssetType, StringComparison.OrdinalIgnoreCase))
 		{
@@ -104,7 +99,7 @@ public partial class AssetManagerDialog
 			return;
 		}
 
-		string blake3 = itemKvp.Value?.ToString() ?? string.Empty;
+		string blake3 = itemKvp.Value ?? string.Empty;
 		long fileSize = File.Exists(fullPath) ? new FileInfo(fullPath).Length : 0;
 		DateTime lastModified = File.Exists(fullPath) ? File.GetLastWriteTimeUtc(fullPath) : DateTime.UtcNow;
 
@@ -142,13 +137,10 @@ public partial class AssetManagerDialog
 		{ "Shader", "shaders" }
 	};
 
-	private string DetermineItemAssetType(KeyValuePair<string, JsonNode?> itemKvp, string groupKey, string normalizedCategory, string fileName)
+	private string DetermineItemAssetType(string groupKey, string normalizedCategory, string fileName)
 	{
 		if (IsAnimation(groupKey, fileName)) return "Animation";
 		if (IsShader(groupKey, fileName)) return "Shader";
-
-		string? extracted = ExtractAssetTypeFromJson(itemKvp.Value as JsonObject);
-		if (!string.IsNullOrEmpty(extracted)) return extracted;
 
 		if (IsValidCategory(normalizedCategory)) return normalizedCategory;
 
@@ -163,13 +155,6 @@ public partial class AssetManagerDialog
 	private static bool IsShader(string groupKey, string fileName)
 	{
 		return groupKey == "shaders" || fileName.EndsWith(".gdshader", StringComparison.OrdinalIgnoreCase);
-	}
-
-	private static string? ExtractAssetTypeFromJson(JsonObject? itemObj)
-	{
-		if (itemObj == null) return null;
-		string? assetType = itemObj["asset_type"]?.ToString();
-		return !string.IsNullOrEmpty(assetType) ? assetType : itemObj["AssetType"]?.ToString();
 	}
 
 	private static bool IsValidCategory(string normalizedCategory)

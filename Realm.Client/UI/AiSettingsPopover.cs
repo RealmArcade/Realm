@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using Realm.Ecs;
 using Realm.Client.Services;
 using Realm.Shared.Network;
 

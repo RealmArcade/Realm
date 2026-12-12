@@ -86,6 +86,7 @@ public class ServerSimulation : IDisposable
 			_script.Api.Abilities.TryGetRules(spellId, out AbilityRules scriptRules) ? scriptRules : null;
 		if (roster != null) ApplyRosterBotDifficulties(roster);
 		_script.Api.Metrics = Metrics;
+		_script.Api.OnBotCustomActionExecuted += (seat, actionId, _, _, _) => Metrics.RecordMapChoice(seat, actionId);
 		if (!LobbySettings.IsEmpty) log.Write($"the lobby configured this match: {LobbySettings.Describe()}");
 		_commands.ConsumableChangedSink = (unitId, consumableId) => _script.Api.RaiseConsumableChanged(unitId, consumableId);
 		_commands.ConstructionCancelledSink = site => _script.Api.Abilities.ForgetUnit(site.Id);
@@ -836,7 +837,9 @@ public class ServerSimulation : IDisposable
 		Entity casterEntity = _commands.Targets.Resolve(command.UnitEntityIds[0]);
 		if (casterEntity == Entity.Null) return result;
 
-		_script.Api.CastAbility(new UnitId(casterEntity.Id), result.SpellId ?? string.Empty, result.SpellPosition);
+		Entity targetEntity = result.SpellTargetEntityId > 0 ? _commands.Targets.Resolve(result.SpellTargetEntityId) : Entity.Null;
+		UnitId target = targetEntity != Entity.Null && _map.World.IsAlive(targetEntity) ? new UnitId(targetEntity.Id) : UnitId.Invalid;
+		_script.Api.CastAbility(new UnitId(casterEntity.Id), result.SpellId ?? string.Empty, result.SpellPosition, target);
 		return result;
 	}
 
@@ -863,7 +866,7 @@ public class ServerSimulation : IDisposable
 	{
 		return new ServerCommandResult(
 			false, string.Empty, Vector3.Zero, -1, -1,
-			false, string.Empty, Vector3.Zero,
+			false, string.Empty, Vector3.Zero, 0,
 			new List<int>(), new List<int>(),
 			new List<int>(), rejectionReason, wasAlreadyAnswered);
 	}

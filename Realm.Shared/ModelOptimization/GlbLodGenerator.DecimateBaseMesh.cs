@@ -52,7 +52,6 @@ public static unsafe partial class GlbLodGenerator
 		using var newBinStream = new MemoryStream();
 		newBinStream.Write(binBytes, 0, binBytes.Length);
 
-		int finalTriangleCount = 0;
 		bool anyDecimated = false;
 
 		for (int meshIndex = 0; meshIndex < meshes.Count; meshIndex++)
@@ -64,14 +63,18 @@ public static unsafe partial class GlbLodGenerator
 			{
 				if (primitiveNode is not JsonObject primitiveObj) continue;
 
-				bool decimated = TryDecimatePrimitive(primitiveObj, root, binBytes, newBinStream, bufferViews, accessors, options, totalTriangleCount, decimationProfile, uvSeamMergeTolerance, out int triangleCount);
-				finalTriangleCount += triangleCount;
+				bool decimated = TryDecimatePrimitive(primitiveObj, root, binBytes, newBinStream, bufferViews, accessors, options, totalTriangleCount, decimationProfile, uvSeamMergeTolerance, out _);
 				anyDecimated |= decimated;
 			}
 		}
 
 		if (!anyDecimated)
+		{
+			if (IsOverTriangleBudget(totalTriangleCount, options.MaximumTriangleCount))
+				return (false, inputGlbBytes, BuildOverBudgetMessage(totalTriangleCount, options.MaximumTriangleCount), totalTriangleCount);
+
 			return (true, inputGlbBytes, string.Empty, totalTriangleCount);
+		}
 
 		AlignStream(newBinStream);
 		byte[] rebuiltBinBytes = newBinStream.ToArray();
@@ -80,7 +83,21 @@ public static unsafe partial class GlbLodGenerator
 		byte[] rebuiltGlbBytes = GlbManifestUtils.BuildGlb(root, rebuiltBinBytes, version);
 		byte[] compactedGlbBytes = GlbManifestUtils.CompactUnusedAccessors(rebuiltGlbBytes);
 
-		return (true, compactedGlbBytes, string.Empty, finalTriangleCount);
+		int resultingTriangleCount = CountTotalTriangleCount(meshes, accessors);
+		if (IsOverTriangleBudget(resultingTriangleCount, options.MaximumTriangleCount))
+			return (false, inputGlbBytes, BuildOverBudgetMessage(resultingTriangleCount, options.MaximumTriangleCount), resultingTriangleCount);
+
+		return (true, compactedGlbBytes, string.Empty, resultingTriangleCount);
+	}
+
+	private static bool IsOverTriangleBudget(int triangleCount, int maximumTriangleCount)
+	{
+		return maximumTriangleCount > 0 && triangleCount > maximumTriangleCount;
+	}
+
+	private static string BuildOverBudgetMessage(int triangleCount, int maximumTriangleCount)
+	{
+		return $"Triangle count too high and can't be automatically simplified due to non-manifold edges. Run a remesh tool and then re-import.";
 	}
 
 	private static int CountTotalTriangleCount(JsonArray meshes, JsonArray accessors)

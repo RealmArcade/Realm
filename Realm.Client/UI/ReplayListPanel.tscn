@@ -1,8 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://c4anfh4m0yb8t"]
 
-[ext_resource type="Script" path="res://UI/ReplayListPanel.cs" id="1_script"]
+[ext_resource type="Script" uid="uid://ybx7ycsvcno" path="res://UI/ReplayListPanel.cs" id="1_script"]
 
-[node name="ReplayListPanel" type="Control"]
+[node name="ReplayListPanel" type="Control" unique_id=926783650]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,7 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_script")
 
-[node name="BackgroundTexture" type="TextureRect" parent="."]
+[node name="BackgroundTexture" type="TextureRect" parent="." unique_id=1697711502]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -21,7 +21,7 @@ grow_vertical = 2
 expand_mode = 1
 stretch_mode = 6
 
-[node name="BackgroundOverlay" type="ColorRect" parent="."]
+[node name="BackgroundOverlay" type="ColorRect" parent="." unique_id=1348880086]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -30,7 +30,7 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 0.45)
 
-[node name="CenterContainer" type="CenterContainer" parent="."]
+[node name="CenterContainer" type="CenterContainer" parent="." unique_id=1838465055]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -39,21 +39,12 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="BackButton" type="Button" parent="."]
-custom_minimum_size = Vector2(130, 42)
-layout_mode = 0
-offset_left = 40.0
-offset_top = 40.0
-offset_right = 170.0
-offset_bottom = 82.0
-focus_mode = 0
-text = "◀ BACK"
-
-[node name="MainFrame" type="Control" parent="CenterContainer"]
+[node name="MainFrame" type="Control" parent="CenterContainer" unique_id=910043600]
 custom_minimum_size = Vector2(1100, 660)
 layout_mode = 2
 
-[node name="PanelTexture" type="TextureRect" parent="CenterContainer/MainFrame"]
+[node name="PanelTexture" type="TextureRect" parent="CenterContainer/MainFrame" unique_id=414648767]
+texture_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -62,9 +53,8 @@ grow_horizontal = 2
 grow_vertical = 2
 expand_mode = 1
 stretch_mode = 5
-texture_filter = 2
 
-[node name="TitleLabel" type="Label" parent="CenterContainer/MainFrame"]
+[node name="TitleLabel" type="Label" parent="CenterContainer/MainFrame" unique_id=2085427333]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -78,7 +68,7 @@ text = "REPLAYS"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="ContentMargin" type="MarginContainer" parent="CenterContainer/MainFrame"]
+[node name="ContentMargin" type="MarginContainer" parent="CenterContainer/MainFrame" unique_id=1568719219]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -90,45 +80,55 @@ theme_override_constants/margin_top = 75
 theme_override_constants/margin_right = 65
 theme_override_constants/margin_bottom = 50
 
-[node name="VBox" type="VBoxContainer" parent="CenterContainer/MainFrame/ContentMargin"]
+[node name="VBox" type="VBoxContainer" parent="CenterContainer/MainFrame/ContentMargin" unique_id=1671296786]
 layout_mode = 2
 theme_override_constants/separation = 15
 
-[node name="Header" type="HBoxContainer" parent="CenterContainer/MainFrame/ContentMargin/VBox"]
+[node name="Header" type="HBoxContainer" parent="CenterContainer/MainFrame/ContentMargin/VBox" unique_id=1536511038]
 layout_mode = 2
 theme_override_constants/separation = 20
 
-[node name="HeaderSpacer" type="Control" parent="CenterContainer/MainFrame/ContentMargin/VBox/Header"]
+[node name="HeaderSpacer" type="Control" parent="CenterContainer/MainFrame/ContentMargin/VBox/Header" unique_id=171057362]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="DeleteAllButton" type="Button" parent="CenterContainer/MainFrame/ContentMargin/VBox/Header"]
+[node name="DeleteAllButton" type="Button" parent="CenterContainer/MainFrame/ContentMargin/VBox/Header" unique_id=1529560947]
 custom_minimum_size = Vector2(120, 45)
 layout_mode = 2
 focus_mode = 0
 text = "DELETE ALL"
 
-[node name="ListFrame" type="PanelContainer" parent="CenterContainer/MainFrame/ContentMargin/VBox"]
+[node name="ListFrame" type="PanelContainer" parent="CenterContainer/MainFrame/ContentMargin/VBox" unique_id=1416406940]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 
-[node name="ScrollContainer" type="ScrollContainer" parent="CenterContainer/MainFrame/ContentMargin/VBox/ListFrame"]
+[node name="ScrollContainer" type="ScrollContainer" parent="CenterContainer/MainFrame/ContentMargin/VBox/ListFrame" unique_id=478831655]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="ListContainer" type="VBoxContainer" parent="CenterContainer/MainFrame/ContentMargin/VBox/ListFrame/ScrollContainer"]
+[node name="ListContainer" type="VBoxContainer" parent="CenterContainer/MainFrame/ContentMargin/VBox/ListFrame/ScrollContainer" unique_id=1007779093]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_constants/separation = 12
 
-[node name="NoReplaysLabel" type="Label" parent="CenterContainer/MainFrame/ContentMargin/VBox"]
+[node name="NoReplaysLabel" type="Label" parent="CenterContainer/MainFrame/ContentMargin/VBox" unique_id=1784486158]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 text = "No replays recorded yet."
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="BackButton" type="Button" parent="." unique_id=1186103869]
+custom_minimum_size = Vector2(130, 42)
+layout_mode = 0
+offset_left = 40.0
+offset_top = 40.0
+offset_right = 170.0
+offset_bottom = 82.0
+focus_mode = 0
+text = "◀ BACK"

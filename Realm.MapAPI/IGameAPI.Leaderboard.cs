@@ -1,7 +1,4 @@
 // Extracted from IGameAPI.cs (task 6 decomposition).
-using System.Numerics;
-
-
 namespace Realm.MapAPI;
 
 
@@ -10,25 +7,6 @@ namespace Realm.MapAPI;
 /// </summary>
 public partial interface IGameAPI
 {
-	/// <summary>
-	/// Declares the default leaderboard board used by maps that publish a single table.
-	/// </summary>
-	/// <param name="title">The header title of the leaderboard.</param>
-	/// <param name="visible">True to display the leaderboard, false to hide it.</param>
-	void SetLeaderboardVisible(string title, bool visible);
-
-	/// <summary>
-	/// Sets or updates a value on the leaderboard.
-	/// </summary>
-	/// <param name="label">The row label (e.g. player name or score metric).</param>
-	/// <param name="value">The value to display.</param>
-	void SetLeaderboardValue(string label, string value);
-
-	/// <summary>
-	/// Clears every leaderboard board and its rows.
-	/// </summary>
-	void ClearLeaderboard();
-
 	/// <summary>
 	/// Declares or updates a named leaderboard board that every client can switch between.
 	/// Clients render one visible board at a time and keep their own board selection, so publishing
@@ -115,13 +93,4 @@ public partial interface IGameAPI
 	/// <param name="title">Short heading shown in the menu's ordering selector, such as "Drafting".</param>
 	/// <param name="body">The page text shown under the selector. BBCode is allowed, so a page can bold a term or list its rules.</param>
 	void AddInstructionsSection(string title, string body);
-
-	/// <summary>
-	/// Appends a new row to the default leaderboard board with the given label and value.
-	/// Must call <see cref="SetLeaderboardVisible"/> first to make the panel visible.
-	/// </summary>
-	/// <param name="label">Row label text.</param>
-	/// <param name="value">Row value text.</param>
-	/// <param name="color">Optional RGB tint for the label text.</param>
-	void AddLeaderboardRow(string label, string value, Vector3? color = null);
 }

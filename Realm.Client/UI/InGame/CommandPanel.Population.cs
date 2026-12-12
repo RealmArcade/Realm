@@ -305,10 +305,44 @@ public partial class CommandPanel
 			PopulateGlobalUpgrades(items, meta, focusedUnit);
 		}
 
+		int drawnAbilities = 0;
 		foreach (var ab in focusedUnit.Abilities)
 		{
-			AddItem(items, CreateAbilityItem(ab, focusedUnit.Entity));
+			CommandCardItem? item = CreateAbilityItem(ab, focusedUnit.Entity);
+			if (item == null) continue;
+
+			items.Add(item);
+			drawnAbilities++;
 		}
+
+		ReportWideAbilityGrid(focusedUnit, drawnAbilities);
+	}
+
+	private readonly Dictionary<int, double> _wideAbilityGridLogAt = new();
+
+	/// <summary>
+	///     A building's grid is its own handful of abilities plus whatever its map offered it, so a grid this wide is the
+	///     one a widened type draws when nothing on the unit withholds the rest. Naming the unit, its described list and
+	///     the states this screen still holds for it separates a declaration the map made from a delivery this screen
+	///     dropped, which a screenshot cannot.
+	/// </summary>
+	private void ReportWideAbilityGrid(SelectedUnitInfo focusedUnit, int drawnAbilities)
+	{
+		if (drawnAbilities < 12 || !focusedUnit.IsBuilding) return;
+
+		double now = Time.GetTicksMsec() / 1000.0;
+		int unitId = focusedUnit.Entity.Id;
+		if (_wideAbilityGridLogAt.TryGetValue(unitId, out double lastLogAt) && now - lastLogAt < 5.0) return;
+
+		_wideAbilityGridLogAt[unitId] = now;
+
+		var withheld = new List<string>();
+		foreach (var ab in focusedUnit.Abilities)
+		{
+			if (GameContext.RegistryService.IsAbilityHiddenForUnit(new UnitId(unitId), ab)) withheld.Add(ab);
+		}
+
+		GameLog.LogToConsole($"[ABILITY_GRID] '{focusedUnit.UnitId}' (unit {unitId}) drew {drawnAbilities} ability cards from a list of {focusedUnit.Abilities.Count}; {withheld.Count} of them are withheld on this screen (revision {GameContext.RegistryService.AbilityStateRevision}).");
 	}
 
 	private void PopulateShopItems(List<CommandCardItem> items, UnitMetadata? meta, SelectedUnitInfo focusedUnit)

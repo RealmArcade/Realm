@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -8,7 +8,7 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
@@ -446,25 +446,35 @@ public class MapStorageService
 
 		try
 		{
-			var doc = JsonNode.Parse(File.ReadAllText(metaJsonPath));
-			if (doc == null) return (defaultTitle, defaultVersion);
+			using JsonDocument document = JsonDocument.Parse(File.ReadAllText(metaJsonPath));
+			MapTitleProbe? probe = document.RootElement.Deserialize<MapTitleProbe>(TitleProbeJsonOptions);
+			MapTitleProbe.MapPropertiesProbe? properties = probe?.MapProperties;
 
-			if (doc["MapProperties"] is JsonObject props)
-			{
-				string title = props["MapTitle"]?.ToString() ?? props["MapName"]?.ToString() ?? defaultTitle;
-				string version = props["MapVersion"]?.ToString() ?? props["Version"]?.ToString() ?? defaultVersion;
-				return (title, version);
-			}
-			else
-			{
-				string title = doc["MapName"]?.ToString() ?? doc["MapTitle"]?.ToString() ?? defaultTitle;
-				string version = doc["Version"]?.ToString() ?? doc["MapVersion"]?.ToString() ?? defaultVersion;
-				return (title, version);
-			}
+			string title = !string.IsNullOrWhiteSpace(properties?.MapName) ? properties.MapName : defaultTitle;
+			string version = !string.IsNullOrWhiteSpace(properties?.Version) ? properties.Version : defaultVersion;
+			return (title, version);
 		}
 		catch
 		{
 			return (defaultTitle, defaultVersion);
+		}
+	}
+
+	private static readonly JsonSerializerOptions TitleProbeJsonOptions = new()
+	{
+		PropertyNameCaseInsensitive = true,
+		UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip
+	};
+
+	private class MapTitleProbe
+	{
+		public MapPropertiesProbe? MapProperties { get; set; }
+
+		public class MapPropertiesProbe
+		{
+			public string? MapName { get; set; }
+
+			public string? Version { get; set; }
 		}
 	}
 

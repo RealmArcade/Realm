@@ -105,7 +105,9 @@ public class InventoryPanel
 			blackTile.MouseFilter = Control.MouseFilterEnum.Ignore;
 			slotRoot.AddChild(blackTile);
 
-			var btn = new Button();
+			// Item and consumable tooltips are map text, which can carry [color] tags, so the slot needs the rich tooltip
+			// panel rather than the plain tooltip a bare Button draws.
+			var btn = new RichTooltipButton();
 			btn.Name = "Btn_Button";
 			btn.Flat = false;
 			btn.ExpandIcon = true;

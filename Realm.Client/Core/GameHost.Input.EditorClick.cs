@@ -451,8 +451,16 @@ public partial class GameHost
 					}
 					else if (clickedNode is ProceduralVfxInstance3D vfxInst)
 					{
-						ActivePlaceId = vfxInst.Config?.VfxId ?? "vfx";
-						ActiveEditorTool = EditorTool.PlaceVfx;
+						string vfxId = vfxInst.Config?.VfxId ?? "vfx";
+						ActivePlaceId = vfxId;
+						if (GameContext.MapEditorHud != null)
+						{
+							GameContext.MapEditorHud.SelectPickedVfxView(vfxId);
+						}
+						else
+						{
+							ActiveEditorTool = EditorTool.PlaceVfx;
+						}
 					}
 				}
 				else
@@ -493,6 +501,7 @@ public partial class GameHost
 						if (GameContext.MapEditorHud != null)
 						{
 							GameContext.MapEditorHud.SelectPaintSwatchByIndexView(sampledIndex);
+							GameContext.MapEditorHud.SelectToolFromHotkey(EditorTool.PaintTexture);
 						}
 						else
 						{

@@ -213,6 +213,11 @@ namespace Realm.Client.UI
 			_entityPaletteController?.SelectCategoryItemExternal("Decals", decalId);
 		}
 
+		public void SelectPickedVfxView(string vfxId)
+		{
+			_entityPaletteController?.SelectCategoryItemExternal("VFX", vfxId);
+		}
+
 		public EditorPaintSurfaceMode GetPaintSurfaceMode()
 		{
 			bool applyGround = ChkApplyGroundTexture == null || ChkApplyGroundTexture.ButtonPressed;

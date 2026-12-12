@@ -1,8 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bblvibcbvhji3"]
 
-[ext_resource type="Script" path="res://UI/SettingsMenu.cs" id="1_script"]
+[ext_resource type="Script" uid="uid://cw1dx6s7e3ms4" path="res://UI/SettingsMenu.cs" id="1_script"]
 
-[node name="SettingsMenu" type="Control"]
+[node name="SettingsMenu" type="Control" unique_id=1288768455]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,7 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_script")
 
-[node name="Background" type="Panel" parent="."]
+[node name="Background" type="Panel" parent="." unique_id=1895003916]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -19,7 +19,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="OverlayBg" type="ColorRect" parent="."]
+[node name="OverlayBg" type="ColorRect" parent="." unique_id=1744348681]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -28,7 +28,7 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 0.65)
 
-[node name="CenterContainer" type="CenterContainer" parent="."]
+[node name="CenterContainer" type="CenterContainer" parent="." unique_id=274862993]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -36,17 +36,15 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="ShadowPanel" type="Panel" parent="CenterContainer"]
+[node name="ShadowPanel" type="Panel" parent="CenterContainer" unique_id=510383669]
 custom_minimum_size = Vector2(1220, 930)
-custom_minimumSize = Vector2(1220, 930)
 layout_mode = 2
 
-[node name="MainFrame" type="Panel" parent="CenterContainer"]
+[node name="MainFrame" type="Panel" parent="CenterContainer" unique_id=1752257467]
 custom_minimum_size = Vector2(1220, 930)
-custom_minimumSize = Vector2(1220, 930)
 layout_mode = 2
 
-[node name="TitlePanel" type="Panel" parent="CenterContainer/MainFrame"]
+[node name="TitlePanel" type="Panel" parent="CenterContainer/MainFrame" unique_id=2008027501]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -57,7 +55,7 @@ offset_right = 180.0
 offset_bottom = 28.0
 grow_horizontal = 2
 
-[node name="TitleInnerPanel" type="Panel" parent="CenterContainer/MainFrame/TitlePanel"]
+[node name="TitleInnerPanel" type="Panel" parent="CenterContainer/MainFrame/TitlePanel" unique_id=417501406]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -69,7 +67,7 @@ offset_bottom = -4.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="SettingsTitle" type="Label" parent="CenterContainer/MainFrame/TitlePanel"]
+[node name="SettingsTitle" type="Label" parent="CenterContainer/MainFrame/TitlePanel" unique_id=648978978]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -80,7 +78,7 @@ text = "GAME SETTINGS"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer/MainFrame"]
+[node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer/MainFrame" unique_id=1661144181]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -93,494 +91,465 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 12
 
-[node name="TopRowContainer" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer"]
+[node name="TopRowContainer" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer" unique_id=775746214]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 20
 
-[node name="VideoPanel" type="PanelContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer"]
+[node name="VideoPanel" type="PanelContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer" unique_id=1776014436]
 custom_minimum_size = Vector2(480, 0)
-custom_minimumSize = Vector2(480, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="VBox" type="VBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel"]
+[node name="VBox" type="VBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel" unique_id=2044955362]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="TitleBox" type="PanelContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox"]
+[node name="TitleBox" type="PanelContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox" unique_id=1756670752]
 layout_mode = 2
 
-[node name="HBox" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/TitleBox"]
+[node name="HBox" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/TitleBox" unique_id=1838401106]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="TitleIcon" type="TextureRect" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/TitleBox/HBox"]
+[node name="TitleIcon" type="TextureRect" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/TitleBox/HBox" unique_id=878730481]
 custom_minimum_size = Vector2(28, 28)
-custom_minimumSize = Vector2(28, 28)
 layout_mode = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="PanelTitle" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/TitleBox/HBox"]
+[node name="PanelTitle" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/TitleBox/HBox" unique_id=1228619770]
 layout_mode = 2
 text = "VIDEO"
 horizontal_alignment = 1
 
-[node name="Separator" type="HSeparator" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox"]
+[node name="Separator" type="HSeparator" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox" unique_id=622522778]
 layout_mode = 2
 
-[node name="ResRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox"]
+[node name="ResRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox" unique_id=1985589382]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="ResLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/ResRow"]
+[node name="ResLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/ResRow" unique_id=2105807169]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Resolution"
 
-[node name="ResolutionOpt" type="OptionButton" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/ResRow"]
+[node name="ResolutionOpt" type="OptionButton" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/ResRow" unique_id=490240587]
 custom_minimum_size = Vector2(160, 36)
-custom_minimumSize = Vector2(160, 36)
 layout_mode = 2
 focus_mode = 0
 
-[node name="VsyncRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox"]
+[node name="VsyncRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox" unique_id=354933215]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="VsyncLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/VsyncRow"]
+[node name="VsyncLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/VsyncRow" unique_id=118894400]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "V-Sync"
 
-[node name="VsyncOpt" type="OptionButton" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/VsyncRow"]
+[node name="VsyncOpt" type="OptionButton" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/VsyncRow" unique_id=1343404974]
 custom_minimum_size = Vector2(160, 36)
-custom_minimumSize = Vector2(160, 36)
 layout_mode = 2
 focus_mode = 0
 
-[node name="ModeRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox"]
+[node name="ModeRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox" unique_id=948493098]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="ModeLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/ModeRow"]
+[node name="ModeLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/ModeRow" unique_id=233774157]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Window Mode"
 
-[node name="WindowModeOpt" type="OptionButton" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/ModeRow"]
+[node name="WindowModeOpt" type="OptionButton" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/ModeRow" unique_id=1127370047]
 custom_minimum_size = Vector2(160, 36)
-custom_minimumSize = Vector2(160, 36)
 layout_mode = 2
 focus_mode = 0
 
-[node name="FpsRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox"]
+[node name="FpsRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox" unique_id=1920216867]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="FpsLimitLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/FpsRow"]
+[node name="FpsLimitLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/FpsRow" unique_id=675783701]
 custom_minimum_size = Vector2(160, 0)
-custom_minimumSize = Vector2(160, 0)
 layout_mode = 2
 text = "Frame Rate Limit"
 
-[node name="FpsLimitSlider" type="HSlider" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/FpsRow"]
+[node name="FpsLimitSlider" type="HSlider" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/FpsRow" unique_id=57024625]
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 
-[node name="FpsLimitValLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/FpsRow"]
+[node name="FpsLimitValLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/FpsRow" unique_id=1022126284]
 layout_mode = 2
 text = "Unlimited"
 horizontal_alignment = 2
 
-[node name="DisplayFpsChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox"]
+[node name="DisplayFpsChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox" unique_id=1955581495]
 layout_mode = 2
 focus_mode = 0
 theme_override_constants/h_separation = 8
 text = "Display FPS"
 
-[node name="DisplayPingChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox"]
+[node name="DisplayPingChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox" unique_id=482927463]
 layout_mode = 2
 focus_mode = 0
 theme_override_constants/h_separation = 8
 text = "Display Ping"
 
-[node name="QualRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox"]
+[node name="QualRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox" unique_id=1908980891]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="QualLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/QualRow"]
+[node name="QualLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/QualRow" unique_id=806558163]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Graphics Quality"
 
-[node name="QualityOpt" type="OptionButton" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/QualRow"]
+[node name="QualityOpt" type="OptionButton" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/QualRow" unique_id=1163617393]
 custom_minimum_size = Vector2(160, 36)
-custom_minimumSize = Vector2(160, 36)
 layout_mode = 2
 focus_mode = 0
 
-[node name="ShadowsChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox"]
+[node name="ShadowsChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox" unique_id=1354707601]
 layout_mode = 2
 focus_mode = 0
 theme_override_constants/h_separation = 8
 theme_override_constants/icon_max_width = 0
 text = "Shadows"
 
-[node name="DayNightLightingChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox"]
+[node name="DayNightLightingChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox" unique_id=1771493932]
 layout_mode = 2
 focus_mode = 0
 theme_override_constants/h_separation = 8
 theme_override_constants/icon_max_width = 0
 text = "Day/night lighting"
 
-[node name="WeatherEffectsChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox"]
+[node name="WeatherEffectsChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox" unique_id=1767045175]
 layout_mode = 2
 focus_mode = 0
 theme_override_constants/h_separation = 8
 theme_override_constants/icon_max_width = 0
 text = "Weather effects"
 
-[node name="FloatingCombatTextChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox"]
+[node name="FloatingCombatTextChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox" unique_id=147232968]
 layout_mode = 2
 focus_mode = 0
 theme_override_constants/h_separation = 8
 theme_override_constants/icon_max_width = 0
 text = "Floating Combat Text"
 
-[node name="UnitOutlineChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox"]
+[node name="UnitOutlineChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox" unique_id=843272546]
 layout_mode = 2
+tooltip_text = "Draw a coloured outline around units that terrain, cliffs or buildings hide from view. Disabled automatically on the Low quality preset."
 focus_mode = 0
 theme_override_constants/h_separation = 8
 theme_override_constants/icon_max_width = 0
-tooltip_text = "Draw a coloured outline around units that terrain, cliffs or buildings hide from view. Disabled automatically on the Low quality preset."
 text = "Occluded Unit Outlines"
 
-[node name="HealthBarsRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox"]
+[node name="HealthBarsRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox" unique_id=1336292884]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="HealthBarsLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/HealthBarsRow"]
+[node name="HealthBarsLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/HealthBarsRow" unique_id=1896021451]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Unit Health Bars"
 
-[node name="HealthBarsOpt" type="OptionButton" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/HealthBarsRow"]
+[node name="HealthBarsOpt" type="OptionButton" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/HealthBarsRow" unique_id=1161373580]
 custom_minimum_size = Vector2(160, 36)
-custom_minimumSize = Vector2(160, 36)
 layout_mode = 2
 focus_mode = 0
 
-[node name="LanguageRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox"]
+[node name="LanguageRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox" unique_id=696072495]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="LanguageLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/LanguageRow"]
+[node name="LanguageLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/LanguageRow" unique_id=1031154762]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Language"
 
-[node name="LanguageOpt" type="OptionButton" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/LanguageRow"]
+[node name="LanguageOpt" type="OptionButton" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/LanguageRow" unique_id=1916935606]
 custom_minimum_size = Vector2(160, 36)
-custom_minimumSize = Vector2(160, 36)
 layout_mode = 2
 focus_mode = 0
 
-[node name="RightColumn" type="VBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer"]
+[node name="RightColumn" type="VBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer" unique_id=1538868094]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 16
 
-[node name="AudioPanel" type="PanelContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn"]
+[node name="AudioPanel" type="PanelContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn" unique_id=221872112]
 custom_minimum_size = Vector2(480, 0)
-custom_minimumSize = Vector2(480, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 
-[node name="VBox" type="VBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel"]
+[node name="VBox" type="VBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel" unique_id=1466070133]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="TitleBox" type="PanelContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox"]
+[node name="TitleBox" type="PanelContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox" unique_id=268415838]
 layout_mode = 2
 
-[node name="HBox" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/TitleBox"]
+[node name="HBox" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/TitleBox" unique_id=833011927]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="TitleIcon" type="TextureRect" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/TitleBox/HBox"]
+[node name="TitleIcon" type="TextureRect" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/TitleBox/HBox" unique_id=839541052]
 custom_minimum_size = Vector2(28, 28)
-custom_minimumSize = Vector2(28, 28)
 layout_mode = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="PanelTitle" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/TitleBox/HBox"]
+[node name="PanelTitle" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/TitleBox/HBox" unique_id=535288180]
 layout_mode = 2
 text = "AUDIO"
 horizontal_alignment = 1
 
-[node name="Separator" type="HSeparator" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox"]
+[node name="Separator" type="HSeparator" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox" unique_id=1190550893]
 layout_mode = 2
 
-[node name="MasterRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox"]
+[node name="MasterRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox" unique_id=1271499266]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="MasterLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/MasterRow"]
+[node name="MasterLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/MasterRow" unique_id=1758588068]
 custom_minimum_size = Vector2(100, 0)
-custom_minimumSize = Vector2(100, 0)
 layout_mode = 2
 text = "Master"
 
-[node name="MasterSlider" type="HSlider" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/MasterRow"]
+[node name="MasterSlider" type="HSlider" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/MasterRow" unique_id=1453475673]
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 
-[node name="MasterValLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/MasterRow"]
+[node name="MasterValLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/MasterRow" unique_id=1992086786]
 custom_minimum_size = Vector2(30, 0)
-custom_minimumSize = Vector2(30, 0)
 layout_mode = 2
 text = "100"
 horizontal_alignment = 2
 
-[node name="MusicRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox"]
+[node name="MusicRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox" unique_id=438850237]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="MusicLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/MusicRow"]
+[node name="MusicLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/MusicRow" unique_id=1484952642]
 custom_minimum_size = Vector2(100, 0)
-custom_minimumSize = Vector2(100, 0)
 layout_mode = 2
 text = "Music"
 
-[node name="MusicSlider" type="HSlider" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/MusicRow"]
+[node name="MusicSlider" type="HSlider" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/MusicRow" unique_id=1590760341]
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 
-[node name="MusicValLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/MusicRow"]
+[node name="MusicValLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/MusicRow" unique_id=1855008615]
 custom_minimum_size = Vector2(30, 0)
-custom_minimumSize = Vector2(30, 0)
 layout_mode = 2
 text = "80"
 horizontal_alignment = 2
 
-[node name="SfxRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox"]
+[node name="SfxRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox" unique_id=1750044114]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="SfxLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/SfxRow"]
+[node name="SfxLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/SfxRow" unique_id=614779520]
 custom_minimum_size = Vector2(100, 0)
-custom_minimumSize = Vector2(100, 0)
 layout_mode = 2
 text = "SFX"
 
-[node name="SfxSlider" type="HSlider" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/SfxRow"]
+[node name="SfxSlider" type="HSlider" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/SfxRow" unique_id=1707084615]
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 
-[node name="SfxValLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/SfxRow"]
+[node name="SfxValLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/SfxRow" unique_id=256687754]
 custom_minimum_size = Vector2(30, 0)
-custom_minimumSize = Vector2(30, 0)
 layout_mode = 2
 text = "60"
 horizontal_alignment = 2
 
-[node name="VoiceRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox"]
+[node name="VoiceRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox" unique_id=1636195233]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="VoiceLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/VoiceRow"]
+[node name="VoiceLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/VoiceRow" unique_id=296548245]
 custom_minimum_size = Vector2(100, 0)
-custom_minimumSize = Vector2(100, 0)
 layout_mode = 2
 text = "Voice"
 
-[node name="VoiceSlider" type="HSlider" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/VoiceRow"]
+[node name="VoiceSlider" type="HSlider" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/VoiceRow" unique_id=783082035]
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 
-[node name="VoiceValLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/VoiceRow"]
+[node name="VoiceValLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/VoiceRow" unique_id=1965978521]
 custom_minimum_size = Vector2(30, 0)
-custom_minimumSize = Vector2(30, 0)
 layout_mode = 2
 text = "60"
 horizontal_alignment = 2
 
-[node name="DopplerChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox"]
+[node name="DopplerChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox" unique_id=1400166781]
 layout_mode = 2
 focus_mode = 0
 theme_override_constants/h_separation = 8
 theme_override_constants/icon_max_width = 0
 text = "Doppler Effect"
 
-[node name="DistanceMuffleChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox"]
+[node name="DistanceMuffleChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox" unique_id=26552033]
 layout_mode = 2
 focus_mode = 0
 theme_override_constants/h_separation = 8
 theme_override_constants/icon_max_width = 0
 text = "Distance Muffling"
 
-[node name="ControlsPanel" type="PanelContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn"]
+[node name="ControlsPanel" type="PanelContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn" unique_id=411007284]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 
-[node name="VBox" type="VBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel"]
+[node name="VBox" type="VBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel" unique_id=814226851]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="TitleBox" type="PanelContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox"]
+[node name="TitleBox" type="PanelContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox" unique_id=863039804]
 layout_mode = 2
 
-[node name="HBox" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/TitleBox"]
+[node name="HBox" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/TitleBox" unique_id=958647779]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="TitleIcon" type="TextureRect" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/TitleBox/HBox"]
+[node name="TitleIcon" type="TextureRect" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/TitleBox/HBox" unique_id=1591775027]
 custom_minimum_size = Vector2(28, 28)
-custom_minimumSize = Vector2(28, 28)
 layout_mode = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="PanelTitle" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/TitleBox/HBox"]
+[node name="PanelTitle" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/TitleBox/HBox" unique_id=1777367815]
 layout_mode = 2
 text = "CONTROLS"
 horizontal_alignment = 1
 
-[node name="Separator" type="HSeparator" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox"]
+[node name="Separator" type="HSeparator" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox" unique_id=25538722]
 layout_mode = 2
 
-[node name="ScrollRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox"]
+[node name="ScrollRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox" unique_id=118456574]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="ScrollLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/ScrollRow"]
+[node name="ScrollLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/ScrollRow" unique_id=1922355670]
 custom_minimum_size = Vector2(160, 0)
-custom_minimumSize = Vector2(160, 0)
 layout_mode = 2
 text = "Camera Scroll Speed"
 
-[node name="ScrollSpeedSlider" type="HSlider" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/ScrollRow"]
+[node name="ScrollSpeedSlider" type="HSlider" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/ScrollRow" unique_id=445826351]
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 
-[node name="ScrollValLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/ScrollRow"]
+[node name="ScrollValLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/ScrollRow" unique_id=1082054433]
 custom_minimum_size = Vector2(30, 0)
-custom_minimumSize = Vector2(30, 0)
 layout_mode = 2
 text = "2.0"
 horizontal_alignment = 2
 
-[node name="SensRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox"]
+[node name="SensRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox" unique_id=10855826]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="SensLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/SensRow"]
+[node name="SensLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/SensRow" unique_id=1197656163]
 custom_minimum_size = Vector2(160, 0)
-custom_minimumSize = Vector2(160, 0)
 layout_mode = 2
 text = "Mouse Sensitivity"
 
-[node name="MouseSensSlider" type="HSlider" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/SensRow"]
+[node name="MouseSensSlider" type="HSlider" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/SensRow" unique_id=390129762]
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 
-[node name="SensValLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/SensRow"]
+[node name="SensValLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/SensRow" unique_id=374801902]
 custom_minimum_size = Vector2(30, 0)
-custom_minimumSize = Vector2(30, 0)
 layout_mode = 2
 text = "1.0"
 horizontal_alignment = 2
 
-[node name="HudScaleRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox"]
+[node name="HudScaleRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox" unique_id=414161656]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="HudScaleLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/HudScaleRow"]
+[node name="HudScaleLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/HudScaleRow" unique_id=1313519436]
 custom_minimum_size = Vector2(160, 0)
-custom_minimumSize = Vector2(160, 0)
 layout_mode = 2
 text = "HUD Scale"
 
-[node name="HudScaleSlider" type="HSlider" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/HudScaleRow"]
+[node name="HudScaleSlider" type="HSlider" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/HudScaleRow" unique_id=1253912008]
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 
-[node name="HudScaleValLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/HudScaleRow"]
+[node name="HudScaleValLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/HudScaleRow" unique_id=60313723]
 custom_minimum_size = Vector2(30, 0)
-custom_minimumSize = Vector2(30, 0)
 layout_mode = 2
 text = "0.0"
 horizontal_alignment = 2
 
-[node name="OtherPanel" type="PanelContainer" parent="CenterContainer/MainFrame/VBoxContainer"]
+[node name="OtherPanel" type="PanelContainer" parent="CenterContainer/MainFrame/VBoxContainer" unique_id=528279590]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="VBox" type="VBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel"]
+[node name="VBox" type="VBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel" unique_id=2076059158]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="TitleBox" type="PanelContainer" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox"]
+[node name="TitleBox" type="PanelContainer" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox" unique_id=24762911]
 layout_mode = 2
 
-[node name="HBox" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox/TitleBox"]
+[node name="HBox" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox/TitleBox" unique_id=1865026090]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="TitleIcon" type="TextureRect" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox/TitleBox/HBox"]
+[node name="TitleIcon" type="TextureRect" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox/TitleBox/HBox" unique_id=1968500138]
 custom_minimum_size = Vector2(28, 28)
-custom_minimumSize = Vector2(28, 28)
 layout_mode = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="PanelTitle" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox/TitleBox/HBox"]
+[node name="PanelTitle" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox/TitleBox/HBox" unique_id=1211710567]
 layout_mode = 2
 text = "OTHER"
 horizontal_alignment = 1
 
-[node name="Separator" type="HSeparator" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox"]
+[node name="Separator" type="HSeparator" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox" unique_id=403231469]
 layout_mode = 2
 
-[node name="Grid" type="GridContainer" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox"]
+[node name="Grid" type="GridContainer" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox" unique_id=1700357428]
 layout_mode = 2
 theme_override_constants/h_separation = 24
 theme_override_constants/v_separation = 10
 columns = 3
 
-[node name="RecordReplaysChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox/Grid"]
+[node name="RecordReplaysChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox/Grid" unique_id=259637422]
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 theme_override_constants/h_separation = 8
 text = "Record Replays"
 
-[node name="ButtonsRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer"]
-custom_minimumSize = Vector2(0, 60)
+[node name="ButtonsRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer" unique_id=1169438678]
 layout_mode = 2
 theme_override_constants/separation = 20
 alignment = 1
 
-[node name="ApplyButton" type="Button" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow"]
+[node name="ApplyButton" type="Button" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow" unique_id=940375357]
 custom_minimum_size = Vector2(180, 50)
-custom_minimumSize = Vector2(180, 50)
 layout_mode = 2
 focus_mode = 0
 
-[node name="HBox" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/ApplyButton"]
+[node name="HBox" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/ApplyButton" unique_id=1867528583]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -591,25 +560,24 @@ mouse_filter = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="LeftRune" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/ApplyButton/HBox"]
+[node name="LeftRune" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/ApplyButton/HBox" unique_id=881468193]
 layout_mode = 2
 text = "ᚠ"
 
-[node name="TextLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/ApplyButton/HBox"]
+[node name="TextLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/ApplyButton/HBox" unique_id=128651848]
 layout_mode = 2
 text = "APPLY"
 
-[node name="RightRune" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/ApplyButton/HBox"]
+[node name="RightRune" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/ApplyButton/HBox" unique_id=305887416]
 layout_mode = 2
 text = "ᚠ"
 
-[node name="CancelButton" type="Button" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow"]
+[node name="CancelButton" type="Button" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow" unique_id=2130443431]
 custom_minimum_size = Vector2(180, 50)
-custom_minimumSize = Vector2(180, 50)
 layout_mode = 2
 focus_mode = 0
 
-[node name="HBox" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/CancelButton"]
+[node name="HBox" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/CancelButton" unique_id=1456894746]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -620,25 +588,24 @@ mouse_filter = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="LeftRune" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/CancelButton/HBox"]
+[node name="LeftRune" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/CancelButton/HBox" unique_id=15291185]
 layout_mode = 2
 text = "ᛉ"
 
-[node name="TextLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/CancelButton/HBox"]
+[node name="TextLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/CancelButton/HBox" unique_id=2108590474]
 layout_mode = 2
 text = "CANCEL"
 
-[node name="RightRune" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/CancelButton/HBox"]
+[node name="RightRune" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/CancelButton/HBox" unique_id=1006644991]
 layout_mode = 2
 text = "ᛉ"
 
-[node name="ResetButton" type="Button" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow"]
+[node name="ResetButton" type="Button" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow" unique_id=1459126438]
 custom_minimum_size = Vector2(280, 50)
-custom_minimumSize = Vector2(280, 50)
 layout_mode = 2
 focus_mode = 0
 
-[node name="HBox" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/ResetButton"]
+[node name="HBox" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/ResetButton" unique_id=891481440]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -649,14 +616,14 @@ mouse_filter = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="LeftRune" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/ResetButton/HBox"]
+[node name="LeftRune" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/ResetButton/HBox" unique_id=438320789]
 layout_mode = 2
 text = "᚛"
 
-[node name="TextLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/ResetButton/HBox"]
+[node name="TextLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/ResetButton/HBox" unique_id=848340146]
 layout_mode = 2
 text = "RESET TO DEFAULT"
 
-[node name="RightRune" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/ResetButton/HBox"]
+[node name="RightRune" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/ButtonsRow/ResetButton/HBox" unique_id=54835488]
 layout_mode = 2
 text = "᚜"

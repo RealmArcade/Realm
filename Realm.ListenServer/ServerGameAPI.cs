@@ -498,42 +498,54 @@ public partial class ServerGameAPI : IGameAPI, IDisposable
 		Entity entity = ResolveUnit(unit);
 		if (entity == Entity.Null) return;
 
-		_context.World.SetOrAdd(entity, new Experience(Math.Max(0f, value)));
+		int experience = value <= 0f || float.IsNaN(value) ? 0
+			: value >= int.MaxValue ? int.MaxValue
+			: (int)MathF.Round(value, MidpointRounding.AwayFromZero);
+		_context.World.SetOrAdd(entity, new Experience(experience));
 		AdvanceLevelsFromExperience(entity);
 	}
 
 	/// <summary>
 	///     Spends a unit's accumulated experience on every level its template allows, applying that template's own growth
-	///     curve as each level is reached. A template that states no experience per level never advances, and one that
-	///     states no maximum level is not capped.
+	///     curve as each level is reached. Each level-up costs the template's first-level requirement grown by its
+	///     per-level percentage. A template that states no first-level requirement never advances, and one that states
+	///     no maximum level is not capped.
 	/// </summary>
 	/// <param name="entity">The unit whose experience is being spent.</param>
 	private void AdvanceLevelsFromExperience(Entity entity)
 	{
 		if (!_context.World.TryGet<DefinitionId>(entity, out DefinitionId definitionId)) return;
 		if (!_context.World.TryGet<Experience>(entity, out Experience experience)) return;
-		if (!_context.World.TryGet<Level>(entity, out Level level)) return;
+
+		// Experience can be granted to a unit that was never placed at a level - a building revealed from a site, a prop
+		// a map levels by hand - and such a unit stands at level one rather than nowhere: skipping it here meant its
+		// experience was stored and never spent.
+		int currentLevel = _context.World.TryGet<Level>(entity, out Level level) ? Math.Max(1, level.Value) : 1;
 
 		UnitMetadata? metadata = _map.Catalog.FindUnitOrBuilding(definitionId.Value);
 		if (metadata == null) return;
 
-		float experiencePerLevel = metadata.ExperiencePerLevel;
-		if (experiencePerLevel <= 0f) return;
+		int firstLevelExperience = metadata.XPRequiredFirstLevel;
+		if (firstLevelExperience <= 0) return;
 
+		float increasePercentPerLevel = metadata.XPRequiredIncreasePercentPerLevel;
 		int maximumLevel = metadata.MaxLevel > 0 ? metadata.MaxLevel : int.MaxValue;
 		int gainedLevels = 0;
-		while (experience.Current >= experiencePerLevel && level.Value < maximumLevel)
+		while (currentLevel < maximumLevel)
 		{
-			experience.Current -= experiencePerLevel;
-			level.Value++;
+			int required = LevelService.XPRequiredForLevel(firstLevelExperience, increasePercentPerLevel, currentLevel);
+			if (required <= 0 || experience.Current < required) break;
+
+			experience.Current -= required;
+			currentLevel++;
 			gainedLevels++;
 		}
 
 		if (gainedLevels == 0) return;
 
 		_context.World.Set(entity, experience);
-		_context.World.Set(entity, level);
-		LevelService.Apply(_context.World, entity, level.Value, ResolveLevelGrowth(entity));
+		_context.World.SetOrAdd(entity, new Level(currentLevel));
+		LevelService.Apply(_context.World, entity, currentLevel, ResolveLevelGrowth(entity));
 	}
 
 	/// <summary>

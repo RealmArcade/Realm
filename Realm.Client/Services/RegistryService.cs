@@ -265,6 +265,36 @@ public class RegistryService
 		DirtyAbilityStates.Clear();
 	}
 
+	/// <summary>
+	///     Drops the exceptions of the abilities a unit no longer lists, and keeps the rest. The table is keyed by ability
+	///     identifier rather than by the slot a description addressed it by, so a list that was re-registered - the same
+	///     abilities, numbered again - cannot misplace a single one of them, and throwing the unit's exceptions away for
+	///     that left the grid offering every ability the map withheld: the match records an exception as told once, so
+	///     nothing states a dropped one again until the next description of everything.
+	/// </summary>
+	public void PruneAbilityStatesForUnit(UnitId unit, ICollection<string> listedAbilityIds)
+	{
+		if (!unit.IsValid) return;
+
+		_abilityStateKeysToClear.Clear();
+		foreach (var key in UnitAbilityStates.Keys)
+		{
+			if (key.UnitUniqueId != unit.Value) continue;
+			if (listedAbilityIds.Contains(key.AbilityId)) continue;
+
+			_abilityStateKeysToClear.Add(key);
+		}
+
+		for (int index = 0; index < _abilityStateKeysToClear.Count; index++)
+		{
+			var key = _abilityStateKeysToClear[index];
+			UnitAbilityStates.Remove(key);
+			DirtyAbilityStates.Remove(key);
+		}
+
+		if (_abilityStateKeysToClear.Count > 0) AbilityStateRevision++;
+	}
+
 	public void ClearAbilityStateForUnit(UnitId unit)
 	{
 		if (!unit.IsValid) return;
@@ -568,8 +598,9 @@ public class RegistryService
 				DisplayName = meta.Name ?? "",
 				TooltipTemplate = BuildAbilityTooltip(meta),
 				IconPath = meta.IconPath ?? "",
-				IsInstant = string.Equals(meta.AbilityType, "instant_spell", StringComparison.OrdinalIgnoreCase),
-				IsPassive = string.Equals(meta.AbilityType, "passive", StringComparison.OrdinalIgnoreCase),
+				IsInstant = meta.AbilityType == AbilityType.InstantSpell,
+				IsPassive = meta.AbilityType == AbilityType.Passive,
+				TargetType = meta.TargetType,
 				AutoCastEnabled = meta.AutoCast?.Enabled ?? false,
 				AutoCastTargetRule = meta.AutoCast?.TargetRule ?? AutoCastTargetRule.NearestEnemy,
 				AutoCastAllyHealthPercentBelow = meta.AutoCast?.AllyHealthPercentBelow ?? 1f,

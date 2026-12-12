@@ -150,11 +150,7 @@ public partial class ServerLobby
 
 	private static uint PackPaletteColor(int slot)
 	{
-		PlayerColorEntry entry = PlayerColorPalette.Palette[Math.Clamp(slot, 0, PlayerColorPalette.Count - 1)];
-		uint red = (uint)Math.Clamp(MathF.Round(entry.Red * 255f), 0f, 255f);
-		uint green = (uint)Math.Clamp(MathF.Round(entry.Green * 255f), 0f, 255f);
-		uint blue = (uint)Math.Clamp(MathF.Round(entry.Blue * 255f), 0f, 255f);
-		return (red << 24) | (green << 16) | (blue << 8) | 255u;
+		return PlayerColorPalette.GetColorRgba(slot);
 	}
 
 	private static string ResolveMapName(ServerArguments arguments)

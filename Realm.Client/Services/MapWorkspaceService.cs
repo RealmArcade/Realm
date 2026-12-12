@@ -6,7 +6,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Blake3;
@@ -527,9 +526,9 @@ public static partial class MapWorkspaceService
 		return MapTextureMetadata.ExtractRtexScaleFactor(rtexPath);
 	}
 
-	public static bool NormalizeTextureEntries(JsonObject root, string? wsPath = null)
+	public static bool NormalizeTextureEntries(MapMetadata metadata, string? wsPath = null)
 	{
-		return MapTextureMetadata.NormalizeTextureEntries(root, wsPath);
+		return MapTextureMetadata.NormalizeTextureEntries(metadata, wsPath);
 	}
 
 	public static void NormalizeTextureEntries(MapManifestAssets assets, string workspacePath)

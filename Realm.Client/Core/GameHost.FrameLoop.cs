@@ -125,6 +125,7 @@ public partial class GameHost
 					AdvancePresentationForRenderFrame(fDelta);
 					UpdateRenderFrameTransforms(fDelta);
 					UpdateSelectedAndImpulseUnitVisuals(fDelta);
+					UpdateSpellTargetHighlight();
 				}
 			}
 

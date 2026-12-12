@@ -5,9 +5,12 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Godot;
 using Realm.Client.Services.Steam;
 using Realm.Shared;
+using Realm.Shared.Metadata;
+using Realm.Shared.Services;
 
 namespace Realm.Client.Services;
 
@@ -229,6 +232,13 @@ public class MapSessionCopyService
 	}
 
 	/// <summary>Reads the identity a map's own metadata states, which is what decides whether this build may play it.</summary>
+	/// <remarks>
+	///     The identity is read before any migration runs, so the document is read through a probe that carries only the
+	///     members this question asks about and skips everything else. A map authored for a newer game states members this
+	///     build does not know, and a map authored for an older one states members it has retired; reading either through
+	///     the strict metadata model would fail and answer generation zero, which is what turns "this map needs a newer
+	///     version of Realm" into a migration that fails with the wrong reason.
+	/// </remarks>
 	/// <param name="mapDirectory">The map's folder.</param>
 	/// <returns>The stated generation, package hash and build number.</returns>
 	public static MapSessionIdentity ReadIdentity(string mapDirectory)
@@ -239,22 +249,12 @@ public class MapSessionCopyService
 		try
 		{
 			using JsonDocument document = JsonDocument.Parse(File.ReadAllText(metadataPath));
-			JsonElement root = document.RootElement;
-
-			int generation = root.TryGetProperty("EngineGeneration", out JsonElement generationElement) &&
-			                 generationElement.ValueKind == JsonValueKind.Number &&
-			                 generationElement.TryGetInt32(out int statedGeneration)
-				? statedGeneration
-				: 1;
-
-			string buildNumber = root.TryGetProperty("GameBuildNumber", out JsonElement buildElement) && buildElement.ValueKind == JsonValueKind.String
-				? buildElement.GetString() ?? string.Empty
-				: string.Empty;
+			MapIdentityProbe? probe = document.RootElement.Deserialize<MapIdentityProbe>(IdentityProbeJsonOptions);
 
 			return new MapSessionIdentity
 			{
-				EngineGeneration = generation,
-				GameBuildNumber = buildNumber
+				EngineGeneration = probe?.EngineGeneration ?? 1,
+				GameBuildNumber = probe?.GameBuildNumber ?? string.Empty
 			};
 		}
 		catch (Exception exception)
@@ -262,6 +262,19 @@ public class MapSessionCopyService
 			GameLog.LogError($"[MapSessionCopy] the metadata at '{metadataPath}' could not be read: {exception.Message}");
 			return new MapSessionIdentity();
 		}
+	}
+
+	private static readonly JsonSerializerOptions IdentityProbeJsonOptions = new()
+	{
+		PropertyNameCaseInsensitive = true,
+		UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip
+	};
+
+	private class MapIdentityProbe
+	{
+		public string? GameBuildNumber { get; set; }
+
+		public int? EngineGeneration { get; set; }
 	}
 
 	/// <summary>

@@ -1,4 +1,4 @@
-﻿using System.Buffers;
+using System.Buffers;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
@@ -9,6 +9,7 @@ using Realm.Ecs.Services;
 using Realm.Shared;
 using Realm.Shared.Diagnostics;
 using Realm.Shared.Maps;
+using Realm.Shared.Metadata;
 using Realm.Shared.Network;
 using Realm.Shared.Simulation;
 
@@ -39,6 +40,7 @@ public partial class ListenServerHost : IServerTransportSink
 	///     assignments are read from when that match is built. An open lobby keeps its own roster instead.
 	/// </summary>
 	private ServerLobbyRoster? _mapLobbyRoster;
+	private MatchRosterSeatTable? _mapSeatTable;
 
 	private bool _preparedLobbyWorldAttempted;
 
@@ -164,6 +166,7 @@ public partial class ListenServerHost : IServerTransportSink
 		try
 		{
 			_preparedLobbyWorld = MapWorldLoader.LoadShell(_arguments.MapPath);
+			MapStringTable.Install(_preparedLobbyWorld.Metadata.Strings);
 			_log.Write($"the map's world is prepared while this lobby is open ({clock.Elapsed.TotalMilliseconds:F0} ms); the match starts on its seats");
 			StartLobbyScript(_preparedLobbyWorld);
 		}
@@ -216,7 +219,12 @@ public partial class ListenServerHost : IServerTransportSink
 			prepared = null;
 		}
 
-		if (prepared == null) return MapWorldLoader.Load(_arguments.MapPath, roster);
+		if (prepared == null)
+		{
+			LoadedMap loaded = MapWorldLoader.Load(_arguments.MapPath, roster);
+			MapStringTable.Install(loaded.Metadata.Strings);
+			return loaded;
+		}
 
 		try
 		{

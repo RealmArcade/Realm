@@ -10,7 +10,6 @@ using Realm.Ecs.Components.Core;
 using Realm.Ecs.Components.Terrain;
 using Realm.Shared.Metadata;
 using Realm.Shared.Services;
-using FileAccess = Godot.FileAccess;
 
 namespace Realm.Client.Services;
 
@@ -18,13 +17,13 @@ public class MapPropertiesLoader
 {
 	public void LoadMapProperties(Entity worldEntity, string path)
 	{
-		if (!FileAccess.FileExists(path))
-		{
-			return;
-		}
+		if (string.IsNullOrEmpty(path)) return;
 
-		using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
-		if (file == null)
+		string metadataPath = path.StartsWith("res://", StringComparison.OrdinalIgnoreCase) || path.StartsWith("user://", StringComparison.OrdinalIgnoreCase)
+			? ProjectSettings.GlobalizePath(path)
+			: path;
+
+		if (!File.Exists(metadataPath))
 		{
 			return;
 		}
@@ -33,26 +32,16 @@ public class MapPropertiesLoader
 
 		try
 		{
-			string jsonText = file.GetAsText();
-			using var jsonDoc = JsonDocument.Parse(jsonText);
+			MapMetadata metadata = MapFileService.LoadMetadata(metadataPath);
+			MapInfoMetadata mapProperties = metadata.MapProperties ?? new MapInfoMetadata();
 
-			if (jsonDoc.RootElement.TryGetProperty("MapProperties", out var mapProps))
-			{
-				ProcessMapProperties(world, worldEntity, mapProps);
-				ApplySkybox(mapProps);
-			}
+			ProcessMapProperties(world, worldEntity, mapProperties);
+			ApplySkybox(mapProperties);
 
 			ApplyLobbyShroudOverride(worldEntity);
 
-			if (jsonDoc.RootElement.TryGetProperty("CustomEnvironmentPresets", out var presetsProp) && presetsProp.ValueKind == JsonValueKind.Array)
-			{
-				ProcessCustomEnvironmentPresets(presetsProp);
-			}
-
-			if (jsonDoc.RootElement.TryGetProperty("DefaultEnvironmentPreset", out var defaultPresetProp) && defaultPresetProp.ValueKind == JsonValueKind.String)
-			{
-				ProcessDefaultEnvironmentPreset(defaultPresetProp);
-			}
+			ProcessCustomEnvironmentPresets(metadata.CustomEnvironmentPresets);
+			ProcessDefaultEnvironmentPreset(metadata.DefaultEnvironmentPreset);
 		}
 		catch (Exception ex)
 		{
@@ -60,59 +49,53 @@ public class MapPropertiesLoader
 		}
 	}
 
-	private static void ProcessMapProperties(EcsWorld world, Entity worldEntity, JsonElement mapProps)
+	private static void ProcessMapProperties(EcsWorld world, Entity worldEntity, MapInfoMetadata mapProperties)
 	{
-		TryUpdateCameraBounds(world, worldEntity, mapProps);
-		TryUpdateShroud(world, worldEntity, mapProps);
-		TryUpdateWeather(world, worldEntity, mapProps);
+		TryUpdateCameraBounds(world, worldEntity, mapProperties);
+		TryUpdateShroud(world, worldEntity, mapProperties);
+		TryUpdateWeather(world, worldEntity, mapProperties);
 	}
 
 	/// <summary>
 	///     Draws the map under the sky it names. Without this a map's skybox only reached the screen when an author picked
 	///     it in the settings dialog, because nothing else ever applied the path the map stores.
 	/// </summary>
-	/// <param name="mapProps">The map's own properties from its metadata.</param>
-	private static void ApplySkybox(JsonElement mapProps)
+	/// <param name="mapProperties">The map's own properties from its metadata.</param>
+	private static void ApplySkybox(MapInfoMetadata mapProperties)
 	{
-		if (!mapProps.TryGetProperty("SkyboxPath", out var skyboxProp)) return;
+		if (mapProperties.SkyboxPath is not { } skyboxPath) return;
 
-		string skyboxPath = skyboxProp.ValueKind == JsonValueKind.String ? skyboxProp.GetString() ?? string.Empty : string.Empty;
 		GameContext.Host?.SetSkyboxTexture(skyboxPath);
 	}
 
-	private static void TryUpdateCameraBounds(EcsWorld world, Entity worldEntity, JsonElement mapProps)
+	private static void TryUpdateCameraBounds(EcsWorld world, Entity worldEntity, MapInfoMetadata mapProperties)
 	{
-		if (mapProps.TryGetProperty("CameraBoundsLeft", out var leftProp) && leftProp.ValueKind == JsonValueKind.Number)
+		if (mapProperties.CameraBoundsLeft is float left)
 		{
-			world.Mutate<CameraState>(worldEntity, (ref CameraState s) => s.LimitLeft = (float)leftProp.GetDouble());
+			world.Mutate<CameraState>(worldEntity, (ref CameraState s) => s.LimitLeft = left);
 		}
 
-		if (mapProps.TryGetProperty("CameraBoundsRight", out var rightProp) && rightProp.ValueKind == JsonValueKind.Number)
+		if (mapProperties.CameraBoundsRight is float right)
 		{
-			world.Mutate<CameraState>(worldEntity, (ref CameraState s) => s.LimitRight = (float)rightProp.GetDouble());
+			world.Mutate<CameraState>(worldEntity, (ref CameraState s) => s.LimitRight = right);
 		}
 
-		if (mapProps.TryGetProperty("CameraBoundsTop", out var topProp) && topProp.ValueKind == JsonValueKind.Number)
+		if (mapProperties.CameraBoundsTop is float top)
 		{
-			world.Mutate<CameraState>(worldEntity, (ref CameraState s) => s.LimitTop = (float)topProp.GetDouble());
+			world.Mutate<CameraState>(worldEntity, (ref CameraState s) => s.LimitTop = top);
 		}
 
-		if (mapProps.TryGetProperty("CameraBoundsBottom", out var bottomProp) && bottomProp.ValueKind == JsonValueKind.Number)
+		if (mapProperties.CameraBoundsBottom is float bottom)
 		{
-			world.Mutate<CameraState>(worldEntity, (ref CameraState s) => s.LimitBottom = (float)bottomProp.GetDouble());
+			world.Mutate<CameraState>(worldEntity, (ref CameraState s) => s.LimitBottom = bottom);
 		}
 	}
 
-	private static void TryUpdateShroud(EcsWorld world, Entity worldEntity, JsonElement mapProps)
+	private static void TryUpdateShroud(EcsWorld world, Entity worldEntity, MapInfoMetadata mapProperties)
 	{
-		if (!mapProps.TryGetProperty("ShroudType", out var shroudTypeProp)) return;
-		if (shroudTypeProp.ValueKind != JsonValueKind.String)
-		{
-			GD.PushError("[MapPropertiesLoader] ShroudType must be the string None, Partial, or Full.");
-			return;
-		}
+		if (mapProperties.ShroudType is not { } shroudTypeProp) return;
 
-		string shroudType = shroudTypeProp.GetString() ?? string.Empty;
+		string shroudType = shroudTypeProp;
 		if (!TryParseShroudVisibilityMode(shroudType, out ShroudVisibilityMode mode))
 		{
 			GD.PushError($"[MapPropertiesLoader] Unknown ShroudType '{shroudType}'. Expected None, Partial, or Full.");
@@ -203,18 +186,15 @@ public class MapPropertiesLoader
 		return false;
 	}
 
-	private static void TryUpdateWeather(EcsWorld world, Entity worldEntity, JsonElement mapProps)
+	private static void TryUpdateWeather(EcsWorld world, Entity worldEntity, MapInfoMetadata mapProperties)
 	{
-		if (mapProps.TryGetProperty("WeatherType", out var weatherProp) && weatherProp.ValueKind == JsonValueKind.String)
-		{
-			string val = weatherProp.GetString() ?? "clear";
-			world.Mutate<WeatherState>(worldEntity, (ref WeatherState s) => s.CurrentWeather = val);
-		}
+		if (mapProperties.WeatherType is not { } weatherType) return;
+
+		world.Mutate<WeatherState>(worldEntity, (ref WeatherState s) => s.CurrentWeather = weatherType);
 	}
 
-	private void ProcessCustomEnvironmentPresets(JsonElement presetsProp)
+	private void ProcessCustomEnvironmentPresets(List<EnvironmentPresetConfig>? presets)
 	{
-		var presets = JsonSerializer.Deserialize<List<EnvironmentPresetConfig>>(presetsProp.GetRawText());
 		if (presets == null || presets.Count == 0)
 		{
 			return;
@@ -223,12 +203,16 @@ public class MapPropertiesLoader
 		GameContext.EnvironmentService?.LoadPresets(presets);
 	}
 
-	private void ProcessDefaultEnvironmentPreset(JsonElement defaultPresetProp)
+	private void ProcessDefaultEnvironmentPreset(string? defaultPreset)
 	{
-		string defPreset = defaultPresetProp.GetString() ?? "day";
+		if (defaultPreset == null)
+		{
+			return;
+		}
+
 		if (GameContext.Host != null)
 		{
-			GameContext.EnvironmentService?.ApplyPresetById(defPreset);
+			GameContext.EnvironmentService?.ApplyPresetById(defaultPreset);
 		}
 	}
 }

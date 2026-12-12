@@ -2,12 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json.Nodes;
 using Godot;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Realm.Shared.Distribution;
+using Realm.Shared.Metadata;
+using Realm.Shared.Services;
 
 namespace Realm.Client.Services;
 
@@ -124,8 +125,10 @@ public class MapAttributionService
 
 		try
 		{
-			JsonNode? root = JsonNode.Parse(File.ReadAllText(metadataPath));
-			CollectCreditedAssetsFromNode(root, string.Empty, entries);
+			foreach ((string templateId, string sourceMapName) in EnumerateAttributions(MapFileService.LoadMetadata(metadataPath)))
+			{
+				AddCreditedAsset(sourceMapName, templateId, entries);
+			}
 		}
 		catch (Exception exception)
 		{
@@ -133,41 +136,9 @@ public class MapAttributionService
 		}
 	}
 
-	private static void CollectCreditedAssetsFromNode(JsonNode? node, string templateId, Dictionary<string, MapCreditEntry> entries)
+	private static void AddCreditedAsset(string sourceMapName, string templateId, Dictionary<string, MapCreditEntry> entries)
 	{
-		if (node is JsonObject jsonObject)
-		{
-			string statedTemplateId = templateId;
-			if (jsonObject["TemplateID"] is JsonValue templateValue && templateValue.TryGetValue(out string? templateText) && !string.IsNullOrWhiteSpace(templateText))
-			{
-				statedTemplateId = templateText.Trim();
-			}
-
-			foreach (KeyValuePair<string, JsonNode?> property in jsonObject)
-			{
-				if (property.Key.Equals(MetadataAttributionProperty, StringComparison.OrdinalIgnoreCase))
-				{
-					AddCreditedAsset(property.Value, statedTemplateId, entries);
-					continue;
-				}
-
-				CollectCreditedAssetsFromNode(property.Value, statedTemplateId, entries);
-			}
-
-			return;
-		}
-
-		if (node is not JsonArray jsonArray) return;
-
-		foreach (JsonNode? item in jsonArray)
-		{
-			CollectCreditedAssetsFromNode(item, templateId, entries);
-		}
-	}
-
-	private static void AddCreditedAsset(JsonNode? node, string templateId, Dictionary<string, MapCreditEntry> entries)
-	{
-		if (node is not JsonValue jsonValue || !jsonValue.TryGetValue(out string? sourceMapName) || string.IsNullOrWhiteSpace(sourceMapName)) return;
+		if (string.IsNullOrWhiteSpace(sourceMapName)) return;
 
 		string key = sourceMapName.Trim();
 		if (!entries.TryGetValue(key, out MapCreditEntry? entry))
@@ -213,8 +184,10 @@ public class MapAttributionService
 
 		try
 		{
-			JsonNode? root = JsonNode.Parse(File.ReadAllText(metadataPath));
-			CollectFromJsonNode(root, sourceMapNames);
+			foreach ((_, string sourceMapName) in EnumerateAttributions(MapFileService.LoadMetadata(metadataPath)))
+			{
+				sourceMapNames.Add(sourceMapName.Trim());
+			}
 		}
 		catch (Exception exception)
 		{
@@ -222,40 +195,63 @@ public class MapAttributionService
 		}
 	}
 
-	private static void CollectFromJsonNode(JsonNode? node, HashSet<string> sourceMapNames)
+	private static IEnumerable<(string TemplateId, string SourceMap)> EnumerateAttributions(MapMetadata metadata)
 	{
-		if (node is JsonObject jsonObject)
+		TemplateContainer? templates = metadata.Templates;
+		if (templates != null)
 		{
-			foreach (var property in jsonObject)
-			{
-				if (property.Key.Equals(MetadataAttributionProperty, StringComparison.OrdinalIgnoreCase))
-				{
-					AddSourceMapName(property.Value, sourceMapNames);
-					continue;
-				}
-
-				CollectFromJsonNode(property.Value, sourceMapNames);
-			}
-
-			return;
+			foreach (var entry in AttributionsOf(templates.Units, unit => unit.TemplateID, unit => unit.Attribution_ImportedFromMap)) yield return entry;
+			foreach (var entry in AttributionsOf(templates.Buildings, building => building.TemplateID, building => building.Attribution_ImportedFromMap)) yield return entry;
+			foreach (var entry in AttributionsOf(templates.Resources, resource => resource.TemplateID, resource => resource.Attribution_ImportedFromMap)) yield return entry;
+			foreach (var entry in AttributionsOf(templates.Props, prop => prop.TemplateID, prop => prop.Attribution_ImportedFromMap)) yield return entry;
+			foreach (var entry in AttributionsOf(templates.Abilities, ability => ability.TemplateID, ability => ability.Attribution_ImportedFromMap)) yield return entry;
+			foreach (var entry in AttributionsOf(templates.Weapons, weapon => weapon.TemplateID, weapon => weapon.Attribution_ImportedFromMap)) yield return entry;
+			foreach (var entry in AttributionsOf(templates.Upgrades, upgrade => upgrade.TemplateID, upgrade => upgrade.Attribution_ImportedFromMap)) yield return entry;
+			foreach (var entry in AttributionsOf(templates.Items, item => item.TemplateID, item => item.Attribution_ImportedFromMap)) yield return entry;
+			foreach (var entry in AttributionsOf(templates.Consumables, consumable => consumable.TemplateID, consumable => consumable.Attribution_ImportedFromMap)) yield return entry;
+			foreach (var entry in AttributionsOf(templates.Attachments, attachment => attachment.AttachmentId, attachment => attachment.Attribution_ImportedFromMap)) yield return entry;
+			foreach (var entry in AttributionsOf(templates.Vfx, vfx => vfx.VfxId, vfx => vfx.Attribution_ImportedFromMap)) yield return entry;
 		}
 
-		if (node is JsonArray jsonArray)
+		foreach (var entry in AttributionsOf(metadata.Textures, texture => texture.Attribution_ImportedFromMap)) yield return entry;
+		foreach (var entry in AttributionsOf(metadata.Decals, decal => decal.Attribution_ImportedFromMap)) yield return entry;
+		foreach (var entry in AttributionsOf(metadata.VfxSpritesheets, spritesheet => spritesheet.Attribution_ImportedFromMap)) yield return entry;
+		foreach (var entry in AttributionsOf(metadata.NoiseTextures, noise => noise.Attribution_ImportedFromMap)) yield return entry;
+		foreach (var entry in AttributionsOf(metadata.Icons, icon => icon.Attribution_ImportedFromMap)) yield return entry;
+		foreach (var entry in AttributionsOf(metadata.Skyboxes, skybox => skybox.Attribution_ImportedFromMap)) yield return entry;
+		foreach (var entry in AttributionsOf(metadata.Ribbons, ribbon => ribbon.Attribution_ImportedFromMap)) yield return entry;
+		foreach (var entry in AttributionsOf(metadata.SpawnShaders, shader => shader.Attribution_ImportedFromMap)) yield return entry;
+		foreach (var entry in AttributionsOf(metadata.GdShaders, shader => shader.Attribution_ImportedFromMap)) yield return entry;
+	}
+
+	private static IEnumerable<(string TemplateId, string SourceMap)> AttributionsOf<T>(IEnumerable<T>? items, Func<T, string> templateId, Func<T, string?> attribution)
+	{
+		if (items == null) yield break;
+
+		foreach (T item in items)
 		{
-			foreach (JsonNode? item in jsonArray)
-			{
-				CollectFromJsonNode(item, sourceMapNames);
-			}
+			if (item == null) continue;
+
+			string? sourceMap = attribution(item);
+			if (string.IsNullOrWhiteSpace(sourceMap)) continue;
+
+			yield return (templateId(item), sourceMap);
 		}
 	}
 
-	private static void AddSourceMapName(JsonNode? node, HashSet<string> sourceMapNames)
+	private static IEnumerable<(string TemplateId, string SourceMap)> AttributionsOf<T>(Dictionary<string, T>? entries, Func<T, string?> attribution)
 	{
-		if (node is not JsonValue jsonValue) return;
-		if (!jsonValue.TryGetValue(out string? value)) return;
-		if (string.IsNullOrWhiteSpace(value)) return;
+		if (entries == null) yield break;
 
-		sourceMapNames.Add(value.Trim());
+		foreach (KeyValuePair<string, T> entry in entries)
+		{
+			if (entry.Value == null) continue;
+
+			string? sourceMap = attribution(entry.Value);
+			if (string.IsNullOrWhiteSpace(sourceMap)) continue;
+
+			yield return (entry.Key, sourceMap);
+		}
 	}
 
 	private static void CollectFromCode(string workspacePath, HashSet<string> sourceMapNames)

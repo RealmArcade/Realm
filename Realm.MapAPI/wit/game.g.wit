@@ -7,7 +7,6 @@ interface game-api {
     add-item-to-unit: func(unit-id: s32, item-id: string) -> bool;
     add-item-to-unit-with-charges: func(unit-id: s32, item-id: string, charges: s32) -> bool;
     add-leaderboard-board-row: func(board-id: string, group-player-index: s32, group-title: string, label: string, value: string);
-    add-leaderboard-row: func(label: string, value: string, color-r: f32, color-g: f32, color-b: f32, color-has-color: bool);
     add-player-tech-level: func(player-index: s32, tech-id: string, delta: s32);
     add-stat-modifier: func(unit-id: s32, stat-name: string, is-percentage: bool, value: f32, source-id: string);
     add-steam-stat-int: func(player-index: s32, stat-id: string, delta: s32);
@@ -23,7 +22,6 @@ interface game-api {
     cancel-timer: func(timer-handle: s32);
     cast-ability: func(unit-id: s32, ability-id: string, target-position-x: f32, target-position-y: f32, target-position-z: f32);
     clear-custom-bot-decisions: func(player-index: s32);
-    clear-leaderboard: func();
     clear-leaderboard-board: func(board-id: string);
     clear-player-key-bindings: func(player-index: s32);
     clear-player-selection: func(player-index: s32);
@@ -201,8 +199,6 @@ interface game-api {
     set-item-tooltip-value: func(item-id: string, key: string, value: f32);
     set-leaderboard-board: func(board-id: string, title: string, visible: bool);
     set-leaderboard-board-group: func(board-id: string, group-player-index: s32, group-title: string);
-    set-leaderboard-value: func(label: string, value: string);
-    set-leaderboard-visible: func(title: string, visible: bool);
     set-player-active: func(player-index: s32, active: bool);
     set-player-bot-genre: func(player-index: s32, genre-name: string, config-json: string);
     set-player-bot-profile: func(player-index: s32, profile-json: string);

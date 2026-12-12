@@ -106,6 +106,11 @@ namespace Realm.Client.Core
 				var camera = MainCamera;
 				if (camera != null)
 				{
+					camera.ReleaseScriptCamera();
+					bool wasFreeCamera = camera.IsFreeCamera;
+					camera.ResetScriptCamera();
+					if (wasFreeCamera) camera.SetFreeCamera(true);
+
 					camera.Position = GameContext.SessionState.SavedCameraPosition;
 					if (GameContext.World is { } restoreWorld && restoreWorld.IsAlive(GameContext.Simulation.WorldEntity) && restoreWorld.Has<CameraState>(GameContext.Simulation.WorldEntity))
 					{
@@ -119,6 +124,9 @@ namespace Realm.Client.Core
 						state.IsTopDown = GameContext.SessionState.SavedIsTopDown;
 						state.YawSwing = GameContext.SessionState.SavedYawSwing;
 						state.PitchSwing = GameContext.SessionState.SavedPitchSwing;
+						state.IsLocked = false;
+						state.IsDraggingMouse = false;
+						state.EnableEdgePanning = true;
 					}
 				}
 

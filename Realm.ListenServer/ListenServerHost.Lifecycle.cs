@@ -1,4 +1,4 @@
-﻿using System.Buffers;
+using System.Buffers;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
@@ -63,6 +63,7 @@ public partial class ListenServerHost
 		MatchRosterSeat[] roster = ReadRoster(out MatchShroudMode rosterShroudMode, out LobbySettingSet rosterSettings);
 		var paths = ServerMatchPaths.From(_arguments);
 		LoadedMap map = MapWorldLoader.LoadShell(_arguments.MapPath);
+		MapStringTable.Install(map.Metadata.Strings);
 		MarkStartStage("map loaded");
 		ServerLobbyScript? lobbyScript = null;
 		WasmScriptHost? preparedScript = null;
@@ -142,9 +143,12 @@ public partial class ListenServerHost
 	{
 		lobbyScript = null;
 		_mapLobbyRoster = null;
+		_mapSeatTable = null;
 		if (roster.Length == 0) return roster;
 
 		var seats = new MatchRosterSeatTable(roster, _log);
+		seats.StateDescribed = BroadcastMapSeatState;
+		_mapSeatTable = seats;
 		var publishedRoster = new ServerLobbyRoster(seats, _log, roster.Length);
 		publishedRoster.BindBoardCoordinates(world.SaveData.Coordinates);
 		lobbyScript = ServerLobbyScript.Start(world, paths, _log, publishedRoster, _arguments.WasmDebug, _arguments.WorkspacePath);

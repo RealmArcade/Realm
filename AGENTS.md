@@ -133,6 +133,7 @@ The client renders the authority's own timeline. It does not simulate or predict
 - The document is the single source of truth. The text editor and the form read the same `TextDocument` and cannot keep a separate parsed in-memory model (to avoid sync issues with godot process running `MapEditorHUD`).
 - Adding a field is a model change, not an extension change: a C# property with the right attributes plus a regenerated schema must appear correctly in the text editor, diagnostics, completion and the form with zero edits in `Realm.MapEditorExtension`. An extension edit required for a new field is a design error, unless that edit adds a new schema vocabulary keyword.
 - The form is a presentation of the schema, not a feature fork: anything it can do to a field must be expressible for any field from the schema alone. Never grow a form-only capability the text editor cannot express, and never let the two surfaces diverge in what they permit.
+- The only code which can reference a JsonObject is for serializing and deserializing the map .json files. Once deserialized all code needs to use a strongly typed variable for reading keys never a string key.
 
 ## Client and Server Process Split:
 - `Realm.Client` must never have a compile-time project reference to `Realm.ListenServer`, and no `using Realm.ListenServer` may appear in its source. `Realm.ListenServer` must never reference `Realm.Client` or Godot. All gameplay communication crosses the process boundary as serialized transport frames; there is no shared in-process world, service, or static state between them.
@@ -155,12 +156,6 @@ The client renders the authority's own timeline. It does not simulate or predict
 - If a capability is not player-visible and Steam offers it, use Steam. If it is player-visible and Steam cannot express it, keep the smallest local layer and never a second service with its own database, HTTP API, accounts or deployment.
 - No new database, HTTP endpoint, queue, retry loop or deployment for a platform feature. Re-read the Steam capability first; prefer changing the requirement to fit Steam.
 
-**Deleted platform must not return**
-- Do not reintroduce `Realm.AdminServer`, `Realm.Tools.Admin`, `Realm.Shared/Reachability`, `Realm.Shared/Network/Relay`, `LobbyRegistry`, `LobbyEndpoints`, `ServersConfig`, `servers.json`, the account service, the map distribution server, the seeder network or the admin portal. Their absence is the design, not an unfinished migration.
-- Do not add a compatibility shim, a "legacy" folder, a feature flag or a fallback for any of them. Git history is the archive.
-- `Realm.Client` must still never reference `Realm.ListenServer`. If the client and the authority need to share Steam code, put it in a separate assembly with no Godot dependency and no authority logic; a shared Steam helper is not a licence for the client to call the authority.
-- Map reuse is composition, not a dependency: on save the referenced map's files are copied into the parent, its metadata is merged with the parent's overrides kept in `metadata.partial.json`, and its C# is compiled into `composed/<Map>/` (`MapReferences`, `references.json`, `MapReferenceResolver`, `MapMetadataMerger`, `MapScriptComposer`, `MapComposition.g.cs`). It is one layer deep, and the packaged `references.json` clears the authoring machine's `FolderPath`. Everything downstream reads one self-contained folder, so the map format has no load-time dependency, no install graph and no resolution step. Forbid a load-time cross-map resolve; do not forbid composition.
-
 **No Steam DRM, offline always works**
 - Never enable Steam DRM, a Steam launcher wrapper or a mandatory Steam startup check. The build must start with no Steam client running.
 - Single-player, the editor, `.rmap` import and local map play must always work without Steam. Multiplayer and every other Steam surface is hidden with a translated reason, not left clickable and broken.
@@ -181,6 +176,7 @@ The client renders the authority's own timeline. It does not simulate or predict
 - Any seated player may invite their own Steam friends; do not restrict invites to the host.
 - When mirroring a Workshop item, upload it under a separate Steam account, never the partner account, and only after a manual review. Keep a record per mirror: the source item, the creator's SteamID, the license clause relied on, the reviewer and the date. A mirror under a second account reduces who receives a rights notice; it does not make the item stop being UGC under this AppID.
 - Mirrors live on Steam Workshop and nowhere else. Never add a Realm-hosted mirror site, mirror storage, archive download page or public mirror API, and never publish a mirror outside Workshop as a `.rmap`.
+- Map reuse is composition, not a dependency: on save the referenced map's files are copied into the parent, its metadata is merged with the parent's overrides kept in `metadata.partial.json`, and its C# is compiled into `composed/<Map>/` (`MapReferences`, `references.json`, `MapReferenceResolver`, `MapMetadataMerger`, `MapScriptComposer`, `MapComposition.g.cs`). It is one layer deep, and the packaged `references.json` clears the authoring machine's `FolderPath`. Everything downstream reads one self-contained folder, so the map format has no load-time dependency, no install graph and no resolution step. Forbid a load-time cross-map resolve; do not forbid composition.
 
 **Old maps and the compatibility contract**
 - A map is playable for as long as its `EngineGeneration` is supported and its data can be migrated. It does not have to match the game's build number; the `GameBuildNumber` equality gate was removed on purpose and must not come back as a "safety" check.

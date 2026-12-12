@@ -23,6 +23,10 @@ public class MapMetadata
 	[SchemaSensitive]
 	public int? EngineGeneration { get; set; }
 
+	[JsonPropertyName("Strings")]
+	[SchemaDescription("Text the map writes once and shows in several places, keyed by the token that stands in for it. A description reads \"{{TOWER_WATCHTOWER}}\" and every template that shows that sentence carries the same token, so the wordings cannot drift apart. Keys are data and are not fixed by the model.")]
+	public Dictionary<string, string> Strings { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
 	[JsonPropertyName("MapProperties")]
 	[SchemaDescription("Everything the map says about itself to a player: its name, its author, its size, its lighting and the slots it offers.")]
 	public MapInfoMetadata MapProperties { get; set; } = new();

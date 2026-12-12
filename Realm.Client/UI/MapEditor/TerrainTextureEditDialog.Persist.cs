@@ -36,7 +36,7 @@ public partial class TerrainTextureEditDialog
 
 		RecordUndoAction(newTemplateID);
 
-		var result = BuildResultJson(newTemplateID);
+		TextureMetadata result = BuildResultMetadata();
 
 		SaveTextureToMetadata(newTemplateID);
 
@@ -47,7 +47,7 @@ public partial class TerrainTextureEditDialog
 			GameContext.Host.GroundTerrain.ReloadTerrainTextures(true);
 		}
 
-		_onApplied?.Invoke(result);
+		_onApplied?.Invoke(newTemplateID, result);
 		Hud?.ShowFeedback(string.Format(TranslationServer.Translate("Texture swatch {0} updated successfully."), newTemplateID));
 	}
 
@@ -78,28 +78,27 @@ public partial class TerrainTextureEditDialog
 		EditorHistoryManager.RecordAction(action);
 	}
 
-	private JsonObject BuildResultJson(string newTemplateID)
+	private TextureMetadata BuildResultMetadata()
 	{
-		return new JsonObject
+		return new TextureMetadata
 		{
-			["TemplateID"] = newTemplateID,
-			["GrassBladeHeight"] = _grassBladeHeight,
-			["SwatchIndex"] = _swatchIndex,
-			["TexturePath"] = _rtexAsset,
-			["Brightness"] = _brightness,
-			["Tint"] = $"#{_tint.ToHtml(false)}",
-			["RoughnessScale"] = _roughnessScale,
-			["NormalScale"] = _normalScale,
-			["HeightScale"] = _heightScale,
-			["HeightOffset"] = _heightOffset,
-			["CrevicePower"] = _crevicePower,
-			["TileMode"] = _tileMode,
-			["UvScale"] = _uvScale,
-			["StochasticTileSize"] = _stochasticTileSize,
-			["CrossFade"] = _crossFade,
-			["DefaultPathingCode"] = _defaultPathingCode,
-			["DecalBombingRules"] = JsonSerializer.SerializeToNode(_decalRules),
-			["VfxBombingRules"] = JsonSerializer.SerializeToNode(_vfxRules)
+			GrassBladeHeight = _grassBladeHeight,
+			SwatchIndex = _swatchIndex,
+			TexturePath = _rtexAsset,
+			Brightness = _brightness,
+			Tint = $"#{_tint.ToHtml(false)}",
+			RoughnessScale = _roughnessScale,
+			NormalScale = _normalScale,
+			HeightScale = _heightScale,
+			HeightOffset = _heightOffset,
+			CrevicePower = _crevicePower,
+			TileMode = _tileMode,
+			UvScale = _uvScale,
+			StochasticTileSize = _stochasticTileSize,
+			CrossFade = _crossFade,
+			DefaultPathingCode = _defaultPathingCode,
+			DecalBombingRules = new List<ProceduralBombingDecalRule>(_decalRules),
+			VfxBombingRules = new List<ProceduralBombingVfxRule>(_vfxRules)
 		};
 	}
 

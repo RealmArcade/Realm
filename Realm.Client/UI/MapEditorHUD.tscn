@@ -1,9 +1,9 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3 uid="uid://3cl5j0v63sm2"]
 
-[ext_resource type="Script" path="res://UI/MapEditorHUD.cs" id="1_script"]
-[ext_resource type="Script" path="res://UI/MapEditor/MapEditorCameraIndicator.cs" id="2_camera_indicator"]
+[ext_resource type="Script" uid="uid://u4saxe5nbknr" path="res://UI/MapEditorHUD.cs" id="1_script"]
+[ext_resource type="Script" uid="uid://d4isnqv81qk73" path="res://UI/MapEditor/MapEditorCameraIndicator.cs" id="2_camera_indicator"]
 
-[node name="MapEditorHUD" type="Control"]
+[node name="MapEditorHUD" type="Control" unique_id=452673756]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -13,7 +13,7 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("1_script")
 
-[node name="FeedbackLabel" type="Label" parent="."]
+[node name="FeedbackLabel" type="Label" parent="." unique_id=635124441]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -30,7 +30,7 @@ theme_override_font_sizes/font_size = 28
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="TopLeftBox" type="HBoxContainer" parent="."]
+[node name="TopLeftBox" type="HBoxContainer" parent="." unique_id=207870322]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -42,61 +42,61 @@ offset_bottom = 55.0
 grow_horizontal = 2
 alignment = 1
 
-[node name="BtnBack" type="Button" parent="TopLeftBox"]
+[node name="BtnBack" type="Button" parent="TopLeftBox" unique_id=1542099651]
 custom_minimum_size = Vector2(160, 42)
 layout_mode = 2
 focus_mode = 0
 text = "BACK TO HUB"
 
-[node name="BtnHelp" type="Button" parent="TopLeftBox"]
+[node name="BtnHelp" type="Button" parent="TopLeftBox" unique_id=1568476244]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 focus_mode = 0
 text = "❓ HELP / HOTKEYS"
 
-[node name="BtnEditors" type="Button" parent="TopLeftBox"]
+[node name="BtnEditors" type="Button" parent="TopLeftBox" unique_id=80928544]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 focus_mode = 0
 text = "WINDOWS"
 
-[node name="BtnUndo" type="Button" parent="TopLeftBox"]
+[node name="BtnUndo" type="Button" parent="TopLeftBox" unique_id=1152198282]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 text = "↩️ UNDO"
 
-[node name="BtnRedo" type="Button" parent="TopLeftBox"]
+[node name="BtnRedo" type="Button" parent="TopLeftBox" unique_id=1224007617]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 text = "↪️ REDO"
 
-[node name="BtnEyedropper" type="Button" parent="TopLeftBox"]
+[node name="BtnEyedropper" type="Button" parent="TopLeftBox" unique_id=1498338703]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 focus_mode = 0
 text = "🔍 EYEDROPPER"
 
-[node name="OptModule" type="OptionButton" parent="TopLeftBox"]
+[node name="OptModule" type="OptionButton" parent="TopLeftBox" unique_id=541307241]
 custom_minimum_size = Vector2(100, 32)
 layout_mode = 2
 focus_mode = 0
 
-[node name="BtnSettings" type="Button" parent="TopLeftBox"]
+[node name="BtnSettings" type="Button" parent="TopLeftBox" unique_id=1558368428]
 custom_minimum_size = Vector2(36, 32)
 layout_mode = 2
 focus_mode = 0
 
-[node name="BtnTestMap" type="Button" parent="TopLeftBox"]
+[node name="BtnTestMap" type="Button" parent="TopLeftBox" unique_id=854365861]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 focus_mode = 0
 text = "🎮 TEST"
 
-[node name="BottomCenterBar" type="HBoxContainer" parent="."]
+[node name="BottomCenterBar" type="HBoxContainer" parent="." unique_id=1410497352]
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5
@@ -107,29 +107,28 @@ offset_top = -65.0
 offset_bottom = -10.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_override_constants/separation = 10
 mouse_filter = 2
+theme_override_constants/separation = 10
 
-[node name="TopBar" type="PanelContainer" parent="BottomCenterBar"]
+[node name="TopBar" type="PanelContainer" parent="BottomCenterBar" unique_id=1463345181]
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
 
-[node name="HBox" type="HBoxContainer" parent="BottomCenterBar/TopBar"]
+[node name="HBox" type="HBoxContainer" parent="BottomCenterBar/TopBar" unique_id=547729806]
 layout_mode = 2
 alignment = 1
 
-[node name="TitleLabel" type="Label" parent="BottomCenterBar/TopBar/HBox"]
+[node name="TitleLabel" type="Label" parent="BottomCenterBar/TopBar/HBox" unique_id=2065701995]
 visible = false
 layout_mode = 2
 
-[node name="StatusLabel" type="Label" parent="BottomCenterBar/TopBar/HBox"]
+[node name="StatusLabel" type="Label" parent="BottomCenterBar/TopBar/HBox" unique_id=325307314]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 4
 text = "ACTIVE TOOL: NONE"
 
-[node name="LeftSlidePanel" type="Panel" parent="."]
+[node name="LeftSlidePanel" type="Panel" parent="." unique_id=2073400232]
 custom_minimum_size = Vector2(325, 0)
 layout_mode = 1
 anchors_preset = 9
@@ -138,7 +137,7 @@ offset_right = 325.0
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="LeftTabButton" type="Button" parent="LeftSlidePanel"]
+[node name="LeftTabButton" type="Button" parent="LeftSlidePanel" unique_id=1167383835]
 visible = false
 custom_minimum_size = Vector2(30, 120)
 layout_mode = 1
@@ -157,7 +156,7 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 20
 text = "◀"
 
-[node name="LeftScroll" type="ScrollContainer" parent="LeftSlidePanel"]
+[node name="LeftScroll" type="ScrollContainer" parent="LeftSlidePanel" unique_id=1631235487]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -172,174 +171,170 @@ mouse_filter = 2
 horizontal_scroll_mode = 3
 vertical_scroll_mode = 3
 
-[node name="LeftVBox" type="VBoxContainer" parent="LeftSlidePanel/LeftScroll"]
+[node name="LeftVBox" type="VBoxContainer" parent="LeftSlidePanel/LeftScroll" unique_id=135254935]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 10
 mouse_filter = 2
+theme_override_constants/separation = 10
 
-[node name="FileAccordion" type="VBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox"]
+[node name="FileAccordion" type="VBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox" unique_id=1502366871]
 layout_mode = 2
 
-[node name="BtnHeaderFile" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion"]
+[node name="BtnHeaderFile" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion" unique_id=430703002]
 layout_mode = 2
 focus_mode = 0
 text = "▶ File"
 
-[node name="ContentFile" type="VBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion"]
+[node name="ContentFile" type="VBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion" unique_id=1866927043]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="BoxFileOps" type="VBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile"]
+[node name="BoxFileOps" type="VBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile" unique_id=1031198764]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="RowFileSaveLoad" type="HBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxFileOps"]
+[node name="RowFileSaveLoad" type="HBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxFileOps" unique_id=1444016700]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
-[node name="RowLoadGroup" type="HBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxFileOps/RowFileSaveLoad"]
+[node name="RowLoadGroup" type="HBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxFileOps/RowFileSaveLoad" unique_id=1290111991]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_stretch_ratio = 1.0
 theme_override_constants/separation = 0
 
-[node name="BtnLoad" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxFileOps/RowFileSaveLoad/RowLoadGroup"]
+[node name="BtnLoad" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxFileOps/RowFileSaveLoad/RowLoadGroup" unique_id=644399120]
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 text = "📂 LOAD"
 
-[node name="BtnLoadMore" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxFileOps/RowFileSaveLoad/RowLoadGroup"]
+[node name="BtnLoadMore" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxFileOps/RowFileSaveLoad/RowLoadGroup" unique_id=692272385]
 custom_minimum_size = Vector2(24, 30)
 layout_mode = 2
 size_flags_horizontal = 8
 focus_mode = 0
 text = "▼"
 
-[node name="RowSaveGroup" type="HBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxFileOps/RowFileSaveLoad"]
+[node name="RowSaveGroup" type="HBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxFileOps/RowFileSaveLoad" unique_id=1864638432]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_stretch_ratio = 1.0
 theme_override_constants/separation = 0
 
-[node name="BtnSave" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxFileOps/RowFileSaveLoad/RowSaveGroup"]
+[node name="BtnSave" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxFileOps/RowFileSaveLoad/RowSaveGroup" unique_id=998131752]
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 text = "💾 SAVE"
 
-[node name="BtnSaveMore" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxFileOps/RowFileSaveLoad/RowSaveGroup"]
+[node name="BtnSaveMore" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxFileOps/RowFileSaveLoad/RowSaveGroup" unique_id=755863463]
 custom_minimum_size = Vector2(24, 30)
 layout_mode = 2
 size_flags_horizontal = 8
 focus_mode = 0
 text = "▼"
 
-[node name="BoxGenOps" type="VBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile"]
+[node name="BoxGenOps" type="VBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile" unique_id=950971325]
 layout_mode = 2
 
-[node name="FileGrid2_GridContainer" type="GridContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxGenOps"]
+[node name="FileGrid2_GridContainer" type="GridContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxGenOps" unique_id=704066308]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 6
 columns = 2
 
-[node name="BtnResetMap" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxGenOps/FileGrid2_GridContainer"]
+[node name="BtnResetMap" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxGenOps/FileGrid2_GridContainer" unique_id=1673313963]
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 text = "🧹 RESET TO BLANK MAP"
 
-[node name="BtnRandomGen" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxGenOps/FileGrid2_GridContainer"]
+[node name="BtnRandomGen" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion/ContentFile/BoxGenOps/FileGrid2_GridContainer" unique_id=577618697]
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 text = "🎲 RANDOM GEN"
 
-[node name="ViewportAccordion" type="VBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox"]
+[node name="ViewportAccordion" type="VBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox" unique_id=59122401]
 layout_mode = 2
 
-[node name="BtnHeaderViewport" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion"]
+[node name="BtnHeaderViewport" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion" unique_id=1785397223]
 layout_mode = 2
 focus_mode = 0
 text = "▼ Viewport & Navigation"
 
-[node name="ContentViewport" type="VBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion"]
+[node name="ContentViewport" type="VBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion" unique_id=1936832435]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="MinimapFrame" type="PanelContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport"]
+[node name="MinimapFrame" type="PanelContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport" unique_id=1635633110]
 layout_mode = 2
 
-[node name="MinimapArea" type="Control" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/MinimapFrame"]
+[node name="MinimapArea" type="Control" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/MinimapFrame" unique_id=646532975]
 custom_minimum_size = Vector2(200, 200)
 layout_mode = 2
 
-[node name="CameraIndicator" type="Control" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/MinimapFrame/MinimapArea"]
-layout_mode = 2
+[node name="CameraIndicator" type="Control" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/MinimapFrame/MinimapArea" unique_id=244355924]
+anchors_preset = 0
 script = ExtResource("2_camera_indicator")
 
-[node name="BoxViewportToolbar" type="VBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport"]
+[node name="BoxViewportToolbar" type="VBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport" unique_id=2025767536]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="ViewportIconRow1" type="HBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/BoxViewportToolbar"]
+[node name="ViewportIconRow1" type="HBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/BoxViewportToolbar" unique_id=583865271]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
-[node name="BtnToggleGrid" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/BoxViewportToolbar/ViewportIconRow1"]
+[node name="BtnToggleGrid" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/BoxViewportToolbar/ViewportIconRow1" unique_id=47016663]
 layout_mode = 2
 focus_mode = 0
 text = "🌐 GRID OVERLAY: OFF"
 
-[node name="BtnToggleEnvironment" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/BoxViewportToolbar/ViewportIconRow1"]
+[node name="BtnToggleEnvironment" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/BoxViewportToolbar/ViewportIconRow1" unique_id=1670420659]
 layout_mode = 2
 focus_mode = 0
 text = "☀️ Environment"
 
-[node name="BtnToggleCamera" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/BoxViewportToolbar/ViewportIconRow1"]
+[node name="BtnToggleCamera" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/BoxViewportToolbar/ViewportIconRow1" unique_id=1214721736]
 layout_mode = 2
 focus_mode = 0
 text = "📷 Camera"
 
-[node name="BtnTapeMeasure" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/BoxViewportToolbar/ViewportIconRow1"]
+[node name="BtnTapeMeasure" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/BoxViewportToolbar/ViewportIconRow1" unique_id=30690863]
 layout_mode = 2
 focus_mode = 0
 text = "📏 Measure"
 
-[node name="RowPolarConfig" type="HBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport"]
+[node name="RowPolarConfig" type="HBoxContainer" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport" unique_id=1087676087]
 visible = false
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
-[node name="OptPolarRingSpacing" type="OptionButton" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/RowPolarConfig"]
+[node name="OptPolarRingSpacing" type="OptionButton" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/RowPolarConfig" unique_id=212457002]
 custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 9
 
-[node name="OptPolarRadialStep" type="OptionButton" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/RowPolarConfig"]
+[node name="OptPolarRadialStep" type="OptionButton" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/RowPolarConfig" unique_id=1957221496]
 custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 9
 
-[node name="BtnResetPivotToCenter" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/RowPolarConfig"]
+[node name="BtnResetPivotToCenter" type="Button" parent="LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/RowPolarConfig" unique_id=1140745417]
 custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 9
 focus_mode = 0
+theme_override_font_sizes/font_size = 9
 
-
-
-[node name="RightSlidePanel" type="Panel" parent="."]
+[node name="RightSlidePanel" type="Panel" parent="." unique_id=546134907]
 custom_minimum_size = Vector2(300, 0)
 layout_mode = 1
 anchors_preset = 11
@@ -351,7 +346,7 @@ grow_horizontal = 0
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="RightTabButton" type="Button" parent="RightSlidePanel"]
+[node name="RightTabButton" type="Button" parent="RightSlidePanel" unique_id=1270859696]
 visible = false
 custom_minimum_size = Vector2(30, 120)
 layout_mode = 1
@@ -366,7 +361,7 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 20
 text = "▶"
 
-[node name="RightScroll" type="ScrollContainer" parent="RightSlidePanel"]
+[node name="RightScroll" type="ScrollContainer" parent="RightSlidePanel" unique_id=1945975059]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -381,204 +376,203 @@ mouse_filter = 2
 horizontal_scroll_mode = 3
 vertical_scroll_mode = 3
 
-[node name="AccordionContainer" type="VBoxContainer" parent="RightSlidePanel/RightScroll"]
+[node name="AccordionContainer" type="VBoxContainer" parent="RightSlidePanel/RightScroll" unique_id=1408917585]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 10
 mouse_filter = 2
+theme_override_constants/separation = 10
 
-[node name="ToolAccordion" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer"]
+[node name="ToolAccordion" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer" unique_id=1377761471]
 layout_mode = 2
 
-[node name="BtnHeaderTool" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion"]
+[node name="BtnHeaderTool" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion" unique_id=1359275986]
 layout_mode = 2
 focus_mode = 0
 text = "▼ Tool"
 
-[node name="ContentTool" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion"]
+[node name="ContentTool" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion" unique_id=1006371851]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="PanelTerrainVBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool"]
+[node name="PanelTerrainVBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool" unique_id=707697688]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="TerrainGrid_GridContainer" type="GridContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelTerrainVBox"]
+[node name="TerrainGrid_GridContainer" type="GridContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelTerrainVBox" unique_id=838966020]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 8
 columns = 3
 
-[node name="PanelDecoVBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool"]
+[node name="PanelDecoVBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool" unique_id=920152821]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="DecoGrid_GridContainer" type="GridContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelDecoVBox"]
+[node name="DecoGrid_GridContainer" type="GridContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelDecoVBox" unique_id=1063157234]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 8
 columns = 3
 
-[node name="PanelPathingVBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool"]
+[node name="PanelPathingVBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool" unique_id=19011768]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="PathGrid_GridContainer" type="GridContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelPathingVBox"]
+[node name="PathGrid_GridContainer" type="GridContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelPathingVBox" unique_id=2028621961]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 8
 columns = 3
 
-[node name="PanelCoordinatesVBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool"]
+[node name="PanelCoordinatesVBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool" unique_id=1071872275]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="BtnDrawCoordinate" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox"]
+[node name="BtnDrawCoordinate" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox" unique_id=1269117546]
 custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 focus_mode = 0
 text = "📍 Draw Area"
 
-[node name="LblCoordinateTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox"]
+[node name="LblCoordinateTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox" unique_id=1353012103]
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "🗺️ COORDINATE TOOL"
 
-[node name="LblCoordinateInstructions" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox"]
+[node name="LblCoordinateInstructions" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox" unique_id=783723062]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Drag to draw a box on the terrain, then name it and create."
 autowrap_mode = 3
 
-[node name="CoordinateNameRow" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox"]
+[node name="CoordinateNameRow" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox" unique_id=932483068]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="LblNameTag" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox/CoordinateNameRow"]
+[node name="LblNameTag" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox/CoordinateNameRow" unique_id=233896811]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "Name:"
 
-[node name="TxtCoordinateName" type="LineEdit" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox/CoordinateNameRow"]
+[node name="TxtCoordinateName" type="LineEdit" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox/CoordinateNameRow" unique_id=942969597]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
 placeholder_text = "e.g. spawnZone"
 
-[node name="BtnCommitCoordinate" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox"]
+[node name="BtnCommitCoordinate" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox" unique_id=1754244630]
 visible = false
 layout_mode = 2
 focus_mode = 0
 text = "✅ Create"
 
-[node name="BtnViewCoordinates" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox"]
+[node name="BtnViewCoordinates" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox" unique_id=691592196]
 layout_mode = 2
 focus_mode = 0
 text = "View Existing Coordinates"
 
-[node name="LblSpawnAnchorTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox"]
+[node name="LblSpawnAnchorTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox" unique_id=782858323]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "SPAWN ANCHORS"
 
-[node name="LblSpawnAnchorInstructions" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox"]
+[node name="LblSpawnAnchorInstructions" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox" unique_id=980784748]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Seat each player in a coordinate. A match starts that player somewhere inside it."
 autowrap_mode = 3
 
-[node name="BtnOpenSpawnAnchors" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox"]
+[node name="BtnOpenSpawnAnchors" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelCoordinatesVBox" unique_id=684132859]
 layout_mode = 2
 focus_mode = 0
 text = "Spawn Anchors"
 
-[node name="PanelObjectsVBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool"]
+[node name="PanelObjectsVBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool" unique_id=1941322670]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="ObjGrid_GridContainer" type="GridContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelObjectsVBox"]
+[node name="ObjGrid_GridContainer" type="GridContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelObjectsVBox" unique_id=1197960048]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 8
 columns = 3
 
-[node name="PanelClipboard" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool"]
+[node name="PanelClipboard" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool" unique_id=1709548939]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="ClipGrid_GridContainer" type="GridContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelClipboard"]
+[node name="ClipGrid_GridContainer" type="GridContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion/ContentTool/PanelClipboard" unique_id=58523830]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 8
 columns = 3
 
-[node name="BrushAccordion" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer"]
+[node name="BrushAccordion" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer" unique_id=1369092981]
 layout_mode = 2
 
-[node name="BtnHeaderBrush" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion"]
+[node name="BtnHeaderBrush" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion" unique_id=2131004476]
 layout_mode = 2
 focus_mode = 0
 text = "▼ Global Brush Properties"
 
-[node name="ContentBrush" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion"]
+[node name="ContentBrush" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion" unique_id=399158150]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="BrushSizeBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush"]
+[node name="BrushSizeBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush" unique_id=1322085466]
 layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="Header" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/BrushSizeBox"]
+[node name="Header" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/BrushSizeBox" unique_id=2098091250]
 layout_mode = 2
 
-[node name="LblSizeTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/BrushSizeBox/Header"]
+[node name="LblSizeTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/BrushSizeBox/Header" unique_id=1740069046]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 10
 text = "Size"
 
-[node name="LblBrushSizeValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/BrushSizeBox/Header"]
+[node name="LblBrushSizeValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/BrushSizeBox/Header" unique_id=226864386]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "2"
 
-[node name="SldBrushSize" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/BrushSizeBox"]
+[node name="SldBrushSize" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/BrushSizeBox" unique_id=2062479306]
 layout_mode = 2
 focus_mode = 0
 min_value = 1.0
 max_value = 20.0
-step = 1.0
 value = 2.0
 rounded = true
 
-[node name="BrushStrengthBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush"]
+[node name="BrushStrengthBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush" unique_id=1023352715]
 layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="Header" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/BrushStrengthBox"]
+[node name="Header" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/BrushStrengthBox" unique_id=310178645]
 layout_mode = 2
 
-[node name="LblStrengthTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/BrushStrengthBox/Header"]
+[node name="LblStrengthTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/BrushStrengthBox/Header" unique_id=1895125451]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 10
 text = "Intensity"
 
-[node name="LblBrushStrengthValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/BrushStrengthBox/Header"]
+[node name="LblBrushStrengthValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/BrushStrengthBox/Header" unique_id=88160975]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "3.0"
 
-[node name="SldBrushStrength" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/BrushStrengthBox"]
+[node name="SldBrushStrength" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/BrushStrengthBox" unique_id=104009548]
 layout_mode = 2
 focus_mode = 0
 min_value = 0.5
@@ -586,46 +580,46 @@ max_value = 10.0
 step = 0.1
 value = 3.0
 
-[node name="ShapeMirrorGrid" type="GridContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush"]
+[node name="ShapeMirrorGrid" type="GridContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush" unique_id=1335933723]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 6
 columns = 2
 
-[node name="BtnBrushShape" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/ShapeMirrorGrid"]
+[node name="BtnBrushShape" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/ShapeMirrorGrid" unique_id=1799761208]
 layout_mode = 2
 focus_mode = 0
 text = "🔳 BRUSH: SQUARE"
 
-[node name="OptMirrorMode" type="OptionButton" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/ShapeMirrorGrid"]
+[node name="OptMirrorMode" type="OptionButton" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/ShapeMirrorGrid" unique_id=965403687]
 layout_mode = 2
 focus_mode = 0
 
-[node name="ChkBlockMode" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush"]
+[node name="ChkBlockMode" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush" unique_id=907360466]
 layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "Block Mode (M)"
 
-[node name="StepBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush"]
+[node name="StepBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush" unique_id=123612578]
 layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="Header" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/StepBox"]
+[node name="Header" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/StepBox" unique_id=2045087454]
 layout_mode = 2
 
-[node name="LblStepTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/StepBox/Header"]
+[node name="LblStepTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/StepBox/Header" unique_id=334756271]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 10
 text = "Step Height"
 
-[node name="LblBlockStepValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/StepBox/Header"]
+[node name="LblBlockStepValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/StepBox/Header" unique_id=1022309241]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "2.0"
 
-[node name="SldBlockStep" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/StepBox"]
+[node name="SldBlockStep" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/StepBox" unique_id=906283380]
 layout_mode = 2
 focus_mode = 0
 min_value = 2.0
@@ -633,341 +627,339 @@ max_value = 16.0
 step = 2.0
 value = 2.0
 
-[node name="HeightBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush"]
+[node name="HeightBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush" unique_id=1659369474]
 layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="Header" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/HeightBox"]
+[node name="Header" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/HeightBox" unique_id=1791761881]
 layout_mode = 2
 
-[node name="LblHeightTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/HeightBox/Header"]
+[node name="LblHeightTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/HeightBox/Header" unique_id=1866909689]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 10
 text = "Height"
 
-[node name="LblHeightValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/HeightBox/Header"]
+[node name="LblHeightValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/HeightBox/Header" unique_id=911110342]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "0.0m"
 
-[node name="SldHeight" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/HeightBox"]
+[node name="SldHeight" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/HeightBox" unique_id=1062928650]
 layout_mode = 2
 focus_mode = 0
 min_value = -48.0
 max_value = 48.0
 step = 0.5
-value = 0.0
 
-[node name="OptHeightFillDirection" type="OptionButton" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/HeightBox"]
+[node name="OptHeightFillDirection" type="OptionButton" parent="RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion/ContentBrush/HeightBox" unique_id=2088014536]
 visible = false
 layout_mode = 2
 focus_mode = 0
 
-[node name="ToolSettingsAccordion" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer"]
+[node name="ToolSettingsAccordion" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer" unique_id=1423951876]
 layout_mode = 2
 
-[node name="BtnHeaderToolSettings" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion"]
+[node name="BtnHeaderToolSettings" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion" unique_id=1093098421]
 layout_mode = 2
 focus_mode = 0
 text = "▼ Tool Settings"
 
-[node name="ContentToolSettings" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion"]
+[node name="ContentToolSettings" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion" unique_id=125197118]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="ContainerTexture" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings"]
+[node name="ContainerTexture" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings" unique_id=492952142]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="LblTerrainTexture" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerTexture"]
+[node name="LblTerrainTexture" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerTexture" unique_id=1102484726]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Terrain Paint Swatch"
 
-[node name="LblCliffTexture" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerTexture"]
+[node name="LblCliffTexture" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerTexture" unique_id=1980295059]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-[node name="ScrollSwatches" type="ScrollContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerTexture"]
+
+[node name="ScrollSwatches" type="ScrollContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerTexture" unique_id=1246329898]
 layout_mode = 2
 size_flags_horizontal = 3
 horizontal_scroll_mode = 0
-vertical_scroll_mode = 1
 
-[node name="GridSwatches" type="GridContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerTexture/ScrollSwatches"]
+[node name="GridSwatches" type="GridContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerTexture/ScrollSwatches" unique_id=1513194276]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 6
 columns = 6
 
-[node name="BtnTextureSwap" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerTexture"]
+[node name="BtnTextureSwap" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerTexture" unique_id=1364521647]
 layout_mode = 2
 focus_mode = 0
 text = "🔄 SWAP TEXTURES (GLOBAL)"
 
-[node name="ContainerPathing" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings"]
+[node name="ContainerPathing" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings" unique_id=817276527]
 layout_mode = 2
 
-[node name="PathingContent" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPathing"]
+[node name="PathingContent" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPathing" unique_id=981220689]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="PathingModeRow" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPathing/PathingContent"]
+[node name="PathingModeRow" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPathing/PathingContent" unique_id=1942813903]
 layout_mode = 2
 
-[node name="LblPathingModeTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPathing/PathingContent/PathingModeRow"]
+[node name="LblPathingModeTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPathing/PathingContent/PathingModeRow" unique_id=253641415]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "Mode: "
 
-[node name="OptPathingMode" type="OptionButton" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPathing/PathingContent/PathingModeRow"]
+[node name="OptPathingMode" type="OptionButton" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPathing/PathingContent/PathingModeRow" unique_id=1931497571]
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 
-[node name="ChkShallowWater" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPathing/PathingContent"]
+[node name="ChkShallowWater" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPathing/PathingContent" unique_id=1169259797]
 layout_mode = 2
 focus_mode = 0
 text = "Shallow Water"
 
-[node name="ChkDeepWater" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPathing/PathingContent"]
+[node name="ChkDeepWater" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPathing/PathingContent" unique_id=2016683316]
 layout_mode = 2
 focus_mode = 0
 text = "Deep Water"
 
-[node name="ChkFlying" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPathing/PathingContent"]
+[node name="ChkFlying" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPathing/PathingContent" unique_id=197511620]
 layout_mode = 2
 focus_mode = 0
 text = "Flying"
 
-[node name="ChkGround" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPathing/PathingContent"]
+[node name="ChkGround" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPathing/PathingContent" unique_id=1692474097]
 layout_mode = 2
 focus_mode = 0
 text = "Ground"
 
-[node name="ChkBuildable" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPathing/PathingContent"]
+[node name="ChkBuildable" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPathing/PathingContent" unique_id=1416844698]
 layout_mode = 2
 focus_mode = 0
 text = "Buildable"
 
-[node name="ContainerEyedropper" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings"]
+[node name="ContainerEyedropper" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings" unique_id=2030475715]
 layout_mode = 2
 
-[node name="OptEyedropperMode" type="OptionButton" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerEyedropper"]
+[node name="OptEyedropperMode" type="OptionButton" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerEyedropper" unique_id=1636460893]
 layout_mode = 2
 focus_mode = 0
 
-[node name="ContainerPaste" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings"]
+[node name="ContainerPaste" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings" unique_id=1845833740]
 layout_mode = 2
 
-[node name="PasteOptionsBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste"]
+[node name="PasteOptionsBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste" unique_id=1418828964]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="LblPasteTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox"]
+[node name="LblPasteTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox" unique_id=456744948]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Paste Options"
 
-[node name="ChkPasteHeights" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox"]
+[node name="ChkPasteHeights" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox" unique_id=2142285688]
 layout_mode = 2
 focus_mode = 0
 button_pressed = true
 text = "HeightMap"
 
-[node name="ChkPasteWater" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox"]
+[node name="ChkPasteWater" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox" unique_id=1918137514]
 layout_mode = 2
 focus_mode = 0
 button_pressed = true
 text = "Water"
 
-[node name="ChkPasteTextures" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox"]
+[node name="ChkPasteTextures" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox" unique_id=457840490]
 layout_mode = 2
 focus_mode = 0
 button_pressed = true
 text = "Textures"
 
-[node name="ChkPasteEntities" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox"]
+[node name="ChkPasteEntities" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox" unique_id=1217145916]
 layout_mode = 2
 focus_mode = 0
 button_pressed = true
 text = "Objects"
 
-[node name="ChkPastePathing" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox"]
+[node name="ChkPastePathing" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox" unique_id=456512492]
 layout_mode = 2
 focus_mode = 0
 button_pressed = true
 text = "Pathing"
 
-[node name="PasteRotationBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox"]
+[node name="PasteRotationBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox" unique_id=1177219596]
 layout_mode = 2
 
-[node name="Header" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox/PasteRotationBox"]
+[node name="Header" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox/PasteRotationBox" unique_id=1305162927]
 layout_mode = 2
 
-[node name="LblRotTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox/PasteRotationBox/Header"]
+[node name="LblRotTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox/PasteRotationBox/Header" unique_id=1472994891]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 11
 text = "Paste Rotation"
 
-[node name="LblPasteRotationValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox/PasteRotationBox/Header"]
+[node name="LblPasteRotationValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox/PasteRotationBox/Header" unique_id=1972314835]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "0°"
 
-[node name="SldPasteRotation" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox/PasteRotationBox"]
+[node name="SldPasteRotation" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings/ContainerPaste/PasteOptionsBox/PasteRotationBox" unique_id=2002724114]
 layout_mode = 2
 focus_mode = 0
 min_value = -180.0
 max_value = 180.0
 step = 90.0
-value = 0.0
 
-[node name="ContainerCategorySelector" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings"]
+[node name="ContainerCategorySelector" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/ToolSettingsAccordion/ContentToolSettings" unique_id=109638512]
 layout_mode = 2
 
-[node name="InspectorAccordion" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer"]
+[node name="InspectorAccordion" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer" unique_id=1636917858]
 layout_mode = 2
 
-[node name="BtnHeaderInspector" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion"]
+[node name="BtnHeaderInspector" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion" unique_id=249087066]
 layout_mode = 2
 focus_mode = 0
 text = "▼ Selected Object Inspector"
 
-[node name="ContentInspector" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion"]
+[node name="ContentInspector" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion" unique_id=2009030264]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="InspectorPanel" type="PanelContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector"]
+[node name="InspectorPanel" type="PanelContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector" unique_id=495608060]
 layout_mode = 2
 
-[node name="VBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspectorPanel"]
+[node name="VBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspectorPanel" unique_id=706569476]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="LblInspectorTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspectorPanel/VBox"]
+[node name="LblInspectorTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspectorPanel/VBox" unique_id=1436048828]
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "INSPECTOR: NONE"
 
-[node name="LblInspectorPos" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspectorPanel/VBox"]
+[node name="LblInspectorPos" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspectorPanel/VBox" unique_id=1883232306]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 
-[node name="BtnCenter" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspectorPanel/VBox"]
+[node name="BtnCenter" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspectorPanel/VBox" unique_id=2066154822]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 focus_mode = 0
 text = "🎯 Locate Object"
 
-[node name="InspBox_VBoxContainer" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector"]
+[node name="InspBox_VBoxContainer" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector" unique_id=1119993391]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="InspGrid_GridContainer" type="GridContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspBox_VBoxContainer"]
+[node name="InspGrid_GridContainer" type="GridContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspBox_VBoxContainer" unique_id=79124954]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 6
 columns = 2
 
-[node name="BtnInspectorRotLeft" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspBox_VBoxContainer/InspGrid_GridContainer"]
+[node name="BtnInspectorRotLeft" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspBox_VBoxContainer/InspGrid_GridContainer" unique_id=493750641]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 text = "🔄 Rotate CCW"
 
-[node name="BtnInspectorRotRight" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspBox_VBoxContainer/InspGrid_GridContainer"]
+[node name="BtnInspectorRotRight" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspBox_VBoxContainer/InspGrid_GridContainer" unique_id=774747358]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 text = "🔄 Rotate CW"
 
-[node name="BtnInspectorScaleDown" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspBox_VBoxContainer/InspGrid_GridContainer"]
+[node name="BtnInspectorScaleDown" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspBox_VBoxContainer/InspGrid_GridContainer" unique_id=509505101]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 text = "➖ Scale Down"
 
-[node name="BtnInspectorScaleUp" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspBox_VBoxContainer/InspGrid_GridContainer"]
+[node name="BtnInspectorScaleUp" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspBox_VBoxContainer/InspGrid_GridContainer" unique_id=2041970694]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 text = "➕ Scale Up"
 
-[node name="BtnInspectorScaleReset" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspBox_VBoxContainer/InspGrid_GridContainer"]
+[node name="BtnInspectorScaleReset" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspBox_VBoxContainer/InspGrid_GridContainer" unique_id=1025553378]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 text = "📐 Reset Scale"
 
-[node name="BtnInspectorDelete" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspBox_VBoxContainer/InspGrid_GridContainer"]
+[node name="BtnInspectorDelete" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector/InspBox_VBoxContainer/InspGrid_GridContainer" unique_id=1617318326]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 text = "❌ Erase"
 
-[node name="PlacementAccordion" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer"]
+[node name="PlacementAccordion" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer" unique_id=349348002]
 layout_mode = 2
 
-[node name="BtnHeaderPlacement" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion"]
+[node name="BtnHeaderPlacement" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion" unique_id=1141037218]
 layout_mode = 2
 focus_mode = 0
 text = "▼ Placement Config"
 
-[node name="ContentPlacement" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion"]
+[node name="ContentPlacement" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion" unique_id=1491670581]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="PlacementRotateBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement"]
+[node name="PlacementRotateBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement" unique_id=732486241]
 layout_mode = 2
 
-[node name="Header" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/PlacementRotateBox"]
+[node name="Header" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/PlacementRotateBox" unique_id=1077295303]
 layout_mode = 2
 
-[node name="LblRotateTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/PlacementRotateBox/Header"]
+[node name="LblRotateTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/PlacementRotateBox/Header" unique_id=1667280625]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
 text = "Rotation"
 
-[node name="LblPlacementRotateValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/PlacementRotateBox/Header"]
+[node name="LblPlacementRotateValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/PlacementRotateBox/Header" unique_id=1824042940]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "0°"
 
-[node name="SldPlacementRotate" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/PlacementRotateBox"]
+[node name="SldPlacementRotate" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/PlacementRotateBox" unique_id=1991652653]
 layout_mode = 2
 focus_mode = 0
 max_value = 360.0
 step = 15.0
 
-[node name="PlacementScaleBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement"]
+[node name="PlacementScaleBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement" unique_id=1100161019]
 layout_mode = 2
 
-[node name="Header" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/PlacementScaleBox"]
+[node name="Header" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/PlacementScaleBox" unique_id=1002652299]
 layout_mode = 2
 
-[node name="LblScaleTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/PlacementScaleBox/Header"]
+[node name="LblScaleTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/PlacementScaleBox/Header" unique_id=546510414]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
 text = "Scale"
 
-[node name="LblPlacementScaleValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/PlacementScaleBox/Header"]
+[node name="LblPlacementScaleValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/PlacementScaleBox/Header" unique_id=51667918]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "1.0x"
 
-[node name="SldPlacementScale" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/PlacementScaleBox"]
+[node name="SldPlacementScale" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/PlacementScaleBox" unique_id=1869193175]
 layout_mode = 2
 focus_mode = 0
 min_value = 0.25
@@ -975,104 +967,111 @@ max_value = 5.0
 step = 0.05
 value = 1.0
 
-[node name="BtnToggleSnap" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement"]
+[node name="BtnToggleSnap" type="Button" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement" unique_id=1472367671]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 focus_mode = 0
 text = "🔲 Snap to Grid"
 
-[node name="ChkRandomRotation" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement"]
+[node name="ChkRandomRotation" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement" unique_id=1125928700]
 layout_mode = 2
 focus_mode = 0
 text = "Random Rotation"
 
-[node name="ChkRandomScale" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement"]
+[node name="ChkRandomScale" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement" unique_id=138424589]
 layout_mode = 2
 focus_mode = 0
 text = "Random Scale"
 
-[node name="ChkClumpMode" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement"]
+[node name="ChkClumpMode" type="CheckBox" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement" unique_id=469463180]
 layout_mode = 2
 focus_mode = 0
 text = "Clump Mode"
 
-[node name="DensityBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement"]
+[node name="DensityBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement" unique_id=139105125]
 layout_mode = 2
 
-[node name="Header" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/DensityBox"]
+[node name="Header" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/DensityBox" unique_id=1153041523]
 layout_mode = 2
 
-[node name="LblDensityTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/DensityBox/Header"]
+[node name="LblDensityTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/DensityBox/Header" unique_id=1096535026]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
 text = "Clump Count"
 
-[node name="LblClumpDensityValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/DensityBox/Header"]
+[node name="LblClumpDensityValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/DensityBox/Header" unique_id=1731867096]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "5"
 
-[node name="SldClumpDensity" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/DensityBox"]
+[node name="SldClumpDensity" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/DensityBox" unique_id=1239841247]
 layout_mode = 2
 focus_mode = 0
 min_value = 1.0
 max_value = 20.0
 value = 5.0
 
-[node name="ScaleVarBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement"]
+[node name="ScaleVarBox" type="VBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement" unique_id=1045596407]
 layout_mode = 2
 
-[node name="Header" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/ScaleVarBox"]
+[node name="Header" type="HBoxContainer" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/ScaleVarBox" unique_id=164859886]
 layout_mode = 2
 
-[node name="LblScaleVarTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/ScaleVarBox/Header"]
+[node name="LblScaleVarTitle" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/ScaleVarBox/Header" unique_id=57708868]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
 text = "Clump Scale Variance"
 
-[node name="LblClumpScaleVarValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/ScaleVarBox/Header"]
+[node name="LblClumpScaleVarValue" type="Label" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/ScaleVarBox/Header" unique_id=1082068713]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "0.3"
 
-[node name="SldClumpScaleVar" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/ScaleVarBox"]
+[node name="SldClumpScaleVar" type="HSlider" parent="RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion/ContentPlacement/ScaleVarBox" unique_id=1339782193]
 layout_mode = 2
 focus_mode = 0
 max_value = 1.0
 step = 0.05
 value = 0.3
 
-[node name="PopupLoadMore" type="PopupPanel" parent="."]
+[node name="PopupLoadMore" type="PopupPanel" parent="." unique_id=61454892]
 
-[node name="LoadMoreVBox_VBoxContainer" type="VBoxContainer" parent="PopupLoadMore"]
+[node name="LoadMoreVBox_VBoxContainer" type="VBoxContainer" parent="PopupLoadMore" unique_id=29350487]
 custom_minimum_size = Vector2(170, 0)
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 174.0
+offset_bottom = 96.0
 theme_override_constants/separation = 6
 
-[node name="BtnImportArchive" type="Button" parent="PopupLoadMore/LoadMoreVBox_VBoxContainer"]
+[node name="BtnImportArchive" type="Button" parent="PopupLoadMore/LoadMoreVBox_VBoxContainer" unique_id=1354818052]
 layout_mode = 2
 focus_mode = 0
 text = "📦 IMPORT (.RMAP)"
 
-[node name="PopupSaveMore" type="PopupPanel" parent="."]
+[node name="PopupSaveMore" type="PopupPanel" parent="." unique_id=1494333701]
 
-[node name="SaveMoreVBox_VBoxContainer" type="VBoxContainer" parent="PopupSaveMore"]
+[node name="SaveMoreVBox_VBoxContainer" type="VBoxContainer" parent="PopupSaveMore" unique_id=1604475502]
 custom_minimum_size = Vector2(170, 0)
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 174.0
+offset_bottom = 105.0
 theme_override_constants/separation = 6
 
-[node name="BtnSaveAs" type="Button" parent="PopupSaveMore/SaveMoreVBox_VBoxContainer"]
+[node name="BtnSaveAs" type="Button" parent="PopupSaveMore/SaveMoreVBox_VBoxContainer" unique_id=1463969224]
 layout_mode = 2
 focus_mode = 0
 text = "💾 SAVE AS"
 
-[node name="BtnExportMap" type="Button" parent="PopupSaveMore/SaveMoreVBox_VBoxContainer"]
+[node name="BtnExportMap" type="Button" parent="PopupSaveMore/SaveMoreVBox_VBoxContainer" unique_id=237386342]
 layout_mode = 2
 focus_mode = 0
 text = "📦 EXPORT (.7Z)"
 
-[node name="BtnPublish" type="Button" parent="PopupSaveMore/SaveMoreVBox_VBoxContainer"]
+[node name="BtnPublish" type="Button" parent="PopupSaveMore/SaveMoreVBox_VBoxContainer" unique_id=226781998]
 layout_mode = 2
 focus_mode = 0
 text = "📜 PUBLISH"
-

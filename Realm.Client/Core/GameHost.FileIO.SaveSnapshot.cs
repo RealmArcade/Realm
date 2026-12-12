@@ -114,12 +114,12 @@ public partial class GameHost
 
 	private void EnsureDecalEntity(Decal3D decal3D)
 	{
-		decal3D.Entity = GameContext.EditorService.EnsureDecalEntity(decal3D.Entity, decal3D.DecalId, new Vector3(decal3D.Position.X, decal3D.Position.Y, decal3D.Position.Z), decal3D.RotationDegrees.Y, decal3D.Scale.X);
+		decal3D.Entity = GameContext.EditorService.EnsureDecalEntity(decal3D.Entity, decal3D.DecalId, new Vector3(decal3D.Position.X, decal3D.Position.Y, decal3D.Position.Z), decal3D.RotationDegrees.Y, decal3D.PlacementScale * decal3D.Scale.X);
 	}
 
 	private float GetDecalScale(Decal3D decal3D)
 	{
-		return GameContext.SaveLoadService.GetDecalScale(decal3D.Entity, decal3D.Scale.X, decal3D.Size.X);
+		return GameContext.SaveLoadService.GetDecalScale(decal3D.Entity, decal3D.PlacementScale * decal3D.Scale.X, decal3D.Size.X);
 	}
 
 	private Vector3 GetDecalPosition(Decal3D decal3D)

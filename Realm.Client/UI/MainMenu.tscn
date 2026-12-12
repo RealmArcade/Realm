@@ -1,8 +1,8 @@
-﻿[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://8dnlgdwxh4wp"]
 
-[ext_resource type="Script" path="res://UI/MainMenu.cs" id="1_script"]
+[ext_resource type="Script" uid="uid://b7onlhxidkcoi" path="res://UI/MainMenu.cs" id="1_script"]
 
-[node name="MainMenu" type="Control"]
+[node name="MainMenu" type="Control" unique_id=1472933328]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,7 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_script")
 
-[node name="Background" type="Panel" parent="."]
+[node name="Background" type="Panel" parent="." unique_id=1314077786]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -19,15 +19,14 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="LeftPillar" type="Panel" parent="."]
-custom_minimumSize = Vector2(100, 0)
+[node name="LeftPillar" type="Panel" parent="." unique_id=1282692703]
 layout_mode = 1
 anchors_preset = 9
 anchor_bottom = 1.0
 offset_right = 100.0
 grow_vertical = 2
 
-[node name="RuneContainer" type="VBoxContainer" parent="LeftPillar"]
+[node name="RuneContainer" type="VBoxContainer" parent="LeftPillar" unique_id=77766227]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -36,8 +35,7 @@ grow_horizontal = 2
 grow_vertical = 2
 alignment = 1
 
-[node name="RightPillar" type="Panel" parent="."]
-custom_minimumSize = Vector2(100, 0)
+[node name="RightPillar" type="Panel" parent="." unique_id=605822146]
 layout_mode = 1
 anchors_preset = 11
 anchor_left = 1.0
@@ -47,7 +45,7 @@ offset_left = -100.0
 grow_horizontal = 0
 grow_vertical = 2
 
-[node name="RuneContainer" type="VBoxContainer" parent="RightPillar"]
+[node name="RuneContainer" type="VBoxContainer" parent="RightPillar" unique_id=1707513189]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -56,7 +54,7 @@ grow_horizontal = 2
 grow_vertical = 2
 alignment = 1
 
-[node name="GameLogo" type="TextureRect" parent="."]
+[node name="GameLogo" type="TextureRect" parent="." unique_id=585396722]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -69,8 +67,7 @@ grow_horizontal = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="CentralPanel" type="PanelContainer" parent="."]
-custom_minimumSize = Vector2(400, 420)
+[node name="CentralPanel" type="PanelContainer" parent="." unique_id=1538761454]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -84,49 +81,42 @@ offset_bottom = 240.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="VBoxContainer" type="VBoxContainer" parent="CentralPanel"]
+[node name="VBoxContainer" type="VBoxContainer" parent="CentralPanel" unique_id=447730846]
 layout_mode = 2
 theme_override_constants/separation = 12
 alignment = 1
 
-[node name="PlayButton" type="Button" parent="CentralPanel/VBoxContainer"]
-custom_minimumSize = Vector2(340, 50)
+[node name="PlayButton" type="Button" parent="CentralPanel/VBoxContainer" unique_id=1923690231]
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 
-[node name="SinglePlayerButton" type="Button" parent="CentralPanel/VBoxContainer"]
-custom_minimumSize = Vector2(340, 50)
+[node name="SinglePlayerButton" type="Button" parent="CentralPanel/VBoxContainer" unique_id=2079474967]
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 
-[node name="MapDiscoveryButton" type="Button" parent="CentralPanel/VBoxContainer"]
-custom_minimumSize = Vector2(340, 50)
+[node name="MapDiscoveryButton" type="Button" parent="CentralPanel/VBoxContainer" unique_id=788501779]
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 
-[node name="MapEditorButton" type="Button" parent="CentralPanel/VBoxContainer"]
-custom_minimumSize = Vector2(340, 50)
+[node name="MapEditorButton" type="Button" parent="CentralPanel/VBoxContainer" unique_id=347511698]
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 
-[node name="ReplaysButton" type="Button" parent="CentralPanel/VBoxContainer"]
-custom_minimumSize = Vector2(340, 50)
+[node name="ReplaysButton" type="Button" parent="CentralPanel/VBoxContainer" unique_id=789538414]
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 
-[node name="StorageButton" type="Button" parent="CentralPanel/VBoxContainer"]
-custom_minimumSize = Vector2(340, 50)
+[node name="StorageButton" type="Button" parent="CentralPanel/VBoxContainer" unique_id=1612702557]
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 
-[node name="QuitButton" type="Button" parent="."]
-custom_minimumSize = Vector2(206, 68)
+[node name="QuitButton" type="Button" parent="." unique_id=662833739]
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
@@ -141,8 +131,7 @@ grow_horizontal = 0
 grow_vertical = 0
 focus_mode = 0
 
-[node name="SocialButton" type="Button" parent="."]
-custom_minimumSize = Vector2(80, 80)
+[node name="SocialButton" type="Button" parent="." unique_id=1821205897]
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
@@ -154,7 +143,7 @@ offset_bottom = -40.0
 grow_vertical = 0
 focus_mode = 0
 
-[node name="SocialPopoverOverlay" type="Control" parent="."]
+[node name="SocialPopoverOverlay" type="Control" parent="." unique_id=765319062]
 visible = false
 layout_mode = 1
 anchors_preset = 15
@@ -163,7 +152,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="SocialPopover" type="Control" parent="."]
+[node name="SocialPopover" type="Control" parent="." unique_id=1838612240]
 visible = false
 layout_mode = 1
 anchors_preset = 2
@@ -175,7 +164,7 @@ offset_right = 480.0
 offset_bottom = -130.0
 grow_vertical = 0
 
-[node name="Background" type="TextureRect" parent="SocialPopover"]
+[node name="Background" type="TextureRect" parent="SocialPopover" unique_id=1101409583]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -185,7 +174,7 @@ grow_vertical = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="MarginContainer" type="MarginContainer" parent="SocialPopover"]
+[node name="MarginContainer" type="MarginContainer" parent="SocialPopover" unique_id=2044629635]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -197,49 +186,42 @@ theme_override_constants/margin_top = 80
 theme_override_constants/margin_right = 45
 theme_override_constants/margin_bottom = 45
 
-[node name="PopoverVBox" type="VBoxContainer" parent="SocialPopover/MarginContainer"]
+[node name="PopoverVBox" type="VBoxContainer" parent="SocialPopover/MarginContainer" unique_id=1421721139]
 layout_mode = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="DiscordButton" type="Button" parent="SocialPopover/MarginContainer/PopoverVBox"]
-custom_minimumSize = Vector2(270, 44)
+[node name="DiscordButton" type="Button" parent="SocialPopover/MarginContainer/PopoverVBox" unique_id=400677194]
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 
-[node name="WishlistButton" type="Button" parent="SocialPopover/MarginContainer/PopoverVBox"]
-custom_minimumSize = Vector2(270, 44)
+[node name="WishlistButton" type="Button" parent="SocialPopover/MarginContainer/PopoverVBox" unique_id=1238069739]
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 
-[node name="WebsiteButton" type="Button" parent="SocialPopover/MarginContainer/PopoverVBox"]
-custom_minimumSize = Vector2(270, 44)
+[node name="WebsiteButton" type="Button" parent="SocialPopover/MarginContainer/PopoverVBox" unique_id=1536458988]
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 
-[node name="YoutubeButton" type="Button" parent="SocialPopover/MarginContainer/PopoverVBox"]
-custom_minimumSize = Vector2(270, 44)
+[node name="YoutubeButton" type="Button" parent="SocialPopover/MarginContainer/PopoverVBox" unique_id=57834004]
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 
-[node name="AnnouncementsButton" type="Button" parent="SocialPopover/MarginContainer/PopoverVBox"]
-custom_minimumSize = Vector2(270, 44)
+[node name="AnnouncementsButton" type="Button" parent="SocialPopover/MarginContainer/PopoverVBox" unique_id=829484695]
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 
-[node name="BugReportButton" type="Button" parent="SocialPopover/MarginContainer/PopoverVBox"]
-custom_minimumSize = Vector2(270, 44)
+[node name="BugReportButton" type="Button" parent="SocialPopover/MarginContainer/PopoverVBox" unique_id=1564356891]
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 
-[node name="SettingsButton" type="Button" parent="."]
-custom_minimumSize = Vector2(206, 68)
+[node name="SettingsButton" type="Button" parent="." unique_id=365263593]
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
@@ -254,8 +236,7 @@ grow_horizontal = 0
 grow_vertical = 0
 focus_mode = 0
 
-[node name="ProfileButton" type="Button" parent="."]
-custom_minimumSize = Vector2(240, 260)
+[node name="ProfileButton" type="Button" parent="." unique_id=310482769]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
@@ -265,24 +246,22 @@ offset_top = 20.0
 offset_right = -20.0
 offset_bottom = 280.0
 grow_horizontal = 0
+pivot_offset = Vector2(120, 130)
 focus_mode = 0
 flat = true
-pivot_offset = Vector2(120, 130)
 
-[node name="Backdrop" type="TextureRect" parent="ProfileButton"]
+[node name="Backdrop" type="TextureRect" parent="ProfileButton" unique_id=1003198820]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -95.0
-offset_top = 0.0
 offset_right = 95.0
 offset_bottom = 260.0
 grow_horizontal = 2
 expand_mode = 1
-stretch_mode = 0
 
-[node name="Avatar" type="TextureRect" parent="ProfileButton"]
+[node name="Avatar" type="TextureRect" parent="ProfileButton" unique_id=1286360636]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -295,7 +274,7 @@ grow_horizontal = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Frame" type="TextureRect" parent="ProfileButton"]
+[node name="Frame" type="TextureRect" parent="ProfileButton" unique_id=401042715]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -308,7 +287,7 @@ grow_horizontal = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Nameplate" type="TextureRect" parent="ProfileButton"]
+[node name="Nameplate" type="TextureRect" parent="ProfileButton" unique_id=1590098565]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -321,7 +300,7 @@ grow_horizontal = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Label" type="Label" parent="ProfileButton/Nameplate"]
+[node name="Label" type="Label" parent="ProfileButton/Nameplate" unique_id=1015637769]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -333,7 +312,7 @@ text = "Player_Name"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="Badge" type="TextureRect" parent="ProfileButton"]
+[node name="Badge" type="TextureRect" parent="ProfileButton" unique_id=8968054]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -346,7 +325,7 @@ grow_horizontal = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Label" type="Label" parent="ProfileButton/Badge"]
+[node name="Label" type="Label" parent="ProfileButton/Badge" unique_id=1661872183]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -357,4 +336,3 @@ grow_vertical = 2
 text = "LVL 1"
 horizontal_alignment = 1
 vertical_alignment = 1
-

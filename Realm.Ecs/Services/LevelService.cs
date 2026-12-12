@@ -32,6 +32,26 @@ public static class LevelService
 {
 	public const string ModifierSourcePrefix = "level:";
 
+	/// <summary>
+	/// The experience a unit needs to reach the level after <paramref name="level"/>, given the template's
+	/// first-level requirement and the percentage each level raises it by. The first level-up costs the authored
+	/// requirement, and every later one costs the previous level's requirement raised by the percentage.
+	/// </summary>
+	/// <param name="firstLevel">The experience the first level-up costs; zero means the unit never levels.</param>
+	/// <param name="increasePercentPerLevel">The percentage each level's requirement grows by over the level before it.</param>
+	/// <param name="level">The level whose next level-up requirement to return.</param>
+	/// <returns>The experience needed to leave <paramref name="level"/>, or zero when the unit never levels.</returns>
+	public static int XPRequiredForLevel(int firstLevel, float increasePercentPerLevel, int level)
+	{
+		if (firstLevel <= 0) return 0;
+		if (level <= 1 || increasePercentPerLevel <= 0f) return firstLevel;
+
+		double required = firstLevel * Math.Pow(1.0 + increasePercentPerLevel / 100.0, level - 1);
+		if (double.IsNaN(required) || required >= int.MaxValue) return int.MaxValue;
+
+		return Math.Max(1, (int)Math.Round(required, MidpointRounding.AwayFromZero));
+	}
+
 	public static void Apply(EcsWorld world, Entity entity, int level, in LevelGrowth growth)
 	{
 		if (!world.IsAlive(entity)) return;

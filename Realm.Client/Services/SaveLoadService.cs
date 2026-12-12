@@ -795,7 +795,8 @@ public class SaveLoadService
 
 		WaterType currentWaterMode = World.Has<EditorState>(worldEntity) ? World.Get<EditorState>(worldEntity).WaterMode : WaterType.None;
 		byte currentWaterProf = World.Has<EditorState>(worldEntity) ? World.Get<EditorState>(worldEntity).WaterProfileIndex : (byte)0;
-		var newEditorState = new EditorState(true, EditableTerrain.TIER_HEIGHT, left, right, top, bottom, saveData.SkyboxPath ?? string.Empty, false, MirrorMode.None, currentWaterMode, currentWaterProf);
+		MirrorMode currentMirrorMode = World.Has<EditorState>(worldEntity) ? World.Get<EditorState>(worldEntity).MirrorMode : MirrorMode.None;
+		var newEditorState = new EditorState(true, EditableTerrain.TIER_HEIGHT, left, right, top, bottom, saveData.SkyboxPath ?? string.Empty, false, currentMirrorMode, currentWaterMode, currentWaterProf);
 		World.SetOrAdd(worldEntity, newEditorState);
 
 		if (World.Has<CameraState>(worldEntity))

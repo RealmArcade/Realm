@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Realm.Ecs;
 using Realm.Shared.Maps;
 using Realm.Shared.Network;
+using Realm.Shared.Players;
 
 namespace Realm.ListenServer;
 
@@ -20,6 +21,7 @@ public class MatchRosterSeatTable : ILobbySeatTable
 	private readonly uint[] _minimapPlayerColors = new uint[EcsSharedMemory.MAX_PLAYERS];
 	private readonly uint[] _minimapTeamColors = new uint[EcsSharedMemory.MAX_PLAYERS];
 	private readonly int[] _proxyOwners = new int[EcsSharedMemory.MAX_PLAYERS];
+	private long _revision;
 
 	public MatchRosterSeatTable(IReadOnlyList<MatchRosterSeat> roster, ServerLog log)
 	{
@@ -43,6 +45,11 @@ public class MatchRosterSeatTable : ILobbySeatTable
 				TeamName = TeamNameOf(seat.Team),
 				IsComputer = seat.IsComputer,
 				IsHost = !seat.IsComputer && !hostAssigned,
+
+				// A roster file names no colours, so every seat wears the palette colour of its slot - the same colour the
+				// screen that started this match seats it in. It is stated here rather than left zero because a map's own
+				// lobby rules read the seats' colours back before the match starts.
+				ColorRgba = PlayerColorPalette.GetColorRgba(seat.Slot),
 				IsReady = true,
 				IsMapReady = true,
 				IsLoadReady = true
@@ -68,8 +75,63 @@ public class MatchRosterSeatTable : ILobbySeatTable
 
 	public bool TryGetSeatBySlot(int slot, out LobbySeat seat) => _seats.TryGetValue(slot, out seat);
 
-	public void BroadcastState()
+	/// <summary>
+	///     Raises the stated table, which the host sends to the screens it seats. A map's colours and standing-in statements
+	///     then reach those screens through the state an open lobby broadcasts, rather than through a shape of their own.
+	/// </summary>
+	public void BroadcastState() => StateDescribed?.Invoke(DescribeState());
+
+	/// <summary>
+	///     States this table whenever a map's lobby rules change it, which is where the host sends it from. A table nobody
+	///     is watching raises nothing, so a match still being built costs no frame.
+	/// </summary>
+	public Action<LobbyStateMessage>? StateDescribed;
+
+	/// <summary>
+	///     Describes the seats this table holds and the colour statements its map made, which is the state an open lobby
+	///     broadcasts. A match started without a lobby publishes it to the screens it seats, so a map states its players
+	///     once and both kinds of match read it the same way.
+	/// </summary>
+	/// <returns>The state this table states.</returns>
+	public LobbyStateMessage DescribeState()
 	{
+		var seats = new LobbySeat[_seats.Count];
+		int index = 0;
+		foreach (LobbySeat seat in _seats.Values) seats[index++] = seat;
+
+		var openSlots = new bool[_openSlots.Length];
+		Array.Copy(_openSlots, openSlots, _openSlots.Length);
+
+		return new LobbyStateMessage
+		{
+			Seats = seats,
+			MapName = string.Empty,
+			MapVersion = string.Empty,
+			SlotCount = _openSlots.Length - 1,
+			OpenSlots = openSlots,
+			Factions = Array.Empty<string>(),
+			Settings = Array.Empty<LobbyMatchSettingMessage>(),
+			ColorOverlays = DescribeColorOverlays(),
+			MinimapPlayerColors = (uint[])_minimapPlayerColors.Clone(),
+			MinimapTeamColors = (uint[])_minimapTeamColors.Clone(),
+			ProxyOwners = (int[])_proxyOwners.Clone(),
+			Revision = ++_revision
+		};
+	}
+
+	/// <summary>
+	///     Copies the colours the map keeps for the player indexes nobody holds, because a held seat states its own colour.
+	/// </summary>
+	/// <returns>The colour per player index, packed as 0xRRGGBBAA, zero for an index that keeps its seat's colour.</returns>
+	private uint[] DescribeColorOverlays()
+	{
+		var overlays = new uint[_colorOverrides.Length];
+		for (int slot = 1; slot < overlays.Length; slot++)
+		{
+			if (!_seats.ContainsKey(slot)) overlays[slot] = _colorOverrides[slot];
+		}
+
+		return overlays;
 	}
 
 	public bool ApplyRosterFaction(int slot, string faction)
@@ -115,8 +177,8 @@ public class MatchRosterSeatTable : ILobbySeatTable
 	}
 
 	/// <summary>
-	///     Takes the minimap colour a map states for one of its players. A match started without a lobby has no screen to
-	///     publish it to, so the statement is accepted and nothing is drawn from it.
+	///     Takes the minimap colour a map states for one of its players, which the state this table describes publishes to
+	///     the screens the match seats.
 	/// </summary>
 	/// <param name="slot">The player slot.</param>
 	/// <param name="mode">Which of the minimap's two colourings the colour applies to.</param>
@@ -156,8 +218,8 @@ public class MatchRosterSeatTable : ILobbySeatTable
 	}
 
 	/// <summary>
-	///     Takes the statement that one player index stands in for another. A match started without a lobby has no screen to
-	///     publish it to, so the statement is accepted and nothing is drawn from it.
+	///     Takes the statement that one player index stands in for another, which the state this table describes publishes
+	///     to the screens the match seats.
 	/// </summary>
 	/// <param name="slot">The player index standing in for another.</param>
 	/// <param name="ownerSlot">The player index it stands in for, or zero to clear the statement.</param>

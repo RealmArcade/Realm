@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -16,6 +16,8 @@ using Realm.Client.Services.MapHistory;
 using Realm.Client.UI.MapEditor;
 using Realm.Ecs.Services;
 using Realm.Shared.Distribution;
+using Realm.Shared.Metadata;
+using Realm.Shared.Services;
 using Environment = System.Environment;
 using Key = NSec.Cryptography.Key;
 using static Godot.Control;
@@ -126,6 +128,7 @@ namespace Realm.Client.UI
 				MapTemplateGeneratorService.EnsureMapTemplates(wsPath);
 			}
 
+			InstallWorkspaceStringTable();
 			RefreshEntityPalette();
 		}
 
@@ -226,6 +229,8 @@ namespace Realm.Client.UI
 
 		private void InitializeEditingDirectory()
 		{
+			InstallWorkspaceStringTable();
+
 			if (!GameContext.SessionState.ReturningFromTest)
 			{
 				EnsureEditingDirectoryReady();
@@ -260,6 +265,26 @@ namespace Realm.Client.UI
 				{
 					_ = OpenFromCasAsync(consumed.casDir, consumed.defaultSave);
 				}
+			}
+		}
+
+		/// <summary>
+		///     Takes the opened workspace's own text table, so the panel, the palette and every tooltip drawn over the map
+		///     being edited resolve its tokens. Only opening a workspace and saving it install the table; any other read of a
+		///     metadata document, such as a map list, a history entry or another map's credits, leaves it alone.
+		/// </summary>
+		private void InstallWorkspaceStringTable()
+		{
+			string editingDirectory = GameContext.EditorService._editingDirectory;
+			if (string.IsNullOrEmpty(editingDirectory)) return;
+
+			try
+			{
+				MapStringTable.Install(MapFileService.LoadMetadata(editingDirectory).Strings);
+			}
+			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+			{
+				GameLog.LogError($"[MapEditorHUD] The map's string table could not be read: {exception.Message}");
 			}
 		}
 

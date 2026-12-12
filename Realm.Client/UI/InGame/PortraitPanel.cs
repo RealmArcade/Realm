@@ -701,7 +701,7 @@ public class PortraitPanel
 
 	private PanelContainer CreateSlotPanel(string unitDisplayName)
 	{
-		var slot = new PanelContainer();
+		var slot = new RichTooltipPanel();
 		slot.Name = "Slot_PanelContainer";
 		slot.CustomMinimumSize = new Vector2(32, 32);
 		slot.MouseFilter = Control.MouseFilterEnum.Stop;

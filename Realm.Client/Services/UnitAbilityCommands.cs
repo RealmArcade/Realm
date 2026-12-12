@@ -116,7 +116,7 @@ public sealed class UnitAbilityCommands
 		}
 	}
 
-	public void CastAbility(UnitId unit, string abilityId, Vector3 targetPosition, AbilityDefinition def, Action<UnitId, string, Vector3>? onSpellCast, Action<AbilityDefinition, Godot.Vector3>? spawnFx)
+	public void CastAbility(UnitId unit, string abilityId, Vector3 targetPosition, AbilityDefinition def, Action<UnitId, string, Vector3, UnitId>? onSpellCast, Action<AbilityDefinition, Godot.Vector3>? spawnFx)
 	{
 		var godotPos = new Godot.Vector3(targetPosition.X, targetPosition.Y, targetPosition.Z);
 		var casterEnt = _entityOf(unit);
@@ -134,12 +134,12 @@ public sealed class UnitAbilityCommands
 			}
 			else
 			{
-				onSpellCast?.Invoke(unit, abilityId, targetPosition);
+				onSpellCast?.Invoke(unit, abilityId, targetPosition, UnitId.Invalid);
 			}
 		}
 		else
 		{
-			onSpellCast?.Invoke(unit, abilityId, targetPosition);
+			onSpellCast?.Invoke(unit, abilityId, targetPosition, UnitId.Invalid);
 		}
 	}
 
@@ -190,7 +190,7 @@ public sealed class UnitAbilityCommands
 		SetAbilityCooldown((UnitId)unit.UniqueId, abilityId, cooldown);
 	}
 
-	public void CastAbility(Unit_WasmRuntime unit, string abilityId, Vector3 targetPosition, AbilityDefinition def, Action<UnitId, string, Vector3>? onSpellCast, Action<AbilityDefinition, Godot.Vector3>? spawnFx)
+	public void CastAbility(Unit_WasmRuntime unit, string abilityId, Vector3 targetPosition, AbilityDefinition def, Action<UnitId, string, Vector3, UnitId>? onSpellCast, Action<AbilityDefinition, Godot.Vector3>? spawnFx)
 	{
 		CastAbility((UnitId)unit.UniqueId, abilityId, targetPosition, def, onSpellCast, spawnFx);
 	}

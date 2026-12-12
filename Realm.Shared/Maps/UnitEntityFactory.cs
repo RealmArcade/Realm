@@ -281,6 +281,11 @@ public static class UnitEntityFactory
 
 		AttributeStatCalculator.RecalculateEntityStats(world, entity);
 
+		// A template applied to an entity that already exists is how a site becomes the building it was raised as, so the
+		// new template's starting level and growth belong on it too. Without them the revealed building carried no Level
+		// at all, and a map that granted it experience watched the points pile up without a level ever being reached.
+		ApplySpawnLevel(world, entity, metadata);
+
 		if (world.TryGet<Health>(entity, out Health health) && health.Max > 0f)
 		{
 			health.Current = health.Max * healthShare;
@@ -398,7 +403,7 @@ public static class UnitEntityFactory
 		{
 			world.Add(entity, new Hero());
 			world.Add(entity, new Level(1));
-			world.Add(entity, new Experience(0f));
+			world.Add(entity, new Experience(0));
 		}
 
 		world.Add(entity, new Health(hp, hp, hpRegen, hpRegenCombatDelay));

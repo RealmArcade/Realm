@@ -434,7 +434,17 @@ public partial class GameHost
 						var hit = RaycastFromMouse(mouseBtn.Position);
 						if (hit != null && hit.ContainsKey("position"))
 						{
-							ExecuteSpellCast(ActiveSpellTargeting, hit["position"].AsVector3());
+							// The unit or building under the cursor travels with the order, so a map that acts on the
+							// entity the player pointed at never has to search for whichever one is closest to the ground
+							// the ray happened to hit behind it.
+							int targetEntityId = 0;
+							if (hit.ContainsKey("collider"))
+							{
+								var clicked = FindUnit3DInParentChain(hit["collider"].As<Node>());
+								if (clicked != null && clicked.Entity != Entity.Null) targetEntityId = GetServerEntityId(clicked.Entity);
+							}
+
+							ExecuteSpellCast(ActiveSpellTargeting, hit["position"].AsVector3(), targetEntityId);
 						}
 
 						ActiveSpellTargeting = null;

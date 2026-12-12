@@ -43,7 +43,7 @@ namespace Realm.Client.Core
 			if (GameContext.SessionState.IsMapEditorMode)
 			{
 				decal.RotationDegrees = new Vector3(0.0f, GameContext.EditorService.Tools.PlacementRotation, 0.0f);
-				decal.Size = new Vector3(6.0f, 20.0f, 6.0f) * (EditorPlacementScale <= 0.001f ? 1.0f : EditorPlacementScale);
+				decal.SetPlacementScale(EditorPlacementScale);
 				decal.Scale = Vector3.One;
 				world.Set(entity, new RotationY(GameContext.EditorService.Tools.PlacementRotation));
 				world.Set(entity, new ModelScale(EditorPlacementScale));
@@ -226,7 +226,8 @@ namespace Realm.Client.Core
 			decal.Entity = entity;
 			decal.DecalId = string.IsNullOrEmpty(decalId) ? "logo" : decalId;
 			decal.TextureAlbedo = LoadDecalTexture(decalId);
-			decal.Size = new Vector3(6.0f, 20.0f, 6.0f) * (scale <= 0.001f ? 1.0f : scale);
+			decal.Size = new Vector3(6.0f, 20.0f, 6.0f);
+			decal.SetPlacementScale(scale);
 			decal.AlbedoMix = 1.0f;
 			decal.CullMask = RuntimeTerrain.TerrainDecalCullMask;
 			AddChild(decal);

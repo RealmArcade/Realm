@@ -1,8 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://cay2xxtunbkpa"]
 
-[ext_resource type="Script" path="res://UI/LobbyRoom.cs" id="1_script"]
+[ext_resource type="Script" uid="uid://ddcowvkctynio" path="res://UI/LobbyRoom.cs" id="1_script"]
 
-[node name="LobbyRoom" type="Control"]
+[node name="LobbyRoom" type="Control" unique_id=866847205]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,7 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_script")
 
-[node name="Background" type="Panel" parent="."]
+[node name="Background" type="Panel" parent="." unique_id=441663066]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -19,15 +19,14 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="LeftPillar" type="Panel" parent="."]
-custom_minimumSize = Vector2(100, 0)
+[node name="LeftPillar" type="Panel" parent="." unique_id=1625595100]
 layout_mode = 1
 anchors_preset = 9
 anchor_bottom = 1.0
 offset_right = 100.0
 grow_vertical = 2
 
-[node name="RuneContainer" type="VBoxContainer" parent="LeftPillar"]
+[node name="RuneContainer" type="VBoxContainer" parent="LeftPillar" unique_id=1354102524]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -36,8 +35,7 @@ grow_horizontal = 2
 grow_vertical = 2
 alignment = 1
 
-[node name="RightPillar" type="Panel" parent="."]
-custom_minimumSize = Vector2(100, 0)
+[node name="RightPillar" type="Panel" parent="." unique_id=1096856715]
 layout_mode = 1
 anchors_preset = 11
 anchor_left = 1.0
@@ -47,7 +45,7 @@ offset_left = -100.0
 grow_horizontal = 0
 grow_vertical = 2
 
-[node name="RuneContainer" type="VBoxContainer" parent="RightPillar"]
+[node name="RuneContainer" type="VBoxContainer" parent="RightPillar" unique_id=148560021]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -56,8 +54,7 @@ grow_horizontal = 2
 grow_vertical = 2
 alignment = 1
 
-[node name="BackButton" type="Button" parent="."]
-custom_minimumSize = Vector2(120, 45)
+[node name="BackButton" type="Button" parent="." unique_id=1960498190]
 layout_mode = 0
 offset_left = 130.0
 offset_top = 40.0
@@ -65,8 +62,7 @@ offset_right = 250.0
 offset_bottom = 85.0
 focus_mode = 0
 
-[node name="InvitePlayersButton" type="Button" parent="."]
-custom_minimumSize = Vector2(190, 45)
+[node name="InvitePlayersButton" type="Button" parent="." unique_id=348291199]
 layout_mode = 0
 offset_left = 280.0
 offset_top = 40.0
@@ -74,8 +70,7 @@ offset_right = 470.0
 offset_bottom = 85.0
 focus_mode = 0
 
-[node name="JoinCodeButton" type="Button" parent="."]
-custom_minimumSize = Vector2(190, 45)
+[node name="JoinCodeButton" type="Button" parent="." unique_id=1494554751]
 layout_mode = 0
 offset_left = 480.0
 offset_top = 40.0
@@ -83,20 +78,7 @@ offset_right = 670.0
 offset_bottom = 85.0
 focus_mode = 0
 
-[node name="UnlistedLobbyHint" type="Label" parent="."]
-custom_minimumSize = Vector2(600, 0)
-layout_mode = 0
-offset_left = 280.0
-offset_top = 84.0
-offset_right = 880.0
-offset_bottom = 118.0
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.62, 0.72, 0.82, 1)
-theme_override_font_sizes/font_size = 12
-autowrap_mode = 3
-vertical_alignment = 1
-
-custom_minimumSize = Vector2(600, 0)
+[node name="UnlistedLobbyHint" type="Label" parent="." unique_id=641167833]
 layout_mode = 0
 offset_left = 280.0
 offset_top = 118.0
@@ -105,20 +87,19 @@ offset_bottom = 150.0
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.62, 0.72, 0.82, 1)
 theme_override_font_sizes/font_size = 12
-autowrap_mode = 3
 vertical_alignment = 1
+autowrap_mode = 3
 
-[node name="UnlistedLobbyCheck" type="CheckBox" parent="."]
-custom_minimumSize = Vector2(270, 35)
+[node name="UnlistedLobbyCheck" type="CheckBox" parent="." unique_id=337308610]
 layout_mode = 0
 offset_left = 890.0
 offset_top = 84.0
 offset_right = 1160.0
 offset_bottom = 119.0
-theme_override_font_sizes/font_size = 13
 focus_mode = 0
+theme_override_font_sizes/font_size = 13
 
-[node name="InviteFeedback" type="Label" parent="."]
+[node name="InviteFeedback" type="Label" parent="." unique_id=390331651]
 layout_mode = 0
 offset_left = 700.0
 offset_top = 40.0
@@ -127,7 +108,7 @@ offset_bottom = 85.0
 theme_override_font_sizes/font_size = 14
 vertical_alignment = 1
 
-[node name="LobbyTitle" type="Label" parent="."]
+[node name="LobbyTitle" type="Label" parent="." unique_id=1438595260]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -138,131 +119,118 @@ offset_right = 400.0
 offset_bottom = 110.0
 grow_horizontal = 2
 
-[node name="PlayersPanel" type="PanelContainer" parent="."]
+[node name="PlayersPanel" type="PanelContainer" parent="." unique_id=1701721599]
 layout_mode = 0
 offset_left = 60.0
 offset_top = 120.0
 offset_right = 1160.0
 offset_bottom = 780.0
 
-[node name="VBoxContainer" type="VBoxContainer" parent="PlayersPanel"]
+[node name="VBoxContainer" type="VBoxContainer" parent="PlayersPanel" unique_id=2143496725]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="PanelTitle" type="Label" parent="PlayersPanel/VBoxContainer"]
+[node name="PanelTitle" type="Label" parent="PlayersPanel/VBoxContainer" unique_id=100241768]
 layout_mode = 2
 text = "TEAMS & PLAYERS"
 horizontal_alignment = 1
 
-[node name="TitleSpacer" type="Control" parent="PlayersPanel/VBoxContainer"]
-custom_minimumSize = Vector2(0, 16)
+[node name="TitleSpacer" type="Control" parent="PlayersPanel/VBoxContainer" unique_id=1113487129]
 layout_mode = 2
 
-[node name="TableHeader" type="HBoxContainer" parent="PlayersPanel/VBoxContainer"]
-custom_minimumSize = Vector2(0, 30)
+[node name="TableHeader" type="HBoxContainer" parent="PlayersPanel/VBoxContainer" unique_id=552530578]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="ReadyCol" type="Label" parent="PlayersPanel/VBoxContainer/TableHeader"]
-custom_minimumSize = Vector2(80, 0)
+[node name="ReadyCol" type="Label" parent="PlayersPanel/VBoxContainer/TableHeader" unique_id=1271450732]
 layout_mode = 2
 text = "READY"
 
-[node name="TeamCol" type="Label" parent="PlayersPanel/VBoxContainer/TableHeader"]
-custom_minimumSize = Vector2(95, 0)
+[node name="TeamCol" type="Label" parent="PlayersPanel/VBoxContainer/TableHeader" unique_id=1568209828]
 layout_mode = 2
 text = "TEAM"
 
-[node name="ColorCol" type="Label" parent="PlayersPanel/VBoxContainer/TableHeader"]
-custom_minimumSize = Vector2(24, 0)
+[node name="ColorCol" type="Label" parent="PlayersPanel/VBoxContainer/TableHeader" unique_id=126101252]
 layout_mode = 2
 text = "COLOR"
 
-[node name="NameCol" type="Label" parent="PlayersPanel/VBoxContainer/TableHeader"]
-custom_minimumSize = Vector2(110, 0)
+[node name="NameCol" type="Label" parent="PlayersPanel/VBoxContainer/TableHeader" unique_id=1287400857]
 layout_mode = 2
 text = "PLAYER"
 
-[node name="FactionCol" type="Label" parent="PlayersPanel/VBoxContainer/TableHeader"]
-custom_minimumSize = Vector2(110, 0)
+[node name="FactionCol" type="Label" parent="PlayersPanel/VBoxContainer/TableHeader" unique_id=998941007]
 layout_mode = 2
 text = "FACTION"
 
-[node name="ScrollContainer" type="ScrollContainer" parent="PlayersPanel/VBoxContainer"]
+[node name="ScrollContainer" type="ScrollContainer" parent="PlayersPanel/VBoxContainer" unique_id=417893670]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="PlayersContainer" type="VBoxContainer" parent="PlayersPanel/VBoxContainer/ScrollContainer"]
+[node name="PlayersContainer" type="VBoxContainer" parent="PlayersPanel/VBoxContainer/ScrollContainer" unique_id=406885701]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
-[node name="BriefingPanel" type="PanelContainer" parent="."]
+[node name="BriefingPanel" type="PanelContainer" parent="." unique_id=1134430513]
 layout_mode = 0
 offset_left = 1205.0
 offset_top = 120.0
 offset_right = 1825.0
 offset_bottom = 780.0
 
-[node name="VBoxContainer" type="VBoxContainer" parent="BriefingPanel"]
+[node name="VBoxContainer" type="VBoxContainer" parent="BriefingPanel" unique_id=570932350]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="PanelTitle" type="Label" parent="BriefingPanel/VBoxContainer"]
+[node name="PanelTitle" type="Label" parent="BriefingPanel/VBoxContainer" unique_id=674073895]
 layout_mode = 2
 text = "MATCH INFO & BRIEFING"
 horizontal_alignment = 1
 
-[node name="TitleSpacer" type="Control" parent="BriefingPanel/VBoxContainer"]
-custom_minimumSize = Vector2(0, 45)
+[node name="TitleSpacer" type="Control" parent="BriefingPanel/VBoxContainer" unique_id=809245702]
 layout_mode = 2
 
-[node name="MapFrame" type="Panel" parent="BriefingPanel/VBoxContainer"]
-custom_minimumSize = Vector2(0, 200)
+[node name="MapFrame" type="Panel" parent="BriefingPanel/VBoxContainer" unique_id=1514593599]
 layout_mode = 2
 
-[node name="BriefingLabel" type="RichTextLabel" parent="BriefingPanel/VBoxContainer"]
+[node name="BriefingLabel" type="RichTextLabel" parent="BriefingPanel/VBoxContainer" unique_id=1006706580]
 layout_mode = 2
 size_flags_vertical = 3
 bbcode_enabled = true
 
-[node name="ChatPanel" type="PanelContainer" parent="."]
+[node name="ChatPanel" type="PanelContainer" parent="." unique_id=62766620]
 layout_mode = 0
 offset_left = 130.0
 offset_top = 800.0
 offset_right = 1420.0
 offset_bottom = 980.0
 
-[node name="ChatContainer" type="VBoxContainer" parent="ChatPanel"]
+[node name="ChatContainer" type="VBoxContainer" parent="ChatPanel" unique_id=9769148]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="ChatLog" type="RichTextLabel" parent="ChatPanel/ChatContainer"]
+[node name="ChatLog" type="RichTextLabel" parent="ChatPanel/ChatContainer" unique_id=1026778215]
 layout_mode = 2
 size_flags_vertical = 3
 bbcode_enabled = true
 scroll_following = true
 
-[node name="ChatInput" type="LineEdit" parent="ChatPanel/ChatContainer"]
-custom_minimumSize = Vector2(0, 32)
+[node name="ChatInput" type="LineEdit" parent="ChatPanel/ChatContainer" unique_id=1625192187]
 layout_mode = 2
 placeholder_text = "Type here and press Enter to chat..."
 
-[node name="MapNameLabel" type="Label" parent="."]
-custom_minimumSize = Vector2(340, 50)
+[node name="MapNameLabel" type="Label" parent="." unique_id=1225514268]
 layout_mode = 0
 offset_left = 1450.0
 offset_top = 820.0
 offset_right = 1790.0
 offset_bottom = 870.0
 
-[node name="StartButton" type="Button" parent="."]
-custom_minimumSize = Vector2(340, 75)
+[node name="StartButton" type="Button" parent="." unique_id=498655460]
 layout_mode = 0
 offset_left = 1450.0
 offset_top = 890.0
 offset_right = 1790.0
 offset_bottom = 965.0
 focus_mode = 0
-

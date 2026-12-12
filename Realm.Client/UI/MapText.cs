@@ -38,7 +38,7 @@ public static class MapText
 		if (string.IsNullOrEmpty(text)) return string.Empty;
 
 		TryLookup(text, out string translated);
-		return translated;
+		return MapStringTable.Resolve(translated);
 	}
 
 	/// <summary>
@@ -50,9 +50,9 @@ public static class MapText
 	{
 		if (string.IsNullOrEmpty(template)) return string.Empty;
 
-		if (TryLookup(template, out string translated)) return translated;
+		if (TryLookup(template, out string translated)) return MapStringTable.Resolve(translated);
 
-		return TranslateRolePrefix(template);
+		return MapStringTable.Resolve(TranslateRolePrefix(template));
 	}
 
 	/// <summary>
@@ -67,7 +67,7 @@ public static class MapText
 		if (open < 0)
 		{
 			TryLookup(name, out string whole);
-			return whole;
+			return MapStringTable.Resolve(whole);
 		}
 
 		var builder = new StringBuilder(name.Length);
@@ -96,7 +96,7 @@ public static class MapText
 			index = close + 1;
 		}
 
-		return builder.ToString();
+		return MapStringTable.Resolve(builder.ToString());
 	}
 
 	private static void AppendTranslatedRun(StringBuilder builder, string text, int start, int end)

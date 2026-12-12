@@ -79,14 +79,27 @@ public partial class LobbyManager
 			return;
 		}
 
-		string json = File.ReadAllText(manifestPath);
-		using var mapDoc = JsonDocument.Parse(json);
-		var root = mapDoc.RootElement;
+		MapManifest manifest = MapFileService.LoadManifest(manifestPath);
+		if (!string.IsNullOrWhiteSpace(manifest.Version))
+		{
+			mapVersion = manifest.Version;
+		}
 
-		mapVersion = UpdateMapVersion(root, mapVersion);
+		string? mapDirectory = Path.GetDirectoryName(manifestPath);
+		if (string.IsNullOrEmpty(mapDirectory))
+		{
+			return;
+		}
 
-		signature = GetStringProperty(root, "signature");
-		publicKey = GetStringProperty(root, "author_key");
+		string metadataPath = Path.Combine(mapDirectory, "metadata.json");
+		if (!File.Exists(metadataPath))
+		{
+			return;
+		}
+
+		MapMetadata metadata = MapFileService.LoadMetadata(metadataPath);
+		signature = metadata.Signature ?? "";
+		publicKey = metadata.AuthorKey ?? "";
 
 		if (string.IsNullOrEmpty(signature) || string.IsNullOrEmpty(publicKey))
 		{
@@ -96,36 +109,5 @@ public partial class LobbyManager
 		byte[] mapBytes = File.ReadAllBytes(manifestPath);
 		string mapBlake3 = RealmMetadataHelper.ComputeBlake3(mapBytes, ".json");
 		mapHash = $"{mapBlake3}.json";
-	}
-
-	private string UpdateMapVersion(JsonElement root, string defaultVersion)
-	{
-		if (root.TryGetProperty("Version", out var vProp) && vProp.ValueKind == JsonValueKind.String)
-		{
-			string? ver = vProp.GetString();
-			if (ver != null) return ver;
-		}
-
-		if (root.TryGetProperty("MapProperties", out var props) && props.TryGetProperty("MapVersion", out var mv))
-		{
-			string? mver = mv.GetString();
-			if (mver != null) return mver;
-		}
-
-		return defaultVersion;
-	}
-
-	private string GetStringProperty(JsonElement root, string propName)
-	{
-		if (root.TryGetProperty(propName, out var prop))
-		{
-			string? val = prop.GetString();
-			if (val != null)
-			{
-				return val;
-			}
-		}
-
-		return "";
 	}
 }

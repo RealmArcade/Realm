@@ -12,6 +12,7 @@ using Realm.Ecs.Components.Meta;
 using Realm.Ecs.Components.Stats;
 using Realm.Ecs.Services;
 using Realm.Shared.Abilities;
+using Realm.Shared.Metadata;
 
 namespace Realm.Client.UI;
 
@@ -76,6 +77,14 @@ public static class TooltipTemplate
 				continue;
 			}
 
+			// A token the map's own string table defines needs nothing from the entity, so it is looked up last and
+			// written bare or scoped: {{TOWER_WATCHTOWER}} and {{Strings.TOWER_WATCHTOWER}} are the same entry.
+			if (MapStringTable.TryGet(segment.Path, out string mapped))
+			{
+				builder.Append(TranslationServer.Translate(mapped));
+				continue;
+			}
+
 			builder.Append(MissingToken(segment));
 		}
 
@@ -91,6 +100,7 @@ public static class TooltipTemplate
 			if (segment.IsLiteral) continue;
 			if (TryResolveText(segment.Scope, segment.Key, context, out _)) continue;
 			if (TryResolveNumber(segment.Scope, segment.Key, context, out _)) continue;
+			if (MapStringTable.TryGet(segment.Path, out _)) continue;
 			into.Add(segment.Path);
 		}
 	}
@@ -240,6 +250,8 @@ public static class TooltipTemplate
 				return TryResolveUpgradeText(context.UpgradeId, key, out value);
 			case "consumable":
 				return TryResolveConsumableText(context.AbilityId, key, out value);
+			case "strings":
+				return MapStringTable.TryGet(key, out value);
 			default:
 				return false;
 		}

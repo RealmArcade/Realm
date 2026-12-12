@@ -172,6 +172,12 @@ public partial class LobbyManager
 		}
 
 		GameContext.AttachServerSession(session);
+
+		// A match started without a lobby still states its seat table to this screen, so a map's own player colours and
+		// standing-in statements arrive through the state a lobby broadcasts instead of a second shape of their own. This
+		// screen holds no room here, so the state is read for those tables alone.
+		_matchColorRevision = 0;
+		session.LobbyStateReceived += OnLobbyState;
 		return true;
 	}
 

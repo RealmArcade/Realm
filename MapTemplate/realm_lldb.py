@@ -150,6 +150,7 @@ HANDLE_TYPES = {
             { "name": "Index", "kind": "value", "type": "int" },
             { "name": "Id", "kind": "value", "type": "int" },
             { "name": "IsComputer", "kind": "component", "type": "bool", "component": "ScriptPlayer", "component_id": 33, "sub_offset": 13, "default": False },
+            { "name": "BotDifficulty", "kind": "component", "type": "int", "component": "ScriptPlayer", "component_id": 33, "sub_offset": 15, "default": 0 },
             { "name": "Team", "kind": "component", "type": "int", "component": "ScriptPlayer", "component_id": 33, "sub_offset": 16, "default": 0 },
             { "name": "Gold", "kind": "component", "type": "int", "component": "PlayerResources", "component_id": 71, "index_offset": 1, "default": 0 },
             { "name": "Wood", "kind": "component", "type": "int", "component": "PlayerResources", "component_id": 71, "sub_offset": 4, "index_offset": 1, "default": 0 },
@@ -210,7 +211,7 @@ HANDLE_TYPES = {
             { "name": "Name", "kind": "host", "type": "string" },
             { "name": "Player", "kind": "component", "type": "int", "component": "UnitOwnerPlayer", "component_id": 39, "requires_alive": True, "default": -1 },
             { "name": "Level", "kind": "component", "type": "int", "component": "Level", "component_id": 108, "requires_alive": True, "default": 0 },
-            { "name": "Experience", "kind": "component", "type": "float", "component": "Experience", "component_id": 106, "requires_alive": True, "default": 0 },
+            { "name": "Experience", "kind": "component", "type": "int", "component": "Experience", "component_id": 106, "requires_alive": True, "default": 0 },
             { "name": "Scale", "kind": "component", "type": "float", "component": "ModelScale", "component_id": 110, "requires_alive": True, "default": 1 },
             { "name": "Invulnerable", "kind": "tag", "type": "bool", "component": "Invulnerable", "component_id": 99, "requires_alive": True, "tags": ["Invulnerable"], "tag_ids": [99], "default": False },
             { "name": "AnimationsFrozen", "kind": "tag", "type": "bool", "component": "AnimationsFrozen", "component_id": 127, "requires_alive": True, "tags": ["AnimationsFrozen"], "tag_ids": [127], "default": False },
@@ -262,7 +263,7 @@ HOST_TYPES = {
 
 # Generated debugger script metadata
 REALM_LLDB_SCRIPT_VERSION = "1"
-REALM_LLDB_SCRIPT_HASH = "9f1594e9592b15151644ff9803ed70e8aa19fa3697e3b47d85ddaf6af687a0a4"
+REALM_LLDB_SCRIPT_HASH = "dd10a3660b2f428f599fddfd1ef102a0edb4775feeed7014598556c423b3721b"
 REALM_LLDB_SOURCE_COMMIT = "unknown"
 
 INSPECTION_REQUIRES_THREADS = "Inspection requires threads to execute. Copy value to local variable to inspect"

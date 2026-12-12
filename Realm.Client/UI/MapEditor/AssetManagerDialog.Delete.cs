@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json.Nodes;
+using System.Reflection;
 using System.Threading.Tasks;
 using Godot;
 using Realm.Client.Animation;
@@ -10,6 +10,7 @@ using Realm.Client.Core;
 using Realm.Client.Services;
 using Realm.EditorAPI;
 using Realm.Shared.Audio;
+using Realm.Shared.Metadata;
 using Realm.Shared.Textures;
 using Realm.Client.Utils;
 
@@ -61,22 +62,15 @@ public partial class AssetManagerDialog
 	private List<string> FindOrphanedObjectsInMetadata(string wsPath, string assetFileName)
 	{
 		var orphans = new List<string>();
-		string metaPath = Path.Combine(wsPath, "metadata.json");
-		if (!File.Exists(metaPath)) return orphans;
 
 		try
 		{
-			string metaJson = File.ReadAllText(metaPath);
-			var metaRoot = JsonNode.Parse(metaJson)?.AsObject();
-			if (metaRoot == null) return orphans;
-
-			JsonObject? templatesObj = GetTemplatesObject(metaRoot);
-			if (templatesObj == null) return orphans;
+			if (!GameContext.MetadataService.TryLoadMetadata(wsPath, out MapMetadata metadata)) return orphans;
 
 			string cleanName = Path.GetFileName(assetFileName);
 			string cleanNoExt = Path.GetFileNameWithoutExtension(assetFileName);
 
-			CheckTemplatesForOrphans(templatesObj, cleanName, cleanNoExt, orphans);
+			CheckTemplatesForOrphans(metadata.Templates, cleanName, cleanNoExt, orphans);
 		}
 		catch (Exception ex)
 		{
@@ -86,65 +80,43 @@ public partial class AssetManagerDialog
 		return orphans;
 	}
 
-	private static JsonObject? GetTemplatesObject(JsonObject metaRoot)
+	private static void CheckTemplatesForOrphans(TemplateContainer? templates, string cleanName, string cleanNoExt, List<string> orphans)
 	{
-		if (metaRoot.TryGetPropertyValue("Templates", out var templatesNode) && templatesNode is JsonObject tObj)
-		{
-			return tObj;
-		}
+		if (templates == null) return;
 
-		return null;
+		CheckListForOrphans(templates.Units, "Unit", cleanName, cleanNoExt, orphans);
+		CheckListForOrphans(templates.Buildings, "Building", cleanName, cleanNoExt, orphans);
+		CheckListForOrphans(templates.Resources, "Resource", cleanName, cleanNoExt, orphans);
+		CheckListForOrphans(templates.Props, "Prop", cleanName, cleanNoExt, orphans);
+		CheckListForOrphans(templates.Attachments, "Attachment", cleanName, cleanNoExt, orphans);
+		CheckListForOrphans(templates.Weapons, "Weapon", cleanName, cleanNoExt, orphans);
+		CheckListForOrphans(templates.Abilities, "Ability", cleanName, cleanNoExt, orphans);
 	}
 
-	private static void CheckTemplatesForOrphans(JsonObject templatesObj, string cleanName, string cleanNoExt, List<string> orphans)
+	private static void CheckListForOrphans<T>(List<T>? items, string label, string cleanName, string cleanNoExt, List<string> orphans) where T : class
 	{
-		var arrayKeys = new (string Key, string Label)[]
-		{
-			("Units", "Unit"),
-			("Buildings", "Building"),
-			("Resources", "Resource"),
-			("Props", "Prop"),
-			("Attachments", "Attachment"),
-			("Weapons", "Weapon"),
-			("Abilities", "Ability"),
-			("TechTree", "Tech"),
-			("StatusEffects", "Status Effect")
-		};
+		if (items == null) return;
 
-		foreach (var (arrKey, label) in arrayKeys)
+		foreach (T item in items)
 		{
-			if (templatesObj.TryGetPropertyValue(arrKey, out var arrNode) && arrNode is JsonArray arr)
-			{
-				CheckJsonArrayForOrphans(arr, label, cleanName, cleanNoExt, orphans);
-			}
+			if (!IsObjectOrphaned(item, cleanName, cleanNoExt)) continue;
+
+			orphans.Add($"{label}: {GetObjectName(item)}");
 		}
 	}
 
-	private static void CheckJsonArrayForOrphans(JsonArray arr, string label, string cleanName, string cleanNoExt, List<string> orphans)
+	private static string GetObjectName(object template)
 	{
-		foreach (var itemNode in arr)
-		{
-			if (itemNode is JsonObject obj && IsObjectOrphaned(obj, cleanName, cleanNoExt))
-			{
-				string name = GetObjectName(obj);
-				orphans.Add($"{label}: {name}");
-			}
-		}
+		string? templateId = TemplateObjectLocator.GetTemplateId(template);
+		return string.IsNullOrWhiteSpace(templateId) ? "Unknown" : templateId;
 	}
 
-	private static string GetObjectName(JsonObject obj)
+	private static bool IsObjectOrphaned(object template, string cleanName, string cleanNoExt)
 	{
-		return obj["Name"]?.ToString() ?? obj["UnitId"]?.ToString() ?? obj["AbilityId"]?.ToString() ?? obj["Id"]?.ToString() ?? "Unknown";
-	}
-
-	private static bool IsObjectOrphaned(JsonObject obj, string cleanName, string cleanNoExt)
-	{
-		foreach (var prop in obj)
+		foreach (PropertyInfo property in template.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
 		{
-			if (prop.Value is JsonValue jv && MatchString(jv.ToString(), cleanName, cleanNoExt))
-			{
-				return true;
-			}
+			if (!property.CanRead || property.PropertyType != typeof(string)) continue;
+			if (MatchString(property.GetValue(template) as string, cleanName, cleanNoExt)) return true;
 		}
 
 		return false;

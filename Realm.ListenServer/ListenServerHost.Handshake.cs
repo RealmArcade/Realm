@@ -134,14 +134,10 @@ public partial class ListenServerHost
 		simulation.SetPeerSteamId(peerId, seatSteamId);
 		SendHello(peerId, string.Empty);
 
-		var assignment = new PeerRosterAssignment
-		{
-			PeerId = peerId,
-			PlayerSlot = playerSlot,
-			Team = team
-		};
+		PeerRosterAssignment assignment = DescribeSeatFor(peerId, playerSlot, team);
 
 		_transport.Send(peerId, NetworkFrameKind.Roster, MemoryPackSerializer.Serialize(assignment));
+		SendMapSeatState(peerId);
 		_log.Write($"peer {peerId} seated as player {playerSlot} (team {team})");
 		TryClaimBaselineRequest(peerId, simulation.TickCount);
 		simulation.RequestBaseline(peerId);

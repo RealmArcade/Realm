@@ -780,7 +780,7 @@ public class SimulationService
 		_abilities.EnableUnitAutoCombat(unit, enabled);
 	}
 
-	public void CastAbility(UnitId unit, string abilityId, Vector3 targetPosition, AbilityDefinition def, Action<UnitId, string, Vector3>? onSpellCast, Action<AbilityDefinition, Godot.Vector3>? spawnFx)
+	public void CastAbility(UnitId unit, string abilityId, Vector3 targetPosition, AbilityDefinition def, Action<UnitId, string, Vector3, UnitId>? onSpellCast, Action<AbilityDefinition, Godot.Vector3>? spawnFx)
 	{
 		_abilities.CastAbility(unit, abilityId, targetPosition, def, onSpellCast, spawnFx);
 	}
@@ -800,7 +800,7 @@ public class SimulationService
 		_abilities.SetAbilityCooldown(unit, abilityId, cooldown);
 	}
 
-	public void CastAbility(Unit_WasmRuntime unit, string abilityId, Vector3 targetPosition, AbilityDefinition def, Action<UnitId, string, Vector3>? onSpellCast, Action<AbilityDefinition, Godot.Vector3>? spawnFx)
+	public void CastAbility(Unit_WasmRuntime unit, string abilityId, Vector3 targetPosition, AbilityDefinition def, Action<UnitId, string, Vector3, UnitId>? onSpellCast, Action<AbilityDefinition, Godot.Vector3>? spawnFx)
 	{
 		_abilities.CastAbility(unit, abilityId, targetPosition, def, onSpellCast, spawnFx);
 	}

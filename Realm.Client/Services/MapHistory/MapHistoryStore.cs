@@ -3,8 +3,10 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Godot;
 using LibGit2Sharp;
+using Realm.Shared.Services;
 
 namespace Realm.Client.Services.MapHistory;
 
@@ -259,39 +261,56 @@ public static class MapHistoryStore
 
 	private static string? TryReadDeclaredMapName(string mapDirectory)
 	{
-		string? metadataName = TryReadMapNameFromFile(Path.Combine(mapDirectory, "metadata.json"), "MapProperties", "MapName");
+		string? metadataName = TryReadMetadataMapName(Path.Combine(mapDirectory, "metadata.json"));
 		if (!string.IsNullOrWhiteSpace(metadataName))
 		{
 			return metadataName;
 		}
 
-		return TryReadMapNameFromFile(Path.Combine(mapDirectory, "manifest.json"), null, "MapName");
+		return TryReadManifestMapName(Path.Combine(mapDirectory, "manifest.json"));
 	}
 
-	private static string? TryReadMapNameFromFile(string path, string? parentPropertyName, string propertyName)
+	private static string? TryReadMetadataMapName(string path)
 	{
 		try
 		{
 			if (!File.Exists(path)) return null;
 
 			using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
-			JsonElement scope = document.RootElement;
-			if (!string.IsNullOrEmpty(parentPropertyName))
-			{
-				if (!scope.TryGetProperty(parentPropertyName, out JsonElement parent) || parent.ValueKind != JsonValueKind.Object)
-				{
-					return null;
-				}
+			MapNameProbe? probe = document.RootElement.Deserialize<MapNameProbe>(MapNameProbeJsonOptions);
+			string? mapName = probe?.MapProperties?.MapName;
+			return string.IsNullOrWhiteSpace(mapName) ? null : mapName;
+		}
+		catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException)
+		{
+			return null;
+		}
+	}
 
-				scope = parent;
-			}
+	private static readonly JsonSerializerOptions MapNameProbeJsonOptions = new()
+	{
+		PropertyNameCaseInsensitive = true,
+		UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip
+	};
 
-			if (!scope.TryGetProperty(propertyName, out JsonElement nameElement) || nameElement.ValueKind != JsonValueKind.String)
-			{
-				return null;
-			}
+	private class MapNameProbe
+	{
+		public MapNamePropertiesProbe? MapProperties { get; set; }
 
-			return nameElement.GetString();
+		public class MapNamePropertiesProbe
+		{
+			public string? MapName { get; set; }
+		}
+	}
+
+	private static string? TryReadManifestMapName(string path)
+	{
+		try
+		{
+			if (!File.Exists(path)) return null;
+
+			string mapName = MapFileService.LoadManifest(path).MapName;
+			return string.IsNullOrWhiteSpace(mapName) ? null : mapName;
 		}
 		catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException)
 		{

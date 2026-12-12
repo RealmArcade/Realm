@@ -1,8 +1,8 @@
-﻿[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://ryrcu15ilwo5"]
 
-[ext_resource type="Script" path="res://UI/MapDetails.cs" id="1_script"]
+[ext_resource type="Script" uid="uid://bmn8lg25fqtun" path="res://UI/MapDetails.cs" id="1_script"]
 
-[node name="MapDetails" type="Control"]
+[node name="MapDetails" type="Control" unique_id=1385205907]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,7 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_script")
 
-[node name="Background" type="Panel" parent="."]
+[node name="Background" type="Panel" parent="." unique_id=1027549267]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -19,16 +19,14 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="LeftPillar" type="Panel" parent="."]
-custom_minimumSize = Vector2(100, 0)
+[node name="LeftPillar" type="Panel" parent="." unique_id=1765008180]
 layout_mode = 1
 anchors_preset = 9
 anchor_bottom = 1.0
 offset_right = 100.0
 grow_vertical = 2
 
-[node name="RightPillar" type="Panel" parent="."]
-custom_minimumSize = Vector2(100, 0)
+[node name="RightPillar" type="Panel" parent="." unique_id=894659461]
 layout_mode = 1
 anchors_preset = 11
 anchor_left = 1.0
@@ -38,7 +36,7 @@ offset_left = -100.0
 grow_horizontal = 0
 grow_vertical = 2
 
-[node name="BackButton" type="Button" parent="."]
+[node name="BackButton" type="Button" parent="." unique_id=1602088494]
 custom_minimum_size = Vector2(130, 42)
 layout_mode = 0
 offset_left = 130.0
@@ -48,36 +46,36 @@ offset_bottom = 82.0
 focus_mode = 0
 text = "◀ BACK"
 
-[node name="HeaderPanel" type="PanelContainer" parent="."]
+[node name="HeaderPanel" type="PanelContainer" parent="." unique_id=1670848680]
 layout_mode = 0
 offset_left = 600.0
 offset_top = 30.0
 offset_right = 1320.0
 offset_bottom = 150.0
 
-[node name="VBoxContainer" type="VBoxContainer" parent="HeaderPanel"]
+[node name="VBoxContainer" type="VBoxContainer" parent="HeaderPanel" unique_id=308687255]
 layout_mode = 2
 theme_override_constants/separation = 2
 alignment = 1
 
-[node name="TitleLabel" type="Label" parent="HeaderPanel/VBoxContainer"]
+[node name="TitleLabel" type="Label" parent="HeaderPanel/VBoxContainer" unique_id=215277276]
 layout_mode = 2
 horizontal_alignment = 1
 
-[node name="CreatorLabel" type="Label" parent="HeaderPanel/VBoxContainer"]
+[node name="CreatorLabel" type="Label" parent="HeaderPanel/VBoxContainer" unique_id=1977186734]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.67, 0.5, 1)
 theme_override_font_sizes/font_size = 13
 horizontal_alignment = 1
 
-[node name="CarouselPanel" type="Control" parent="."]
-layout_mode = 0
+[node name="CarouselPanel" type="Control" parent="." unique_id=556662471]
+anchors_preset = 0
 offset_left = 130.0
 offset_top = 150.0
 offset_right = 1120.0
 offset_bottom = 600.0
 
-[node name="LeftPeek" type="TextureRect" parent="CarouselPanel"]
+[node name="LeftPeek" type="TextureRect" parent="CarouselPanel" unique_id=1975714405]
 layout_mode = 0
 offset_top = 10.0
 offset_right = 150.0
@@ -85,16 +83,15 @@ offset_bottom = 370.0
 expand_mode = 1
 stretch_mode = 6
 
-[node name="CenterScreenshot" type="TextureRect" parent="CarouselPanel"]
+[node name="CenterScreenshot" type="TextureRect" parent="CarouselPanel" unique_id=2116810718]
 layout_mode = 0
 offset_left = 170.0
-offset_top = 0.0
 offset_right = 820.0
 offset_bottom = 380.0
 expand_mode = 1
 stretch_mode = 6
 
-[node name="RightPeek" type="TextureRect" parent="CarouselPanel"]
+[node name="RightPeek" type="TextureRect" parent="CarouselPanel" unique_id=69282277]
 layout_mode = 0
 offset_left = 840.0
 offset_top = 10.0
@@ -103,7 +100,7 @@ offset_bottom = 370.0
 expand_mode = 1
 stretch_mode = 6
 
-[node name="LeftArrow" type="Button" parent="CarouselPanel"]
+[node name="LeftArrow" type="Button" parent="CarouselPanel" unique_id=209513772]
 layout_mode = 0
 offset_left = 10.0
 offset_top = 160.0
@@ -111,7 +108,7 @@ offset_right = 70.0
 offset_bottom = 220.0
 focus_mode = 0
 
-[node name="RightArrow" type="Button" parent="CarouselPanel"]
+[node name="RightArrow" type="Button" parent="CarouselPanel" unique_id=1380838502]
 layout_mode = 0
 offset_left = 920.0
 offset_top = 160.0
@@ -119,7 +116,7 @@ offset_right = 980.0
 offset_bottom = 220.0
 focus_mode = 0
 
-[node name="CarouselSlider" type="HSlider" parent="CarouselPanel"]
+[node name="CarouselSlider" type="HSlider" parent="CarouselPanel" unique_id=772413548]
 layout_mode = 0
 offset_left = 170.0
 offset_top = 395.0
@@ -128,128 +125,127 @@ offset_bottom = 425.0
 focus_mode = 0
 rounded = true
 
-[node name="DescriptionPanel" type="PanelContainer" parent="."]
+[node name="DescriptionPanel" type="PanelContainer" parent="." unique_id=483816889]
 layout_mode = 0
 offset_left = 130.0
 offset_top = 620.0
 offset_right = 720.0
 offset_bottom = 980.0
 
-[node name="VBoxContainer" type="VBoxContainer" parent="DescriptionPanel"]
+[node name="VBoxContainer" type="VBoxContainer" parent="DescriptionPanel" unique_id=228496693]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="DescTitle" type="Label" parent="DescriptionPanel/VBoxContainer"]
+[node name="DescTitle" type="Label" parent="DescriptionPanel/VBoxContainer" unique_id=23076509]
 layout_mode = 2
 
-[node name="ScrollContainer" type="ScrollContainer" parent="DescriptionPanel/VBoxContainer"]
+[node name="ScrollContainer" type="ScrollContainer" parent="DescriptionPanel/VBoxContainer" unique_id=732336473]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="DescText" type="Label" parent="DescriptionPanel/VBoxContainer/ScrollContainer"]
+[node name="DescText" type="Label" parent="DescriptionPanel/VBoxContainer/ScrollContainer" unique_id=1132590225]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 autowrap_mode = 2
 
-[node name="FeaturesPanel" type="PanelContainer" parent="."]
+[node name="FeaturesPanel" type="PanelContainer" parent="." unique_id=105065301]
 layout_mode = 0
 offset_left = 740.0
 offset_top = 620.0
 offset_right = 1120.0
 offset_bottom = 980.0
 
-[node name="VBoxContainer" type="VBoxContainer" parent="FeaturesPanel"]
+[node name="VBoxContainer" type="VBoxContainer" parent="FeaturesPanel" unique_id=1794218456]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="FeaturesTitle" type="Label" parent="FeaturesPanel/VBoxContainer"]
+[node name="FeaturesTitle" type="Label" parent="FeaturesPanel/VBoxContainer" unique_id=168339061]
 layout_mode = 2
 
-[node name="ScrollContainer" type="ScrollContainer" parent="FeaturesPanel/VBoxContainer"]
+[node name="ScrollContainer" type="ScrollContainer" parent="FeaturesPanel/VBoxContainer" unique_id=1208695094]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="FeaturesList" type="VBoxContainer" parent="FeaturesPanel/VBoxContainer/ScrollContainer"]
+[node name="FeaturesList" type="VBoxContainer" parent="FeaturesPanel/VBoxContainer/ScrollContainer" unique_id=905342619]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
-[node name="StatsPanel" type="PanelContainer" parent="."]
+[node name="StatsPanel" type="PanelContainer" parent="." unique_id=193920122]
 layout_mode = 0
 offset_left = 1140.0
 offset_top = 150.0
 offset_right = 1790.0
 offset_bottom = 980.0
 
-[node name="VBoxContainer" type="VBoxContainer" parent="StatsPanel"]
+[node name="VBoxContainer" type="VBoxContainer" parent="StatsPanel" unique_id=1585206887]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="StatsTitle" type="Label" parent="StatsPanel/VBoxContainer"]
+[node name="StatsTitle" type="Label" parent="StatsPanel/VBoxContainer" unique_id=1398151923]
 layout_mode = 2
 horizontal_alignment = 1
 
-[node name="ScrollContainer" type="ScrollContainer" parent="StatsPanel/VBoxContainer"]
+[node name="ScrollContainer" type="ScrollContainer" parent="StatsPanel/VBoxContainer" unique_id=1561072841]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="ContentVBox" type="VBoxContainer" parent="StatsPanel/VBoxContainer/ScrollContainer"]
+[node name="ContentVBox" type="VBoxContainer" parent="StatsPanel/VBoxContainer/ScrollContainer" unique_id=348555082]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 16
 
-[node name="RatingTitle" type="Label" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox"]
+[node name="RatingTitle" type="Label" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox" unique_id=1896647581]
 layout_mode = 2
 
-[node name="RatingGrid" type="GridContainer" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox"]
+[node name="RatingGrid" type="GridContainer" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox" unique_id=715907744]
 layout_mode = 2
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 6
 columns = 2
 
-[node name="Row1Votes" type="Label" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox/RatingGrid"]
+[node name="Row1Votes" type="Label" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox/RatingGrid" unique_id=1720291187]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="Row2Votes" type="Label" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox/RatingGrid"]
+[node name="Row2Votes" type="Label" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox/RatingGrid" unique_id=1815414938]
 layout_mode = 2
 
-[node name="Row3Votes" type="Label" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox/RatingGrid"]
+[node name="Row3Votes" type="Label" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox/RatingGrid" unique_id=300423126]
 layout_mode = 2
 
-[node name="HSeparator1" type="HSeparator" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox"]
+[node name="HSeparator1" type="HSeparator" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox" unique_id=824296139]
 layout_mode = 2
 
-[node name="HSeparator2" type="HSeparator" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox"]
+[node name="HSeparator2" type="HSeparator" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox" unique_id=1427280215]
 layout_mode = 2
 
-[node name="GameplayTitle" type="Label" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox"]
+[node name="GameplayTitle" type="Label" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox" unique_id=581479193]
 layout_mode = 2
 
-[node name="GameplayStatsContainer" type="VBoxContainer" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="HSeparator3" type="HSeparator" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox"]
-layout_mode = 2
-
-[node name="TechTitle" type="Label" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox"]
-layout_mode = 2
-
-[node name="TechInfoContainer" type="VBoxContainer" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox"]
+[node name="GameplayStatsContainer" type="VBoxContainer" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox" unique_id=1075057832]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="DownloadButton" type="Button" parent="StatsPanel/VBoxContainer"]
-custom_minimumSize = Vector2(300, 55)
+[node name="HSeparator3" type="HSeparator" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox" unique_id=171235903]
+layout_mode = 2
+
+[node name="TechTitle" type="Label" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox" unique_id=1871225915]
+layout_mode = 2
+
+[node name="TechInfoContainer" type="VBoxContainer" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox" unique_id=642937023]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="DownloadButton" type="Button" parent="StatsPanel/VBoxContainer" unique_id=748377536]
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
 
-[node name="DownloadSubtitle" type="Label" parent="StatsPanel/VBoxContainer"]
+[node name="DownloadSubtitle" type="Label" parent="StatsPanel/VBoxContainer" unique_id=1439788168]
 layout_mode = 2
 horizontal_alignment = 1

@@ -37,7 +37,7 @@ public class ScoreboardPanel
 
 	private readonly List<(string Id, string Title)> _entries = new();
 
-	private bool _collapsed = true;
+	private bool _collapsed = false;
 	private string? _selectedEntryId;
 	private int _selectedGroupPlayerIndex;
 	private bool _hasGroupSelection;

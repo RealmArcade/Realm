@@ -158,11 +158,12 @@ public interface IHandleCommands
 	/// Sets the unit's accumulated experience points.
 	/// </summary>
 	/// <remarks>
-	/// The value is stored as given, without clamping, and is the total the progression system compares against level
-	/// thresholds. It does not level the unit by itself: reaching a threshold on a later tick is what grants the level.
+	/// The value is rounded to whole experience points, stored, and spent immediately on every level the unit's own
+	/// template allows, applying that template's growth curve as each level is reached. Each level-up costs the
+	/// template's first-level requirement grown by its per-level percentage.
 	/// </remarks>
 	/// <param name="unit">The hero or unit whose experience to change.</param>
-	/// <param name="value">Total experience points; negative values are stored as given.</param>
+	/// <param name="value">Total experience points; negative values are stored as zero.</param>
 	void SetUnitExperience(UnitId unit, float value);
 
 	/// <summary>

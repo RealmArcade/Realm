@@ -1,10 +1,13 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Realm.Client.Network;
 using Realm.Client.Utils;
+using Realm.Shared.Metadata;
 using Realm.Shared.Services;
 
 namespace Realm.Client.Services;
@@ -17,61 +20,114 @@ public static class TemplateJsonSearch
 {
 	public static JsonObject? FindTemplateOrEntryObject(JsonObject rootObj, string templateSlug)
 	{
-		if (rootObj.TryGetPropertyValue("Templates", out var templatesNode) && templatesNode is JsonObject templatesObj)
+		object? template = FindTemplateOrEntryObject(rootObj, templateSlug, out _);
+		return template == null ? null : JsonSerializer.SerializeToNode(template) as JsonObject;
+	}
+
+	public static object? FindTemplateOrEntryObject(JsonObject rootObj, string templateSlug, out MapMetadata metadata)
+	{
+		metadata = LoadMetadataDocument(rootObj);
+		return FindTemplateOrEntry(metadata, templateSlug);
+	}
+
+	public static MapMetadata LoadMetadataDocument(JsonObject rootObj)
+	{
+		if (rootObj == null) return new MapMetadata();
+
+		try
 		{
-			foreach (var kvp in templatesObj)
-			{
-				if (kvp.Value is JsonArray arr)
-				{
-					foreach (var item in arr)
-					{
-						if (item is JsonObject obj && IsTemplateMatch(obj, templateSlug))
-						{
-							return obj;
-						}
-					}
-				}
-			}
+			return MapFileService.LoadMetadataFromJson(rootObj.ToJsonString());
+		}
+		catch (JsonException)
+		{
+			return new MapMetadata();
+		}
+	}
+
+	public static object? FindTemplateOrEntry(MapMetadata metadata, string templateSlug)
+	{
+		if (metadata == null || string.IsNullOrWhiteSpace(templateSlug)) return null;
+
+		TemplateContainer? templates = metadata.Templates;
+		if (templates != null)
+		{
+			object? template = FindInList(templates.Units, unit => unit.TemplateID, templateSlug)
+				?? FindInList(templates.Buildings, building => building.TemplateID, templateSlug)
+				?? FindInList(templates.Resources, resource => resource.TemplateID, templateSlug)
+				?? FindInList(templates.Props, prop => prop.TemplateID, templateSlug)
+				?? FindInList(templates.Abilities, ability => ability.TemplateID, templateSlug)
+				?? FindInList(templates.Weapons, weapon => weapon.TemplateID, templateSlug)
+				?? FindInList(templates.Upgrades, upgrade => upgrade.TemplateID, templateSlug)
+				?? FindInList(templates.Items, item => item.TemplateID, templateSlug)
+				?? FindInList(templates.Consumables, consumable => consumable.TemplateID, templateSlug)
+				?? FindInList(templates.Attachments, attachment => attachment.AttachmentId, templateSlug)
+				?? FindInList(templates.Vfx, vfx => vfx.VfxId, templateSlug);
+
+			if (template != null) return template;
 		}
 
-		string[] dictionaryKeys = { "textures", "vfx_spritesheets", "decals", "SpawnShader" };
-		var (_, slug) = TemplateIDHelper.ParseTemplateID(templateSlug);
+		return FindInDictionary(metadata.Textures, templateSlug)
+			?? FindInDictionary(metadata.VfxSpritesheets, templateSlug)
+			?? FindInDictionary(metadata.Decals, templateSlug)
+			?? FindInDictionary(metadata.SpawnShaders, templateSlug)
+			?? FindInDictionary(metadata.Icons, templateSlug)
+			?? FindInDictionary(metadata.Skyboxes, templateSlug)
+			?? FindInDictionary(metadata.Ribbons, templateSlug)
+			?? FindInDictionary(metadata.NoiseTextures, templateSlug)
+			?? FindInDictionary(metadata.GdShaders, templateSlug);
+	}
 
-		foreach (string dictKey in dictionaryKeys)
+	private static object? FindInList<T>(List<T>? items, Func<T, string?> identity, string templateSlug) where T : class
+	{
+		if (items == null) return null;
+
+		foreach (T item in items)
 		{
-			if (rootObj.TryGetPropertyValue(dictKey, out var dictNode) && dictNode is JsonObject dictObj)
-			{
-				foreach (var kvp in dictObj)
-				{
-					if (string.Equals(kvp.Key, templateSlug, StringComparison.OrdinalIgnoreCase) ||
-					    (!string.IsNullOrEmpty(slug) && string.Equals(kvp.Key, slug, StringComparison.OrdinalIgnoreCase)) ||
-					    (!string.IsNullOrEmpty(slug) && string.Equals(Path.GetFileNameWithoutExtension(kvp.Key), slug, StringComparison.OrdinalIgnoreCase)))
-					{
-						if (kvp.Value is JsonObject itemObj)
-						{
-							return itemObj;
-						}
-					}
-				}
-			}
+			if (item == null) continue;
+			if (IsTemplateIdentityMatch(identity(item), templateSlug)) return item;
 		}
 
 		return null;
 	}
 
+	private static object? FindInDictionary<T>(Dictionary<string, T>? items, string templateSlug)
+	{
+		if (items == null) return null;
+
+		var (_, slug) = TemplateIDHelper.ParseTemplateID(templateSlug);
+		foreach (KeyValuePair<string, T> pair in items)
+		{
+			if (IsDictionaryKeyMatch(pair.Key, templateSlug, slug)) return pair.Value;
+		}
+
+		return null;
+	}
+
+	private static bool IsDictionaryKeyMatch(string key, string templateSlug, string? slug)
+	{
+		if (string.Equals(key, templateSlug, StringComparison.OrdinalIgnoreCase)) return true;
+		if (string.IsNullOrEmpty(slug)) return false;
+		if (string.Equals(key, slug, StringComparison.OrdinalIgnoreCase)) return true;
+		return string.Equals(Path.GetFileNameWithoutExtension(key), slug, StringComparison.OrdinalIgnoreCase);
+	}
+
 	public static bool IsTemplateMatch(JsonObject obj, string templateSlug)
 	{
-		string? slug = GetTemplateSlugFromJsonObject(obj);
-		if (string.IsNullOrEmpty(slug)) return false;
+		return IsTemplateIdentityMatch(GetTemplateSlugFromJsonObject(obj), templateSlug);
+	}
 
-		if (string.Equals(slug, templateSlug, StringComparison.OrdinalIgnoreCase))
+	public static bool IsTemplateIdentityMatch(string? identity, string templateSlug)
+	{
+		if (string.IsNullOrEmpty(identity)) return false;
+
+		if (string.Equals(identity, templateSlug, StringComparison.OrdinalIgnoreCase))
 		{
 			return true;
 		}
 
-		if (slug.Contains('/'))
+		if (identity.Contains('/'))
 		{
-			var parts = slug.Split('/');
+			string[] parts = identity.Split('/');
 			if (parts.Length > 1 && string.Equals(parts[1], templateSlug, StringComparison.OrdinalIgnoreCase))
 			{
 				return true;
@@ -79,54 +135,57 @@ public static class TemplateJsonSearch
 		}
 
 		var (_, parsedSlug) = TemplateIDHelper.ParseTemplateID(templateSlug);
-		if (!string.IsNullOrEmpty(parsedSlug))
+		if (string.IsNullOrEmpty(parsedSlug))
 		{
-			if (string.Equals(slug, parsedSlug, StringComparison.OrdinalIgnoreCase))
-			{
-				return true;
-			}
-
-			if (slug.Contains('/'))
-			{
-				var parts = slug.Split('/');
-				if (parts.Length > 1 && string.Equals(parts[1], parsedSlug, StringComparison.OrdinalIgnoreCase))
-				{
-					return true;
-				}
-			}
+			return false;
 		}
 
-		return false;
+		if (string.Equals(identity, parsedSlug, StringComparison.OrdinalIgnoreCase))
+		{
+			return true;
+		}
+
+		if (!identity.Contains('/'))
+		{
+			return false;
+		}
+
+		string[] identityParts = identity.Split('/');
+		return identityParts.Length > 1 && string.Equals(identityParts[1], parsedSlug, StringComparison.OrdinalIgnoreCase);
 	}
 
 	public static string? GetTemplateSlugFromJsonObject(JsonObject obj)
 	{
-		if (obj.TryGetPropertyValue("TemplateID", out var tidNode) && tidNode != null)
-		{
-			return tidNode.ToString();
-		}
-		if (obj.TryGetPropertyValue("template_id", out var tidNodeLower) && tidNodeLower != null)
-		{
-			return tidNodeLower.ToString();
-		}
-		if (obj.TryGetPropertyValue("AttachmentId", out var aidNode) && aidNode != null)
-		{
-			return aidNode.ToString();
-		}
-		if (obj.TryGetPropertyValue("VfxId", out var vidNode) && vidNode != null)
-		{
-			return vidNode.ToString();
-		}
-		if (obj.TryGetPropertyValue("DecalId", out var didNode) && didNode != null)
-		{
-			return didNode.ToString();
-		}
-		if (obj.TryGetPropertyValue("decal_id", out var didNodeLower) && didNodeLower != null)
-		{
-			return didNodeLower.ToString();
-		}
+		if (obj == null) return null;
 
-		return null;
+		try
+		{
+			return obj.Deserialize<TemplateIdentityProbe>()?.Resolve();
+		}
+		catch (JsonException)
+		{
+			return null;
+		}
+	}
+
+	[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Skip)]
+	private class TemplateIdentityProbe
+	{
+		public string? TemplateID { get; set; }
+
+		[JsonPropertyName("template_id")]
+		public string? TemplateId { get; set; }
+
+		public string? AttachmentId { get; set; }
+
+		public string? VfxId { get; set; }
+
+		public string? DecalId { get; set; }
+
+		[JsonPropertyName("decal_id")]
+		public string? DecalIdSnakeCase { get; set; }
+
+		public string? Resolve() => TemplateID ?? TemplateId ?? AttachmentId ?? VfxId ?? DecalId ?? DecalIdSnakeCase;
 	}
 
 	public static void TraverseJsonForTermsAndAssetReferences(JsonNode node, HashSet<string> op1Terms, List<string> assetReferences)

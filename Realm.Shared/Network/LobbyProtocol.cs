@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Text;
 using MemoryPack;
+using Realm.Ecs;
 
 namespace Realm.Shared.Network;
 
@@ -62,17 +63,6 @@ public enum LobbyCommandKind : byte
 	///     why the change is announced to the room as normal lobby state.
 	/// </summary>
 	SetJoinCode = 24
-}
-
-/// <summary>
-///     How accurately a lobby's computer seat follows the trained bot profile it plays. The lobby's host picks one per
-///     computer seat, and the authority turns it into the handicap that seat plays with.
-/// </summary>
-public enum LobbyBotDifficulty : byte
-{
-	Easy = 1,
-	Medium = 2,
-	Hard = 3
 }
 
 /// <summary>

@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Encodings.Web;
+using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using LiteDB;
@@ -209,28 +211,20 @@ public static partial class EditorAssetOperations
 		}
 
 		string wsPath = MapWorkspaceService.GetActiveWorkspacePath();
-		string metaPath = MetadataService.ResolveMetadataPath(wsPath);
-		if (!File.Exists(metaPath))
+		if (!GameContext.MetadataService.TryLoadMetadata(wsPath, out MapMetadata metadata))
 		{
 			return string.Empty;
 		}
 
-		string jsonContent = File.ReadAllText(metaPath);
-		var rootNode = JsonNode.Parse(jsonContent);
-		if (rootNode is not JsonObject rootObj)
-		{
-			return string.Empty;
-		}
-
-		JsonObject? foundTemplateObj = TemplateJsonSearch.FindTemplateOrEntryObject(rootObj, templateSlug);
-		if (foundTemplateObj == null)
+		object? foundTemplate = TemplateObjectLocator.Find(metadata, templateSlug);
+		if (foundTemplate == null)
 		{
 			return string.Empty;
 		}
 
 		var op1Terms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 		var assetReferences = new List<string>();
-		TemplateJsonSearch.TraverseJsonForTermsAndAssetReferences(foundTemplateObj, op1Terms, assetReferences);
+		CollectTermsAndAssetReferences(foundTemplate, op1Terms, assetReferences);
 
 		var op2Terms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 		foreach (string assetRef in assetReferences)
@@ -328,21 +322,13 @@ public static partial class EditorAssetOperations
 			return null;
 		}
 
-		string metaPath = MetadataService.ResolveMetadataPath(wsPath);
-		if (!File.Exists(metaPath))
+		if (!GameContext.MetadataService.TryLoadMetadata(wsPath, out MapMetadata metadata))
 		{
 			return null;
 		}
 
-		string jsonContent = File.ReadAllText(metaPath);
-		var rootNode = JsonNode.Parse(jsonContent);
-		if (rootNode is not JsonObject rootObj)
-		{
-			return null;
-		}
-
-		JsonObject? found = TemplateJsonSearch.FindTemplateOrEntryObject(rootObj, templateSlug);
-		return found?.ToJsonString();
+		object? template = TemplateObjectLocator.Find(metadata, templateSlug);
+		return template == null ? null : System.Text.Json.JsonSerializer.Serialize(template, template.GetType(), MetadataSnapshotOptions);
 	}
 
 	public static void RevertTemplateJson(string wsPath, string templateSlug, string? snapshotJson)
@@ -352,91 +338,82 @@ public static partial class EditorAssetOperations
 			return;
 		}
 
-		string metaPath = MetadataService.ResolveMetadataPath(wsPath);
-		if (!File.Exists(metaPath))
+		if (!GameContext.MetadataService.TryLoadMetadata(wsPath, out MapMetadata metadata))
 		{
 			return;
 		}
 
-		string jsonContent = File.ReadAllText(metaPath);
-		var rootNode = JsonNode.Parse(jsonContent);
-		if (rootNode is not JsonObject rootObj)
+		object? existing = TemplateObjectLocator.Find(metadata, templateSlug);
+		if (existing == null)
 		{
 			return;
 		}
 
-		bool modified = false;
-
-		if (rootObj.TryGetPropertyValue("Templates", out var templatesNode) && templatesNode is JsonObject templatesObj)
+		if (snapshotJson == null)
 		{
-			foreach (var kvp in templatesObj)
+			if (!TemplateObjectLocator.Remove(metadata, existing)) return;
+		}
+		else
+		{
+			object? restored = System.Text.Json.JsonSerializer.Deserialize(snapshotJson, existing.GetType(), MetadataSnapshotOptions);
+			if (restored == null || !TemplateObjectLocator.Replace(metadata, existing, restored)) return;
+		}
+
+		GameContext.MetadataService.SaveMetadata(wsPath, metadata);
+	}
+
+	private static readonly JsonSerializerOptions MetadataSnapshotOptions = new()
+	{
+		PropertyNameCaseInsensitive = true,
+		IncludeFields = true,
+		Converters = { new JsonStringEnumConverter() },
+		Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+	};
+
+	private static void CollectTermsAndAssetReferences(object template, HashSet<string> terms, List<string> assetReferences)
+	{
+		foreach (PropertyInfo property in template.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+		{
+			if (!property.CanRead || property.GetIndexParameters().Length > 0) continue;
+
+			object? value = property.GetValue(template);
+			if (value is null) continue;
+
+			if (value is string text)
 			{
-				if (kvp.Value is JsonArray arr)
-				{
-					for (int i = 0; i < arr.Count; i++)
-					{
-						if (arr[i] is JsonObject obj && TemplateJsonSearch.IsTemplateMatch(obj, templateSlug))
-						{
-							if (snapshotJson != null)
-							{
-								arr[i] = JsonNode.Parse(snapshotJson);
-							}
-							else
-							{
-								arr.RemoveAt(i);
-							}
-							modified = true;
-							break;
-						}
-					}
-				}
-				if (modified) break;
+				if (string.IsNullOrWhiteSpace(text)) continue;
+
+				if (TemplateJsonSearch.IsAssetExtension(text)) assetReferences.Add(text);
+				else AddTerms(text, terms);
+				continue;
 			}
-		}
 
-		if (!modified)
-		{
-			string[] dictionaryKeys = { "textures", "vfx_spritesheets", "decals", "SpawnShader", "vfx" };
-			var (_, slug) = TemplateIDHelper.ParseTemplateID(templateSlug);
-
-			foreach (string dictKey in dictionaryKeys)
+			if (value is System.Collections.IEnumerable sequence)
 			{
-				if (rootObj.TryGetPropertyValue(dictKey, out var dictNode) && dictNode is JsonObject dictObj)
+				foreach (object? item in sequence)
 				{
-					string? matchedKey = null;
-					foreach (var kvp in dictObj)
-					{
-						if (string.Equals(kvp.Key, templateSlug, StringComparison.OrdinalIgnoreCase) ||
-						    (!string.IsNullOrEmpty(slug) && string.Equals(kvp.Key, slug, StringComparison.OrdinalIgnoreCase)) ||
-						    (!string.IsNullOrEmpty(slug) && string.Equals(Path.GetFileNameWithoutExtension(kvp.Key), slug, StringComparison.OrdinalIgnoreCase)))
-						{
-							matchedKey = kvp.Key;
-							break;
-						}
-					}
-
-					if (matchedKey != null)
-					{
-						if (snapshotJson != null)
-						{
-							dictObj[matchedKey] = JsonNode.Parse(snapshotJson);
-						}
-						else
-						{
-							dictObj.Remove(matchedKey);
-						}
-						modified = true;
-						break;
-					}
+					if (item is null || item is string) continue;
+					CollectTermsAndAssetReferences(item, terms, assetReferences);
 				}
-			}
-		}
 
-		if (modified)
-		{
-			var options = new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-			File.WriteAllText(metaPath, rootObj.ToJsonString(options));
+				continue;
+			}
+
+			if (IsNestedTemplateModel(value.GetType())) CollectTermsAndAssetReferences(value, terms, assetReferences);
 		}
+	}
+
+	private static void AddTerms(string text, HashSet<string> terms)
+	{
+		foreach (string word in NonAlphaRegex().Split(text))
+		{
+			if (!string.IsNullOrWhiteSpace(word) && word.Length > 1) terms.Add(word.Trim().ToLowerInvariant());
+		}
+	}
+
+	private static bool IsNestedTemplateModel(Type type)
+	{
+		return type.IsClass && type.Namespace != null && type.Namespace.StartsWith("Realm.Shared.Metadata", StringComparison.Ordinal);
 	}
 
 	private static int CountMatchingTerms(IndexedAsset asset, string[] terms)
@@ -550,93 +527,35 @@ public static partial class EditorAssetOperations
 		return results;
 	}
 
-	public static void CollectAssetProperties(JsonObject obj, List<AssetPropertyTarget> properties, bool overwriteExisting, string? templateSlug = null)
+	public static void CollectAssetProperties(object template, List<AssetPropertyTarget> properties, bool overwriteExisting, string? templateSlug = null)
 	{
-		EnsureKnownTemplateAssetProperties(obj, templateSlug);
-
-		foreach (var kvp in obj)
+		foreach (PropertyInfo property in template.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
 		{
-			string? strVal = null;
+			if (!property.CanRead || !property.CanWrite || property.GetIndexParameters().Length > 0) continue;
 
-			if (kvp.Value is JsonObject childObj)
+			if (property.PropertyType == typeof(string))
 			{
-				CollectAssetProperties(childObj, properties, overwriteExisting, templateSlug);
+				string currentValue = property.GetValue(template) as string ?? string.Empty;
+				if (!overwriteExisting && !string.IsNullOrWhiteSpace(currentValue)) continue;
+
+				if (TemplateJsonSearch.IsAssetExtension(currentValue) || IsKnownAssetProperty(property.Name))
+				{
+					properties.Add(new AssetPropertyTarget
+					{
+						Parent = template,
+						Property = property,
+						CurrentValue = currentValue
+					});
+				}
+
 				continue;
 			}
 
-			(kvp.Value as JsonValue)?.TryGetValue<string>(out strVal);
-			if (!overwriteExisting && !string.IsNullOrWhiteSpace(strVal))
-			{
-				continue;
-			}
+			if (!IsNestedTemplateModel(property.PropertyType)) continue;
+			if (typeof(System.Collections.IEnumerable).IsAssignableFrom(property.PropertyType)) continue;
 
-			if (TemplateJsonSearch.IsAssetExtension(strVal) || IsKnownAssetProperty(kvp.Key))
-			{
-				properties.Add(new AssetPropertyTarget
-				{
-					Parent = obj,
-					PropertyName = kvp.Key,
-					CurrentValue = strVal ?? string.Empty
-				});
-			}
-		}
-	}
-
-	private static void EnsureKnownTemplateAssetProperties(JsonObject obj, string? templateSlug = null)
-	{
-		string? slug = (templateSlug ?? TemplateJsonSearch.GetTemplateSlugFromJsonObject(obj))?.ToLowerInvariant();
-
-		if (obj.ContainsKey("Columns") || obj.ContainsKey("Rows") || obj.ContainsKey("Fps") ||
-		    (slug != null && (slug.StartsWith("spritesheet/") || slug.Contains("spritesheet"))))
-		{
-			if (!obj.ContainsKey("TexturePath") && !obj.ContainsKey("texture_path"))
-			{
-				obj["TexturePath"] = string.Empty;
-			}
-		}
-
-		if (obj.ContainsKey("AttackCooldown") || obj.ContainsKey("ProjectileSpeed") || obj.ContainsKey("TrajectoryType") ||
-		    (slug != null && (slug.StartsWith("weapon/") || slug.Contains("weapon"))))
-		{
-			string[] weaponAssetProps = { "ProjectileModelPath", "RibbonTexture", "NoiseTexture", "AttackSound", "ImpactSound", "ImpactVisualEffect" };
-			foreach (var prop in weaponAssetProps)
-			{
-				if (!obj.ContainsKey(prop))
-				{
-					obj[prop] = string.Empty;
-				}
-			}
-		}
-
-		if (obj.ContainsKey("ManaCost") || obj.ContainsKey("Cooldown") || obj.ContainsKey("AreaOfEffectRadius") ||
-		    (slug != null && (slug.StartsWith("ability/") || slug.Contains("ability"))))
-		{
-			string[] abilityAssetProps = { "VisualEffect", "CastSound", "IconPath" };
-			foreach (var prop in abilityAssetProps)
-			{
-				if (!obj.ContainsKey(prop))
-				{
-					obj[prop] = string.Empty;
-				}
-			}
-		}
-
-		if (obj.ContainsKey("ItemClass") || obj.ContainsKey("ItemLevel") || obj.ContainsKey("ResearchTime") || obj.ContainsKey("MaxLevel") ||
-		    (slug != null && (slug.StartsWith("item/") || slug.StartsWith("upgrade/") || slug.Contains("item") || slug.Contains("upgrade"))))
-		{
-			if (!obj.ContainsKey("IconPath") && !obj.ContainsKey("icon_path"))
-			{
-				obj["IconPath"] = string.Empty;
-			}
-		}
-
-		if (obj.ContainsKey("DecalId") || obj.ContainsKey("decal_id") || obj.ContainsKey("UpperFade") || obj.ContainsKey("upper_fade") ||
-		    (slug != null && (slug.StartsWith("decal/") || slug.Contains("decal"))))
-		{
-			if (!obj.ContainsKey("TexturePath") && !obj.ContainsKey("texture_path"))
-			{
-				obj["TexturePath"] = string.Empty;
-			}
+			object? childTemplate = property.GetValue(template);
+			if (childTemplate != null) CollectAssetProperties(childTemplate, properties, overwriteExisting, templateSlug);
 		}
 	}
 
@@ -708,48 +627,24 @@ public static partial class EditorAssetOperations
 			}
 		}
 
-		if (propTarget.Parent != null)
+		if (propTarget.Parent is DecalMetadata)
 		{
-			string? rawAssetType = propTarget.Parent["asset_type"]?.ToString();
-			if (AssetTypeExtensions.TryParse(rawAssetType, out var parentAssetType))
-			{
-				return new[] { parentAssetType };
-			}
+			return new[] { AssetType.Decal };
+		}
 
-			string? slug = TemplateJsonSearch.GetTemplateSlugFromJsonObject(propTarget.Parent)?.ToLowerInvariant();
-			if (!string.IsNullOrEmpty(slug))
-			{
-				int slashIdx = slug.IndexOf('/');
-				string prefix = slashIdx > 0 ? slug.Substring(0, slashIdx) : slug;
+		if (propTarget.Parent is TextureMetadata)
+		{
+			return new[] { AssetType.Terrain };
+		}
 
-				if (prefix is "vfx")
-				{
-					return new[] { AssetType.Spritesheet, AssetType.VfxRadial, AssetType.VfxVertical };
-				}
+		if (propTarget.Parent is VfxMetadata)
+		{
+			return new[] { AssetType.Spritesheet, AssetType.VfxRadial, AssetType.VfxVertical };
+		}
 
-				if (AssetTypeExtensions.TryParse(prefix, out var slugType))
-				{
-					return new[] { slugType };
-				}
-			}
-
-			if (propTarget.Parent.ContainsKey("DecalId") || propTarget.Parent.ContainsKey("decal_id") ||
-			    propTarget.Parent.ContainsKey("UpperFade") || propTarget.Parent.ContainsKey("upper_fade") ||
-			    propTarget.Parent.ContainsKey("LowerFade") || propTarget.Parent.ContainsKey("lower_fade") ||
-			    propTarget.Parent.ContainsKey("AlbedoMix") || propTarget.Parent.ContainsKey("albedo_mix"))
-			{
-				return new[] { AssetType.Decal };
-			}
-
-			if (propTarget.Parent.ContainsKey("SwatchIndex") || propTarget.Parent.ContainsKey("TileMode") || propTarget.Parent.ContainsKey("UvScale"))
-			{
-				return new[] { AssetType.Terrain };
-			}
-
-			if (propTarget.Parent.ContainsKey("Columns") || propTarget.Parent.ContainsKey("Rows") || propTarget.Parent.ContainsKey("Fps"))
-			{
-				return new[] { AssetType.Spritesheet };
-			}
+		if (propTarget.Parent is SpawnShaderMetadata)
+		{
+			return new[] { AssetType.Shader };
 		}
 
 		return new[] { AssetType.Decal, AssetType.Terrain, AssetType.Icon, AssetType.Noise, AssetType.Ribbon, AssetType.Skybox, AssetType.Spritesheet };
@@ -757,12 +652,272 @@ public static partial class EditorAssetOperations
 }
 
 /// <summary>
-///     One JSON property that points at an asset file, with the parent object and the value currently written there, so a
-///     caller can swap in a different file name without walking the tree again.
+///     One template property that points at an asset file, with the template it belongs to and the value currently written
+///     there, so a caller can swap in a different file name without walking the template again.
 /// </summary>
 public class AssetPropertyTarget
 {
-	public JsonObject Parent { get; set; } = null!;
-	public string PropertyName { get; set; } = string.Empty;
+	public object Parent { get; set; } = null!;
+	public PropertyInfo Property { get; set; } = null!;
+	public string PropertyName => Property.Name;
 	public string CurrentValue { get; set; } = string.Empty;
+
+	public void SetValue(string fileName)
+	{
+		Property.SetValue(Parent, fileName);
+		CurrentValue = fileName;
+	}
+}
+
+/// <summary>
+///     Finds, replaces and removes the template a slug names in a map's typed metadata, across the template lists and the
+///     keyed template tables, so the editor never has to name a member of the map document by string.
+/// </summary>
+public static class TemplateObjectLocator
+{
+	private static readonly string[] IdentityPropertyNames =
+	{
+		nameof(UnitMetadata.TemplateID),
+		nameof(AttachmentMetadata.AttachmentId),
+		nameof(VfxAttachmentConfig.VfxId)
+	};
+
+	public static string? GetTemplateId(object? template)
+	{
+		if (template == null) return null;
+
+		foreach (string propertyName in IdentityPropertyNames)
+		{
+			PropertyInfo? property = template.GetType().GetProperty(propertyName, BindingFlags.Public | BindingFlags.Instance);
+			if (property?.GetValue(template) is string value && !string.IsNullOrWhiteSpace(value)) return value;
+		}
+
+		return null;
+	}
+
+	public static object? Find(MapMetadata metadata, string templateSlug)
+	{
+		foreach (object template in EnumerateAll(metadata))
+		{
+			if (IsTemplateMatch(template, templateSlug)) return template;
+		}
+
+		foreach (KeyValuePair<string, object> entry in EnumerateTableEntries(metadata))
+		{
+			if (MatchesTableKey(entry.Key, templateSlug)) return entry.Value;
+		}
+
+		return null;
+	}
+
+	public static IEnumerable<object> EnumerateByType(MapMetadata metadata, TemplateType templateType)
+	{
+		return templateType switch
+		{
+			TemplateType.Units => Cast(metadata.Templates?.Units),
+			TemplateType.Buildings => Cast(metadata.Templates?.Buildings),
+			TemplateType.Resources => Cast(metadata.Templates?.Resources),
+			TemplateType.Props => Cast(metadata.Templates?.Props),
+			TemplateType.Abilities => Cast(metadata.Templates?.Abilities),
+			TemplateType.Weapons => Cast(metadata.Templates?.Weapons),
+			TemplateType.Upgrades => Cast(metadata.Templates?.Upgrades),
+			TemplateType.Items => Cast(metadata.Templates?.Items),
+			TemplateType.Attachments => Cast(metadata.Templates?.Attachments),
+			TemplateType.Vfx => Cast(metadata.Templates?.Vfx),
+			_ => Enumerable.Empty<object>()
+		};
+	}
+
+	private static IEnumerable<object> Cast<T>(List<T>? items) where T : class
+	{
+		if (items == null) yield break;
+		foreach (T item in items) yield return item;
+	}
+
+	private static IEnumerable<object> EnumerateAll(MapMetadata metadata)
+	{
+		foreach (TemplateType templateType in Enum.GetValues<TemplateType>())
+		{
+			foreach (object template in EnumerateByType(metadata, templateType)) yield return template;
+		}
+
+		if (metadata.Templates?.Consumables != null)
+		{
+			foreach (ItemMetadata consumable in metadata.Templates.Consumables) yield return consumable;
+		}
+	}
+
+	private static IEnumerable<KeyValuePair<string, object>> EnumerateTableEntries(MapMetadata metadata)
+	{
+		foreach (KeyValuePair<string, object> entry in EnumerateTable(metadata.Textures)) yield return entry;
+		foreach (KeyValuePair<string, object> entry in EnumerateTable(metadata.Decals)) yield return entry;
+		foreach (KeyValuePair<string, object> entry in EnumerateTable(metadata.VfxSpritesheets)) yield return entry;
+		foreach (KeyValuePair<string, object> entry in EnumerateTable(metadata.NoiseTextures)) yield return entry;
+		foreach (KeyValuePair<string, object> entry in EnumerateTable(metadata.Icons)) yield return entry;
+		foreach (KeyValuePair<string, object> entry in EnumerateTable(metadata.Skyboxes)) yield return entry;
+		foreach (KeyValuePair<string, object> entry in EnumerateTable(metadata.Ribbons)) yield return entry;
+		foreach (KeyValuePair<string, object> entry in EnumerateTable(metadata.SpawnShaders)) yield return entry;
+		foreach (KeyValuePair<string, object> entry in EnumerateTable(metadata.GdShaders)) yield return entry;
+	}
+
+	private static IEnumerable<KeyValuePair<string, object>> EnumerateTable<T>(Dictionary<string, T>? table) where T : class
+	{
+		if (table == null) yield break;
+		foreach (KeyValuePair<string, T> entry in table) yield return new KeyValuePair<string, object>(entry.Key, entry.Value);
+	}
+
+	private static bool MatchesTableKey(string key, string templateSlug)
+	{
+		if (string.Equals(key, templateSlug, StringComparison.OrdinalIgnoreCase)) return true;
+
+		var (_, slug) = TemplateIDHelper.ParseTemplateID(templateSlug);
+		if (string.IsNullOrEmpty(slug)) return false;
+
+		return string.Equals(key, slug, StringComparison.OrdinalIgnoreCase)
+		       || string.Equals(Path.GetFileNameWithoutExtension(key), slug, StringComparison.OrdinalIgnoreCase);
+	}
+
+	private static bool IsTemplateMatch(object template, string templateSlug)
+	{
+		string? identity = GetTemplateId(template);
+		if (string.IsNullOrEmpty(identity)) return false;
+
+		if (string.Equals(identity, templateSlug, StringComparison.OrdinalIgnoreCase)) return true;
+
+		if (identity.Contains('/'))
+		{
+			string[] parts = identity.Split('/');
+			if (parts.Length > 1 && string.Equals(parts[1], templateSlug, StringComparison.OrdinalIgnoreCase)) return true;
+		}
+
+		var (_, parsedSlug) = TemplateIDHelper.ParseTemplateID(templateSlug);
+		if (string.IsNullOrEmpty(parsedSlug)) return false;
+
+		if (string.Equals(identity, parsedSlug, StringComparison.OrdinalIgnoreCase)) return true;
+
+		if (identity.Contains('/'))
+		{
+			string[] parts = identity.Split('/');
+			if (parts.Length > 1 && string.Equals(parts[1], parsedSlug, StringComparison.OrdinalIgnoreCase)) return true;
+		}
+
+		return false;
+	}
+
+	public static bool Replace(MapMetadata metadata, object existing, object replacement)
+	{
+		if (metadata.Templates != null)
+		{
+			if (ReplaceInList(metadata.Templates.Units, existing, replacement)) return true;
+			if (ReplaceInList(metadata.Templates.Buildings, existing, replacement)) return true;
+			if (ReplaceInList(metadata.Templates.Resources, existing, replacement)) return true;
+			if (ReplaceInList(metadata.Templates.Props, existing, replacement)) return true;
+			if (ReplaceInList(metadata.Templates.Abilities, existing, replacement)) return true;
+			if (ReplaceInList(metadata.Templates.Weapons, existing, replacement)) return true;
+			if (ReplaceInList(metadata.Templates.Upgrades, existing, replacement)) return true;
+			if (ReplaceInList(metadata.Templates.Items, existing, replacement)) return true;
+			if (ReplaceInList(metadata.Templates.Consumables, existing, replacement)) return true;
+			if (ReplaceInList(metadata.Templates.Attachments, existing, replacement)) return true;
+			if (ReplaceInList(metadata.Templates.Vfx, existing, replacement)) return true;
+		}
+
+		return ReplaceInTable(metadata.Textures, existing, replacement)
+		       || ReplaceInTable(metadata.Decals, existing, replacement)
+		       || ReplaceInTable(metadata.VfxSpritesheets, existing, replacement)
+		       || ReplaceInTable(metadata.NoiseTextures, existing, replacement)
+		       || ReplaceInTable(metadata.Icons, existing, replacement)
+		       || ReplaceInTable(metadata.Skyboxes, existing, replacement)
+		       || ReplaceInTable(metadata.Ribbons, existing, replacement)
+		       || ReplaceInTable(metadata.SpawnShaders, existing, replacement)
+		       || ReplaceInTable(metadata.GdShaders, existing, replacement);
+	}
+
+	public static bool Remove(MapMetadata metadata, object existing)
+	{
+		if (metadata.Templates != null)
+		{
+			if (RemoveFromList(metadata.Templates.Units, existing)) return true;
+			if (RemoveFromList(metadata.Templates.Buildings, existing)) return true;
+			if (RemoveFromList(metadata.Templates.Resources, existing)) return true;
+			if (RemoveFromList(metadata.Templates.Props, existing)) return true;
+			if (RemoveFromList(metadata.Templates.Abilities, existing)) return true;
+			if (RemoveFromList(metadata.Templates.Weapons, existing)) return true;
+			if (RemoveFromList(metadata.Templates.Upgrades, existing)) return true;
+			if (RemoveFromList(metadata.Templates.Items, existing)) return true;
+			if (RemoveFromList(metadata.Templates.Consumables, existing)) return true;
+			if (RemoveFromList(metadata.Templates.Attachments, existing)) return true;
+			if (RemoveFromList(metadata.Templates.Vfx, existing)) return true;
+		}
+
+		return RemoveFromTable(metadata.Textures, existing)
+		       || RemoveFromTable(metadata.Decals, existing)
+		       || RemoveFromTable(metadata.VfxSpritesheets, existing)
+		       || RemoveFromTable(metadata.NoiseTextures, existing)
+		       || RemoveFromTable(metadata.Icons, existing)
+		       || RemoveFromTable(metadata.Skyboxes, existing)
+		       || RemoveFromTable(metadata.Ribbons, existing)
+		       || RemoveFromTable(metadata.SpawnShaders, existing)
+		       || RemoveFromTable(metadata.GdShaders, existing);
+	}
+
+	private static bool ReplaceInList<T>(List<T>? items, object existing, object replacement) where T : class
+	{
+		if (items == null || replacement is not T typedReplacement) return false;
+
+		for (int index = 0; index < items.Count; index++)
+		{
+			if (!ReferenceEquals(items[index], existing)) continue;
+			items[index] = typedReplacement;
+			return true;
+		}
+
+		return false;
+	}
+
+	private static bool RemoveFromList<T>(List<T>? items, object existing) where T : class
+	{
+		if (items == null) return false;
+
+		int index = items.FindIndex(item => ReferenceEquals(item, existing));
+		if (index < 0) return false;
+
+		items.RemoveAt(index);
+		return true;
+	}
+
+	private static bool ReplaceInTable<T>(Dictionary<string, T>? table, object existing, object replacement) where T : class
+	{
+		if (table == null || replacement is not T typedReplacement) return false;
+
+		string? matchedKey = null;
+		foreach (KeyValuePair<string, T> entry in table)
+		{
+			if (!ReferenceEquals(entry.Value, existing)) continue;
+			matchedKey = entry.Key;
+			break;
+		}
+
+		if (matchedKey == null) return false;
+
+		table[matchedKey] = typedReplacement;
+		return true;
+	}
+
+	private static bool RemoveFromTable<T>(Dictionary<string, T>? table, object existing) where T : class
+	{
+		if (table == null) return false;
+
+		string? matchedKey = null;
+		foreach (KeyValuePair<string, T> entry in table)
+		{
+			if (!ReferenceEquals(entry.Value, existing)) continue;
+			matchedKey = entry.Key;
+			break;
+		}
+
+		if (matchedKey == null) return false;
+
+		table.Remove(matchedKey);
+		return true;
+	}
 }
