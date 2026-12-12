@@ -69,6 +69,7 @@ public static class MapWorldLoader
 	public static LoadedMap Load(string mapFolderPath, IReadOnlyList<MatchRosterSeat>? roster = null)
 	{
 		LoadedMap loaded = LoadShell(mapFolderPath);
+		MapStringTable.Install(loaded.Metadata.Strings);
 		try
 		{
 			Seat(loaded, roster);

@@ -3,6 +3,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Godot;
 using LibGit2Sharp;
 using Realm.Shared.Services;
@@ -275,11 +276,30 @@ public static class MapHistoryStore
 		{
 			if (!File.Exists(path)) return null;
 
-			return MapFileService.LoadMetadata(path).MapProperties?.MapName;
+			using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
+			MapNameProbe? probe = document.RootElement.Deserialize<MapNameProbe>(MapNameProbeJsonOptions);
+			string? mapName = probe?.MapProperties?.MapName;
+			return string.IsNullOrWhiteSpace(mapName) ? null : mapName;
 		}
 		catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException)
 		{
 			return null;
+		}
+	}
+
+	private static readonly JsonSerializerOptions MapNameProbeJsonOptions = new()
+	{
+		PropertyNameCaseInsensitive = true,
+		UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip
+	};
+
+	private class MapNameProbe
+	{
+		public MapNamePropertiesProbe? MapProperties { get; set; }
+
+		public class MapNamePropertiesProbe
+		{
+			public string? MapName { get; set; }
 		}
 	}
 

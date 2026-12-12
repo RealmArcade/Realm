@@ -1,4 +1,4 @@
-﻿using System.Text.Encodings.Web;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Realm.Shared.Distribution;
@@ -160,12 +160,7 @@ public static class MapFileService
 		}
 
 		string json = File.ReadAllText(targetPath);
-		MapMetadata metadata = DeserializeOrExplain<MapMetadata>(json, MetadataJsonOptions, targetPath) ?? new MapMetadata();
-
-		// The map's shared text is installed with the document it belongs to, so a token in any template resolves for
-		// the map that is loaded now rather than for whichever map was read last.
-		MapStringTable.Install(metadata.Strings);
-		return metadata;
+		return DeserializeOrExplain<MapMetadata>(json, MetadataJsonOptions, targetPath) ?? new MapMetadata();
 	}
 
 	public static MapMetadata LoadMetadataFromJson(string json)
@@ -175,9 +170,7 @@ public static class MapFileService
 			return new MapMetadata();
 		}
 
-		MapMetadata metadata = JsonSerializer.Deserialize<MapMetadata>(json, MetadataJsonOptions) ?? new MapMetadata();
-		MapStringTable.Install(metadata.Strings);
-		return metadata;
+		return JsonSerializer.Deserialize<MapMetadata>(json, MetadataJsonOptions) ?? new MapMetadata();
 	}
 
 	/// <summary>

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
@@ -206,6 +206,7 @@ public partial class GameHost
 		var metadataService = GameContext.MetadataService
 			?? throw new InvalidOperationException("LoadUnitMetadata ran before the metadata service existed.");
 		var metadata = metadataService.LoadMetadata(path);
+		MapStringTable.Install(metadata.Strings);
 
 		// Tuning is applied before anything is spawned, so the first stat calculation already sees the map's numbers.
 		var combatTuningWarnings = new List<string>(4);

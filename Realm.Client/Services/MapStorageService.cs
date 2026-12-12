@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -8,6 +8,7 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
@@ -445,8 +446,9 @@ public class MapStorageService
 
 		try
 		{
-			MapMetadata metadata = MapFileService.LoadMetadata(metaJsonPath);
-			MapInfoMetadata properties = metadata.MapProperties;
+			using JsonDocument document = JsonDocument.Parse(File.ReadAllText(metaJsonPath));
+			MapTitleProbe? probe = document.RootElement.Deserialize<MapTitleProbe>(TitleProbeJsonOptions);
+			MapTitleProbe.MapPropertiesProbe? properties = probe?.MapProperties;
 
 			string title = !string.IsNullOrWhiteSpace(properties?.MapName) ? properties.MapName : defaultTitle;
 			string version = !string.IsNullOrWhiteSpace(properties?.Version) ? properties.Version : defaultVersion;
@@ -455,6 +457,24 @@ public class MapStorageService
 		catch
 		{
 			return (defaultTitle, defaultVersion);
+		}
+	}
+
+	private static readonly JsonSerializerOptions TitleProbeJsonOptions = new()
+	{
+		PropertyNameCaseInsensitive = true,
+		UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip
+	};
+
+	private class MapTitleProbe
+	{
+		public MapPropertiesProbe? MapProperties { get; set; }
+
+		public class MapPropertiesProbe
+		{
+			public string? MapName { get; set; }
+
+			public string? Version { get; set; }
 		}
 	}
 

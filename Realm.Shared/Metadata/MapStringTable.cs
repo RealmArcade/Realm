@@ -27,6 +27,12 @@ public static class MapStringTable
 	///     Takes the table a metadata document declares, so a later lookup reads that map's text rather than whatever
 	///     map was loaded before. Keys are trimmed and matched without regard to case; a null or empty table clears it.
 	/// </summary>
+	/// <remarks>
+	///     This one table answers every lookup in the process, and text is resolved when it is drawn rather than when the
+	///     map is read. Only the place that makes a map the active one installs here - a match starting on it, or the
+	///     editor opening or saving its workspace - so a map list, a history entry or another map's credits never changes
+	///     how the active map's tokens read.
+	/// </remarks>
 	public static void Install(IReadOnlyDictionary<string, string>? strings)
 	{
 		if (strings == null || strings.Count == 0)
