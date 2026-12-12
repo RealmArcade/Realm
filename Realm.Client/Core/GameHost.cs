@@ -64,10 +64,11 @@ public partial class GameHost : Node3D
 			int depth = GroundTerrain.Depth;
 			float quadSize = GroundTerrain.QuadSize;
 
-			int minX = Mathf.Clamp((int)Mathf.Round(coord.MinX / quadSize + width / 2.0f), 0, width);
-			int minZ = Mathf.Clamp((int)Mathf.Round(coord.MinZ / quadSize + depth / 2.0f), 0, depth);
-			int maxX = Mathf.Clamp((int)Mathf.Round(coord.MaxX / quadSize + width / 2.0f), 0, width);
-			int maxZ = Mathf.Clamp((int)Mathf.Round(coord.MaxZ / quadSize + depth / 2.0f), 0, depth);
+			// Force coordinate corners to separate cells so small coordinates still render
+			int minX = Mathf.Clamp((int)Mathf.Floor(coord.MinX / quadSize + width / 2.0f), 0, width);
+			int minZ = Mathf.Clamp((int)Mathf.Floor(coord.MinZ / quadSize + depth / 2.0f), 0, depth);
+			int maxX = Mathf.Clamp((int)Mathf.Ceil(coord.MaxX / quadSize + width / 2.0f), 0, width);
+			int maxZ = Mathf.Clamp((int)Mathf.Ceil(coord.MaxZ / quadSize + depth / 2.0f), 0, depth);
 
 			return (minX, minZ, maxX, maxZ);
 		}
