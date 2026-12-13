@@ -223,7 +223,7 @@ namespace Realm.Client.UI
 			await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
 			string editingDirectory = GameContext.EditorService._editingDirectory;
-			await CompileWorkspaceScriptAsync(editingDirectory);
+			await CompileWorkspaceScriptAsync(editingDirectory, MapBuild.Export);
 
 			if (_wasmHasErrors)
 			{

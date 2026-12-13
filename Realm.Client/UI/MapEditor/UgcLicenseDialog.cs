@@ -113,10 +113,10 @@ public partial class UgcLicenseDialog : Control
 	private static string BuildSummaryText()
 	{
 		return TranslationServer.Translate("You are about to publish this map to the Steam Workshop, under your Steam account.") + "\n\n"
-		       + TranslationServer.Translate("You keep ownership of what you made. Publishing grants the game's publisher the right to host, mirror, archive, distribute and display your map, and it survives you deleting the Workshop item.") + "\n\n"
-		       + TranslationServer.Translate("It also grants every other player the right to mirror, fork and maintain your map for use with the official game, as long as they credit you, link the original item, keep the same terms, and do not ship it as a standalone product.") + "\n\n"
-		       + TranslationServer.Translate("Assets you imported from another creator may not be exported into a standalone product without that creator's written permission. A map built from another map's references carries that map's content, so it counts as imported too.") + "\n\n"
-		       + TranslationServer.Translate("Steam's own terms also apply to the item, and Steam decides who can see it.") + "\n\n"
+		       + TranslationServer.Translate("You keep ownership of what you made.") + "\n\n"
+		       + TranslationServer.Translate("It also grants every other Realm player (including the game publisher) the right to mirror, fork and maintain your map for use with the official game, as long as they credit you and your original map, and do not ship it as a standalone product.") + "\n\n"
+		       + TranslationServer.Translate("Assets you imported from another map or creator, may not be exported into a standalone product without that creator's written permission.") + "\n\n"
+		       + TranslationServer.Translate("Steam's terms also apply to your published content.") + "\n\n"
 		       + string.Format(TranslationServer.Translate("This acceptance is recorded on this machine with the licence version ({0}) and the date. You will be asked again only if the licence changes."), MetadataService.UgcLicenseVersion);
 	}
 

@@ -133,14 +133,16 @@ public partial class MapEditorHUD
 		optType.AddItem(TranslationServer.Translate("Custom Arcade Map"), 0);
 		optType.AddItem(TranslationServer.Translate("Reusable Asset Pack"), 1);
 		optType.Selected = _mapSettingsDialog?.SelectedMapTypeIndex ?? 0;
+		optType.Disabled = true;
+		optType.MouseDefaultCursorShape = CursorShape.Arrow;
+		optType.TooltipText = TranslationServer.Translate("The map type is set in Map Settings.");
 		vbox.AddChild(optType);
-
 		var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
 		var instructionsText = new RichTextLabel { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, BbcodeEnabled = true };
 		scroll.AddChild(instructionsText);
 		vbox.AddChild(scroll);
 
-		BindPublishMapInstructions(optType, instructionsText);
+		BindPublishMapInstructions(instructionsText);
 
 		CreatePublishMapOptimizationTip(wsPath, vbox);
 
@@ -210,14 +212,10 @@ public partial class MapEditorHUD
 		return vbox;
 	}
 
-	private void BindPublishMapInstructions(OptionButton optType, RichTextLabel instructionsText)
+	private void BindPublishMapInstructions(RichTextLabel instructionsText)
 	{
-		string textArcade = TranslationServer.Translate("🚀 [b]Publishing Your Map[/b]\nYour map is uploaded to the Steam Workshop under your own account. Nothing is reviewed by Realm first, and there is no waiting list: the item exists as soon as the upload finishes.\n\n[b]Who can see it:[/b] you choose the item's visibility on Steam. A public item appears in the in-game map library once Steam has it; a friends-only or private one is still playable by anyone you hand it to, and by players you host for.\n\n[b]Updating it:[/b] publishing again updates the same item in place, so subscribers receive the new version. If you rename the map, a new item is created instead, because the item is found by its name.\n\n[b]Playing it before you publish:[/b] use Test Map to play it straight out of this workspace, and host a lobby with it to play with other people. Neither step needs the Workshop.\n\n[b]Credit:[/b] the Workshop item's owner is the author of record, and the map's manifest lists the maps and assets it was built from so their creators are credited in game.");
-		string textAssetPack = TranslationServer.Translate("📦 [b]Publishing a Reusable Asset Pack[/b]\nShare your custom 3D models, audio or code scripts with other map makers as a Workshop item.\n\n[b]Build a playground:[/b] turn the pack into a map where players can preview your models and try the systems you are sharing.\n\n[b]It stays out of the map library:[/b] the item is marked as an asset pack, so players browsing maps do not see it as a game to play, and the editor lists it wherever assets are imported from.\n\n[b]Easy importing:[/b] once a player has a copy, they import assets from it into their own maps in the editor.\n\n[b]Credit:[/b] imported files keep their author metadata, so the map that imports them credits you automatically.");
-
-		Action updateText = () => { instructionsText.Text = optType.Selected == 0 ? textArcade : textAssetPack; };
-		updateText();
-		optType.ItemSelected += (_) => updateText();
+		string text = TranslationServer.Translate("🚀 [b]Publishing Your Map[/b]\nYour map is uploaded to the Steam Workshop under your Steam account.\n\n[b]Playing it before you publish:[/b] use Test Map to play it in single-player from the editor. Use 'Export Map', and host a lobby with it to play with other people.\n\n[b]Approval[/b]\nYou need to ask 5 other Steam users to beta test it, just as a sanity check that it's a real functional map, before it will be visible to the community. They can vote if they join a match you host, or you can send them an export .rmap archive and they can self-host to obtain an approval code to send you.\n\n[b]Updating it:[/b] publish again so subscribers receive the new version.\n\n[b]Asset Packs:[/b] You can publish assets (code libraries, artwork, audio) for others to use. Publish it like any other map. It should be a demo playground to quickly preview your assets.\n\n[b]Credit:[/b] Please give credit to authors you import assets from. The editor will automatically credit you when other authors import from your map.\n\n[b]Monetization:[/b] Steam bans maps that post links to external payment systems (Patreon etc.). Put your donation links on your Discord server instead.");
+		instructionsText.Text = text;
 	}
 
 	private void CreatePublishMapOptimizationTip(string wsPath, VBoxContainer vbox)

@@ -976,9 +976,9 @@ public partial class EditorService : IEditorAPI
 
 
 
-	public async Task<bool> PerformCompilationStepAsyncDomain(string workspace, Func<string, string?> findProjectFile, Func<string, bool, bool> tryBypassCompilation, Func<string, bool> checkMapApiDependency, Func<string, string, bool, Task<bool>> executeDotnetPublishAsync, Action<string> onStatusError, Action<string> onLog, bool isDebug = false)
+	public async Task<bool> PerformCompilationStepAsyncDomain(string workspace, Func<string, string?> findProjectFile, Func<string, bool, bool> tryBypassCompilation, Func<string, bool> checkMapApiDependency, Func<string, string, bool, Task<bool>> executeDotnetPublishAsync, Action<string> onStatusError, Action<string> onLog, bool isDebug = false, bool forceRebuild = false)
 	{
-		return await EditorMapBuild.PerformCompilationStepAsync(workspace, findProjectFile, tryBypassCompilation, checkMapApiDependency, executeDotnetPublishAsync, onStatusError, onLog, isDebug);
+		return await EditorMapBuild.PerformCompilationStepAsync(workspace, findProjectFile, tryBypassCompilation, checkMapApiDependency, executeDotnetPublishAsync, onStatusError, onLog, isDebug, forceRebuild);
 	}
 
 

@@ -201,7 +201,7 @@ namespace Realm.Client.UI
 				SetWasmConsoleStatus, EnsureSignedInForPublishing,
 				(out NSec.Cryptography.Key? key) => TryGetSelectedAuthorshipKey(out key, out _, out _),
 				CheckScriptIsOptimized, CheckAssetSizeValidation, () => GetMapNameFromMetadata(), () => GetMapVersionFromMetadata(),
-				SignMapMetadataAsync, GetPublishAuthorName, path => CompileWorkspaceScriptAsync(path),
+				SignMapMetadataAsync, GetPublishAuthorName, path => CompileWorkspaceScriptAsync(path, MapBuild.Publish),
 				_minimapController == null ? null : path => _minimapController.GenerateAndSaveMinimapThumbnailAsync(path),
 				InvalidateMetadataCache));
 			_publishController.RunAsync(fullExport);

@@ -529,6 +529,16 @@ public partial class MapSettingsDialog : FloatingDialogBase
 		UpdateMapNameProperty(metadata, manifest);
 		UpdateMapVersionProperty(metadata, manifest);
 		UpdateDiscordInviteProperty(metadata);
+		UpdateMapTypeProperty(metadata);
+	}
+
+	private void UpdateMapTypeProperty(MapMetadata metadata)
+	{
+		if (_optMapType == null) return;
+
+		bool isAssetPack = string.Equals(metadata.MapProperties?.MapType?.Trim(), MapTagCatalog.AssetPackTag, StringComparison.OrdinalIgnoreCase);
+		_optMapType.Selected = isAssetPack ? 1 : 0;
+		RebuildTagsUI();
 	}
 
 	private void UpdateMapNameProperty(MapMetadata metadata, MapManifest manifest)
@@ -634,6 +644,7 @@ public partial class MapSettingsDialog : FloatingDialogBase
 			}
 
 			meta.MapProperties.Version = cleanVersion;
+			meta.MapProperties.MapType = _optMapType != null && _optMapType.Selected == 1 ? MapTagCatalog.AssetPackTag : null;
 
 			// Only a link this game may open is stored; typing something else leaves the field alone and says why beside it.
 			DiscordInvite.TryNormalize(_txtDiscordInvite?.Text, out string normalizedInvite);

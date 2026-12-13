@@ -24,7 +24,8 @@ public static class EditorMapBuild
 			string? csproj = findProjectFile(workspace);
 			if (string.IsNullOrEmpty(csproj)) return false;
 
-			if (!isDebug && tryBypassCompilation(workspace, isDebug)) return true;
+			if (forceRebuild && !isDebug) onLog("[INFO] A full build was requested, so the compiled script is rebuilt from source rather than reused.");
+			else if (!isDebug && tryBypassCompilation(workspace, isDebug)) return true;
 
 			if (!checkMapApiDependency(workspace)) return false;
 

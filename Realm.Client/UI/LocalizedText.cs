@@ -76,6 +76,11 @@ public static class LocalizedText
 		Register(control, TextSlot.Tooltip, 0, key, arguments, false, "", null);
 	}
 
+	public static void SetOptionItem(OptionButton option, int itemIndex, string key)
+	{
+		Register(option, TextSlot.OptionItemText, itemIndex, key, Array.Empty<object?>(), false, "", null);
+	}
+
 	public static void Bind(Control control, Func<string?> renderer)
 	{
 		Register(control, TextSlot.Text, 0, "", Array.Empty<object?>(), false, "", renderer);

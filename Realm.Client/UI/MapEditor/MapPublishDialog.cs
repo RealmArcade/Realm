@@ -127,7 +127,7 @@ public partial class MapPublishDialog : Control
 	{
 		_choiceSection.Visible = false;
 		PublishButton.Disabled = true;
-		CloseButton.Text = TranslationServer.Translate("CLOSE");
+		LocalizedText.Set(CloseButton, "CLOSE");
 		Progress.Visible = true;
 	}
 
@@ -142,19 +142,21 @@ public partial class MapPublishDialog : Control
 	{
 		body.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10) });
 
-		var titleLabel = new Label();
-		titleLabel.Name = "TitleLabel_Label";
-		UIStyle.ApplyTitle(titleLabel, "🚀 " + TranslationServer.Translate("PUBLISHING MAP PACKAGE"), 20);
+		var iconLabel = new Label { Name = "TitleIcon_Label", Text = "🚀" };
+		iconLabel.AddThemeFontSizeOverride("font_size", 20);
+		body.AddChild(iconLabel);
+
+		var titleLabel = new Label { Name = "TitleLabel_Label" };
 		titleLabel.HorizontalAlignment = HorizontalAlignment.Center;
 		body.AddChild(titleLabel);
+		LocalizedText.Set(titleLabel, "PUBLISHING MAP PACKAGE");
 
-		var descLabel = new Label();
-		descLabel.Name = "DescLabel_Label";
-		descLabel.Text = string.Format(TranslationServer.Translate("Map: {0} (v{1})"), mapTitle, mapVersion);
+		var descLabel = new Label { Name = "DescLabel_Label" };
 		descLabel.HorizontalAlignment = HorizontalAlignment.Center;
 		descLabel.AddThemeFontSizeOverride("font_size", 13);
 		descLabel.AddThemeColorOverride("font_color", UIStyle.ColorGold);
 		body.AddChild(descLabel);
+		LocalizedText.Set(descLabel, "Map: {0} (v{1})", mapTitle, mapVersion);
 	}
 
 	private static void BuildMaintainerInfo(VBoxContainer body)
@@ -162,7 +164,6 @@ public partial class MapPublishDialog : Control
 		var workshopInfoLabel = new Label
 		{
 			Name = "WorkshopInfo_Label",
-			Text = TranslationServer.Translate("This map is published to the Steam Workshop under your account, so Steam decides who can see it and players subscribe to it there."),
 			AutowrapMode = TextServer.AutowrapMode.Word,
 			CustomMinimumSize = new Vector2(560, 0),
 			SizeFlagsHorizontal = SizeFlags.ExpandFill
@@ -170,6 +171,7 @@ public partial class MapPublishDialog : Control
 		workshopInfoLabel.AddThemeFontSizeOverride("font_size", 11);
 		workshopInfoLabel.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
 		body.AddChild(workshopInfoLabel);
+		LocalizedText.Set(workshopInfoLabel, "This map is published to the Steam Workshop under your steam account.");
 	}
 
 	private void BuildDestinationSection(VBoxContainer body)
@@ -179,23 +181,27 @@ public partial class MapPublishDialog : Control
 		row.Alignment = BoxContainer.AlignmentMode.Center;
 		body.AddChild(row);
 
-		var label = new Label { Name = "DestinationLabel_Label", Text = TranslationServer.Translate("WHO CAN SEE IT:") };
+		var label = new Label { Name = "DestinationLabel_Label" };
 		label.VerticalAlignment = VerticalAlignment.Center;
 		row.AddChild(label);
+		LocalizedText.Set(label, "WHO CAN SEE IT:");
 
 		VisibilitySelect = new OptionButton { Name = "VisibilitySelect_OptionButton", CustomMinimumSize = new Vector2(220, 40) };
-		VisibilitySelect.AddItem(TranslationServer.Translate("Unlisted - only people with the link"));
-		VisibilitySelect.AddItem(TranslationServer.Translate("Friends only"));
-		VisibilitySelect.AddItem(TranslationServer.Translate("Private - only you"));
-		VisibilitySelect.AddItem(TranslationServer.Translate("Public - listed in the Workshop"));
+		VisibilitySelect.AddItem(string.Empty);
+		VisibilitySelect.AddItem(string.Empty);
+		VisibilitySelect.AddItem(string.Empty);
+		VisibilitySelect.AddItem(string.Empty);
 		VisibilitySelect.Selected = (int)_access.DefaultDestination;
 		VisibilitySelect.ItemSelected += _ => GameContext.UserInterface?.PlayClickSound();
 		row.AddChild(VisibilitySelect);
+		LocalizedText.SetOptionItem(VisibilitySelect, 0, "Unlisted - only people with the link");
+		LocalizedText.SetOptionItem(VisibilitySelect, 1, "Friends only");
+		LocalizedText.SetOptionItem(VisibilitySelect, 2, "Private - only you");
+		LocalizedText.SetOptionItem(VisibilitySelect, 3, "Public - listed in the Workshop");
 
 		var explanation = new Label
 		{
 			Name = "DestinationExplanation_Label",
-			Text = DescribeDestination(),
 			AutowrapMode = TextServer.AutowrapMode.Word,
 			CustomMinimumSize = new Vector2(560, 0),
 			SizeFlagsHorizontal = SizeFlags.ExpandFill
@@ -203,20 +209,19 @@ public partial class MapPublishDialog : Control
 		explanation.AddThemeFontSizeOverride("font_size", 11);
 		explanation.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
 		body.AddChild(explanation);
+		LocalizedText.Bind(explanation, DescribeDestination);
 	}
 
-	private string DescribeDestination()
+	private string? DescribeDestination()
 	{
 		if (!_access.Greenlit)
 		{
 			return string.Format(
-				TranslationServer.Translate("Nothing is on the Workshop yet. Publishing unlocks once {0} different people have played this map, and until then you can only share it directly: host a match for testers, or send them the .rmap."),
+				TranslationServer.Translate("Before publishing your map, you need approval from {0} beta testers. You can reach out to any Steam user. There are also beta testers available on the official discord. You can share your map with testers by exporting to .rmap format from the editor and then hosting a match or sending the .rmap to the user directly."),
 				_access.Threshold);
 		}
 
-		return _access.FirstPublish
-			? TranslationServer.Translate("Publishing creates your Workshop item now. Public lists it in the Workshop; every other choice keeps it off the catalogue.")
-			: TranslationServer.Translate("An update keeps the visibility you choose here.");
+		return TranslationServer.Translate("Set Visibility to 'Public' once you're done testing and ready for the community to start playing it.");
 	}
 
 	private void BuildPlaytestSection(VBoxContainer body)
@@ -224,7 +229,6 @@ public partial class MapPublishDialog : Control
 		GreenlightProgressLabel = new Label
 		{
 			Name = "GreenlightProgress_Label",
-			Text = DescribeProgress(),
 			HorizontalAlignment = HorizontalAlignment.Center,
 			AutowrapMode = TextServer.AutowrapMode.WordSmart,
 			CustomMinimumSize = new Vector2(560, 0),
@@ -233,9 +237,10 @@ public partial class MapPublishDialog : Control
 		GreenlightProgressLabel.AddThemeFontSizeOverride("font_size", 12);
 		GreenlightProgressLabel.AddThemeColorOverride("font_color", _access.Greenlit ? UIStyle.ColorCyanGlow : UIStyle.ColorGold);
 		body.AddChild(GreenlightProgressLabel);
+		LocalizedText.Bind(GreenlightProgressLabel, DescribeProgress);
 	}
 
-	private string DescribeProgress()
+	private string? DescribeProgress()
 	{
 		if (_access.Greenlit)
 		{
@@ -261,7 +266,7 @@ public partial class MapPublishDialog : Control
 		{
 			Name = "TesterCodeInput_LineEdit",
 			CustomMinimumSize = new Vector2(360, 38),
-			PlaceholderText = TranslationServer.Translate("Add a tester's code")
+			PlaceholderText = TranslationServer.Translate("Add a tester's approval code")
 		};
 		TesterCodeInput.AddThemeStyleboxOverride("normal", UIStyle.CreateTextInput(false));
 		TesterCodeInput.AddThemeStyleboxOverride("focus", UIStyle.CreateTextInput(true));
@@ -276,7 +281,7 @@ public partial class MapPublishDialog : Control
 		TesterCodeMessageLabel = new Label
 		{
 			Name = "TesterCodeMessage_Label",
-			Text = TranslationServer.Translate("After a match, a tester gets a code to copy from their screen. Paste it here and it counts once."),
+			Text = TranslationServer.Translate("After a match, a beta tester gets an approval code to copy from their screen. Ask them to send it to you so you can paste it here."),
 			AutowrapMode = TextServer.AutowrapMode.WordSmart,
 			CustomMinimumSize = new Vector2(560, 0),
 			SizeFlagsHorizontal = SizeFlags.ExpandFill
@@ -348,7 +353,6 @@ public partial class MapPublishDialog : Control
 
 		var statusLabel = new Label();
 		statusLabel.Name = "StatusLabel_Label";
-		statusLabel.Text = TranslationServer.Translate("Checking publish eligibility...");
 		statusLabel.HorizontalAlignment = HorizontalAlignment.Center;
 		statusLabel.AddThemeFontSizeOverride("font_size", 13);
 		statusLabel.AddThemeColorOverride("font_color", new Color(0.9f, 0.9f, 0.95f));
@@ -356,6 +360,7 @@ public partial class MapPublishDialog : Control
 		statusLabel.CustomMinimumSize = new Vector2(560, 0);
 		statusLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		body.AddChild(statusLabel);
+		LocalizedText.Set(statusLabel, "Checking publish eligibility...");
 		return (progressBar, statusLabel);
 	}
 

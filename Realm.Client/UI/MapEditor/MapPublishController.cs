@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -64,6 +65,12 @@ public sealed class MapPublishController
 		_hooks = hooks;
 	}
 
+	private void ReportMissingAssets(string workspace, List<string> missingAssets)
+	{
+		_hooks.Feedback(string.Format(TranslationServer.Translate("Publish failed: Map is missing required asset files:\n{0}"), string.Join(", ", missingAssets.Take(4)) + (missingAssets.Count > 4 ? "..." : "")));
+		_hooks.AppendLog($"[ERROR] Publish failed. Missing required asset files:\n  {string.Join("\n  ", missingAssets)}");
+	}
+
 	public async void RunAsync(bool fullExport = false)
 	{
 		if (GameContext.Host == null || GameContext.EditorService.IsSyncing) return;
@@ -90,8 +97,7 @@ public sealed class MapPublishController
 		var (assetsValid, missingAssets) = MapAssetHelper.ValidateWorkspaceAssets(workspace);
 		if (!assetsValid)
 		{
-			_hooks.Feedback(string.Format(TranslationServer.Translate("Publish failed: Map is missing required asset files:\n{0}"), string.Join(", ", missingAssets.Take(4)) + (missingAssets.Count > 4 ? "..." : "")));
-			_hooks.AppendLog($"[ERROR] Publish failed. Missing required asset files:\n  {string.Join("\n  ", missingAssets)}");
+			ReportMissingAssets(workspace, missingAssets);
 			if (GameContext.EditorService != null)
 			{
 				GameContext.EditorService.IsSyncing = false;
@@ -181,9 +187,8 @@ public sealed class MapPublishController
 			(assetsValid, missingAssets) = MapAssetHelper.ValidateWorkspaceAssets(workspace);
 			if (!assetsValid)
 			{
+				ReportMissingAssets(workspace, missingAssets);
 				view.Fail(TranslationServer.Translate("Missing required asset files. Publish aborted."));
-				_hooks.Feedback(string.Format(TranslationServer.Translate("Publish failed: Map is missing required asset files:\n{0}"), string.Join(", ", missingAssets.Take(4)) + (missingAssets.Count > 4 ? "..." : "")));
-				_hooks.AppendLog($"[ERROR] Publish aborted. Missing required asset files:\n  {string.Join("\n  ", missingAssets)}");
 				return;
 			}
 
@@ -196,6 +201,14 @@ public sealed class MapPublishController
 			{
 				view.Fail(TranslationServer.Translate("WASM compilation failed. Publish aborted."));
 				_hooks.Feedback(TranslationServer.Translate("WASM compilation failed. Publish aborted."));
+				return;
+			}
+
+			(assetsValid, missingAssets) = MapAssetHelper.ValidateWorkspaceAssets(workspace);
+			if (!assetsValid)
+			{
+				ReportMissingAssets(workspace, missingAssets);
+				view.Fail(TranslationServer.Translate("Missing required asset files. Publish aborted."));
 				return;
 			}
 
@@ -254,11 +267,14 @@ public sealed class MapPublishController
 			string stagingFolder = Path.Combine(stagingRoot, SanitizeFolderName(mapTitle));
 			MapArchiveHelper.StageCanonicalCopy(workspace, stagingFolder);
 
+			bool isAssetPack = string.Equals(MapFileService.LoadMetadata(stagingFolder).MapProperties?.MapType?.Trim(), MapTagCatalog.AssetPackTag, StringComparison.OrdinalIgnoreCase);
+
 			var identity = new WorkshopMapMetadata
 			{
 				MapName = mapTitle,
 				Version = mapVersion,
 				GameBuildNumber = RealmVersion.GameBuildNumber,
+				IsAssetPack = isAssetPack,
 				ContentHash = publish.ManifestJsonContent != null ? MapManifest.LoadFromJson(publish.ManifestJsonContent).ComputeManifestBlake3() : string.Empty,
 				AuthorSteamId = GameContext.Steam.SteamId
 			};

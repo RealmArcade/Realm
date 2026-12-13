@@ -153,7 +153,7 @@ public partial class MapEditorHUD
 			AppendWasmConsoleLog("[DEBUG] " + line);
 		}
 
-		await CompileWorkspaceScriptAsync(GameContext.EditorService._editingDirectory, isDebug: true);
+		await CompileWorkspaceScriptAsync(GameContext.EditorService._editingDirectory, MapBuild.TestMap);
 
 		if (_wasmHasErrors)
 		{

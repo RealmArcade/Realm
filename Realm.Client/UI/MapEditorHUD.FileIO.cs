@@ -580,22 +580,38 @@ namespace Realm.Client.UI
 			_mapSettingsDialog?.SaveMapProperties();
 		}
 
-		private async Task CompileWorkspaceScriptAsync(string workspace, bool isDebug = false)
+		private enum MapBuild
 		{
+			TestMap,
+			Export,
+			Publish,
+		}
+
+		private async Task<bool> CompileWorkspaceScriptAsync(string workspace, MapBuild build)
+		{
+			bool isDebug = build == MapBuild.TestMap;
+
+			bool forceRebuild = build switch
+			{
+				MapBuild.TestMap => false,
+				MapBuild.Export => true,
+				MapBuild.Publish => true,
+				_ => throw new ArgumentOutOfRangeException(nameof(build), build, "Every editor build must state whether it may reuse an artifact."),
+			};
+
 			_wasmHasErrors = false;
 
 			MapWorkspaceService.RefreshDebuggerAssets(workspace);
 
-			bool compiledSuccessfully = await PerformCompilationStepAsync(workspace, isDebug);
+			bool compiledSuccessfully = await GameContext.EditorService.PerformCompilationStepAsyncDomain(workspace, FindProjectFile, TryBypassCompilation, CheckMapApiDependency, ExecuteDotnetPublishAsync, msg => { _wasmHasErrors = true; SetWasmConsoleStatus($"❌ WASM Compilation Failed: {msg}", new Color(1.0f, 0.3f, 0.3f)); GameLog.LogError($"[MapEditorHUD] Trigger compilation failed: {msg}"); }, err => AppendWasmConsoleLog($"[COMPILER EXCEPTION] {err}"), isDebug, forceRebuild);
+
 			if (compiledSuccessfully)
 			{
 				GameContext.MapStorageService.DeduplicateWorkspaceBuildArtifacts(workspace);
+				return true;
 			}
-		}
 
-		private async Task<bool> PerformCompilationStepAsync(string workspace, bool isDebug = false)
-		{
-			return await GameContext.EditorService.PerformCompilationStepAsyncDomain(workspace, FindProjectFile, TryBypassCompilation, CheckMapApiDependency, ExecuteDotnetPublishAsync, msg => { _wasmHasErrors = true; SetWasmConsoleStatus($"❌ WASM Compilation Failed: {msg}", new Color(1.0f, 0.3f, 0.3f)); GameLog.LogError($"[MapEditorHUD] Trigger compilation failed: {msg}"); }, err => AppendWasmConsoleLog($"[COMPILER EXCEPTION] {err}"), isDebug);
+			return false;
 		}
 
 		private string? FindProjectFile(string workspace)
@@ -640,7 +656,7 @@ namespace Realm.Client.UI
 				_wasmHasErrors = true;
 				SetWasmConsoleStatus("⏳ " + TranslationServer.Translate("WASM Compilation Waiting: the map compiler is still installing"), UIStyle.ColorCyanGlow);
 				AppendWasmConsoleLog("[WAIT] " + TranslationServer.Translate("The .NET SDK that compiles map scripts is not installed yet, so the download was started in the background. Terrain and object editing work without it."));
-				AppendWasmConsoleLog("[WAIT] " + TranslationServer.Translate("Choose Test Map again once the map compiler has finished installing. If the download cannot start, check your internet connection and reopen the Map Editor to retry."));
+				AppendWasmConsoleLog("[WAIT] " + TranslationServer.Translate("The map script cannot be rebuilt without it, so the export or publish was stopped rather than shipping a stale build. Try again once the map compiler has finished installing."));
 				DotnetSdkInstaller.EnsureInstalledInBackground();
 				return false;
 			}
