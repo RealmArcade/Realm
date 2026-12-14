@@ -353,10 +353,29 @@ public partial class Unit3D
 
 	public Vector3 GetWeaponSocketWorldPosition(string? socketId)
 	{
-		string resolvedId = string.IsNullOrWhiteSpace(socketId)
-			? (IsRiggedModel() ? PlaceableMetadata.DefaultHumanoidWeaponSocket : PlaceableMetadata.DefaultWeaponSocket)
-			: socketId.Trim();
-		return TryGetWeaponSocketWorldPosition(resolvedId, out Vector3 position) ? position : GlobalPosition;
+		if (!string.IsNullOrWhiteSpace(socketId))
+		{
+			return TryGetWeaponSocketWorldPosition(socketId.Trim(), out Vector3 socketPosition)
+				? socketPosition
+				: GetModelCenterWorldPosition();
+		}
+
+		string defaultId = IsRiggedModel() ? PlaceableMetadata.DefaultHumanoidWeaponSocket : PlaceableMetadata.DefaultWeaponSocket;
+		if (TryGetWeaponSocketWorldPosition(defaultId, out Vector3 defaultPosition)) return defaultPosition;
+
+		if (!string.Equals(defaultId, PlaceableMetadata.DefaultWeaponSocket, StringComparison.Ordinal)
+			&& TryGetWeaponSocketWorldPosition(PlaceableMetadata.DefaultWeaponSocket, out Vector3 centerPosition))
+		{
+			return centerPosition;
+		}
+
+		return GetModelCenterWorldPosition();
+	}
+
+	private Vector3 GetModelCenterWorldPosition()
+	{
+		Node3D visual = GetVisualModelNode();
+		return visual.GlobalTransform * CalculateModelLocalAabb().GetCenter();
 	}
 
 	public bool TryGetWeaponSocketWorldPosition(string socketId, out Vector3 position)

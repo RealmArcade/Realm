@@ -1790,6 +1790,24 @@
             </code>
             </remarks>
         </member>
+        <member name="M:Realm.Ecs.Replication.ReplicatedStateMirror.RecordResolvedAbilityState(System.Int32,System.Int16,System.String,System.Byte)">
+            <summary>
+                Records a statement about an ability whose identity the receiver worked out, whatever the statement addressed it
+                by: a slot names an ability only against the list it was numbered in, and the name is the ability. Both are kept
+                in one entry per ability, because two entries are two states for one thing - and a screen that replays its own
+                record of the states, which it does whenever a unit it holds is built after the statements arrived, applies both,
+                so the ability shows whichever of them was written last rather than what was sent last. That is how a control
+                the map showed again stayed hidden: the change that showed it arrived by slot, its name was still recorded with
+                the flags of the state before it, and the replay put the older one back.
+            </summary>
+        </member>
+        <member name="F:Realm.Ecs.Replication.ReplicatedStateMirror.AbilityKindPrefixes">
+            <summary>
+                The ability a spelling names, without the kind prefix its owner wrote it with. A map, a template and a screen can
+                all spell one ability differently - 'ability/ember', 'ember', 'unit/ember' - and a state recorded under one
+                spelling is not a different ability from the same state recorded under another.
+            </summary>
+        </member>
         <member name="T:Realm.Ecs.Services.AttributeStatCalculator">
             <summary>
             Converts 6 core RPG attributes and base stats into derived combat stats and updates entity components.

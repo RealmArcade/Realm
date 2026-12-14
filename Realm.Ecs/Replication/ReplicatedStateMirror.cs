@@ -115,11 +115,50 @@ public class ReplicatedStateMirror
 	{
 		if (!string.IsNullOrEmpty(delta.AbilityId))
 		{
-			AbilitiesById[(delta.ServerEntityId, delta.AbilityId)] = delta.Flags;
+			AbilitiesById[(delta.ServerEntityId, AbilityCore(delta.AbilityId!))] = delta.Flags;
 			return;
 		}
 
 		Abilities[(delta.ServerEntityId, delta.AbilityIndex)] = delta.Flags;
+	}
+
+	/// <summary>
+	///     Records a statement about an ability whose identity the receiver worked out, whatever the statement addressed it
+	///     by: a slot names an ability only against the list it was numbered in, and the name is the ability. Both are kept
+	///     in one entry per ability, because two entries are two states for one thing - and a screen that replays its own
+	///     record of the states, which it does whenever a unit it holds is built after the statements arrived, applies both,
+	///     so the ability shows whichever of them was written last rather than what was sent last. That is how a control
+	///     the map showed again stayed hidden: the change that showed it arrived by slot, its name was still recorded with
+	///     the flags of the state before it, and the replay put the older one back.
+	/// </summary>
+	public void RecordResolvedAbilityState(int serverEntityId, short abilityIndex, string abilityId, byte flags)
+	{
+		if (string.IsNullOrEmpty(abilityId))
+		{
+			Abilities[(serverEntityId, abilityIndex)] = flags;
+			return;
+		}
+
+		AbilitiesById[(serverEntityId, AbilityCore(abilityId))] = flags;
+		if (abilityIndex >= 0) Abilities.Remove((serverEntityId, abilityIndex));
+	}
+
+	/// <summary>
+	///     The ability a spelling names, without the kind prefix its owner wrote it with. A map, a template and a screen can
+	///     all spell one ability differently - 'ability/ember', 'ember', 'unit/ember' - and a state recorded under one
+	///     spelling is not a different ability from the same state recorded under another.
+	/// </summary>
+	private static readonly string[] AbilityKindPrefixes = ["ability/", "unit/", "building/"];
+
+	public static string AbilityCore(string abilityId)
+	{
+		ReadOnlySpan<char> span = abilityId.AsSpan().Trim();
+		foreach (string prefix in AbilityKindPrefixes)
+		{
+			if (span.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return span[prefix.Length..].ToString();
+		}
+
+		return span.ToString();
 	}
 
 	public void RemoveAbilitiesForEntity(int serverEntityId)

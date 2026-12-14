@@ -607,6 +607,11 @@ public class NetworkService
 
 		var unit = new UnitId(localEntity.Id);
 		GameContext.RegistryService?.SetAbilityState(unit, abilityId, (flags & 1) != 0, (flags & 2) != 0);
+
+		// The ability this statement is about is now known, so the mirror holds it once, under its name. A slot record
+		// left beside it is a second state for the same ability, and the replay that follows a unit being built applies
+		// both: the ability was drawn with whichever was written last instead of what was sent last.
+		_mirror.RecordResolvedAbilityState(serverEntityId, abilityIndex, abilityId, flags);
 		return true;
 	}
 

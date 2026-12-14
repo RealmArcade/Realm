@@ -25,6 +25,14 @@ public class ScriptAbilityRegistry
 	private readonly List<AbilityStateDelta> _deltas = new();
 	private readonly Dictionary<(int UnitId, short AbilityIndex), byte> _currentFlags = new();
 	private readonly Dictionary<(int UnitId, short AbilityIndex), string> _currentSlotIds = new();
+
+	/// <summary>
+	///     The ability each slot last named, kept after the slot stops carrying a state. A statement that takes a state away
+	///     still has to say what it is about: a slot means what the list it was numbered in says it means, and the screen that
+	///     receives the statement resolves it against the list it holds. Naming the ability on the way out is what lets a
+	///     screen replace the state it holds for it, instead of keeping the state the map already withdrew.
+	/// </summary>
+	private readonly Dictionary<(int UnitId, short AbilityIndex), string> _slotDeclaredIds = new();
 	private readonly Dictionary<(int UnitId, string AbilityId), byte> _currentIdFlags = new();
 	private readonly Dictionary<int, Dictionary<(int UnitId, short AbilityIndex), byte>> _toldByPeer = new();
 	private readonly Dictionary<int, Dictionary<(int UnitId, string AbilityId), byte>> _toldIdFlagsByPeer = new();
@@ -247,8 +255,7 @@ public class ScriptAbilityRegistry
 		_statesChanged = true;
 		foreach (string candidate in NormalizedAbilityIds(abilityId))
 		{
-			var key = (unitId, candidate);
-			_unitAbilityStates[key] = new ScriptAbilityState(disabled, hidden, abilityId);
+			_unitAbilityStates[(unitId, candidate)] = new ScriptAbilityState(disabled, hidden, abilityId);
 		}
 	}
 
@@ -420,11 +427,19 @@ public class ScriptAbilityRegistry
 				restatements[entry.Key] = RestatedDescriptionCount;
 			}
 
+			// Naming the ability here is what lets a screen replace the state it holds for it. A slot only names an ability
+			// against the list the statement was numbered in, and this one takes a state away rather than stating one, so the
+			// slot's ability is read from the last time it was named rather than from a list this delta cannot see.
+			string? clearedAbilityId = null;
+			bool clearNamesTheAbility = _slotDeclaredIds.TryGetValue(entry.Key, out clearedAbilityId)
+				&& !string.IsNullOrEmpty(clearedAbilityId);
+
 			deltas.Add(new AbilityStateDelta
 			{
 				ServerEntityId = entry.Key.UnitId,
-				AbilityIndex = entry.Key.AbilityIndex,
-				Flags = 0
+				AbilityIndex = clearNamesTheAbility ? (short)-1 : entry.Key.AbilityIndex,
+				Flags = 0,
+				AbilityId = clearNamesTheAbility ? clearedAbilityId : null
 			});
 		}
 
@@ -611,6 +626,7 @@ public class ScriptAbilityRegistry
 			}
 
 			var key = (entry.Key.UnitId, abilityIndex);
+			_slotDeclaredIds[key] = entry.Value.DeclaredId;
 			_currentFlags[key] = (byte)(_currentFlags.TryGetValue(key, out byte existing) ? existing | flags : flags);
 			_currentSlotIds[key] = entry.Value.DeclaredId;
 		}
@@ -632,6 +648,14 @@ public class ScriptAbilityRegistry
 		{
 			_unitAbilityStates.Remove(_forgottenKeys[index]);
 		}
+
+		_forgottenSlotKeys.Clear();
+		foreach (var key in _slotDeclaredIds.Keys)
+		{
+			if (key.UnitId == unitId) _forgottenSlotKeys.Add(key);
+		}
+
+		for (int index = 0; index < _forgottenSlotKeys.Count; index++) _slotDeclaredIds.Remove(_forgottenSlotKeys[index]);
 
 		_forgottenKeys.Clear();
 		foreach (var key in _unitAbilityManaCosts.Keys)
@@ -688,6 +712,7 @@ public class ScriptAbilityRegistry
 	}
 
 	private readonly List<(int UnitId, string AbilityId)> _forgottenKeys = new();
+	private readonly List<(int UnitId, short AbilityIndex)> _forgottenSlotKeys = new();
 	private readonly List<(int UnitId, short AbilityIndex)> _toldKeys = new();
 
 	private void CollectAbilityListHandles(EcsWorld world)

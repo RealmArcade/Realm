@@ -485,9 +485,7 @@ public class FXService
 		if (shooterEntity == Entity.Null || !GameHost.TryGetUnit3D(shooterEntity, out var shooter) || shooter == null) return lifted;
 
 		string? socketId = GameContext.RegistryService?.Placeables.Find(shooter.UnitId)?.WeaponSocket;
-		if (string.IsNullOrWhiteSpace(socketId)) return lifted;
-
-		return shooter.TryGetWeaponSocketWorldPosition(socketId, out Vector3 socketPosition) ? socketPosition : lifted;
+		return shooter.GetWeaponSocketWorldPosition(socketId);
 	}
 
 	public void SpawnArrowProjectile(Node3D parent, Vector3 start, Vector3 target, int ownerPlayerIndex = 0)
