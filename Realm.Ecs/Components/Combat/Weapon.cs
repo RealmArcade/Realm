@@ -20,6 +20,7 @@ public struct Weapon
 	public float BurstInterval;
 	public DeliveryStyle DeliveryStyle;
 	public float ProjectileSpeed;
+	public byte IsSkillShotByte;
 	public float FlatArmorPenetration;
 	public float PercentArmorPenetration;
 	public float CritChance;
@@ -41,6 +42,12 @@ public struct Weapon
 
 	public float CurrentCooldown;
 	public int CurrentBurstRemaining;
+
+	public bool IsSkillShot
+	{
+		get => IsSkillShotByte != 0;
+		set => IsSkillShotByte = value ? (byte)1 : (byte)0;
+	}
 	public float CurrentBurstTimer;
 	public float WindupTimer;
 	public byte IsWindingUpByte;

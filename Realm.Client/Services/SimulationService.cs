@@ -395,9 +395,11 @@ public class SimulationService
 				return meta.Weapons;
 			return null;
 		};
-		_combatService.OnWeaponProjectileRequested = (p1, p2, weaponId, targetEnt, ownerPlayerIndex) =>
+		_combatService.WeaponDefeatModeProvider = weaponId =>
+			GameHost.WeaponRegistry.TryGetValue(weaponId, out var weaponMeta) ? weaponMeta.DefeatMode : ProjectileDefeatMode.Homing;
+		_combatService.OnWeaponProjectileRequested = (p1, p2, weaponId, targetEnt, ownerPlayerIndex, shooter, isSkillShot) =>
 		{
-			EnqueueVFXRequest(weaponId ?? "arrow", p1, p2, 1.0f, 40f, targetEnt.Id, ownerPlayerIndex);
+			EnqueueVFXRequest(weaponId ?? "arrow", p1, p2, 1.0f, 40f, targetEnt.Id, ownerPlayerIndex, shooter.Id, isSkillShot);
 		};
 		_combatService.OnDamageFlashRequested = ent =>
 		{
@@ -674,13 +676,13 @@ public class SimulationService
 	public readonly List<Entity> CompletedBuildings = new();
 	public readonly List<(Entity Entity, string? Type, Vector3 Position, Entity Target)> PendingQueuedCommands = new();
 
-	public void EnqueueVFXRequest(string effectTypeId, Vector3 position, Vector3 targetPosition, float scale = 1.0f, float speed = 0f, int entityId = -1, int ownerPlayerIndex = 0)
+	public void EnqueueVFXRequest(string effectTypeId, Vector3 position, Vector3 targetPosition, float scale = 1.0f, float speed = 0f, int entityId = -1, int ownerPlayerIndex = 0, int sourceEntityId = -1, bool isSkillShot = false)
 	{
 		var worldEntity = ActiveWorldEntity;
 		if (worldEntity != Entity.Null && World.IsAlive(worldEntity) && World.Has<VFXQueue>(worldEntity))
 		{
 			ref var queue = ref World.Get<VFXQueue>(worldEntity);
-			queue.Enqueue(new VFXRequest(effectTypeId, position, targetPosition, scale, speed, entityId, ownerPlayerIndex));
+			queue.Enqueue(new VFXRequest(effectTypeId, position, targetPosition, scale, speed, entityId, ownerPlayerIndex, sourceEntityId, isSkillShot));
 		}
 	}
 

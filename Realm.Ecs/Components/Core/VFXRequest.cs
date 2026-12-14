@@ -16,8 +16,11 @@ public struct VFXRequest
 	public float Speed;
 	public int EntityId;
 	public int OwnerPlayerIndex;
+	public int SourceEntityId;
 
-	public VFXRequest(string effectTypeId, Vector3 position, Vector3 targetPosition, float scale, float speed, int entityId = -1, int ownerPlayerIndex = 0)
+	public byte IsSkillShotByte;
+
+	public VFXRequest(string effectTypeId, Vector3 position, Vector3 targetPosition, float scale, float speed, int entityId = -1, int ownerPlayerIndex = 0, int sourceEntityId = -1, bool isSkillShot = false)
 	{
 		StringId = StringRegistry.GetOrAdd(effectTypeId);
 		Position = position;
@@ -26,6 +29,14 @@ public struct VFXRequest
 		Speed = speed;
 		EntityId = entityId;
 		OwnerPlayerIndex = ownerPlayerIndex;
+		SourceEntityId = sourceEntityId;
+		IsSkillShotByte = isSkillShot ? (byte)1 : (byte)0;
+	}
+
+	public bool IsSkillShot
+	{
+		get => IsSkillShotByte != 0;
+		set => IsSkillShotByte = value ? (byte)1 : (byte)0;
 	}
 
 	public string EffectTypeId

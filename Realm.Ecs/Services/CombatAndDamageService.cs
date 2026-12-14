@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Numerics;
@@ -291,7 +291,9 @@ namespace Realm.Ecs.Services
 
 		public Action<Vector3, Vector3>? OnArrowProjectileRequested;
 
-		public Action<Vector3, Vector3, string?, Entity, int>? OnWeaponProjectileRequested;
+		public Action<Vector3, Vector3, string?, Entity, int, Entity, bool>? OnWeaponProjectileRequested;
+
+		public Func<string, int>? WeaponDefeatModeProvider;
 
 		public Func<string, string[]?>? UnitWeaponsProvider;
 

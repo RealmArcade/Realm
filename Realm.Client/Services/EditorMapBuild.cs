@@ -6,7 +6,15 @@ namespace Realm.Client.Services;
 
 public static class EditorMapBuild
 {
-	public static async Task<bool> PerformCompilationStepAsync(string workspace, Func<string, string?> findProjectFile, Func<string, bool, bool> tryBypassCompilation, Func<string, bool> checkMapApiDependency, Func<string, string, bool, Task<bool>> executeDotnetPublishAsync, Action<string> onStatusError, Action<string> onLog, bool isDebug = false)	{
+	/// <param name="forceRebuild">
+	///     Skips the unchanged-sources shortcut and always runs the compiler. Anything the map has to leave the editor with
+	///     (exporting and publishing) passes true, because the shortcut judges freshness from the newest source file against
+	///     the artifact's timestamp, which says nothing about the toolchain that produced it. A workspace compiled before a
+	///     MapAPI refresh, or whose previous compile aborted after dotnet published, can satisfy that check while carrying
+	///     a script that is not what its sources say.
+	/// </param>
+	public static async Task<bool> PerformCompilationStepAsync(string workspace, Func<string, string?> findProjectFile, Func<string, bool, bool> tryBypassCompilation, Func<string, bool> checkMapApiDependency, Func<string, string, bool, Task<bool>> executeDotnetPublishAsync, Action<string> onStatusError, Action<string> onLog, bool isDebug = false, bool forceRebuild = false)
+	{
 		try
 		{
 			if (!Directory.Exists(workspace))

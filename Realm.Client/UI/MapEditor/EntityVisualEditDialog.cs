@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -37,6 +37,8 @@ public partial class EntityVisualEditDialog : FloatingDialogBase
 	private string _deathShader = "";
 	private bool _enableProceduralAnimation = false;
 	private string _proceduralAnimation = "";
+	private string _weaponSocket = "";
+	private OptionButton _optWeaponSocket = null!;
 
 	private bool _isSyncing = false;
 	private Node? _currentSelectedObject;
@@ -250,6 +252,30 @@ public partial class EntityVisualEditDialog : FloatingDialogBase
 		BuildTransformSliders(contentVBox);
 		BuildTransformColorControls(contentVBox);
 		BuildTransformCheckboxes(contentVBox);
+		BuildWeaponSocketRow(contentVBox);
+	}
+
+	private void BuildWeaponSocketRow(VBoxContainer contentVBox)
+	{
+		var options = new List<string>();
+		foreach (string socketId in PlaceableMetadata.WeaponSocketChoices)
+			options.Add(string.IsNullOrEmpty(socketId) ? TranslationServer.Translate("(Default: Right Hand / Center)") : socketId);
+
+		_optWeaponSocket = AddOptionDropdown(
+			contentVBox,
+			TranslationServer.Translate("Weapon Socket:"),
+			options.ToArray(),
+			0,
+			(idx) =>
+			{
+				if (_isSyncing) return;
+				var choices = PlaceableMetadata.WeaponSocketChoices;
+				_weaponSocket = idx >= 0 && idx < choices.Length ? choices[idx] : string.Empty;
+				Hud?.ShowFeedback(TranslationServer.Translate("Weapon socket applied on save."));
+			},
+			140f);
+
+		_optWeaponSocket.TooltipText = TranslationServer.Translate("The socket this placeable fires its projectiles from. Left on default, a humanoid model fires from its right hand and any other model from its center.");
 	}
 
 	private void BuildTransformSliders(VBoxContainer contentVBox)

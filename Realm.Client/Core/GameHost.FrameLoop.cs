@@ -571,7 +571,7 @@ public partial class GameHost
 		if (req.EffectTypeId != "arrow" && !WeaponRegistry.ContainsKey(req.EffectTypeId) && !req.EffectTypeId.StartsWith("proj:")) return false;
 
 		string weaponId = req.EffectTypeId.StartsWith("proj:") ? req.EffectTypeId.Substring(5) : req.EffectTypeId;
-		SpawnWeaponProjectile(godotPos, godotTarget, weaponId, GetEntityById(req.EntityId), req.OwnerPlayerIndex);
+		SpawnWeaponProjectile(godotPos, godotTarget, weaponId, GetEntityById(req.EntityId), req.OwnerPlayerIndex, GetEntityById(req.SourceEntityId), req.IsSkillShot);
 		return true;
 	}
 
@@ -669,9 +669,9 @@ public partial class GameHost
 		SpawnWeaponProjectile(start, target, "arrow");
 	}
 
-	public void SpawnWeaponProjectile(Vector3 start, Vector3 target, string? weaponId = null, Entity targetEntity = default, int ownerPlayerIndex = 0)
+	public void SpawnWeaponProjectile(Vector3 start, Vector3 target, string? weaponId = null, Entity targetEntity = default, int ownerPlayerIndex = 0, Entity shooterEntity = default, bool isSkillShot = false)
 	{
-		GameContext.FXService.SpawnWeaponProjectile(this, start, target, weaponId, targetEntity, ownerPlayerIndex);
+		GameContext.FXService.SpawnWeaponProjectile(this, start, target, weaponId, targetEntity, ownerPlayerIndex, false, shooterEntity, isSkillShot);
 		if (GameContext.ReplayService != null && GameContext.ReplayService.IsRecording)
 		{
 			GameContext.ReplayService.RecordProjectile(weaponId ?? "arrow", new System.Numerics.Vector3(start.X, start.Y, start.Z), new System.Numerics.Vector3(target.X, target.Y, target.Z));

@@ -34,6 +34,12 @@ public class WeaponMetadata
 	[SchemaUnit("m/s")]
 	public float ProjectileSpeed { get; set; }
 
+	[SchemaDescription("Homing follows the target and hits it wherever it stands on landing; SkillShot flies to the target's position at the moment of firing, so it hits only a unit still standing there.")]
+	[SchemaEnumLabel(0, "Homing")]
+	[SchemaEnumLabel(1, "SkillShot")]
+	[SchemaRange(0, 1)]
+	public int DefeatMode { get; set; }
+
 	[SchemaDescription("The visual effect attached to the projectile or the swing.")]
 	[SchemaReference("Vfx")]
 	public string? VisualEffect { get; set; }

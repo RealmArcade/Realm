@@ -84,6 +84,32 @@ public abstract class PlaceableMetadata
 	[SchemaDescription("Anchors the map adds to the model, which attachments and visual effects can be parented to by name.")]
 	public List<PseudoSocketAnchor>? PseudoSockets { get; set; }
 
+	[SchemaDescription("The socket this placeable fires its projectiles from, such as RightHand or Chest, or one of its own anchors by name. Left empty, projectiles leave a humanoid model from its right hand and any other model from its center.")]
+	public string? WeaponSocket { get; set; }
+
+	public const string DefaultHumanoidWeaponSocket = "RightHand";
+	public const string DefaultWeaponSocket = "Center";
+
+	public static readonly string[] WeaponSocketChoices =
+	{
+		"",
+		"RightHand",
+		"LeftHand",
+		"Chest",
+		"Hips",
+		"Head",
+		"LeftFoot",
+		"RightFoot",
+		"Center",
+		"Top",
+		"Base",
+		"Pivot",
+		"Front",
+		"Back",
+		"Left",
+		"Right"
+	};
+
 	[SchemaDescription("The shader played as the placeable is removed without dying, such as a building sold for its cost back.")]
 	[SchemaDictionaryReference("SpawnShader")]
 	public string? DespawnShader

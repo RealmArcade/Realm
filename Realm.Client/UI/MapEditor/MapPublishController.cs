@@ -65,6 +65,9 @@ public sealed class MapPublishController
 		_hooks = hooks;
 	}
 
+	// The out-of-date assets a workspace can hold are discovered while it builds, and this report is what still ships when
+	// the author is stopped before a build runs. The check that decides whether a publish proceeds is the one below, after
+	// the build, which is the package's own state.
 	private void ReportMissingAssets(string workspace, List<string> missingAssets)
 	{
 		_hooks.Feedback(string.Format(TranslationServer.Translate("Publish failed: Map is missing required asset files:\n{0}"), string.Join(", ", missingAssets.Take(4)) + (missingAssets.Count > 4 ? "..." : "")));
@@ -204,6 +207,8 @@ public sealed class MapPublishController
 				return;
 			}
 
+			// Building the script is the step that can still change which files the map holds, so what the upload carries is
+			// checked once more after it rather than trusting the check that ran before it.
 			(assetsValid, missingAssets) = MapAssetHelper.ValidateWorkspaceAssets(workspace);
 			if (!assetsValid)
 			{

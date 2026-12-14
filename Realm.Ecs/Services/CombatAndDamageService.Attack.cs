@@ -230,7 +230,8 @@ namespace Realm.Ecs.Services
 				weaponId = (weapons != null && weapons.Length > 0) ? weapons[0] : defId;
 			}
 
-			OnWeaponProjectileRequested?.Invoke(currentPos, targetPos, weaponId, target, GetPlayerIndexForEntity(entity));
+			bool isSkillShot = weaponId != null && WeaponDefeatModeProvider?.Invoke(weaponId) == ProjectileDefeatMode.SkillShot;
+			OnWeaponProjectileRequested?.Invoke(currentPos, targetPos, weaponId, target, GetPlayerIndexForEntity(entity), entity, isSkillShot);
 		}
 
 		private void HandleOutOfRangeAction(Entity entity, Entity target, Vector3 currentPos, Vector3 targetPos, float effectiveRange, bool isMelee, float meleeVerticalReach)

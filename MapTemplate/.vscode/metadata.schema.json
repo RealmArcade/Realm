@@ -1769,6 +1769,14 @@
                   "additionalProperties": false
                 }
               },
+              "WeaponSocket": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "title": "WeaponSocket",
+                "description": "The socket this placeable fires its projectiles from, such as RightHand or Chest, or one of its own anchors by name. Left empty, projectiles leave a humanoid model from its right hand and any other model from its center."
+              },
               "DespawnShader": {
                 "type": [
                   "string",
@@ -2088,6 +2096,14 @@
                   "$ref": "#/properties/Templates/properties/Units/items/properties/PseudoSockets/items"
                 }
               },
+              "WeaponSocket": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "title": "WeaponSocket",
+                "description": "The socket this placeable fires its projectiles from, such as RightHand or Chest, or one of its own anchors by name. Left empty, projectiles leave a humanoid model from its right hand and any other model from its center."
+              },
               "DespawnShader": {
                 "type": [
                   "string",
@@ -2327,6 +2343,14 @@
                   "description": "A named point on a placeable's model that attachments and visual effects can be parented to, for a mesh that has no real socket there.",
                   "$ref": "#/properties/Templates/properties/Units/items/properties/PseudoSockets/items"
                 }
+              },
+              "WeaponSocket": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "title": "WeaponSocket",
+                "description": "The socket this placeable fires its projectiles from, such as RightHand or Chest, or one of its own anchors by name. Left empty, projectiles leave a humanoid model from its right hand and any other model from its center."
               },
               "DespawnShader": {
                 "type": [
@@ -2866,6 +2890,23 @@
                 "title": "ProjectileSpeed",
                 "description": "How fast the projectile travels. Zero hits its target immediately.",
                 "x-realm-unit": "m/s"
+              },
+              "DefeatMode": {
+                "type": "integer",
+                "title": "DefeatMode",
+                "description": "Homing follows the target and hits it wherever it stands on landing; SkillShot flies to the target's position at the moment of firing, so it hits only a unit still standing there.",
+                "minimum": 0,
+                "maximum": 1,
+                "x-realm-enum-labels": [
+                  {
+                    "value": 0,
+                    "label": "Homing"
+                  },
+                  {
+                    "value": 1,
+                    "label": "SkillShot"
+                  }
+                ]
               },
               "VisualEffect": {
                 "type": [
