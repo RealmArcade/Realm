@@ -78,6 +78,21 @@ public partial class ServerGameAPI
 			start, target, Vector3.Zero, 0, 0, speed, 0f, 0f, false);
 	}
 
+	public void SpawnProjectileFromUnit(string projectileTypeId, UnitId shooter, Vector3 target, float speed)
+	{
+		if (string.IsNullOrWhiteSpace(projectileTypeId)) return;
+
+		Entity entity = ResolveUnit(shooter);
+		if (entity == Entity.Null) return;
+
+		Vector3 start = _context.World.TryGet<Position>(entity, out Position position) ? position.Value : target;
+
+		// The handle names the shooter so the client can put the shot on its weapon socket. The start is only the
+		// fallback for a client that cannot resolve the unit.
+		_presentation.Write(PresentationKind.Projectile, AllPlayers, shooter.Value, projectileTypeId, string.Empty, string.Empty, string.Empty, null,
+			start, target, Vector3.Zero, 0, 0, speed, 0f, 0f, false);
+	}
+
 	public void SetLeaderboardBoard(string boardId, string title, bool visible)
 	{
 		if (string.IsNullOrWhiteSpace(boardId)) return;
