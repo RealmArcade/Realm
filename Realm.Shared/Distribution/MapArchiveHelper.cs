@@ -31,13 +31,6 @@ public static class MapArchiveHelper
 		return AppendContentHashToRmapFileName(destinationRmapPath);
 	}
 
-	/// <summary>
-	///     Writes the canonical copy of a map folder into another folder: exactly the files an exported package carries,
-	///     laid out the way the map folder has them, in place of an archive. Steam Workshop takes a folder rather than a
-	///     package, and handing it the workspace itself would ship the author's build output, history and editor settings.
-	/// </summary>
-	/// <param name="sourceDirectory">The map workspace.</param>
-	/// <param name="destinationDirectory">The folder to write the copy into, which is emptied first.</param>
 	public static void StageCanonicalCopy(string sourceDirectory, string destinationDirectory)
 	{
 		if (Directory.Exists(destinationDirectory)) Directory.Delete(destinationDirectory, true);
@@ -103,21 +96,6 @@ public static class MapArchiveHelper
 		}
 	}
 
-	/// <summary>
-	///     Makes the manifest the archive carries name every file the archive contains. A download, a lobby hand-off and a
-	///     peer mirror all rebuild a map folder from <c>manifest.json</c> alone, so a file that travels in the package
-	///     without being listed in it never reaches the player: the map arrives without its terrain, its metadata or the
-	///     script it runs, and cannot be loaded.
-	/// </summary>
-	/// <remarks>
-///     Entries the manifest already holds are left exactly as they are, including the hashes of assets a greenlit
-///     reference lends the package and which therefore never travel inside it. Only files the manifest does not name are
-///     added, with the canonical asset key their bytes produce. The one exception is the references file: the package
-///     ships a copy without the author's helper folders, so its entry is restated with the hash of the bytes that travel.
-/// </remarks>
-/// <param name="sourceDirectory">The package folder being archived.</param>
-/// <param name="filesToArchive">The files the archive will contain.</param>
-/// <param name="references">The portable references the package carries instead of the folder's own copy, when it has one.</param>
 private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOnlyList<string> filesToArchive, DistributionReferences? references)
 	{
 		string manifestPath = Path.Combine(sourceDirectory, "manifest.json");
@@ -194,8 +172,6 @@ private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOn
 		if (allowedExact.Any(a => fn.Equals(a, StringComparison.OrdinalIgnoreCase))) return true;
 		if (allowedSuffixes.Any(s => fn.EndsWith(s, StringComparison.OrdinalIgnoreCase))) return true;
 
-		// A map's locale/*.json is read by name (the file name is the language), so it is text the package carries rather
-		// than an asset anything references. Trimming it away would strip the map's translations from a published copy.
 		if (relativePath.StartsWith("locale/", StringComparison.OrdinalIgnoreCase)) return true;
 
 		return false;
@@ -275,12 +251,6 @@ private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOn
 		}
 	}
 
-	/// <summary>
-	///     Builds the copy of the references the package ships: the same maps, versions and conflict priorities, with the
-	///     helper folders cleared, because those name a place on the machine the map is being authored on.
-	/// </summary>
-	/// <param name="sourceDirectory">The package folder being archived.</param>
-	/// <returns>The bytes and asset key the package states, or null when the folder references no map.</returns>
 	private static DistributionReferences? BuildDistributionReferences(string sourceDirectory)
 	{
 		string path = Path.Combine(sourceDirectory, MapReferences.FileName);
@@ -705,11 +675,7 @@ private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOn
 		if (relPath.Equals("manifest.json", StringComparison.OrdinalIgnoreCase)) return 0;
 		if (relPath.Equals("metadata.json", StringComparison.OrdinalIgnoreCase)) return 1;
 		return 10;
-	}	/// <summary>
-	///     Leaves the map carrying nothing but the one compiled script it runs: every other build artifact under
-	///     <c>bin</c> is removed, so an export can only ever ship the artifact the last compile wrote.
-	/// </summary>
-	/// <param name="workspacePath">The map workspace.</param>
+	}
 	public static void DeduplicateWorkspaceBuildArtifacts(string workspacePath)
 	{
 		if (string.IsNullOrEmpty(workspacePath) || !Directory.Exists(workspacePath)) return;

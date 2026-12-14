@@ -27,8 +27,6 @@ public class ServerMapShares
 		try
 		{
 			_manifest = MapFileService.LoadManifest(mapFolder);
-			// The manifest is served as the file it is, not as a re-serialization of it, so the copy a joiner writes is
-			// the package this lobby advertises rather than one that reads the same and hashes differently.
 			string manifestPath = Path.Combine(mapFolder, "manifest.json");
 			if (File.Exists(manifestPath)) _manifestBytes = File.ReadAllBytes(manifestPath);
 
@@ -76,8 +74,6 @@ public class ServerMapShares
 
 		if (request.Kind == MapTransferRequestKind.Manifest)
 		{
-			// A manifest states the transfer a joiner is about to start, so what an earlier attempt said it held is given up
-			// here: the archive it states next belongs to this transfer.
 			_heldByPeer.Remove(peerId);
 
 			if (ManifestBytes.Length > LobbyLimits.MaximumMapTransferFrameBytes)
@@ -147,11 +143,6 @@ public class ServerMapShares
 		return replies;
 	}
 
-	/// <summary>
-	///     Lays the map's files out into the bundles a joiner walks in order. The plan is made once, from the files the
-	///     lobby actually holds, so the bundle a chunk index names is the same bundle for every piece of it and for every
-	///     peer that asks: a plan rebuilt per request would hand out a different set once a file had been read or replaced.
-	/// </summary>
 	private void BuildChunkPlan()
 	{
 		var files = new List<MapShareFile>(_pathByHash.Count);
@@ -189,14 +180,6 @@ public class ServerMapShares
 		if (current.Count > 0) _chunks.Add(current);
 	}
 
-	/// <summary>
-	///     Builds one bundle and keeps it until another chunk or another peer asks for one, so the pieces of a large file
-	///     are not read from disk and compressed again for every window of pieces the joiner requests.
-	/// </summary>
-	/// <param name="peerId">The peer the bundle is built for, whose held files it leaves out.</param>
-	/// <param name="chunkIndex">The chunk to build.</param>
-	/// <param name="needed">The files of that chunk this peer does not hold.</param>
-	/// <returns>The bundle's bytes.</returns>
 	private byte[] BundleForChunk(int peerId, int chunkIndex, List<MapShareFile> needed)
 	{
 		if (chunkIndex == _builtChunkIndex && peerId == _builtBundlePeerId) return _builtBundle;
@@ -220,14 +203,6 @@ public class ServerMapShares
 		return _builtBundle;
 	}
 
-	/// <summary>
-	///     Records the files a joiner states it already holds, which are the ones no bundle has to carry for it. A file is
-	///     named by the asset key the map's manifest states, and matched by the hash that key begins with, so a joiner whose
-	///     keys carry a different extension still matches.
-	/// </summary>
-	/// <param name="peerId">The connection that announced them.</param>
-	/// <param name="request">The announcement.</param>
-	/// <returns>The answer that records them.</returns>
 	private MapTransferReply RecordHeldFiles(int peerId, MapTransferRequest request)
 	{
 		string[] announced = request.HeldHashes ?? Array.Empty<string>();
@@ -260,12 +235,6 @@ public class ServerMapShares
 		};
 	}
 
-	/// <summary>
-	///     The files of one chunk this peer does not hold, which is what its bundle is built from.
-	/// </summary>
-	/// <param name="peerId">The connection asking.</param>
-	/// <param name="chunkIndex">The chunk it is asking for.</param>
-	/// <returns>The files still to send.</returns>
 	private List<MapShareFile> FilesStillNeededBy(int peerId, int chunkIndex)
 	{
 		List<MapShareFile> chunk = _chunks[chunkIndex];

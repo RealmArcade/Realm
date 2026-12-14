@@ -16,10 +16,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Hosts the local stand-in for a unit the host describes: builds it when it is first described, applies a later
-///     description to it, replaces it when its identifier was recycled, and stamps its first presentation sample.
-/// </summary>
 public class ReplicatedUnitLifecycle
 {
 	private const float MaximumPlausibleTargetStepMeters = 2f;
@@ -181,12 +177,6 @@ public class ReplicatedUnitLifecycle
 		return entity;
 	}
 
-	/// <summary>
-	///     Reports whether a description is the same unit under a template it did not have before, which a map does when it
-	///     reveals what a construction site is being raised as. The unit keeps standing: it is the same body, the same
-	///     owner and the same kind of thing, so the replica is retemplated where it is rather than retired and rebuilt,
-	///     which is what would take it out of the player's selection and off the control group it was in.
-	/// </summary>
 	private static bool IsServerEntityRedefined(UnitSnapshot snap, Entity localEntity)
 	{
 		if (GameContext.World is not { } world) return false;
@@ -204,8 +194,6 @@ public class ReplicatedUnitLifecycle
 	{
 		world.SetOrAdd(localEntity, new DefinitionId(snap.UnitId));
 
-		// Attack, resistances and the display name are written from the template rather than described, so a retemplated
-		// unit has to take them from its new one here or it keeps the numbers of what it used to be.
 		if (GameHost.Placeables.TryGetUnitOrBuilding(snap.UnitId, out var meta))
 		{
 			world.SetOrAdd(localEntity, new Name(meta.Name));
@@ -222,8 +210,6 @@ public class ReplicatedUnitLifecycle
 	{
 		if (GameContext.World is not { } world) return true;
 
-		// A description that names no definition says the unit is one this screen already knows, which cannot be a different
-		// unit using a recycled identifier: that is what the definition in the description is for.
 		if (snap.UnitId.Length > 0
 		    && world.Has<DefinitionId>(localEntity)
 		    && world.Get<DefinitionId>(localEntity).Value != snap.UnitId) return true;

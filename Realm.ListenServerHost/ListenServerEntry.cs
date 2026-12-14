@@ -13,11 +13,6 @@ using Realm.Shared.Network;
 
 namespace Realm.ListenServerHost;
 
-/// <summary>
-///     The screen's own authority. It comes up with nothing to run and stays up for as long as the screen does: a match is
-///     handed to it over its control channel, paused, or replaced, so no session has to pay for a process and a runtime
-///     coming up and nothing is killed between them.
-/// </summary>
 [GlobalClass]
 public partial class ListenServerEntry : Node
 {
@@ -218,13 +213,8 @@ public partial class ListenServerEntry : Node
 			return;
 		}
 
-		// One authority holds one match. Whatever it was holding is given up before the next one asks for the port it
-		// wants, because the match it holds is still sitting on its socket.
 		EndMatch("a new match was put on this authority");		ServerArguments arguments = ServerArguments.From(command, _logPath, _dataFolderPath);
 
-		// Every seat in a networked match is a Steam identity and every remote peer reaches this process over Steam P2P, so a
-		// networked host is refused while Steamworks has no identity here. A loopback match needs no identity at all and is
-		// allowed through, which is what keeps single-player playable on a machine without a usable Steam client.
 		bool isNetworkedMatch = arguments.Lobby && !arguments.LoopbackOnly;
 		if (isNetworkedMatch && !_steam.TryStart(_steamAppId))
 		{
@@ -233,8 +223,6 @@ public partial class ListenServerEntry : Node
 			return;
 		}
 
-		// The host's own seat keeps the loopback socket it has always used, and remote peers arrive on Steam's listener. Both
-		// are one peer set to the simulated match, so single-player runs with no Steam client at all.
 		var loopbackTransport = new EnetServerTransport(channel, command.Port, command.WasmDebug);
 		SteamServerTransport? steamTransport = isNetworkedMatch ? new SteamServerTransport(log, arguments.SteamLobbyId) : null;
 		var transport = new CompositeServerTransport(loopbackTransport, steamTransport);

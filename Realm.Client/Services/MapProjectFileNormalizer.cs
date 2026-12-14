@@ -3,18 +3,12 @@ using System.Text.RegularExpressions;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Rewrites a map script project file so it points at the portable MapAPI/Ecs DLLs and carries the AOT and WASI
-///     targets the build needs. It works on text only, so the caller supplies the target triple and nothing here touches
-///     the filesystem.
-/// </summary>
 public static partial class MapProjectFileNormalizer
 {
 	private const string MapApiDllRelativePath = "lib/Realm.MapAPI.dll";
 	private const string EcsDllRelativePath = "lib/Realm.Ecs.dll";
 	private const string EcsUsingItem = "<Using Include=\"Realm.Ecs\" />";
 
-	/// <summary>The target triple the map project should build for, taken from the template when it declares one.</summary>
 	public static string ResolveDefaultIlcLlvmTarget(string? templatePath)
 	{
 		if (!string.IsNullOrEmpty(templatePath) && System.IO.File.Exists(templatePath))

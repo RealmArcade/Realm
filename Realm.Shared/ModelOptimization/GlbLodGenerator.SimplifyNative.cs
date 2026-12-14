@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>the native simplification entry point and its target error.</summary>
 public static unsafe partial class GlbLodGenerator
 	{
 	private static nuint DoSimplifyIndices(

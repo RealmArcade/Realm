@@ -9,13 +9,6 @@ using Realm.Shared.Distribution;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Walking the two map archives and recording what they contain: every global manifest is registered in
-///     the index and its entries collected, the rows in the store's own directory that no manifest mentioned
-///     (or whose file is gone) are dropped, and then every P2P manifest is registered the same way. The
-///     register step and the index to write to are supplied by the caller, so this stays independent of how
-///     the service resolves a target and takes its P2P lock.
-/// </summary>
 public static class AssetIndexArchiveScans
 {
 	public static void ScanAll(

@@ -68,12 +68,6 @@ public partial class FloatingDialogBase : PanelContainer
 		_openDialogs.Add(this);
 	}
 
-	/// <summary>
-	/// The map editor this dialog was opened from. It is optional: a dialog can be built and
-	/// inspected without a live editor, which is how the UI tests exercise them. Actions that
-	/// genuinely need the editor go through <see cref="RequireHud"/> so a missing editor is
-	/// reported by name instead of as a null dereference somewhere further down.
-	/// </summary>
 	protected readonly MapEditorHUD? Hud;
 
 	protected MapEditorHUD RequireHud => Hud ?? throw new InvalidOperationException($"{GetType().Name} needs a live map editor for this action.");

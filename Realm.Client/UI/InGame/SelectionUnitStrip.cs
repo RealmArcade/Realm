@@ -4,21 +4,12 @@ using System.Collections.Generic;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-///     The row of up to twelve unit buttons under the portrait. Rebuilt wholesale because the scene ships the container
-///     empty: the buttons are the HUD's, not the scene's, so every rebuild starts by clearing whatever is there.
-/// </summary>
 public static class SelectionUnitStrip
 {
-	/// <summary>The selection frame shows twelve unit slots; a thirteenth selection is reached with the cycle keys.</summary>
 	public const int MaxUnits = 12;
 
 	public sealed record Parts(HBoxContainer Container, List<Button> Buttons);
 
-	/// <summary>
-	///     Clears and repopulates the strip, returning the container and the buttons in slot order.
-	///     <paramref name="root" /> is the HUD, because the container is addressed by its path from there.
-	/// </summary>
 	public static Parts Rebuild(Node root)
 	{
 		var container = root.GetNode<HBoxContainer>("BottomConsole/HBox/SelectionFrame/UnitsContainer");
@@ -56,7 +47,6 @@ public static class SelectionUnitStrip
 		return btn;
 	}
 
-	/// <summary>The health sliver along the bottom edge, hidden until the unit has a health worth showing.</summary>
 	private static ProgressBar CreateHealthBar()
 	{
 		var hpBar = new ProgressBar();
@@ -70,7 +60,6 @@ public static class SelectionUnitStrip
 		return hpBar;
 	}
 
-	/// <summary>The corner glyph that marks a unit as doing something worth noticing.</summary>
 	private static Label CreateStatusIcon()
 	{
 		var statusLbl = new Label();

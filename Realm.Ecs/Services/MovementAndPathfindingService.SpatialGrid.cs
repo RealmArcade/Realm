@@ -1,4 +1,3 @@
-// Extracted from MovementAndPathfindingService.cs (task 6 decomposition).
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -16,6 +15,7 @@ using Realm.Ecs.Services;
 
 namespace Realm.Ecs.Services
 {
+	/// <inheritdoc/>
 	public partial class MovementAndPathfindingService
 	{
 		private void RebuildSpatialGrid()

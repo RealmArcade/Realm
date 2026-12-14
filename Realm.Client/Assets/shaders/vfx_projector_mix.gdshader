@@ -165,7 +165,6 @@ void fragment() {
 		mask *= len_fade;
 	}
 
-	// Box edge depth fade
 	float edge_dist_x = 0.5 - abs(local_pos.x);
 	float edge_dist_y = 0.5 - abs(local_pos.y);
 	float edge_dist_z = 0.5 - abs(local_pos.z);

@@ -9,11 +9,6 @@ using Realm.Shared.Textures;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-/// One terrain edit in progress: the block and plateau targets being painted towards, the before-images the
-/// undo action is built from, and the draw bounds that action covers. It owns that state for the whole drag
-/// and writes through <see cref="EditorTerrainSurface"/>, so the editor itself only starts, feeds and ends it.
-/// </summary>
 public sealed class EditorTerrainEditSession
 {
 	private const float PaintBoundaryTolerance = 0.001f;
@@ -136,10 +131,6 @@ public sealed class EditorTerrainEditSession
 		return result;
 	}
 
-	/// <summary>
-	/// Applies one tick of the held brush: heights, texture or pathing, block or freehand. Reports nothing when the tool
-	/// is not one that edits the surface, and when the terrain has no cells to edit yet.
-	/// </summary>
 	public TerrainEditResult Apply(
 		Godot.Vector3 worldPos, float delta, EditorTool activeTool,
 		float brushRadius, float brushStrength, bool brushIsSquare, bool blockMode,
@@ -473,7 +464,6 @@ public sealed class EditorTerrainEditSession
 		_activeBlockTargetWaterMode = WaterType.None;
 	}
 
-	/// <summary>Drops the whole edit, including the target height a reloaded map must not inherit.</summary>
 	public void ResetAll()
 	{
 		ResetDrawState();

@@ -4,6 +4,11 @@ using Realm.Ecs.AI.Simulation;
 
 namespace Realm.Ecs.AI.Training;
 
+/// <summary>
+///     Trains a bot's decision weights by playing generations of candidates against each other, mutating the fittest and keeping
+///     a short pool of past champions as opponents. A run is reproducible from its seed, and the champion is validated on seeds
+///     it never trained on, so the profile that comes out is not one that only wins its own matches.
+/// </summary>
 public class SelfPlayTrainer
 {
 	public const int ValidationSeedSalt = 900001;
@@ -11,14 +16,33 @@ public class SelfPlayTrainer
 
 	private readonly HashSet<int> _playedSeeds = new();
 
+	/// <summary>The best fitness of every generation of the last run, in the order the generations were played.</summary>
 	public List<float> GenerationBestFitness { get; } = new();
 
+	/// <summary>Every match seed the last run played, so a reported result can be replayed exactly.</summary>
 	public IReadOnlyCollection<int> PlayedSeeds => _playedSeeds;
 
+	/// <summary>The fitness the champion reached on the validation seeds, which the returned profile records.</summary>
 	public float ValidationFitness { get; private set; }
 
+	/// <summary>Which generation's champion won validation, or -1 before a run validates one.</summary>
 	public int ChampionGeneration { get; private set; } = -1;
 
+	/// <summary>
+	///     Trains by self-play: every generation is scored against a pool of earlier champions, and the fittest genome seeds the
+	///     next one. The run is reproducible for the same seed, and the returned profile carries the champion's weights.
+	/// </summary>
+	/// <param name="mapName">The map the profile is trained for, which names it.</param>
+	/// <param name="generations">How many generations to play.</param>
+	/// <param name="populationSize">How many candidate genomes each generation holds.</param>
+	/// <param name="matchesPerEvaluation">How many matches one candidate plays before it is scored.</param>
+	/// <param name="winConditionEvaluator">The rule that decides a match, or null for the genre's own.</param>
+	/// <param name="customInitializer">A genre's own setup for a headless match, or null for the standard one.</param>
+	/// <param name="maxTicks">How many simulation ticks a match may run before it is scored as a draw.</param>
+	/// <param name="genreProvider">The genre whose features are trained, or null for the standard RTS genre.</param>
+	/// <param name="seed">The seed the run draws every match seed from, or zero for the default.</param>
+	/// <param name="gameBuildNumber">The build that trained the profile, recorded as provenance.</param>
+	/// <returns>The trained bot profile.</returns>
 	public BotProfile TrainSelfPlay(
 		string mapName,
 		int generations = 5,
@@ -64,6 +88,24 @@ public class SelfPlayTrainer
 		return CreateBotProfile(mapName, provider.GenreName, bestGenome, maxFitness, generations, gameBuildNumber);
 	}
 
+	/// <summary>
+	///     Trains against a caller's own evaluator instead of headless self-play, which a map uses to score candidates with its
+	///     own simulation. Every generation champion is kept, and the one that wins on the validation seeds is returned.
+	/// </summary>
+	/// <param name="mapName">The map the profile is trained for, which names it.</param>
+	/// <param name="generations">How many generations to play.</param>
+	/// <param name="populationSize">How many candidate genomes each generation holds.</param>
+	/// <param name="matchesPerEvaluation">How many matches one candidate plays before it is scored.</param>
+	/// <param name="featureCount">How many of the genome's weights are decision features.</param>
+	/// <param name="mapCandidateFeatureCount">How many further weights score the map's own candidate actions.</param>
+	/// <param name="genreName">The genre the profile is recorded as.</param>
+	/// <param name="evaluateCandidate">Scores one candidate genome on one seed.</param>
+	/// <param name="seed">The seed the run draws every evaluation seed from, or zero for the default.</param>
+	/// <param name="gameBuildNumber">The build that trained the profile, recorded as provenance.</param>
+	/// <param name="initialWeights">Weights to start from, or null to start from a random population.</param>
+	/// <param name="generationReported">Receives each generation's best fitness as the run advances, or null for no progress.</param>
+	/// <param name="maxParallelEvaluations">How many candidates may be scored at once.</param>
+	/// <returns>The champion profile, selected on validation seeds.</returns>
 	public BotProfile TrainAgainstEvaluator(
 		string mapName,
 		int generations,

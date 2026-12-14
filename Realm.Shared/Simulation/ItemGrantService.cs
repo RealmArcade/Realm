@@ -38,12 +38,6 @@ public class ItemGrantService
 		return CountEquippedKinds(ref inventory) < slotLimit || inventory.HasItem(itemId);
 	}
 
-	/// <summary>
-	///     Counts the distinct equipped items a unit carries, ignoring the resource pieces a worker hauls: those take
-	///     slots in their own right, and a carried resource is not an equipment choice.
-	/// </summary>
-	/// <param name="inventory">The inventory being read.</param>
-	/// <returns>The number of carried item kinds that are not resources.</returns>
 	private int CountEquippedKinds(ref Inventory inventory)
 	{
 		int kinds = 0;
@@ -61,9 +55,6 @@ public class ItemGrantService
 		return kinds;
 	}
 
-	/// <summary>Answers how many slots the unit may fill, which its own unlocked count may narrow below the match rule.</summary>
-	/// <param name="entity">The unit whose carrying room is asked about.</param>
-	/// <returns>The number of slots the unit may fill, never negative.</returns>
 	private int SlotLimitOf(Entity entity)
 	{
 		int matchLimit = _context.MapRules.InventorySlotLimit;
@@ -77,15 +68,6 @@ public class ItemGrantService
 		return item.MaxStacks > 0 ? item.MaxStacks : 1;
 	}
 
-	/// <summary>
-	///     Puts an item into a unit's inventory. An item granted rather than collected is bound to the unit that was given
-	///     it, so it stays with that unit and cannot be put down.
-	/// </summary>
-	/// <param name="entity">The unit receiving the item.</param>
-	/// <param name="itemId">The item definition identifier to add.</param>
-	/// <param name="charges">How many pieces to add.</param>
-	/// <param name="soulbound">Whether the pieces are bound to this unit for as long as it holds them.</param>
-	/// <returns>True when the inventory took the item; otherwise false.</returns>
 	public bool Equip(Entity entity, string itemId, int charges = 1, bool soulbound = false)
 	{
 		if (!World.IsAlive(entity) || string.IsNullOrWhiteSpace(itemId)) return false;
@@ -105,12 +87,6 @@ public class ItemGrantService
 		return true;
 	}
 
-	/// <summary>
-	///     Binds an item the unit already holds to that unit, which is what stops it being put down.
-	/// </summary>
-	/// <param name="entity">The unit holding the item.</param>
-	/// <param name="itemId">The item definition identifier to bind.</param>
-	/// <returns>True when the item became bound; false when it was already bound or the unit does not carry it.</returns>
 	public bool BindItem(Entity entity, string itemId)
 	{
 		if (!World.IsAlive(entity) || string.IsNullOrWhiteSpace(itemId)) return false;
@@ -134,14 +110,6 @@ public class ItemGrantService
 		return true;
 	}
 
-	/// <summary>
-	///     Takes up to the stated number of pieces of one item out of a unit's inventory, which is how an item leaves
-	///     the unit for the ground. What is left of the item keeps its grants; the unit drops them with its last piece.
-	/// </summary>
-	/// <param name="entity">The unit giving the item up.</param>
-	/// <param name="itemId">The item definition identifier to take.</param>
-	/// <param name="charges">How many pieces to take, clamped to what the unit carries.</param>
-	/// <returns>The number of pieces actually taken, which is zero when the unit carries none.</returns>
 	public int TakeCharges(Entity entity, string itemId, int charges)
 	{
 		if (!World.IsAlive(entity) || string.IsNullOrWhiteSpace(itemId)) return 0;

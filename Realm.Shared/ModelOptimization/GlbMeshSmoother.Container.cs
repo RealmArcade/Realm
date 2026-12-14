@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>reading and rewriting the glb container around the meshes.</summary>
 public static unsafe partial class GlbMeshSmoother
 	{
 	private static bool IsValidGlb(JsonObject root)

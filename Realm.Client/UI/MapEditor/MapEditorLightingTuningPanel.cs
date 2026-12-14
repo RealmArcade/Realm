@@ -4,11 +4,6 @@ using Realm.Client.Services;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the lighting card needs from the editor: the accordion chrome it shares with every other card, the slider
-/// drag flag so camera input is held off while a value is being dragged, and the live apply, which pushes the tuning
-/// values at the terrain material.
-/// </summary>
 public sealed record LightingTuningHooks(
 	Node Owner,
 	Action<Button> StyleAccordionHeader,
@@ -16,11 +11,6 @@ public sealed record LightingTuningHooks(
 	Action<bool> SetSliderDragging,
 	Action ApplyLiveTuning);
 
-/// <summary>
-/// The lighting tuning card: three live overrides of the terrain blending, added to the left sidebar hidden and revealed
-/// by the editor's debug entry. Each slider writes straight to the environment service and re-applies, so the map updates
-/// as it is dragged rather than on a confirm.
-/// </summary>
 public sealed class MapEditorLightingTuningPanel
 {
 	private const string LeftVBoxPath = "LeftSlidePanel/LeftScroll/LeftVBox";

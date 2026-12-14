@@ -11,11 +11,6 @@ using Realm.Shared.Textures;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-/// The parts of the editor that write the terrain surface in bulk: erasing a selection, flood filling a
-/// texture or a pathing layer, and filling a water pool. It owns the two live splat maps it writes and the
-/// visited buffer the water pool fill reuses, so those no longer sit among the editor's other state.
-/// </summary>
 public sealed class EditorTerrainSurface
 {
 	public TerrainSplatWeights[,]? SplatMap;
@@ -23,10 +18,6 @@ public sealed class EditorTerrainSurface
 
 	private bool[,]? _waterPoolVisited;
 
-	/// <summary>
-	/// Points the surface at a map's splat maps, taking the cliff map from the live terrain when the caller does
-	/// not have one of its own, and aligns the slots so the first edit writes into the right corners.
-	/// </summary>
 	public void AttachSplatMaps(TerrainSplatWeights[,]? splatMap, TerrainSplatWeights[,]? cliffSplatMap = null)
 	{
 		SplatMap = splatMap;
@@ -45,10 +36,6 @@ public sealed class EditorTerrainSurface
 		}
 	}
 
-	/// <summary>
-	/// Takes the maps off the live terrain the first time an edit needs them, and reports whether there is a ground
-	/// map to write into at all.
-	/// </summary>
 	public bool EnsureSplatMapsInitialized()
 	{
 		if (SplatMap == null && GameContext.Host?.GroundTerrain != null)
@@ -109,10 +96,6 @@ public sealed class EditorTerrainSurface
 		rzWorld = Math.Max(quadSize * 0.5f, (maxWorldZ - minWorldZ) * 0.5f);
 	}
 
-	/// <summary>
-	/// Erases a selection: heights, textures and pathing through the terrain, then the entities whose origins fall
-	/// inside it. The result says which halves actually changed, which is what the undo action is gated on.
-	/// </summary>
 	public EraseAreaResult EraseArea(
 		int minX, int minZ, int maxX, int maxZ,
 		bool pasteHeights,

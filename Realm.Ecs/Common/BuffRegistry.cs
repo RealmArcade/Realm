@@ -2,9 +2,13 @@ using Realm.Ecs.Components.Stats;
 
 namespace Realm.Ecs.Common;
 
+/// <summary>
+///     The stat modifiers each buff applies, by buff identifier, so a buff an ability or an item names is one lookup away
+///     from the modifiers the stat pipeline adds while it lasts.
+/// </summary>
 public static class BuffRegistry
 {
-	// Percentage modifiers are additive fractions: 0.2 means +20% on top of the stat.
+	/// <summary>The modifiers of the buffs the engine ships with, keyed by buff identifier.</summary>
 	public static readonly Dictionary<string, List<StatModifier>> BuffModifiers = new()
 	{
 		{
@@ -24,6 +28,9 @@ public static class BuffRegistry
 		}
 	};
 
+	/// <summary>Registers the modifiers of a buff, replacing any modifiers already registered under that identifier.</summary>
+	/// <param name="buffId">The buff identifier the modifiers are registered under.</param>
+	/// <param name="modifiers">The modifiers the buff applies while it lasts.</param>
 	public static void RegisterBuff(string buffId, IEnumerable<StatModifier> modifiers)
 	{
 		BuffModifiers[buffId] = new List<StatModifier>(modifiers);

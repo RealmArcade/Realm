@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>measuring the sharp edge ratio of a welded mesh.</summary>
 public static unsafe partial class GlbLodGenerator
 	{
 	private static float MeasureSharpEdgeRatio(uint[] weldedIndices, float[] weldedPositions, int weldedVertexCount)

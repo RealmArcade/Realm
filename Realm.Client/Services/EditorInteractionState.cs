@@ -3,11 +3,6 @@ using Godot;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-/// What the editor's pointer is doing between frames: the area selection being dragged, the object marquee,
-/// whether a copied object is being placed, and the random rotation and scale a placement reuses. It is a
-/// plain state holder - the editor asks it to start, extend and clear, and reads it back for overlays.
-/// </summary>
 public sealed class EditorInteractionState
 {
 	private Vector2I? _selectionStart;

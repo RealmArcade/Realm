@@ -11,12 +11,6 @@ using Realm.Shared.Textures;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Turning a workspace's .png assets into the .rtex textures the game loads. Each png's asset type and
-///     sprite grid are recovered from its embedded metadata, then the map assets, then the vfx table, and
-///     finally from where the file sits in the Assets tree; the converted texture replaces the png and the
-///     map manifest and metadata are updated to point at it. Only used by the workspace save paths.
-/// </summary>
 public static class MapPngConversion
 {
 	public static void EnsurePngAssetsConverted(string workspacePath)

@@ -1,6 +1,3 @@
-﻿// Preview instancing and socket mounting: seat the model in the preview viewport, create an anchor per
-// configured socket (a pseudo anchor at a fixed offset when the skeleton has no matching bone), and hang
-// each configured attachment off the anchor it names. Clearing runs the same walk in reverse.
 
 using System;
 using System.Collections.Generic;

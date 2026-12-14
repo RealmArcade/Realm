@@ -7,7 +7,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>rebuilding the glb around the new albedo image.</summary>
 public static partial class GlbInMemoryColorPreprocessor
 	{
 	private static byte[] RebuildGlbWithUpdatedAlbedoTexture(

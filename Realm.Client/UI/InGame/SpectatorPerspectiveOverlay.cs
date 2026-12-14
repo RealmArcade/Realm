@@ -4,15 +4,8 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-/// The spectator's team switcher: one button per player colour plus ALL, which follows the action rather than a team.
-/// The panel only reports the chosen perspective; what the camera and the shroud do with it belongs to the host.
-/// </summary>
 public sealed class SpectatorPerspectiveOverlay
 {
-	// The node names are spelled out rather than composed from the labels: they are part of the scene's surface, and a
-	// composed name would change if a label ever did. The labels are translated where they are written because the
-	// localization catalog is built from literals, so a label carried as a variable would drop out of it.
 	private static (string Label, int Perspective, string NodeName)[] BuildOptions() => new[]
 	{
 		((string)TranslationServer.Translate("ALL"), -1, "BtnAll_Button"),
@@ -23,9 +16,6 @@ public sealed class SpectatorPerspectiveOverlay
 	};
 
 	public PanelContainer? Root { get; private set; }
-	/// <summary>
-	/// Centres the switcher along the top edge. It is a fixed 300 wide, so the viewport alone decides the left offset.
-	/// </summary>
 	public void PlaceCentered(float viewportWidth)
 	{
 		if (Root == null || !GodotObject.IsInstanceValid(Root)) return;

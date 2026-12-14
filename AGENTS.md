@@ -8,8 +8,8 @@
 - Prefer functional programming paradigms where appropriate.
 - All code, variable names, and comments must be written in English.
 - Do not add comments anywhere unless explicitly requested.
-	- Structs in the `Realm.Ecs` project must have a single XML-doc `<summary />` comment at the top describing their purpose.
-	- Everything in `Realm.MapAPI`, `Realm.EditorAPI` and the map-script handles and primitives in `Realm.Ecs/Shared` must have full, comprehensive XML-doc comments for public consumption.
+	- Full, comprehensive XML-doc comments for public consumption should be added to all public types (and all their nested public members) of:
+		- `Realm.Ecs`, `Realm.MapAPI` & `Realm.EditorAPI` projects
 - Do not use `#region` blocks.
 - All code should be self-documenting. Use verbose, descriptive names that clearly identify their purpose (avoid cryptic abbreviations).
 - Avoid the `sealed` keyword.

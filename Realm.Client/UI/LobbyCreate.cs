@@ -33,20 +33,10 @@ public partial class LobbyCreate : Control
 
 	private Button _openMapLibraryButton = null!;
 
-	/// <summary>Who may see and enter the lobby this host opens, which is Steam's own visibility.</summary>
 	private OptionButton _visibilitySelect = null!;
 
-	/// <summary>
-	///     Whether this screen is creating a match for itself alone. It is the mode the previous screen stated, not a flag on
-	///     a lobby, so a single-player start cannot accidentally become a Steam lobby and an offered lobby cannot inherit a
-	///     single-player setting from a screen visited earlier.
-	/// </summary>
 	private static bool SinglePlayerMode => GameContext.SessionState.IsSinglePlayerLobbyMode;
 
-	/// <summary>
-	///     The optional code a community event is gated with. It is never published to Steam metadata, and leaving it empty
-	///     means anyone who can see the lobby may take a seat.
-	/// </summary>
 	private LineEdit _joinCodeInput = null!;
 
 	private OptionButton _versionSelectButton = null!;
@@ -165,8 +155,6 @@ public partial class LobbyCreate : Control
 		var textPanelWrapper = GetNode<PanelContainer>("CentralPanel/ContentContainer/BriefingPanel/TextPanelWrapper");
 		textPanelWrapper.AddThemeStyleboxOverride("panel", UIStyle.CreateBriefingTextPlate());
 
-		// Who can join and the join code describe a Steam lobby this screen is offering to other players. A single-player
-		// match offers nothing to anybody, so the row is not built at all rather than shown disabled.
 		if (!SinglePlayerMode)
 		{
 			var accessRow = BuildLobbyAccessControls();
@@ -332,8 +320,6 @@ public partial class LobbyCreate : Control
 	{
 		_createButton.Flat = false;
 		_createButton.AddThemeConstantOverride("icon_max_width", 0);
-		// The button opens the lobby room, where the map's settings are read and the seats are filled, so a single-player
-		// match is continued into that room rather than "started" or "hosted" from here.
 		UIStyle.ApplyButtonText(_createButton, SinglePlayerMode ? TranslationServer.Translate("CONTINUE") : TranslationServer.Translate("CREATE LOBBY"), 18);
 
 		UIStyle.ApplyCustomLobbyStartGameButton(_createButton);
@@ -343,13 +329,6 @@ public partial class LobbyCreate : Control
 	}
 
 
-	/// <summary>
-	///     Builds the row that decides who can join the lobby: Steam's visibility, which is what replaces the old listed and
-	///     direct distinction, and the one optional join code a community event is gated with. Both choices sit on one
-	///     horizontal row, and what the code is for is the join code group's tooltip rather than a line of its own beneath the
-	///     fields.
-	/// </summary>
-	/// <returns>The row, ready to be added under the map briefing.</returns>
 	private Control BuildLobbyAccessControls()
 	{
 		var row = new HBoxContainer();
@@ -411,8 +390,6 @@ public partial class LobbyCreate : Control
 		return row;
 	}
 
-	/// <summary>Reads the visibility the host chose, which is what Steam is asked to list the lobby as.</summary>
-	/// <returns>The Steam visibility the new lobby is created with.</returns>
 	private ELobbyType GetSelectedVisibility() => _visibilitySelect.Selected switch
 	{
 		1 => ELobbyType.k_ELobbyTypeFriendsOnly,
@@ -421,9 +398,6 @@ public partial class LobbyCreate : Control
 		_ => ELobbyType.k_ELobbyTypePublic
 	};
 
-	// Pressed is a Godot signal, so the handler keeps its void signature; the awaited work is in a Task-returning
-	// method and this wrapper logs what it throws. Without the catch a fault in ContinueHosting left the button
-	// silently unresponsive with nothing in the log.
 	private async void OnCreatePressed()
 	{
 		try
@@ -464,9 +438,6 @@ public partial class LobbyCreate : Control
 
 		if (SinglePlayerMode)
 		{
-			// A single-player match is this screen, the authority it launches and the AI seats the map asks for. No Steam
-			// lobby stands behind it, nothing about it is offered to another player and the screen has no visibility or
-			// join code to hand over.
 			lobby.IsSinglePlayer = true;
 
 			_createButton.Disabled = true;
@@ -476,8 +447,6 @@ public partial class LobbyCreate : Control
 			bool hosted;
 			try
 			{
-				// The panel was added in this frame, so a frame is waited for before the work that follows: the screen says what
-				// it is doing instead of standing still on a disabled button for however long the authority takes to open.
 				await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 				hosted = await lobby.HostSinglePlayerLobbyAsync(pathName, selectedVersion);
 			}
@@ -500,8 +469,6 @@ public partial class LobbyCreate : Control
 			return;
 		}
 
-		// Visibility and the join code are what the Steam lobby is created with, so they are handed over before the lobby
-		// exists: Steam owns the directory and the authority owns the seating gate.
 		lobby.HostedVisibility = GetSelectedVisibility();
 		lobby.JoinCode = LobbyLimits.Sanitize(_joinCodeInput.Text, LobbyLimits.MaximumJoinCodeLength);
 
@@ -509,8 +476,6 @@ public partial class LobbyCreate : Control
 		ShowHostProgressOverlay();
 		lobby.HostLobbyStageChanged += OnHostLobbyStageChanged;
 
-		// A hosted lobby prepares a private copy of the package, which reads and rewrites every file of it, so the frame
-		// that draws the panel is given up first: otherwise the panel only appears once that work has already finished.
 		await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 		bool prepared = await lobby.PrepareHostedLobbyAsync(pathName, displayName, selectedVersion);
 		lobby.HostLobbyStageChanged -= OnHostLobbyStageChanged;
@@ -523,11 +488,6 @@ public partial class LobbyCreate : Control
 			return;
 		}
 
-		// The lobby is open and nobody can see it yet. The host goes into its room first, because that is where the map's
-		// settings are read and edited, and publishing a listed lobby means waiting on Steam: making a host sit through that
-		// before they can touch a single setting is the wait this flow exists to remove. The room's chat says what is
-		// happening, and says so again if the lobby could not be published, which takes it down rather than leaving the host
-		// in a room nobody can find.
 		GameContext.UserInterface?.TransitionTo(GameScreen.LobbyRoom);
 		_ = PublishListedLobbyAsync();
 	}
@@ -540,11 +500,6 @@ public partial class LobbyCreate : Control
 		ShowHostErrorModal(lobby.LastHostError ?? Tr("Failed to host lobby."));
 	}
 
-	/// <summary>
-	///     Publishes the lobby the host is already sitting in, without holding the screen it was started from. Steam either
-	///     created the lobby or it did not, so a failure takes it down and the host is told rather than left in a room nobody
-	///     can find.
-	/// </summary>
 	private async Task PublishListedLobbyAsync()
 	{
 		LobbyManager? lobby = GameContext.Lobby;

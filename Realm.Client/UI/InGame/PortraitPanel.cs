@@ -212,21 +212,12 @@ public class PortraitPanel
 		}
 	}
 
-	/// <summary>
-	///     Whether the local player is reading a drop rather than a unit. A drop the authority has already taken is
-	///     skipped, so a selected item never outlives the pickup it was selected for.
-	/// </summary>
 	private static bool IsLootItemSelected(InGameHUDViewModel viewModel)
 	{
 		LootItem3D? lootItem = viewModel.SelectedLootItem;
 		return lootItem != null && GodotObject.IsInstanceValid(lootItem) && !lootItem.IsDespawned && lootItem.Visible;
 	}
 
-	/// <summary>
-	///     Writes a selected ground item: its name and icon on the portrait, its description as the portrait's tooltip,
-	///     and the item's own sheet in the stat panel. A drop is not a unit, so nothing here reads a health bar or an
-	///     ability grid.
-	/// </summary>
 	private void UpdateLootItemSelection(InGameHUDViewModel viewModel)
 	{
 		if (viewModel.SelectedLootItem is not { } lootItem) return;
@@ -638,11 +629,6 @@ public class PortraitPanel
 		return "";
 	}
 
-	/// <summary>
-	///     Puts the unit's description on the portrait, which is where a player reads what the unit is without taking
-	///     room in the stat sheet. Values the description names are resolved against the selected unit, so map text keeps
-	///     working the same way it does on an ability card.
-	/// </summary>
 	private void ApplyPortraitDescription(string? description, Entity entity)
 	{
 		string resolved = string.IsNullOrEmpty(description)

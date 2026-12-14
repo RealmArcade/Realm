@@ -8,10 +8,6 @@ using Realm.Shared.Distribution;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     One file a map and the maps it references carry, and the maps that carry it, which is what the conflict resolution
-///     dialog lists so an author can state which copy the saved map keeps.
-/// </summary>
 public sealed class MapReferenceAssetEntry
 {
 	public string RelativePath { get; init; } = string.Empty;
@@ -21,10 +17,6 @@ public sealed class MapReferenceAssetEntry
 	public bool IsConflicting => CarryingMapNames.Count > 1;
 }
 
-/// <summary>
-///     Finds where a referenced map currently lives, which is either the helper folder an author is editing or the copy
-///     the content-addressable store holds.
-/// </summary>
 public sealed class MapReferenceLocation
 {
 	public string MapName { get; init; } = string.Empty;
@@ -89,12 +81,6 @@ public sealed class MapReferenceService
 		return references != null && !references.IsEmpty;
 	}
 
-	/// <summary>
-	///     Applies the maps this folder references to the folder itself. Every save runs this, so testing, exporting,
-	///     publishing and playing all read one ordinary map.
-	/// </summary>
-	/// <param name="mapFolder">The map folder being saved.</param>
-	/// <returns>What the save took from the referenced maps, or why it could not be applied.</returns>
 	public MapReferenceResolutionResult ApplyOnSave(string mapFolder)
 	{
 		MapReferenceResolutionResult result = MapReferenceResolver.Apply(mapFolder, ResolveStoreFolder);
@@ -150,12 +136,6 @@ public sealed class MapReferenceService
 		return locations;
 	}
 
-	/// <summary>
-	///     Lists every file the map and the maps it references carry, with the maps carrying each one.
-	/// </summary>
-	/// <param name="mapFolder">The map folder being edited.</param>
-	/// <param name="references">The references it keeps.</param>
-	/// <returns>One entry per path, sorted, naming the maps that carry it.</returns>
 	public List<MapReferenceAssetEntry> DescribeAssets(string mapFolder, MapReferences references)
 	{
 		var carryingMaps = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);

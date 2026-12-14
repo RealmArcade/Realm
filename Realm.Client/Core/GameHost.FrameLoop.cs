@@ -75,16 +75,11 @@ public partial class GameHost
 				LagProbe.ObserveGauge(LagGauge.ClientFramesPerSecond, intervalMilliseconds > 0d ? 1000d / intervalMilliseconds : 0d, nowSeconds);
 			}
 
-			// A frame that stalls because of a collection is a hitch a screen feels without any of the stages above being
-			// slow, so what the collector has cost in total is sampled alongside them rather than inferred from them.
 			LagProbe.ObserveGauge(LagGauge.ClientManagedHeapMegabytes, GC.GetTotalMemory(false) / 1048576d, nowSeconds);
 			LagProbe.ObserveGauge(LagGauge.ClientGcPauseMilliseconds, GC.GetTotalPauseDuration().TotalMilliseconds, nowSeconds);
 			LagProbe.ObserveGauge(LagGauge.ClientGen0Collections, GC.CollectionCount(0), nowSeconds);
 			LagProbe.ObserveGauge(LagGauge.ClientGen2Collections, GC.CollectionCount(2), nowSeconds);
 
-			// What this frame paid to the collector and what it allocated, both as the frame's own share rather than as a
-			// running total: a total says a match collected for two hundred milliseconds, and only the share says whether the
-			// frame that arrived late was the one that paid for it.
 			TimeSpan gcPaused = GC.GetTotalPauseDuration();
 			if (_lastProbedGcPauseTicks > 0) LagProbe.Add(LagStage.ClientGcPausePerFrameMilliseconds, (gcPaused - _lastProbedGcPause).TotalMilliseconds);
 			_lastProbedGcPause = gcPaused;
@@ -213,9 +208,6 @@ public partial class GameHost
 		{
 			if (!ShouldProcessPhysicsTick()) return;
 
-			// Building a replicated unit is this screen's work, and it is given a share of each tick rather than all of it
-			// in the tick the description arrived on. Units left over from the last tick are built first, so a burst
-			// finishes even when no new description follows it.
 			_replicatedUnitSpawnBudgetRemainingMilliseconds = ReplicatedUnitSpawnBudgetMilliseconds;
 			if (GameContext.NetworkService is { HasPendingUnitSpawns: true }) FlushReplicatedSnapshotEvents();
 
@@ -252,7 +244,6 @@ public partial class GameHost
 
 	private bool ShouldProcessPhysicsTick()
 	{
-		// A world prepared for a lobby is a picture, not a world yet: the match begins at tick zero.
 		if (IsBuildingMatchWorld) return false;
 		return GameContext.Lobby?.IsGameStarted == true || GameContext.SessionState.IsMapEditorMode;
 	}
@@ -290,13 +281,8 @@ public partial class GameHost
 	{
 		if (GroundTerrain == null) return;
 
-		// Every bake uses the volumes the match baked with, so one that runs before the authority's set arrived and one
-		// that runs after it describe the same corridors.
 		ApplyStoredObstacleVolumes();
 
-		// A joined match paths through the mesh the authority built, and the volumes it was built from are on their way.
-		// Baking before they arrive answers corridors the authority treats as blocked, so the bake waits - bounded by
-		// the deadline, because an authority with no mesh to report never sends one.
 		if (_awaitingAuthoritativeObstacleVolumes && Time.GetTicksMsec() < _authoritativeObstacleDeadlineMsec)
 		{
 			RequestNavMeshRefresh();
@@ -315,11 +301,6 @@ public partial class GameHost
 	private bool _awaitingAuthoritativeObstacleVolumes;
 	private ulong _authoritativeObstacleDeadlineMsec;
 
-	/// <summary>
-	///     States that this screen's mesh is not its own: a joined match bakes from the volumes its authority reports, so
-	///     a bake is held until they arrive rather than built from the props this screen happens to hold. The wait covers
-	///     a slow map load, because a screen can be seated before the authority's first bake has run.
-	/// </summary>
 	public void AwaitAuthoritativeObstacleVolumes()
 	{
 		_awaitingAuthoritativeObstacleVolumes = true;
@@ -328,12 +309,6 @@ public partial class GameHost
 
 	public void StopAwaitingAuthoritativeObstacleVolumes() => _awaitingAuthoritativeObstacleVolumes = false;
 
-	/// <summary>
-	/// Asks for a navigation mesh bake once the world has stopped changing. A bake is expensive and a map load spawns
-	/// hundreds of props through independent requests, so the refresh waits for the last one instead of baking per prop.
-	/// The wait is measured on the clock rather than in frame deltas: a machine running several peers advances a frame by
-	/// more than the whole wait, which made the bake fire after the first prop and miss the rest of the map.
-	/// </summary>
 	public void RequestNavMeshRefresh()
 	{
 		if (GameContext.SessionState.IsMapEditorMode) return;
@@ -347,17 +322,11 @@ public partial class GameHost
 		if (Time.GetTicksMsec() < _navMeshRefreshDeadlineMsec) return;
 
 		_navMeshRefreshPending = false;
-		// Any new obstacle requests the next refresh itself, so this one only has to cover what already exists.
 		RebakeNavMesh();
 	}
 
 	public bool IsNavMeshRefreshPending => _navMeshRefreshPending;
 
-	/// <summary>
-	///     Opens the ground a destroyed obstacle used to block. Only the editor does this: in a match the navigation mesh
-	///     is baked from the obstacle set the authority reports, so a screen that carved its own holes would path through
-	///     ground the authority still treats as blocked.
-	/// </summary>
 	public void UncarveObstacle(System.Numerics.Vector3 pos, float radius)
 	{
 		if (!GameContext.SessionState.IsMapEditorMode) return;
@@ -375,10 +344,6 @@ public partial class GameHost
 		return radius;
 	}
 
-	/// <summary>
-	///     Measures the horizontal footprint radius (max corner distance from the origin in the XZ plane) of a freshly
-	///     instantiated model, so an import can persist an obstacle radius for assets that have no collision shapes.
-	/// </summary>
 	public float MeasureModelRadius(Node3D root)
 	{
 		if (root == null) return 0f;

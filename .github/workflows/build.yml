@@ -47,8 +47,6 @@ jobs:
         id: apply_version
         run: |
           $publish = "${{ inputs.publish }}" -eq "true" -or "${{ github.event.inputs.publish }}" -eq "true"
-          # The script runs in this shell rather than through powershell -File, because -File passes every argument as
-          # text: a switch handed a Boolean would arrive as the string "False" and fail to bind.
           & ./scripts/sync-version.ps1 -VersionNumber "${{ inputs.VersionNumber || github.event.inputs.VersionNumber }}" -Publish:$publish
 
       - name: Restore
@@ -104,8 +102,6 @@ jobs:
       - name: Place Authority in the Client's Data Folder
         if: ${{ github.event_name == 'workflow_dispatch' && (inputs.publish == true || github.event.inputs.publish == 'true') }}
         run: |
-          # The game finds its authority inside its own data folder, so the archive a player opens holds one executable they
-          # can double-click and the authority sits beside it where it cannot be mistaken for the game.
           $clientData = Get-ChildItem -Path "$PWD\publish" -Directory -Filter "data_*_windows_x86_64" | Select-Object -First 1
           if (-not $clientData) { throw "The client export produced no data folder, so there is nowhere to put the authority." }
           $authority = Join-Path $clientData.FullName "Realm.ListenServerHost"
@@ -117,11 +113,6 @@ jobs:
       - name: Keep Only the Symbols a Map Debugger Reads
         if: ${{ github.event_name == 'workflow_dispatch' && (inputs.publish == true || github.event.inputs.publish == 'true') }}
         run: |
-          # Stepping a map script walks the script's own DWARF plus the line information of the engine API it calls, which
-          # the script compiler reads from the symbols beside the libraries every map workspace is given. Those two files
-          # are the only client-side symbols anything reads: the client's own assembly is exported without symbols, so its
-          # remaining copies describe the client process that nobody steps. The authority keeps its symbols, because the log
-          # it writes names the line a failure came from and that log is what a bug report carries.
           $clientData = Get-ChildItem -Path "$PWD\publish" -Directory -Filter "data_*_windows_x86_64" | Select-Object -First 1
           if (-not $clientData) { throw "The client export produced no data folder, so there are no symbols to check." }
 
@@ -164,21 +155,17 @@ jobs:
           if (Test-Path "LICENSE") {
             Copy-Item -Path "LICENSE" -Destination "$PWD\publish\LICENSE" -Force
           }
-          # The stamp names the build this folder was made from, so an archive in somebody's hands can be identified
-          # without running it.
           Copy-Item -Path "version.txt" -Destination "$PWD\publish\version.txt" -Force
 
       - name: Ship the Steam Native Library
         if: ${{ github.event_name == 'workflow_dispatch' && (inputs.publish == true || github.event.inputs.publish == 'true') }}
         run: |
-          # A demo is licensed by the Steam client through steam_api64.dll, so a published build without it cannot start.
           $steamLibrary = Join-Path $PWD "ThirdPartyBinaries\steam_api64.dll"
           if (-not (Test-Path $steamLibrary)) {
             throw "ThirdPartyBinaries\steam_api64.dll is missing. Copy it from the Steamworks SDK (redistributable_bin/win64) before publishing."
           }
           Copy-Item -Path $steamLibrary -Destination "$PWD\publish\steam_api64.dll" -Force
 
-          # steam_appid.txt makes every install behave like a development run, so a published build must never carry it.
           if (Test-Path "$PWD\publish\steam_appid.txt") {
             throw "steam_appid.txt must never be shipped inside the published build."
           }

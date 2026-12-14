@@ -2,11 +2,6 @@
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The folder moves the 0.0.4 migration makes before it touches any metadata: the legacy vfx folder
-///     joins the spritesheets, and the per-asset-type folders nested one level too deep by the old
-///     exporter are flattened into their category folder.
-/// </summary>
 public static class Migration_0_0_4_AssetDirectories
 {
 	public static void MigrateAssetsDirectories(string mapDirectory)

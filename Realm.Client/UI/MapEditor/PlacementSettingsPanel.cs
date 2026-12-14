@@ -5,10 +5,6 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the placement panel needs from the editor: its node tree, the shared accordion, button and dropdown
-/// styling, the snap-state broadcast, and the sidebar refresh a clump-mode toggle triggers.
-/// </summary>
 public sealed record PlacementSettingsHooks(
 	Node Owner,
 	Action<Button> StyleAccordionHeader,
@@ -18,12 +14,6 @@ public sealed record PlacementSettingsHooks(
 	Action<bool> SnapToGridBroadcast,
 	Action ClumpModeChanged);
 
-/// <summary>
-/// The placement accordion in the editor's right panel: rotation and scale sliders, grid snap, the placement
-/// symmetry dropdown, the unit owner picker, and the random rotation/scale and clump-mode toggles with their
-/// density and variance sliders. It owns those controls; the value plumbing stays in
-/// <see cref="MapEditorPlacementSettings"/>, which the editor hands them to.
-/// </summary>
 public sealed class PlacementSettingsPanel
 {
 	private const string BasePath = "RightSlidePanel/RightScroll/AccordionContainer/PlacementAccordion";
@@ -166,11 +156,6 @@ public sealed class PlacementSettingsPanel
 		};
 	}
 
-	/// <summary>
-	/// Theme pass for everything this card owns: the value badges beside each slider, the two plates that hold the
-	/// clump sliders, the toggle rows, and the mirror dropdown, which is the only control the shared accordion pass does
-	/// not already size for a narrow column.
-	/// </summary>
 	public void StyleControls()
 	{
 		MapEditorStyle.ValueBadge(RotateValue);

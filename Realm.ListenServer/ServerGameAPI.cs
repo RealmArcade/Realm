@@ -31,10 +31,6 @@ public partial class ServerGameAPI : IGameAPI, IDisposable
 	private readonly AbilityEffectRunner _effects;
 	private readonly MatchPlacementService _placements;
 
-	/// <summary>
-	///     The board coordinate each team begins inside, as the lobby's map seated them. It outranks the board's own
-	///     per-slot anchors for a team it names, so a side that shares ground needs nothing from the slot anchors.
-	/// </summary>
 	private readonly string?[] _teamSpawnCoordinates;
 	private readonly PlayerId[] _activePlayersBuffer = new PlayerId[ScriptPlayersState.SlotCount];
 	private int _countingScratch;
@@ -161,10 +157,6 @@ public partial class ServerGameAPI : IGameAPI, IDisposable
 		return playerIndex == 0 ? "Neutral" : $"Player {playerIndex}";
 	}
 
-	/// <summary>
-	///     Answers the faction the lobby seated this player as. A map that offers hero choices through its lobby script
-	///     reads it to decide which hero that player enters the match with; a slot that holds no faction answers empty.
-	/// </summary>
 	public string GetPlayerFaction(int playerIndex)
 	{
 		if (!TryReadPlayersState(out ScriptPlayersState playersState) || !playersState.IsValidSlot(playerIndex)) return string.Empty;
@@ -172,10 +164,6 @@ public partial class ServerGameAPI : IGameAPI, IDisposable
 		return playersState.Get(playerIndex).Faction ?? string.Empty;
 	}
 
-	/// <summary>
-	///     Counts the buildings a player owns, including construction sites and buildings that were destroyed but are still
-	///     standing, so a map can describe how much of its building supply a player has spent.
-	/// </summary>
 	public int GetPlayerBuildingCount(int playerIndex)
 	{
 		Entity playerEntity = _context.GetPlayerEntity(playerIndex);
@@ -184,10 +172,6 @@ public partial class ServerGameAPI : IGameAPI, IDisposable
 		return BuildingPlacementService.CountBuildingsOwnedBy(_context.World, new PlayerEntity(playerEntity));
 	}
 
-	/// <summary>
-	///     Caps how many buildings a player may hold at once. A limit of zero leaves the slot unlimited, which is the
-	///     default, and a placement that would exceed the cap is refused before its cost is charged.
-	/// </summary>
 	public void SetPlayerBuildingLimit(int playerIndex, int limit)
 	{
 		Entity playerEntity = _context.GetPlayerEntity(playerIndex);
@@ -505,21 +489,11 @@ public partial class ServerGameAPI : IGameAPI, IDisposable
 		AdvanceLevelsFromExperience(entity);
 	}
 
-	/// <summary>
-	///     Spends a unit's accumulated experience on every level its template allows, applying that template's own growth
-	///     curve as each level is reached. Each level-up costs the template's first-level requirement grown by its
-	///     per-level percentage. A template that states no first-level requirement never advances, and one that states
-	///     no maximum level is not capped.
-	/// </summary>
-	/// <param name="entity">The unit whose experience is being spent.</param>
 	private void AdvanceLevelsFromExperience(Entity entity)
 	{
 		if (!_context.World.TryGet<DefinitionId>(entity, out DefinitionId definitionId)) return;
 		if (!_context.World.TryGet<Experience>(entity, out Experience experience)) return;
 
-		// Experience can be granted to a unit that was never placed at a level - a building revealed from a site, a prop
-		// a map levels by hand - and such a unit stands at level one rather than nowhere: skipping it here meant its
-		// experience was stored and never spent.
 		int currentLevel = _context.World.TryGet<Level>(entity, out Level level) ? Math.Max(1, level.Value) : 1;
 
 		UnitMetadata? metadata = _map.Catalog.FindUnitOrBuilding(definitionId.Value);
@@ -548,10 +522,6 @@ public partial class ServerGameAPI : IGameAPI, IDisposable
 		LevelService.Apply(_context.World, entity, currentLevel, ResolveLevelGrowth(entity));
 	}
 
-	/// <summary>
-	///     Reports the completed fraction of a building site's construction time. Anything that is not a site under
-	///     construction answers one, so an ability may ask about any unit before it knows what state it is in.
-	/// </summary>
 	public float GetUnitConstructionProgress(UnitId unit)
 	{
 		Entity entity = ResolveUnit(unit);
@@ -562,10 +532,6 @@ public partial class ServerGameAPI : IGameAPI, IDisposable
 		return Math.Clamp(construction.Progress / construction.TotalBuildTime, 0f, 1f);
 	}
 
-	/// <summary>
-	///     Adds construction work to a building site. The site completes on the next construction tick, which is where a
-	///     placement's completion is announced, so a map never has to finish a construction itself.
-	/// </summary>
 	public void AdvanceUnitConstruction(UnitId unit, float seconds)
 	{
 		Entity entity = ResolveUnit(unit);
@@ -586,16 +552,10 @@ public partial class ServerGameAPI : IGameAPI, IDisposable
 		LevelService.Apply(_context.World, entity, level, ResolveLevelGrowth(entity));
 	}
 
-	/// <summary>
-	///     Growth is a property of the unit's own template, so assigning a level applies that template's attribute
-	///     curve — a script moving a level between two heroes moves each hero's growth with it.
-	/// </summary>
 	private LevelGrowth ResolveLevelGrowth(Entity entity)
 	{
 		if (!_context.World.TryGet<DefinitionId>(entity, out DefinitionId definitionId)) return LevelGrowth.None;
 
-		// Growth is optional per template, and the templates a map moves levels onto - circles, draft slots - often
-		// define none, so the curve itself has to be null-checked and not just the lookup that finds it.
 		return _map.Catalog.FindUnitOrBuilding(definitionId.Value)?.LevelGrowth?.ToLevelGrowth() ?? LevelGrowth.None;
 	}
 

@@ -1,4 +1,3 @@
-// Extracted from UIStyle.cs (task 7 role split: per-screen plates).
 using System;
 using System.Collections.Generic;
 using Godot;
@@ -10,7 +9,6 @@ namespace Realm.Client.UI;
 
 public static partial class UIStyle
 {
-	/// <summary>The round plate behind a creator avatar that has no picture yet.</summary>
 	public static StyleBoxFlat CreateDiscoveryAvatarPlate(int size)
 	{
 		var style = new StyleBoxFlat();
@@ -24,7 +22,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>The plate behind a map thumbnail that has no picture yet.</summary>
 	public static StyleBoxFlat CreateDiscoveryThumbnailPlate()
 	{
 		var style = new StyleBoxFlat();
@@ -35,7 +32,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>A discovery card. The two screens that draw one want the same shape in different colours.</summary>
 	public static StyleBoxFlat CreateDiscoveryCard(Color bgColor, Color borderColor)
 	{
 		var style = new StyleBoxFlat();
@@ -50,7 +46,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>The discovery screen's top bar: bronze rule along the bottom only.</summary>
 	public static StyleBoxFlat CreateDiscoveryHeaderPanel()
 	{
 		var style = new StyleBoxFlat();
@@ -64,7 +59,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>The gold-edged label that marks a greenlit creator or asset.</summary>
 	public static StyleBoxFlat CreateDiscoveryBadge()
 	{
 		var style = new StyleBoxFlat();
@@ -79,7 +73,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>The cyan pill that carries a creator's play time.</summary>
 	public static StyleBoxFlat CreateDiscoveryChip()
 	{
 		var style = new StyleBoxFlat();
@@ -94,10 +87,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>
-	/// One of the nine-slice artwork plates a screen draws its panels and cards with: the texture is stretched whole and
-	/// the content is inset by the given amounts, which is what every map discovery plate does.
-	/// </summary>
 	public static StyleBoxTexture CreateArtworkPlate(string texturePath, int left, int right, int top, int bottom, int textureMargin = 0)
 	{
 		var style = new StyleBoxTexture();
@@ -113,10 +102,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>
-	/// The full-screen backdrop: the first artwork that loads, and the plain gradient when none of them do. The caller
-	/// passes its own preference order.
-	/// </summary>
 	public static void ApplyScreenBackground(Panel panel, params string[] texturePaths)
 	{
 		foreach (var path in texturePaths)
@@ -134,10 +119,6 @@ public static partial class UIStyle
 		panel.AddThemeStyleboxOverride("panel", CreateBgGradient());
 	}
 
-	/// <summary>
-	/// An artwork button whose three states are the same plate tinted brighter, then brighter still, then dimmer, plus
-	/// the content inset those plates carry.
-	/// </summary>
 	public static void ApplyTintedArtworkButton(Button button, string texturePath, Color normalTint, Color hoverTint, Color pressedTint,
 		int left = 16, int right = 16, int top = 18, int bottom = 14)
 	{
@@ -155,7 +136,6 @@ public static partial class UIStyle
 		button.AddThemeStyleboxOverride("pressed", pressed);
 	}
 
-	/// <summary>The plate the lobby setup screen's briefing text sits in, roomier than the plain backdrop.</summary>
 	public static StyleBox CreateBriefingTextPlate()
 	{
 		var style = (StyleBoxFlat)CreateBackdropPanel();
@@ -166,7 +146,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>The strip above the player list that names the map being hosted.</summary>
 	public static StyleBoxFlat CreateLobbyMapNamePlate()
 	{
 		var style = new StyleBoxFlat();
@@ -176,7 +155,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>The recessed log the lobby chat writes into, inset so the text clears the artwork's edges.</summary>
 	public static StyleBoxFlat CreateLobbyChatLogPlate()
 	{
 		var style = new StyleBoxFlat();
@@ -190,10 +168,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>
-	/// The chat entry field, which is the shared text input with wider side padding so it lines up under the log above
-	/// it, and the same padding again while it holds focus.
-	/// </summary>
 	public static StyleBoxFlat CreateLobbyChatInput(bool isFocused)
 	{
 		var style = CreateTextInput(isFocused);
@@ -202,7 +176,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>One seat in the lobby room's player list: a barely-there plate with a hairline rule.</summary>
 	public static StyleBoxFlat CreateLobbyPlayerRowPlate()
 	{
 		var style = new StyleBoxFlat();
@@ -216,10 +189,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>
-	/// The seat colour swatch. All three states share one plate, because the swatch is a single flat colour and the
-	/// button never redraws itself differently while hovered or held.
-	/// </summary>
 	public static void ApplySeatColorSwatch(Button button, Color color)
 	{
 		var style = new StyleBoxFlat();
@@ -233,7 +202,6 @@ public static partial class UIStyle
 		button.AddThemeStyleboxOverride("pressed", style);
 	}
 
-	/// <summary>The lit plate under the replay viewer's current playback speed.</summary>
 	public static StyleBoxFlat CreateReplaySpeedActivePlate()
 	{
 		var style = new StyleBoxFlat();
@@ -244,7 +212,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>The raised, gold-rimmed plate under the game-over screen's selected tab.</summary>
 	public static StyleBoxFlat CreateGameOverTabActive()
 	{
 		var style = new StyleBoxFlat();
@@ -256,10 +223,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>
-	/// The game-over tabs sit on the table frame, so their lower corners are squared off and only the top ones stay
-	/// rounded; this is the unselected plate and the hovered one, built from the standard button plates.
-	/// </summary>
 	public static StyleBox CreateGameOverTabNormal(bool isHover = false)
 	{
 		var style = isHover ? CreateButtonHover() : CreateButtonNormal();
@@ -272,16 +235,11 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>
-	/// The plate behind a unit button's health bar. It carries no colour of its own: the portrait panel rewrites the fill
-	/// as the unit's health changes, so one instance per button lasts the whole match.
-	/// </summary>
 	public static StyleBoxFlat CreateUnitHealthFill()
 	{
 		return new StyleBoxFlat();
 	}
 
-	/// <summary>The bronze-ruled bar a shortcut group is named under in the hotkey reference.</summary>
 	public static StyleBoxFlat CreateHotkeyGroupHeaderPlate()
 	{
 		var style = new StyleBoxFlat();
@@ -296,10 +254,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>
-	/// The plate behind one shortcut row. Rows alternate between two tints so a long group stays readable, so the tint is
-	/// chosen here from the row index rather than picked at the call site.
-	/// </summary>
 	public static StyleBoxFlat CreateHotkeyRowPlate(int rowIndex)
 	{
 		var style = new StyleBoxFlat();
@@ -314,7 +268,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>The steel-ruled plate behind a key name in the hotkey reference.</summary>
 	public static StyleBoxFlat CreateHotkeyKeyPlate()
 	{
 		var style = new StyleBoxFlat();
@@ -329,7 +282,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>The drop shadow behind the settings menu's light stone frame.</summary>
 	public static StyleBoxFlat CreateSettingsWindowShadow()
 	{
 		var style = new StyleBoxFlat();
@@ -341,7 +293,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>The dark plate behind the settings menu's window title.</summary>
 	public static StyleBoxFlat CreateSettingsTitlePlate()
 	{
 		var style = new StyleBoxFlat();
@@ -355,7 +306,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>The recessed plate inside the settings menu's window title.</summary>
 	public static StyleBoxFlat CreateSettingsTitleInnerPlate()
 	{
 		var style = new StyleBoxFlat();
@@ -366,7 +316,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>The plate behind a settings section title ("VIDEO", "AUDIO", ...).</summary>
 	public static StyleBoxFlat CreateSettingsSectionHeader()
 	{
 		var style = new StyleBoxFlat();
@@ -381,7 +330,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>The plate behind a settings row's current value.</summary>
 	public static StyleBoxFlat CreateSettingsValuePlate()
 	{
 		var style = new StyleBoxFlat();
@@ -396,7 +344,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>The rule between settings sections. Thicker and greyer than <see cref="CreateHairlineSeparator"/>.</summary>
 	public static StyleBoxFlat CreateSettingsSeparator()
 	{
 		var style = new StyleBoxFlat();

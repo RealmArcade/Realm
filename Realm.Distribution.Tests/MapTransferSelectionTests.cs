@@ -4,11 +4,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Distribution.Tests;
 
-/// <summary>
-///     A joiner announces the files it already holds so the lobby leaves them out of its bundles, which means a screen
-///     holding the whole map has to announce all of it: a screen that announces nothing because it is missing nothing
-///     tells the lobby to send everything, which is the case these hold.
-/// </summary>
 [TestFixture]
 public class MapTransferSelectionTests
 {

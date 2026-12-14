@@ -611,13 +611,6 @@ namespace Realm.Client.Core
 			return indices;
 		}
 
-		/// <summary>
-		///     Seats a player in one of the board's authored coordinates, which is the region that player's match begins
-		///     inside. The anchor is stored beside the coordinates in the same terrain file, and passing an empty coordinate
-		///     name takes the player's anchor away.
-		/// </summary>
-		/// <param name="player">The player the anchor seats.</param>
-		/// <param name="coordinateName">The authored coordinate the player begins inside, or empty to clear the anchor.</param>
 		public EditorOperationResult CommitSpawnAnchorExternal(int player, string coordinateName)
 		{
 			if (GroundTerrain == null) return EditorOperationResult.Failed("No map is open in the editor.");
@@ -654,10 +647,6 @@ namespace Realm.Client.Core
 			return EditorOperationResult.Succeeded();
 		}
 
-		/// <summary>
-		///     Removes the spawn anchor of a player, so that player is no longer seated in a coordinate of this board.
-		/// </summary>
-		/// <param name="player">The player whose anchor is removed.</param>
 		public EditorOperationResult DeleteSpawnAnchorExternal(int player)
 		{
 			if (GroundTerrain == null) return EditorOperationResult.Failed("No map is open in the editor.");
@@ -675,10 +664,6 @@ namespace Realm.Client.Core
 			return EditorOperationResult.Succeeded();
 		}
 
-		/// <summary>
-		///     Focuses the camera on the coordinate a player's spawn anchor seats them in.
-		/// </summary>
-		/// <param name="player">The player whose anchor is focused.</param>
 		public EditorOperationResult SelectSpawnAnchorExternal(int player)
 		{
 			EditorSpawnAnchor? anchor = GameContext.EditorService.FindSpawnAnchor(player);
@@ -691,12 +676,6 @@ namespace Realm.Client.Core
 			return EditorOperationResult.Succeeded();
 		}
 
-		/// <summary>
-		///     Draws a marker in the centre of the coordinate each seat is assigned to, tinted with the colour that seat plays
-		///     as, so the board's seats are visible on the terrain the same way its coordinates are. An anchor naming no
-		///     coordinate, or one this board does not author, draws nothing: where that seat would begin is only decided when
-		///     a match starts.
-		/// </summary>
 		public void RebuildAllSpawnAnchorMeshes()
 		{
 			foreach (var mesh in _spawnAnchorMeshes)

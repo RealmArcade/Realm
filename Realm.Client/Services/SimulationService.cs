@@ -31,11 +31,6 @@ namespace Realm.Client.Services;
 
 public class SimulationService
 {
-	/// <summary>
-	/// The world this service ticks. The simulation is only driven while a world exists, and
-	/// every member here is a tick path, so reaching one without a world is a programming
-	/// error; stating that once keeps the fifty reads below from each re-proving it.
-	/// </summary>
 	public static EcsWorld World => GameContext.World
 		?? throw new InvalidOperationException("SimulationService used before a world existed.");
 
@@ -44,8 +39,6 @@ public class SimulationService
 		GameContext.RegistryService.AbilityDefinitions.TryGetValue(spellId, out var def);
 		if (def == null) return;
 
-		// A script's ability goes through the same executor the command card uses, so a spell triggered from map code
-		// cannot skip buffs, shields, scaling or summons.
 		if (AbilityEffectService.HasEffects(def))
 		{
 			AbilityEffectService.Execute(casterEnt, position, def, position);
@@ -369,10 +362,6 @@ public class SimulationService
 		{
 			PositionWriteTrace.Mark(entity, PositionWriter.Movement);
 
-			// The planning pass runs with positions withheld so that it cannot be a second writer of Position beside the
-			// presentation step, which places every replicated unit from the descriptions it was sent. If this reports,
-			// some path has started advancing a replicated unit's own route locally and the units it touches are pinned
-			// where their descriptions last put them.
 			if (!_positionWriterInvariantReported && GameContext.Host != null && GameContext.Host.IsMultiplayerActive())
 			{
 				_positionWriterInvariantReported = true;
@@ -418,8 +407,6 @@ public class SimulationService
 		_combatService.OnUnderAttackAlertRequested = (player, id) => OnUnderAttackAlertRequested?.Invoke(player, id);
 		_combatService.OnKillUnitRequested = ent => OnKillUnitRequested?.Invoke(ent);
 
-		// A summon that times out dies like any other unit for visuals and cleanup, but the expiry itself is not a kill:
-		// it has no last attacker, so no bounty or kill credit is awarded.
 		OnSummonExpired = ent =>
 		{
 			if (!World.IsAlive(ent) || World.Has<Dead>(ent)) return;

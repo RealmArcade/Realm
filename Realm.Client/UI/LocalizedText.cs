@@ -4,13 +4,6 @@ using Godot;
 
 namespace Realm.Client.UI;
 
-/// <summary>
-///     Text a control derives from a translation key when it draws it, instead of text that was translated once and kept.
-///     Every control registered here is asked for its text again whenever the language changes, so a string built from a
-///     key and the values around it - a count, a name, a caret, an uppercase title - is redrawn in the new language
-///     rather than left in the one it was built in. A control registered once never has to be revisited by the screen
-///     that owns it, which is what keeps a language change working for controls that do not exist yet.
-/// </summary>
 public static class LocalizedText
 {
 	private enum TextSlot

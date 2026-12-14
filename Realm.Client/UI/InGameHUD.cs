@@ -72,9 +72,6 @@ public partial class InGameHUD : Control
 	private PanelContainer _inventoryFrame = null!;
 	private HudVisibility? _visibility;
 
-	/// <summary>
-	///     The player's HUD element switches and the panels each one fences.
-	/// </summary>
 	private HudVisibility Visibility => _visibility ??= new HudVisibility(
 		() => _bottomConsole, () => _minimapFrame, () => _minimapControls, () => _resourceContainer, () => _commandFrame,
 		() => _portraitFrame, () => _chatPanel, () => _inventoryFrame, () => _inventoryGrid,
@@ -246,18 +243,11 @@ public partial class InGameHUD : Control
 		SubscribeToLobbyCountdown();
 		SetupPlaytestVoteChip();
 
-		// The match may have been running before this screen was built - a map tested from the editor starts its
-		// authority first - so what it declared about its rules and its standings is replayed now that there is a HUD.
 		GameContext.Host?.OnInGameHudReady();
 	}
 
 	private PlaytestVoteChip? _playtestVoteChip;
 
-	/// <summary>
-	///     Offers the people playing a hosted map the one control this feature adds: whether the map held up. It is built for a
-	///     lobby match only, because a test run from the editor, a replay and a screen watching somebody else's match have no
-	///     author waiting for the answer.
-	/// </summary>
 	private void SetupPlaytestVoteChip()
 	{
 		if (!ShouldOfferPlaytestVote()) return;
@@ -338,11 +328,6 @@ public partial class InGameHUD : Control
 		_cameraIndicator = GetNode<MinimapCameraIndicator>("BottomConsole/HBox/MinimapFrame/MinimapArea/Indicator");
 	}
 
-	/// <summary>
-	///     Takes one page the map published for the Instructions menu. Pages keep the order they arrive in, and a page
-	///     whose title is already listed is restated in place, so a rule that changes during a match does not become a
-	///     second entry.
-	/// </summary>
 	public void AddInstructionsSection(string title, string body)
 	{
 		if (string.IsNullOrWhiteSpace(title)) return;
@@ -355,11 +340,6 @@ public partial class InGameHUD : Control
 		ResourceBar.RefreshOpenInstructions();
 	}
 
-	/// <summary>
-	///     The pause control every player has: it asks the match to hold where it is, and while the match is held it asks
-	///     for the resume countdown that belongs to everyone. What a player is still allowed to ask for is the match's
-	///     answer, so the button reports the match's state rather than deciding anything itself.
-	/// </summary>
 	private void SetupSelectionFrame()
 	{
 		SelectionUnitStrip.Parts strip = SelectionUnitStrip.Rebuild(this);
@@ -389,21 +369,15 @@ public partial class InGameHUD : Control
 
 	private MinimapCapture? _minimapCapture;
 
-	/// <summary>The minimap's terrain background capture and the redraw request the shroud service asks for.</summary>
 	private MinimapCapture MinimapCapture => _minimapCapture ??= new MinimapCapture(this, () => _minimapArea);
 
 	private CheatCommands? _cheats;
 
-	/// <summary>Chat cheat lines: the service decides what they do, this decides what the player sees.</summary>
 	private CheatCommands Cheats => _cheats ??= new CheatCommands(new CheatCommands.Hooks(
 		RefreshUI, ShowFeedbackText, RegenerateMinimapBackground, QueueMinimapRedraw));
 
 	private ResourceBarButtons? _resourceBar;
 
-	/// <summary>
-	///     The resource bar's buttons: the gear it configures, plus the rules, pause and quit buttons it creates beside
-	///     it. Built after <see cref="InitializeReferences" /> resolves the gear, which is what the rest anchor to.
-	/// </summary>
 	private ResourceBarButtons ResourceBar => _resourceBar ??= new ResourceBarButtons(_btnSettings, this, () => _viewModel.InstructionSections);
 
 	private MinimapControlsPanel? _minimapControlsPanel;
@@ -441,7 +415,6 @@ public partial class InGameHUD : Control
 
 	private void ApplyModeSpecificUI()
 	{
-		// A test run of a map carries the way back to the editor; every other match does not.
 		if (GameContext.SessionState.IsTestMode)
 		{
 			AddChild(BackToEditorButton.Create());
@@ -587,12 +560,6 @@ public partial class InGameHUD : Control
 		_unitVitalsBars.Hide();
 	}
 
-	/// <summary>
-	///     Names the resource node the local player is reading, whether it was picked out of the shared multimesh every
-	///     mine and tree is drawn by or clicked as a placed prop of its own. Its capacity is what its health bar states, so
-	///     the bottom console reads a node the same way it reads a unit.
-	/// </summary>
-	/// <returns>The selected node's entity, or <see cref="Entity.Null" /> when nothing selected is a node.</returns>
 	private Entity ResolveSelectedResourceNodeEntity()
 	{
 		if (GameContext.World is not { } world) return Entity.Null;
@@ -716,10 +683,6 @@ public partial class InGameHUD : Control
 		_viewModel.UpdateSelectedUnits(selected);
 	}
 
-	/// <summary>
-	///     The Build submenu belongs to the unit that opened it, so a new selection closes it instead of leaving a
-	///     builder's build options on another unit's command card.
-	/// </summary>
 	private void ResetBuildSubMenuOnSelectionChange(List<Unit3D>? selectedUnits)
 	{
 		if (selectedUnits == null) return;

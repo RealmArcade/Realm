@@ -96,14 +96,6 @@ public partial class Unit3D
 		}
 	}
 
-	/// <summary>
-	///     Hands the unit the animation its state calls for. A unit enters every animation a little later or earlier than its
-	///     neighbours, by its own share of the transition window, so a group given the same order never moves in lockstep.
-	///     The animation is never entered partway through: whatever is playing carries on for that moment and the new one
-	///     then cross-fades in from its own first frame, which is what keeps a switch from moving to attacking a blend into a
-	///     swing instead of a jump to a frame in the middle of one. A pose <see cref="PlayAnimationHeld" /> is holding is left
-	///     alone until it has been drawn, apart from walking, which always wins.
-	/// </summary>
 	public string? ScriptAnimationLoop { get; private set; }
 
 	public void PlayScriptAnimation(string request, float holdSeconds = 0f)
@@ -148,16 +140,6 @@ public partial class Unit3D
 		_deferredAnimationDelayRemaining = entryDelay;
 	}
 
-	/// <summary>
-	///     Hands the unit an animation that the state its own orders describe does not, and keeps it there for a cycle of
-	///     that animation so the pose is actually seen. <see cref="PlayAnimation" /> is the animation a unit's orders ask
-	///     for and never interrupts a held pose, so anything a cast, a death or a map stages goes through here instead of
-	///     being taken back by the next animation the unit's orders choose.
-	/// </summary>
-	/// <param name="animName">The animation to play and hold.</param>
-	/// <param name="seconds">
-	///     How long to hold it, or zero or less to hold it for the length of one cycle of the animation that was played.
-	/// </param>
 	public void PlayAnimationHeld(string animName, float seconds = 0f)
 	{
 		if (AnimationsFrozen) return;
@@ -177,13 +159,6 @@ public partial class Unit3D
 		_heldAnimationSecondsRemaining = holdSeconds;
 	}
 
-	/// <summary>
-	///     Answers whether the animation a unit's own orders asked for is the one that carries its movement, which is the
-	///     one the state of the unit's orders always wins: a unit that is walking is drawn walking rather than in whatever
-	///     pose it was last handed, because a pose that outlived the order that carried the unit would slide it.
-	/// </summary>
-	/// <param name="animName">The animation the unit's orders asked for.</param>
-	/// <returns>True when that animation is the movement animation.</returns>
 	private static bool IsMovementAnimation(string animName)
 	{
 		return string.Equals(animName, "Walk", StringComparison.Ordinal);
@@ -233,10 +208,6 @@ public partial class Unit3D
 		}
 	}
 
-	/// <summary>
-	///     Runs the moment a unit waits before it enters its next animation. Nothing is entered until that moment passes, so
-	///     the unit is left in whichever animation it was already in rather than being held in an unplayed state.
-	/// </summary>
 	private void AdvanceDeferredAnimation(float fDelta)
 	{
 		if (_deferredAnimationName == null) return;
@@ -247,11 +218,6 @@ public partial class Unit3D
 		ApplyAnimation(_deferredAnimationName);
 	}
 
-	/// <summary>
-	///     Runs down the moment a held animation still has to cover. A held pose lasts one cycle of its animation and no
-	///     longer, so the animation the unit's own orders describe takes the unit back once it is over.
-	/// </summary>
-	/// <param name="fDelta">The seconds this frame covers.</param>
 	private void AdvanceHeldAnimation(float fDelta)
 	{
 		if (_heldAnimationSecondsRemaining <= 0f) return;
@@ -271,8 +237,6 @@ public partial class Unit3D
 		_heldAnimationName = null;
 		_heldAnimationSecondsRemaining = 0f;
 
-		// The request is dropped with the delay that carried it, so the next one is asked for again rather than being
-		// mistaken for an animation this unit is already in.
 		_lastRequestedAnimName = null;
 	}
 
@@ -282,10 +246,6 @@ public partial class Unit3D
 		return AnimationRetargetingService.TryParseAnimationType(actionType, out RealmAnimationType animationType) ? animationType : RealmAnimationType.Unknown;
 	}
 
-	/// <summary>
-	///     This unit's share of the transition window: where it falls in the spread of entries a group given one order makes,
-	///     fixed for its lifetime and derived from the node's identity, so no per-unit state or allocation keeps it stable.
-	/// </summary>
 	private float AnimationEntryDelayShare
 	{
 		get

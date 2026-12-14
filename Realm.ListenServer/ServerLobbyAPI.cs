@@ -4,10 +4,6 @@ using Realm.Shared.Network;
 
 namespace Realm.ListenServer;
 
-/// <summary>
-///     The authority's half of <see cref="ILobbyAPI" />: it answers from the lobby it is holding and applies every order to
-///     the seats the players are sitting in, so a change a map script makes is what every screen is told about.
-/// </summary>
 public class ServerLobbyAPI : ILobbyAPI
 {
 	private readonly ServerLobbyRoster _roster;

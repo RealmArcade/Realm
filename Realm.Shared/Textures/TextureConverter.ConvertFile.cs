@@ -6,7 +6,6 @@ using SkiaSharp;
 
 namespace Realm.Shared.Textures;
 
-/// <summary>converting one texture file and choosing its output path.</summary>
 public static partial class TextureConverter
 	{
 	public static TextureConversionResult ConvertTextureFile(

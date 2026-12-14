@@ -8,11 +8,6 @@ using Realm.Shared.Distribution;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The two code models the import service compares: the source map's files, namespaces and types
-///     (including which of them are exported and what they depend on), and the destination workspace's
-///     namespaces, types, file paths and source-map attributions.
-/// </summary>
 	public class SourceCodeIndex
 	{
 		public Dictionary<string, SourceType> TypesByFullName { get; } = new(StringComparer.Ordinal);

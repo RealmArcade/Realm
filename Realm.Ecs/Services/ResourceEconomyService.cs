@@ -12,6 +12,10 @@ using static Realm.Ecs.Common.ResourceConstants;
 
 namespace Realm.Ecs.Services;
 
+/// <summary>
+///     Runs the economy of a match: passive income, the workers that gather a resource node and carry it back to a dropoff,
+///     the stockpiles a player holds, and the population its units and its production queues cost.
+/// </summary>
 public class ResourceEconomyService
 {
 	private readonly SimulationContext _context;
@@ -37,6 +41,10 @@ public class ResourceEconomyService
 	private ResourceId _woodResourceId;
 	private ResourceId _stoneResourceId;
 
+	/// <summary>
+	///     Raised for every deposit a worker makes, with the player, the resource and the amount. A map that scores or announces
+	///     a deposit listens here instead of reading the stockpile before and after.
+	/// </summary>
 	public Action<int, string, float>? OnResourceDepositedForPlayer;
 
 	/// <summary>
@@ -44,11 +52,23 @@ public class ResourceEconomyService
 	///     needs no knowledge of which items exist, and a worker with a full slot opens another before it stops gathering.
 	/// </summary>
 	public Func<string, int>? ItemMaxStacksProvider;
+	/// <summary>Raised for a unit whose orders are cleared because the resource it was working ran out.</summary>
 	public Action<Entity> OnClearUnitOrdersRequested = null!;
+
+	/// <summary>Raised for a unit whose gathering run is cut short, so the movement lane stops it where it stands.</summary>
 	public Action<Entity> OnStopGatheringMovementRequested = null!;
+
+	/// <summary>Raised for a prop that has given up its last resource, which the host removes from the map.</summary>
 	public Action<Entity> OnPropDepleted = null!;
+
+	/// <summary>Raised for every harvest swing, whether or not the worker carried anything home.</summary>
 	public Action<Entity>? OnResourceHarvested;
 
+	/// <summary>
+	///     Binds the service to one process's simulation and builds the callbacks its queries reuse, so a tick allocates no
+	///     delegate of its own.
+	/// </summary>
+	/// <param name="context">The simulation context this service belongs to.</param>
 	public ResourceEconomyService(SimulationContext context)
 	{
 		_context = context;
@@ -59,6 +79,14 @@ public class ResourceEconomyService
 		_populationQueueDelegate = PopulationQueueQueryAction;
 	}
 
+	/// <summary>
+	///     Hands the service the definitions and the resource identifiers of the loaded map, which it needs before it can pay
+	///     out a deposit or read a stockpile.
+	/// </summary>
+	/// <param name="definitionManager">The definitions of the loaded map.</param>
+	/// <param name="goldResourceId">The identifier the map gives the gold resource.</param>
+	/// <param name="woodResourceId">The identifier the map gives the wood resource.</param>
+	/// <param name="stoneResourceId">The identifier the map gives the stone resource.</param>
 	public void SetRuntimeReferences(
 		DefinitionManager definitionManager,
 		ResourceId goldResourceId,
@@ -71,6 +99,11 @@ public class ResourceEconomyService
 		_stoneResourceId = stoneResourceId;
 	}
 
+	/// <summary>
+	///     Advances the economy one simulation tick: it pays the passive income the map's rules enable and moves every gathering
+	///     worker along its run.
+	/// </summary>
+	/// <param name="delta">The seconds this tick covers.</param>
 	public void StepEconomy(float delta)
 	{
 		_fDelta = delta;
@@ -226,8 +259,6 @@ public class ResourceEconomyService
 	{
 		var ownerEntity = _context.World.Get<Owner>(entity).PlayerEntity.Value;
 
-		// A worker hauls the node's own item, so selling is spending that item: the inventory empties as the purse
-		// fills, and what the node lost is exactly what the player may be paid for.
 		string itemId = StringRegistry.Get(gather.ItemStringId);
 		int sold = 0;
 		if (!string.IsNullOrEmpty(itemId) && _context.World.Has<Inventory>(entity))
@@ -237,10 +268,6 @@ public class ResourceEconomyService
 			if (sold > 0) inventory.RemoveItem(itemId, sold);
 		}
 
-		// A map may tax what a worker sells, and the tax is taken here rather than out of the hit: the node still
-		// loses exactly what the worker took, and only the pay into the purse is reduced. The fraction of a resource the
-		// tax leaves behind rides on the worker into its next sale instead of being rounded away, so a taxed economy
-		// pays the same total over a run that its advertised rate states.
 		float taxRate = Math.Clamp(gather.GatherTaxRate, 0f, 0.99f);
 		float earned = sold * (1f - taxRate) + gather.PendingIncomeRemainder;
 		int paid = (int)MathF.Floor(earned);
@@ -395,8 +422,6 @@ public class ResourceEconomyService
 		}
 		else
 		{
-			// The hit in progress is part of the state: without writing it back each tick the worker would restart
-			// the same hit forever and a node would never be touched.
 			_tickGatherersToUpdate.Add((entity, newState, null));
 		}
 	}
@@ -415,10 +440,6 @@ public class ResourceEconomyService
 
 	private void FindNearestDropoff(Vector3 currentPos, PlayerEntity wOwner, out Entity nearestDropoff, out Vector3 nearestDropoffPos, out float dropoffRadius)
 	{
-		// A dropoff building first, and any finished building of the owner's only when the map names none. Both passes
-		// run through one cached callback that reads where it is looking from the fields above instead of capturing it:
-		// this is walked for every worker carrying something home, every tick, and the closure it used to build was
-		// thrown away on each of them.
 		_dropoffSearchOrigin = currentPos;
 		_dropoffPlayer = wOwner;
 		_dropoffFound = Entity.Null;
@@ -479,12 +500,14 @@ public class ResourceEconomyService
 		}
 	}
 
+	/// <summary>Reads how much wood a player holds.</summary>
+	/// <param name="playerIndex">The player to read.</param>
+	/// <returns>The wood the player holds, or zero for a slot that holds no player.</returns>
 	public float GetPlayerWood(int playerIndex)
 	{
 		return GetPlayerStockpile(playerIndex, wood: true);
 	}
 
-	// The stockpile component is authoritative; the script slot is only a mirror kept up to date by script writes.
 	private float GetPlayerStockpile(int playerIndex, bool wood)
 	{
 		var playerEntity = _context.GetPlayerEntity(playerIndex);
@@ -533,28 +556,43 @@ public class ResourceEconomyService
 		}
 	}
 
+	/// <summary>Sets how much wood a player holds, never below zero.</summary>
+	/// <param name="playerIndex">The player to write.</param>
+	/// <param name="amount">The wood to store.</param>
 	public void SetPlayerWood(int playerIndex, float amount)
 	{
 		float clamped = Math.Max(0f, amount);
 		UpdatePlayerResourceECS(playerIndex, clamped, true);
 	}
 
+	/// <summary>Adds to or takes from a player's wood, and stops at zero when the amount asked for is more than it holds.</summary>
+	/// <param name="playerIndex">The player to write.</param>
+	/// <param name="delta">The wood to add, or a negative amount to take.</param>
 	public void AdjustPlayerWood(int playerIndex, float delta)
 	{
 		SetPlayerWood(playerIndex, GetPlayerStockpile(playerIndex, wood: true) + delta);
 	}
 
+	/// <summary>Reads how much stone a player holds.</summary>
+	/// <param name="playerIndex">The player to read.</param>
+	/// <returns>The stone the player holds, or zero for a slot that holds no player.</returns>
 	public float GetPlayerStone(int playerIndex)
 	{
 		return GetPlayerStockpile(playerIndex, wood: false);
 	}
 
+	/// <summary>Sets how much stone a player holds, never below zero.</summary>
+	/// <param name="playerIndex">The player to write.</param>
+	/// <param name="amount">The stone to store.</param>
 	public void SetPlayerStone(int playerIndex, float amount)
 	{
 		float clamped = Math.Max(0f, amount);
 		UpdatePlayerResourceECS(playerIndex, clamped, false);
 	}
 
+	/// <summary>Adds to or takes from a player's stone, and stops at zero when the amount asked for is more than it holds.</summary>
+	/// <param name="playerIndex">The player to write.</param>
+	/// <param name="delta">The stone to add, or a negative amount to take.</param>
 	public void AdjustPlayerStone(int playerIndex, float delta)
 	{
 		SetPlayerStone(playerIndex, GetPlayerStockpile(playerIndex, wood: false) + delta);
@@ -565,6 +603,10 @@ public class ResourceEconomyService
 	private EntityCallback<UnitOwnerPlayer, DefinitionId> _populationUnitDelegate = null!;
 	private EntityCallback<ProductionQueue, UnitOwnerPlayer> _populationQueueDelegate = null!;
 
+	/// <summary>
+	///     Recounts the population every player uses from the units it owns and the units its production queues will add, which
+	///     a spawn, a death or a queue change leaves stale until the next count.
+	/// </summary>
 	public void RecomputeCurrentPopulation()
 	{
 		var world = _context.World;
@@ -590,8 +632,6 @@ public class ResourceEconomyService
 	{
 		if (_context.World.Has<BypassPopulationTag>(entity)) return;
 
-		// A site being raised is not a building yet: it offers nothing the player can use, so it takes nothing from the
-		// food cap, and the cap it would need is what holds its work until there is room for it.
 		if (_context.World.Has<UnderConstruction>(entity)) return;
 
 		AccumulatePopulationCost(owner.PlayerIndex, definition.Value);
@@ -615,6 +655,9 @@ public class ResourceEconomyService
 		_populationTotals[playerIndex] += populationCost;
 	}
 
+	/// <summary>Reads the population a player uses now.</summary>
+	/// <param name="playerIndex">The player to read.</param>
+	/// <returns>The population in use, or zero for a slot that holds no player.</returns>
 	public int GetPlayerCurrentPopulation(int playerIndex)
 	{
 		if (_context.WorldEntity != Entity.Null)
@@ -629,6 +672,9 @@ public class ResourceEconomyService
 		return 0;
 	}
 
+	/// <summary>Sets the population a player uses, keeping the limit it already holds.</summary>
+	/// <param name="playerIndex">The player to write.</param>
+	/// <param name="current">The population to record as in use.</param>
 	public void SetPlayerCurrentPopulation(int playerIndex, int current)
 	{
 		if (_context.WorldEntity != Entity.Null)
@@ -649,6 +695,9 @@ public class ResourceEconomyService
 		}
 	}
 
+	/// <summary>Sets the population a player may field, keeping the count it already uses.</summary>
+	/// <param name="playerIndex">The player to write.</param>
+	/// <param name="max">The population limit to record.</param>
 	public void SetPlayerMaxPopulation(int playerIndex, int max)
 	{
 		if (_context.WorldEntity != Entity.Null)
@@ -669,6 +718,9 @@ public class ResourceEconomyService
 		}
 	}
 
+	/// <summary>Reads the population a player may field.</summary>
+	/// <param name="playerIndex">The player to read.</param>
+	/// <returns>The population limit, or zero for a slot that holds no player.</returns>
 	public int GetPlayerMaxPopulation(int playerIndex)
 	{
 		if (_context.WorldEntity != Entity.Null)

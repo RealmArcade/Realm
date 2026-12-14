@@ -5,11 +5,6 @@ using Realm.Ecs.Services;
 
 namespace Realm.ListenServer;
 
-/// <summary>
-///     Describes peers across a fixed set of lanes. Each lane owns one builder for the whole match, so describing a peer
-///     never waits for another lane to hand one back: the work is assigned to lanes up front and a lane only ever touches
-///     its own builder and the peer slots it was given.
-/// </summary>
 public class SnapshotFanOut
 {
 	public const int MaximumWorkerCount = 8;
@@ -42,11 +37,6 @@ public class SnapshotFanOut
 		}
 	}
 
-	/// <summary>
-	///     Where a description that had to be built outside a lane says so. It is said rather than swallowed because a
-	///     caller asking for a lane the match does not have is a defect in this class, and the match recovering from it
-	///     should not hide that.
-	/// </summary>
 	public Action<string>? Report { get; set; }
 
 	public int WorkerCount { get; }
@@ -86,10 +76,6 @@ public class SnapshotFanOut
 
 	public void WarmDescriptionQueries() => _builders[0].WarmDescriptionQueries();
 
-	/// <summary>
-	///     The builder belonging to a lane. Outside the pool's lanes a description is built on lane zero, which is the
-	///     lane a single-threaded caller is always given.
-	/// </summary>
 	public AuthoritativeSnapshotBuilder GetLane(int laneIndex)
 	{
 		if ((uint)laneIndex < (uint)_builders.Length) return _builders[laneIndex];
@@ -102,11 +88,6 @@ public class SnapshotFanOut
 
 	public void ExitPeerDescription(int peerId) => _peerStates.Get(peerId).ExitDescription();
 
-	/// <summary>
-	///     Forgets what this peer has been told, so the next description names every unit and every text again. A
-	///     description the screen could not apply is state it never held, and nothing that follows restates a unit that has
-	///     not changed since: without this, one unreadable description costs the units it carried until a baseline.
-	/// </summary>
 	public void ResetPeerDescription(int peerId)
 	{
 		SnapshotPeerState state = _peerStates.Get(peerId);

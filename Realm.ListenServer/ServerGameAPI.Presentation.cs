@@ -87,8 +87,6 @@ public partial class ServerGameAPI
 
 		Vector3 start = _context.World.TryGet<Position>(entity, out Position position) ? position.Value : target;
 
-		// The handle names the shooter so the client can put the shot on its weapon socket. The start is only the
-		// fallback for a client that cannot resolve the unit.
 		_presentation.Write(PresentationKind.Projectile, AllPlayers, shooter.Value, projectileTypeId, string.Empty, string.Empty, string.Empty, null,
 			start, target, Vector3.Zero, 0, 0, speed, 0f, 0f, false);
 	}
@@ -505,14 +503,6 @@ public partial class ServerGameAPI
 			Vector3.Zero, Vector3.Zero, Vector3.Zero, 0, 0, 0f, 0f, 0f, false);
 	}
 
-	/// <summary>
-	///     Hands every screen one pose to draw on a unit, which is what a cast is: the unit is drawn in that pose for one
-	///     cycle of the animation and then goes back to the pose its orders describe. Unlike <see cref="SetUnitAnimation" />
-	///     this is not remembered as the unit's standing animation, so a peer that joins after the cast is not shown a pose
-	///     that finished before it arrived.
-	/// </summary>
-	/// <param name="unit">The unit to pose.</param>
-	/// <param name="animationName">The animation to draw once.</param>
 	private void PulseUnitAnimation(UnitId unit, string animationName)
 	{
 		Entity entity = ResolveUnit(unit);
@@ -550,12 +540,6 @@ public partial class ServerGameAPI
 			Vector3.Zero, Vector3.Zero, Vector3.Zero, 0, 0, strength, frequency, duration, false);
 	}
 
-	/// <summary>
-	///     Tells every screen that a placed resource node was exhausted and has to leave the board. A placed prop is map
-	///     content each process loads for itself, so the node is named by the point it stood at rather than by an entity
-	///     id the two processes would not share.
-	/// </summary>
-	/// <param name="node">The node that was exhausted.</param>
 	public void NotifyResourceNodeDepleted(ResourceNodeId node)
 	{
 		if (!node.IsValid) return;
@@ -568,13 +552,6 @@ public partial class ServerGameAPI
 			position.Value, Vector3.Zero, Vector3.Zero, 0, 0, 0f, 0f, 0f, false);
 	}
 
-	/// <summary>
-	///     Keeps every screen's copy of a placed resource node's remaining capacity current. A placed prop belongs to the
-	///     board each process loads for itself, so a node cannot travel in a unit description: the amount is published by
-	///     the point the node stands at, and only once it has actually moved, so a board whose nodes nobody works sends
-	///     nothing.
-	/// </summary>
-	/// <param name="deltaSeconds">The seconds this tick covers.</param>
 	public void PublishResourceNodeAmounts(float deltaSeconds)
 	{
 		_resourceNodeAmountTimer += deltaSeconds;
@@ -590,7 +567,6 @@ public partial class ServerGameAPI
 			int entityId = entity.Id;
 			if (entityId <= 0 || entityId >= _publishedResourceNodeAmounts.Length) continue;
 
-			// The first reading of a node is what the screen already placed it with, so it is recorded rather than sent.
 			if (!_publishedResourceNodeAmountsKnown[entityId])
 			{
 				_publishedResourceNodeAmountsKnown[entityId] = true;
@@ -605,13 +581,6 @@ public partial class ServerGameAPI
 		}
 	}
 
-	/// <summary>
-	///     Tells every screen how much of a resource node is left. A placed prop is board content each process loads for
-	///     itself, so the node travels by the point it stands at rather than by an entity id the two processes would not
-	///     share.
-	/// </summary>
-	/// <param name="node">The node whose remaining capacity changed.</param>
-	/// <param name="remaining">How much of the node is left, in the pieces it yields.</param>
 	public void NotifyResourceNodeAmount(ResourceNodeId node, float remaining)
 	{
 		if (!node.IsValid) return;

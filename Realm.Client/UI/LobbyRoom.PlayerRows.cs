@@ -15,17 +15,13 @@ public partial class LobbyRoom
 	private const int LinkIconWidth = 24;
 	private const int BootRowSeparation = 14;
 
-	/// <summary>The width the pencil beside a computer seat's name takes, and the gap that separates it from the name.</summary>
 	private const int AiEditButtonWidth = 24;
 	private const int AiEditButtonSeparation = 6;
 
-	/// <summary>The option a player slot's dropdown lists as open, which is also the state of a slot a person holds.</summary>
 	private const int SlotStateOpenOption = 0;
 
-	/// <summary>The option a player slot's dropdown lists as closed, which is a slot that accepts nobody.</summary>
 	private const int SlotStateClosedOption = 1;
 
-	/// <summary>The option a player slot's dropdown lists as AI, which is a slot a computer player holds.</summary>
 	private const int SlotStateComputerOption = 2;
 
 	private PanelContainer CreatePlayerRow(int slot, PlayerInfo? player)
@@ -131,12 +127,6 @@ public partial class LobbyRoom
 		hBox.AddChild(cell);
 	}
 
-	/// <summary>
-	///     Reads the slot a row is drawing, which every cell is named after, so a control's own callback can find the seat
-	///     it belongs to without holding a reference to a seat the lobby may have replaced.
-	/// </summary>
-	/// <param name="hBox">The row's column.</param>
-	/// <returns>The player slot the row draws.</returns>
 	private static int ReadCellSlot(HBoxContainer hBox)
 	{
 		var row = hBox.GetParent() as PanelContainer;
@@ -287,12 +277,6 @@ public partial class LobbyRoom
 		return available;
 	}
 
-	/// <summary>
-	///     Creates the cell holding the dropdown the host decides a player slot's state with: open to a player, closed to
-	///     everyone, or held by a computer player. It has a column of its own so that neither it nor the name beside it has
-	///     to give up width to the other.
-	/// </summary>
-	/// <param name="hBox">The row's column.</param>
 	private void CreateSlotCell(HBoxContainer hBox)
 	{
 		var cell = CreateColumnCell("SlotCell", SlotColumnWidth);
@@ -312,10 +296,6 @@ public partial class LobbyRoom
 		hBox.AddChild(cell);
 	}
 
-	/// <summary>
-	///     Creates the cell that names the player in a slot, and the pencil a computer seat's own settings are opened with.
-	/// </summary>
-	/// <param name="hBox">The row's column.</param>
 	private void CreateNameCell(HBoxContainer hBox)
 	{
 		var cell = CreateColumnCell("NameCell", NameCellWidth);
@@ -343,9 +323,6 @@ public partial class LobbyRoom
 		hBox.AddChild(cell);
 	}
 
-	/// <summary>Creates the pencil that opens one computer seat's settings, which only a row that holds one draws.</summary>
-	/// <param name="hBox">The row's column.</param>
-	/// <returns>The button the seat's settings are opened with.</returns>
 	private Button CreateAiEditButton(HBoxContainer hBox)
 	{
 		var aiEditBtn = new Button
@@ -371,23 +348,12 @@ public partial class LobbyRoom
 		return aiEditBtn;
 	}
 
-	/// <summary>Reads which of the three states a slot is in: held by a computer, held by a person, or empty.</summary>
-	/// <param name="slot">The player slot.</param>
-	/// <param name="seat">The seat the slot holds, or nothing.</param>
-	/// <returns>The option the slot's dropdown shows.</returns>
 	private static int GetSlotStateOptionIndex(int slot, PlayerInfo? seat)
 	{
 		if (seat != null) return seat.IsComputer ? SlotStateComputerOption : SlotStateOpenOption;
 		return Lobby.IsSlotOpen(slot) ? SlotStateOpenOption : SlotStateClosedOption;
 	}
 
-	/// <summary>
-	///     Applies the state the host picked for one player slot. A slot holding somebody is only emptied after the host
-	///     confirms it, and the dropdown is put back to the state the lobby still holds until the authority answers.
-	/// </summary>
-	/// <param name="index">The option the host picked.</param>
-	/// <param name="slot">The player slot the row draws.</param>
-	/// <param name="stateSelect">The dropdown that raised the change.</param>
 	private void OnSlotStateSelected(long index, int slot, OptionButton stateSelect)
 	{
 		GameContext.UserInterface?.PlayClickSound();
@@ -446,8 +412,6 @@ public partial class LobbyRoom
 		});
 	}
 
-	/// <summary>Asks the lobby to seat a computer player in one player slot.</summary>
-	/// <param name="slot">The player slot the computer should hold.</param>
 	private static void SeatComputerInSlot(int slot)
 	{
 		Lobby.AddAIBot(slot);
@@ -531,12 +495,6 @@ public partial class LobbyRoom
 		return -1;
 	}
 
-	/// <summary>
-	///     Opens one computer seat's settings next to the pencil of its row, naming the seat so a host with several
-	///     computer seats knows which one it is editing.
-	/// </summary>
-	/// <param name="anchor">The pencil the card is placed beside.</param>
-	/// <param name="slot">The player slot whose seat is edited.</param>
 	private void OpenAiSettings(Control anchor, int slot)
 	{
 		PlayerInfo? seat = FindSeatInSlot(slot);
@@ -563,18 +521,10 @@ public partial class LobbyRoom
 		PopulatePlayersList();
 	}
 
-	/// <summary>
-	///     Creates the cell the host removes a seat from, and the one glyph that says how good that seat's link is. The
-	///     glyph keeps the width the number-and-colour text used to take, follows the kick button, and carries the measured
-	///     numbers in its tooltip.
-	/// </summary>
-	/// <param name="hBox">The row's column.</param>
 	private void CreateBootCell(HBoxContainer hBox)
 	{
 		var cell = CreateColumnCell("BootCell", BootColumnWidth);
 
-		// The cell takes whatever width the row has left, and its contents sit at its far edge, so the actions end where
-		// the row does whatever the other columns measure.
 		cell.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 
 		var bootRow = new HBoxContainer { Name = "BootRow", MouseFilter = MouseFilterEnum.Ignore };
@@ -704,13 +654,6 @@ public partial class LobbyRoom
 		if (stateSelect.Selected != stateIndex) stateSelect.Select(stateIndex);
 	}
 
-	/// <summary>
-	///     Names the seat a row holds and, for a computer seat, states the settings it plays on in the name's tooltip and
-	///     reveals the pencil that edits them.
-	/// </summary>
-	/// <param name="hBox">The row's column.</param>
-	/// <param name="p">The seat the row holds, or nothing.</param>
-	/// <param name="canEditSeat">Whether this screen may change that seat's settings.</param>
 	private void UpdateNameCell(HBoxContainer hBox, PlayerInfo? p, bool canEditSeat)
 	{
 		var lblName = hBox.GetNodeOrNull<Label>("NameCell/NameRow/LblName");
@@ -733,12 +676,6 @@ public partial class LobbyRoom
 		aiEditBtn.Disabled = !canEditSeat;
 	}
 
-	/// <summary>
-	///     Widths the name to the text it holds, as far as the column leaves once the pencil beside it has its room, so the
-	///     pencil sits against the end of the name and a name too long for the row is trimmed rather than pushing it out.
-	/// </summary>
-	/// <param name="lblName">The label the seat is named in.</param>
-	/// <param name="displayName">The name the label states.</param>
 	private static void ApplyNameLabelWidth(Label lblName, string displayName)
 	{
 		Font? font = lblName.GetThemeFont("font");
@@ -821,10 +758,6 @@ public partial class LobbyRoom
 		linkIcon.TooltipText = BuildLinkStatistics(p, isLocalPlayer);
 	}
 
-	/// <summary>Writes the three link measurements a row used to spell out, which its glyph shows as a tooltip.</summary>
-	/// <param name="p">The seat the row holds.</param>
-	/// <param name="isLocalPlayer">Whether the row is this screen's own seat.</param>
-	/// <returns>The measurement text, and what it means for the host's row.</returns>
 	private string BuildLinkStatistics(PlayerInfo p, bool isLocalPlayer)
 	{
 		if (!p.IsHost && !p.IsMapReady)

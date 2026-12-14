@@ -27,8 +27,6 @@ namespace Realm.Client.Services;
 
 public class NetworkService
 {
-	// Every mapping query below needs a world; asking for one before it exists is a caller bug,
-	// not a state this class can serve.
 	private static EcsWorld World => GameContext.World
 		?? throw new InvalidOperationException("NetworkService used before a world existed.");
 
@@ -270,9 +268,6 @@ public class NetworkService
 		Entity worldEntity = FindWorldEntity();
 		if (worldEntity == Entity.Null || !World.Has<NetworkState>(worldEntity)) return (0, Array.Empty<byte>());
 
-		// A command id is this peer's own counter, and the authority answers a repeat of one it already answered as a
-		// duplicate. Minting a fallback id here re-sent an order that had already gone out, so nothing is authored
-		// rather than something that might be a repeat.
 		int commandId = World.Get<NetworkState>(worldEntity).NextCommandId;
 		if (commandId <= 0) return (0, Array.Empty<byte>());
 
@@ -368,9 +363,6 @@ public class NetworkService
 		if (!World.IsAlive(localEntity)) return;
 		if (World.Has<GroundLoot>(localEntity)) return;
 
-		// The identifier now names a different unit, so what this screen was told about the one that freed it is not
-		// something the next one may be given. What a unit that merely left sight keeps is untouched here: it is still
-		// the same unit, and it is owed everything it held when it comes back.
 		_mirror.RemoveAbilitiesForEntity(serverEntityId);
 		_unresolvedAbilityStateServerIds.Remove(serverEntityId);
 		RetireClientEntityForUntrackedServerId(mapping, localEntity, serverEntityId);
@@ -378,12 +370,6 @@ public class NetworkService
 
 	private void RetireClientEntityForUntrackedServerId(NetworkMappingState mapping, Entity localEntity, int serverEntityId)
 	{
-		// A local identifier outlives the unit that held it, and the authority hands a freed one to whatever it spawns next,
-		// so the identifier being retired here may already stand for another unit: a description that names the newcomer can
-		// be applied before the one that names the unit it replaced as retired, and the two are only ever told apart by the
-		// mapping. Retiring the newcomer on the strength of an identifier the authority recycled dropped its description, its
-		// exceptions and its presentation, and the match had already recorded those as delivered, so nothing stated them
-		// again and the unit rendered what it was first drawn with for the rest of the match.
 		bool theLocalEntityStillStandsForTheRetiredUnit =
 			!mapping.ClientToServerEntityMap.TryGetValue(localEntity.Id, out int locallyMappedServerId)
 			|| locallyMappedServerId == serverEntityId;
@@ -397,10 +383,6 @@ public class NetworkService
 
 			ForgetReferencesHeldBy(localEntity.Id);
 
-			// The exceptions a map declared against a unit are held beside the replica, keyed by the local entity that carried
-			// them, and a match recycles a local entity the moment one is freed: left here they would be read as the next
-			// unit's own, withholding abilities it offers and offering the ones the map withheld from this one. A unit that only
-			// left sight is owed them again, and they are still in the mirror: the description that builds it back replays them.
 			GameContext.RegistryService?.ClearAbilityStateForUnit(new UnitId(localEntity.Id));
 
 			GameContext.SnapshotTimeline.Reset(localEntity.Id);
@@ -420,20 +402,10 @@ public class NetworkService
 
 	public bool HasPendingUnitSpawns => _pendingUnitSpawns.Count > 0;
 
-	/// <summary>
-	///     Takes one unit this screen is still waiting to build, oldest insertion first.
-	/// </summary>
 	public bool TryTakePendingUnitSpawn(out UnitSnapshot snapshot) => _pendingUnitSpawns.TryTakeAny(out snapshot);
 
 	public bool IsWaitingForUnitSpawn(int serverEntityId) => _pendingUnitSpawns.Contains(serverEntityId);
 
-	/// <summary>
-	///     Takes one unit whose template a description replaced, so its view can be dressed as what it now is. The replica
-	///     itself is retemplated as the description is applied, so this only carries the change to the node that draws it.
-	/// </summary>
-	/// <param name="serverEntityId">The unit whose template changed.</param>
-	/// <param name="definition">The template it now stands as.</param>
-	/// <returns>True when a changed unit was waiting.</returns>
 	public bool TryTakePendingUnitReskin(out int serverEntityId, out string definition)
 	{
 		serverEntityId = -1;
@@ -453,12 +425,6 @@ public class NetworkService
 	private List<Entity> _pendingUnitKillsTaken = new();
 	private List<Entity> _pendingUnitDespawnsTaken = new();
 
-	/// <summary>
-	///     Hands back everything waiting in <paramref name="pending" /> and empties it by exchanging the two buffers rather
-	///     than copying: a description that buries an army is read on every render frame, and a copy of it per frame is an
-	///     allocation the size of the army. The buffer handed back belongs to this service and is refilled by the swap on the
-	///     next call, so the caller reads what it was handed before calling again.
-	/// </summary>
 	private static IReadOnlyList<Entity> SwapPending(ref List<Entity> pending, ref List<Entity> taken)
 	{
 		if (pending.Count == 0) return Array.Empty<Entity>();
@@ -483,11 +449,6 @@ public class NetworkService
 
 
 
-	/// <summary>
-	///     Applies the component state a description carries. A component delta for a unit this screen has not built yet is
-	///     queued by <see cref="SnapshotComponentApplier.Apply" /> and retried by <see cref="SnapshotComponentApplier.FlushPending" />, which
-	///     is why this reports nothing: a component still owed is content, not a description that never arrived.
-	/// </summary>
 	private void ApplyReplicatedComponentState(WorldSnapshot snapshot)
 	{
 		if (snapshot.ComponentDeltas != null)
@@ -498,10 +459,6 @@ public class NetworkService
 			}
 		}
 
-		// The text table a description carries comes before the states that name abilities by it. An exception the map
-		// declared against a slot is resolved to the ability the unit lists there, and that list is a list of text
-		// identifiers: applied before the texts of the very description that first names them, every one of them resolved
-		// to nothing, and the match had already recorded them as told.
 		if (snapshot.Catalog != null)
 		{
 			var registry = GameContext.RegistryService;
@@ -589,9 +546,6 @@ public class NetworkService
 		_mirror.RecordAbility(delta);
 		_appliedAbilityStateCount++;
 
-		// A slot the list cannot resolve yet is not a delivery this screen can make use of, and the match will not state it
-		// again: it recorded the exception as told. The unit an exception could not be placed on is remembered here and the
-		// entries the mirror holds for it are retried until they resolve, rather than dropped on the floor.
 		if (!ApplyAbilityStateToUnit(delta.ServerEntityId, delta.AbilityIndex, delta.Flags, delta.AbilityId)) _unresolvedAbilityStateServerIds.Add(delta.ServerEntityId);
 	}
 
@@ -599,18 +553,12 @@ public class NetworkService
 	{
 		if (!TryGetLocalEntity(serverEntityId, out var localEntity)) return false;
 
-		// A delta names a slot in the unit's ability list, so a list that was replaced renumbers every slot. A change about
-		// an ability the unit does not list is named instead, which is how a build option the map withheld reaches a
-		// screen even though the unit can never cast it.
 		string? abilityId = string.IsNullOrEmpty(namedAbilityId) ? ResolveAbilityIdAt(localEntity, abilityIndex) : namedAbilityId;
 		if (abilityId == null) return false;
 
 		var unit = new UnitId(localEntity.Id);
 		GameContext.RegistryService?.SetAbilityState(unit, abilityId, (flags & 1) != 0, (flags & 2) != 0);
 
-		// The ability this statement is about is now known, so the mirror holds it once, under its name. A slot record
-		// left beside it is a second state for the same ability, and the replay that follows a unit being built applies
-		// both: the ability was drawn with whichever was written last instead of what was sent last.
 		_mirror.RecordResolvedAbilityState(serverEntityId, abilityIndex, abilityId, flags);
 		return true;
 	}
@@ -618,12 +566,6 @@ public class NetworkService
 	private readonly HashSet<int> _unresolvedAbilityStateServerIds = new();
 	private readonly HashSet<int> _stillUnresolvedAbilityStateServerIds = new();
 
-	/// <summary>
-	///     Re-attempts the exceptions this screen was told about but could not place, and forgets the units that resolved.
-	///     An exception arrives with the description that first names its ability, and the ability's text is resolved from
-	///     the text table that description carries: one applied before that table is applied resolves to nothing, and the
-	///     match has already recorded it as told, so nothing repeats it.
-	/// </summary>
 	private void RetryUnresolvedAbilityStates()
 	{
 		if (_unresolvedAbilityStateServerIds.Count == 0) return;
@@ -674,10 +616,6 @@ public class NetworkService
 	{
 		if (_mirror.Abilities.Count == 0 && _mirror.AbilitiesById.Count == 0) return;
 
-		// A replayed exception the unit cannot place yet is held for another attempt exactly as a delivered one is. The
-		// mirror is the only copy this screen has of it, and a unit whose list lands a description after its own spawn
-		// answered nothing here: without recording the unit, nothing tried again and the grid offered every ability the
-		// map withheld until the next description of everything.
 		foreach (var kvp in _mirror.Abilities)
 		{
 			if (!ApplyAbilityStateToUnit(kvp.Key.ServerEntityId, kvp.Key.AbilityIndex, kvp.Value)) _unresolvedAbilityStateServerIds.Add(kvp.Key.ServerEntityId);
@@ -870,11 +808,6 @@ public class NetworkService
 		LastSnapshotReceivedTime = Time.GetTicksMsec();
 	}
 
-	/// <summary>
-	///     States that the authority said something, whatever it was. A paused match publishes no world, so the pause it
-	///     keeps restating is the only thing arriving: counting only descriptions made a pause longer than the liveness
-	///     window read as a match that had gone away.
-	/// </summary>
 	public void NoteAuthorityAlive() => LastSnapshotReceivedTime = Time.GetTicksMsec();
 
 	public void BroadcastMessageDomainLogic(string message) => GameLog.LogToConsole($"[HOST BROADCAST] {message}");

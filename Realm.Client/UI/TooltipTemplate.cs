@@ -77,8 +77,6 @@ public static class TooltipTemplate
 				continue;
 			}
 
-			// A token the map's own string table defines needs nothing from the entity, so it is looked up last and
-			// written bare or scoped: {{TOWER_WATCHTOWER}} and {{Strings.TOWER_WATCHTOWER}} are the same entry.
 			if (MapStringTable.TryGet(segment.Path, out string mapped))
 			{
 				builder.Append(TranslationServer.Translate(mapped));
@@ -544,8 +542,6 @@ public static class TooltipTemplate
 		AbilityEffectDefinition effect = definition.Effects[index];
 		if (effect == null) return false;
 
-		// 'Effect0.Modifier0' is the modifier's value; 'Effect0.Modifier0.Value' names it explicitly. Anything else
-		// after 'modifier' (such as 'ModifierCount') falls through to the field switch below.
 		int fieldDot = field.IndexOf('.');
 		if (field.StartsWith("modifier", StringComparison.OrdinalIgnoreCase))
 		{

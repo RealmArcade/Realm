@@ -8,6 +8,9 @@ namespace Realm.Ecs.Components.Stats;
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct StatSlot
 {
+	/// <summary>The content id of the stat this slot states.</summary>
 	public int StatStringId;
+
+	/// <summary>The value the entity has for that stat.</summary>
 	public float Value;
 }

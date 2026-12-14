@@ -21,13 +21,27 @@ public record struct UnitAttributes(
 	[property: Tooltip("Critical chance, Evasion, Proc rates (on-hit effects), Bounty yield (XP gain ratio).")]
 	float Fortune = 0f)
 {
+	/// <summary>Strength, under the short name a stat formula or an item's bonus reads it by.</summary>
 	public readonly float STR => Strength;
+
+	/// <summary>Agility, under the short name a stat formula or an item's bonus reads it by.</summary>
 	public readonly float AGI => Agility;
+
+	/// <summary>Vitality, under the short name a stat formula or an item's bonus reads it by.</summary>
 	public readonly float VIT => Vitality;
+
+	/// <summary>Intelligence, under the short name a stat formula or an item's bonus reads it by.</summary>
 	public readonly float INT => Intelligence;
+
+	/// <summary>Wisdom, under the short name a stat formula or an item's bonus reads it by.</summary>
 	public readonly float WIS => Wisdom;
+
+	/// <summary>Fortune, under the short name a stat formula or an item's bonus reads it by.</summary>
 	public readonly float FORT => Fortune;
 
+	/// <summary>Reads one attribute by its type, so a bonus can name the attribute it raises as data.</summary>
+	/// <param name="attribute">The attribute to read.</param>
+	/// <returns>The value of that attribute, or zero for a type this record does not carry.</returns>
 	public readonly float Get(AttributeType attribute) => attribute switch
 	{
 		AttributeType.Strength => Strength,

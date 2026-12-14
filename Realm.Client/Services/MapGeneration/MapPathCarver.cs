@@ -3,12 +3,6 @@ using System.Collections.Generic;
 
 namespace Realm.Client.Services.MapGeneration;
 
-/// <summary>
-///     Carving the paths between the map's anchors, one bounded step per frame: the minimum spanning tree
-///     over the anchors, an A* run per edge with land costlier than open ground, and the brush that turns
-///     each route into walkable, must-be-clear ground. It writes into the generator's own grids, so the
-///     later stages see the carved map.
-/// </summary>
 public sealed class MapPathCarver
 {
 	private readonly bool[,] _land;
@@ -55,7 +49,6 @@ public sealed class MapPathCarver
 		_pathBrushRadius = pathBrushRadius;
 	}
 
-	/// <summary>One bounded step of the carve; true once every route is carved and the anchors are cleared.</summary>
 	public bool Step()
 	{
 		if (_phase == 0)

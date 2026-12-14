@@ -9,11 +9,6 @@ using Realm.Ecs.Services;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     A building's production queue: the pop cost of a queued slot, the round-robin choice of which
-///     building takes the next unit, enqueueing with the population check, cancelling one slot and
-///     resetting the progress of the unit that moves to the front.
-/// </summary>
 public sealed class ProductionQueueCommands
 {
 	private static EcsWorld World => GameContext.World

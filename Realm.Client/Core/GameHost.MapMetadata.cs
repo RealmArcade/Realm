@@ -150,8 +150,6 @@ public partial class GameHost
 		string? explicitPath = TryResolveExplicitPath(norm);
 		if (explicitPath != null) return explicitPath;
 
-		// A lobby plays the private copy it prepared, not the installed package it was made from, so everything the client
-		// reads for the active map - metadata, terrain, presentation assets - comes from the copy the authority was given.
 		string sessionDirectory = GameContext.Lobby?.ActiveMapSessionDirectory ?? string.Empty;
 		if (sessionDirectory.Length > 0 &&
 		    string.Equals(norm, GameContext.Lobby?.ActiveMapName, StringComparison.OrdinalIgnoreCase) &&
@@ -208,7 +206,6 @@ public partial class GameHost
 		var metadata = metadataService.LoadMetadata(path);
 		MapStringTable.Install(metadata.Strings);
 
-		// Tuning is applied before anything is spawned, so the first stat calculation already sees the map's numbers.
 		var combatTuningWarnings = new List<string>(4);
 		MapCombatTuning.Apply(GameContext.Simulation, metadata, combatTuningWarnings);
 		for (int index = 0; index < combatTuningWarnings.Count; index++)
@@ -216,9 +213,6 @@ public partial class GameHost
 			GD.PushWarning(combatTuningWarnings[index]);
 		}
 
-		// The plate a unit draws and the slots it may fill are the match's rules rather than a screen preference, so this
-		// process states them from the same map the authority states them from: a screen that skipped this drew no mana
-		// bar, no level badge and the wrong carry capacity until the authority's own catalog reached it.
 		MapWorldLoader.ApplyMapRules(GameContext.Simulation.MapRules, metadata.MapProperties);
 
 		GameContext.RegistryService?.Placeables.Clear();

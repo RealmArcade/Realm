@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>the msft lod extension on nodes and the parent map.</summary>
 public static partial class GlbManifestUtils
 	{
 	public static bool RemoveNodeMsftLodExtensions(JsonObject root)

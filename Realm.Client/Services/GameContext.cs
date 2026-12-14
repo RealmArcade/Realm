@@ -81,7 +81,6 @@ namespace Realm.Client.Services
 
 		public static LocalAuthority LocalAuthority => _localAuthority ??= new LocalAuthority();
 
-		/// <summary>The playtest ledger and the greenlight record this machine keeps for the maps it plays and publishes.</summary>
 		public static PlaytestLedgerService Playtest => _playtest ??= new PlaytestLedgerService();
 
 		[SupportedOSPlatform("windows")]

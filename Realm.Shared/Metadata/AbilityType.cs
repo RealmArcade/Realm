@@ -3,10 +3,6 @@ using Realm.Shared.Serialization;
 
 namespace Realm.Shared.Metadata;
 
-/// <summary>
-///     How a player casts an ability: aimed at the world, fired without aiming, or never cast at all because it is part
-///     of the unit's kit.
-/// </summary>
 [SchemaDescription("How a player casts an ability: aimed at the world, fired without aiming, or never cast at all because it is part of the unit's kit.")]
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum AbilityType

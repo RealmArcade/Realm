@@ -5,11 +5,6 @@ using Realm.Shared.Metadata;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-/// Builds the procedural spawn descriptors a terrain cell asks for: the decals and VFX that a water
-/// profile or a terrain texture scatters across it. Nothing here touches editor state; the cell and the
-/// profile are the whole input.
-/// </summary>
 public static class EditorProceduralSpawns
 {
 	public static List<ProceduralSpawnDescriptor> BuildWater(int x, int z, byte profileIndex, float waterY, float quadSize, int width, int depth)

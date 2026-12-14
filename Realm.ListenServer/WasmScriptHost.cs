@@ -16,12 +16,6 @@ using FileAccess = System.IO.FileAccess;
 
 namespace Realm.ListenServer;
 
-/// <summary>
-///     The hand-written half of the WASM runtime. Manual bindings belong here only when the linker generator cannot
-///     produce them: registrations that need a custom linker configuration or WASI override, and marshaling helpers that
-///     read and write guest memory. Standard bindings for the interface members of <see cref="Realm.MapAPI.IGameAPI" />
-///     over primitives, vectors and strings are generated into <c>WasmRuntime.g.cs</c> and must not be written here.
-/// </summary>
 public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisposable
 	{
 	private readonly SimulationContext? _simulation;
@@ -64,25 +58,12 @@ public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisp
 
 	public int SharedMemoryOffset => _sharedMemoryOffset;
 
-	/// <summary>The script this host runs, which is the artifact the map was published with.</summary>
 	public string ScriptPath => _scriptPath;
 
-	/// <summary>
-	///     The base of the guest's shared memory region, which is where everything this process publishes to a map script
-	///     is written.
-	/// </summary>
 	public IntPtr SharedMemoryPointer => _sharedMemoryPointer;
 
-	/// <summary>
-	///     The roster orders a lobby script places while this host runs without a match. Imports reach it by reference, so
-	///     it is attached before the lobby runs and detached once the match takes over.
-	/// </summary>
 	public Realm.MapAPI.ILobbyAPI? LobbyApi { get; set; }
 
-	/// <summary>
-	///     Whether this map's script took over its lobby's roster, which it does by exporting <c>lobby-init</c> and
-	///     answering that it handled it. A script that does not is run on the authority's own lobby rules.
-	/// </summary>
 	public bool LobbyInitHandled { get; private set; }
 
 	private IGameAPI? _cachedApi;
@@ -241,11 +222,6 @@ public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisp
 		}
 	}
 
-	/// <summary>
-	///     Rejects a script published against an older engine before the linker reports the stale symbol as an opaque
-	///     unknown import. A map ships the bytes it was published with, so an import this build no longer defines means the
-	///     workspace has to be recompiled, not that the runtime is misconfigured.
-	/// </summary>
 	private void ValidateModuleImports()
 	{
 		List<string>? missingImports = null;

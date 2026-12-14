@@ -10,7 +10,6 @@ using Realm.Shared.Textures;
 
 namespace Realm.Shared.Metadata;
 
-/// <summary>the tag list field.</summary>
 public static partial class RealmMetadataHelper
 	{
 	public static bool SetSupportsTeamColor(string filePath, bool supportsTeamColor)

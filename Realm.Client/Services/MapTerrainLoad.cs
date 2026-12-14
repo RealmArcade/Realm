@@ -5,11 +5,6 @@ using Realm.Shared.Distribution;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Reading a saved map's terrain layers into the terrain state: heights at the saved resolution or
-///     resampled to the map's current one, the water mask, and the pathing codes with their default when
-///     the map carries none.
-/// </summary>
 public static class MapTerrainLoad
 {
 	public static void LoadTerrainHeights(string directory, int width, int depth, ref TerrainState ts, ref TerrainCell[,]? unscaledCells, ref int unscaledW, ref int unscaledH)

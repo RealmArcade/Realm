@@ -111,8 +111,6 @@ namespace Realm.Client.ReplaySystem
 			frame.Units.AddRange(units);
 			if (projectiles != null) frame.Projectiles.AddRange(projectiles);
 
-			// A replay is a diagnostic artifact, so a writer that cannot keep up costs the oldest frames rather than
-			// making the match wait or letting the queue grow for as long as the disk is slow.
 			_queuedFrames = Interlocked.Increment(ref _queuedFrames);
 			if (_queuedFrames > MaximumQueuedFrames)
 			{
@@ -131,8 +129,6 @@ namespace Realm.Client.ReplaySystem
 			_queue.Enqueue(frame);
 			_signal.Set();
 
-			// Read by the writer thread when it patches the frame count into the header, so it is published rather than
-			// left for the two threads to settle between themselves.
 			Volatile.Write(ref _tickCount, tick + 1);
 		}
 

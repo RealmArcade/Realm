@@ -6,11 +6,6 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the top toolbar needs from the editor: its node tree and the shared button styling, the FontAwesome face,
-/// and the editor actions each button commits to. The toolbar is pure chrome, so every action arrives as a
-/// delegate rather than the panel reaching back into HUD members.
-/// </summary>
 public sealed record TopToolbarHooks(
 	Control Owner,
 	HBoxContainer? TopLeftBox,
@@ -42,12 +37,6 @@ public sealed record TopToolbarHooks(
 	Action OpenCompositeMap,
 	Action OpenUtilities);
 
-/// <summary>
-/// The editor's top-left toolbar: back to hub, the map-name header that opens map settings, help, undo/redo, the
-/// eyedropper, the module picker, the game-settings gear, and the test and layout buttons at the end of the row. It
-/// also builds the "Windows" popup behind the editors button, which hosts the embedded code editor and the asset,
-/// template, instance, import and utilities dialogs. It owns those nodes; the actions they fire stay on the editor.
-/// </summary>
 public sealed class TopToolbarPanel
 {
 	private const int FeedbackOverlayZIndex = 2000;
@@ -83,10 +72,6 @@ public sealed class TopToolbarPanel
 		BuildTopLeftToolbar(hooks);
 	}
 
-	/// <summary>
-	/// The window-level chrome the toolbar row shares: the status readout in the bottom bar and the fading feedback
-	/// label. The side scrollers are configured with the rest of the editor frame's theme, not here.
-	/// </summary>
 	public void BuildWindowChrome()
 	{
 		if (_owner == null) return;

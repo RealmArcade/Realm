@@ -6,23 +6,11 @@ using static Godot.Control;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the agreement modal needs from the editor: the node it parents the overlay to, the shared option-button
-/// styling, and the session flag that keeps the modal from reappearing on the next editor load. The member keeps the
-/// wrapper's name because the localization generator only extracts keys from call sites naming a registered wrapper.
-/// </summary>
 public sealed record AgreementDialogHooks(
 	Node Owner,
 	Action<Button, string, Action?, int, string> SetupOptionButton,
 	Action<bool> SetShownThisSession);
 
-/// <summary>
-/// The Realm Creator Agreement that stands between the editor and a first publish. It is drawn over its own artwork
-/// with fixed-position text boxes, so the layout below is positional rather than container-driven: the six rule boxes
-/// sit where the artwork leaves room for them. Accepting records that the agreement was shown this session and runs
-/// the continuation once the overlay has left the tree; quitting forgets that and returns to the main menu, which is
-/// also what Escape does.
-/// </summary>
 public sealed class AgreementDialog
 {
 	private readonly AgreementDialogHooks _hooks;
@@ -153,7 +141,6 @@ public sealed class AgreementDialog
 		contentOverlay.AddChild(lblIntro);
 	}
 
-	/// <summary>One numbered rule: a vermilion heading over wrapped body text, placed by hand over the artwork.</summary>
 	private static void AddRule(Control contentOverlay, string title, string desc, float posX, float posY, float width, float height)
 	{
 		var textVBox = new VBoxContainer();

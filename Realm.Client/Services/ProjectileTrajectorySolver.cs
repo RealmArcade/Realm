@@ -3,25 +3,14 @@ using System.Numerics;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Where a projectile moves next for each trajectory kind: straight along its heading, out and back for a
-///     boomerang, or turning towards a target that may itself be moving. Each step reads and writes the caller's
-///     position (and heading, for homing) and reports whether the flight is over, so the node keeps the state and the
-///     rules live here.
-/// </summary>
 public static class ProjectileTrajectorySolver
 {
-	/// <summary>Straight flight: advance along the heading. Ends when the flight time is spent.</summary>
 	public static bool StepLinear(Vector3 direction, float speed, float dt, float rawT, ref Vector3 position)
 	{
 		position += direction * (speed * dt);
 		return rawT >= 1.0f;
 	}
 
-	/// <summary>
-	///     Out to the target, a pause, then back to where it was fired from. The return delay falls back to 0.2s
-	///     when the weapon does not name one, and each leg is eased by the weapon's curve.
-	/// </summary>
 	public static bool StepBoomerang(float elapsedTime, float flightDuration, float returnDelay,
 		ProjectileEaseCurve easeCurve, Vector3 start, Vector3 target, ref Vector3 position)
 	{
@@ -52,11 +41,6 @@ public static class ProjectileTrajectorySolver
 		return true;
 	}
 
-	/// <summary>
-	///     Homing with a turn limit, or the parabolic blend between where the target was and where it is. A weapon with
-	///     both a turn limit and a homing weight flies the first way; otherwise the path is the eased straight line to
-	///     the blended target and the heading is left alone.
-	/// </summary>
 	public static bool StepHomingOrParabolic(Vector3 start, Vector3 initialTarget, Vector3 currentTarget,
 		float speed, float dt, float rawT, float turnRateLimit, float homingWeight, ProjectileEaseCurve easeCurve,
 		ref Vector3 position, ref Vector3 direction)
@@ -94,10 +78,6 @@ public static class ProjectileTrajectorySolver
 		return MathF.Acos(dot);
 	}
 
-	/// <summary>
-	///     Spherical interpolation along the great arc between two unit vectors, matching the engine's
-	///     <c>Vector3.Slerp</c> for normalised input.
-	/// </summary>
 	private static Vector3 Slerp(Vector3 from, Vector3 to, float weight)
 	{
 		float dot = Math.Clamp(Vector3.Dot(from, to), -1.0f, 1.0f);

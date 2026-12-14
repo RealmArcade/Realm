@@ -1,6 +1,3 @@
-﻿// The conversion pipeline, one private step per stage: auto-rig, team-colour masking, the model
-// conversion itself, the canonical asset type, the metadata save and the temp-dir cleanup, then the
-// finished/error hand-off back to the dialog.
 
 using System;
 using System.IO;

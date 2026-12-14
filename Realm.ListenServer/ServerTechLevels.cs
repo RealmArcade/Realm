@@ -99,10 +99,6 @@ public class ServerTechLevels
 		AttributeStatCalculator.RecalculateEntityStats(_context.World, entity);
 	}
 
-	/// <summary>
-	///     Gives a unit that has just appeared in the match every upgrade its owner has already researched, so a purchase
-	///     reaches the whole army - units fielded later included - and not only the units alive at the moment of purchase.
-	/// </summary>
 	public void ApplyAllToEntity(int playerIndex, Entity entity)
 	{
 		if (_levels.Count == 0 || entity == Entity.Null) return;
@@ -119,10 +115,6 @@ public class ServerTechLevels
 		if (applied) AttributeStatCalculator.RecalculateEntityStats(_context.World, entity);
 	}
 
-	/// <summary>
-	///     Writes one upgrade's modifiers onto one unit, replacing any this upgrade previously wrote there. Returns
-	///     whether the unit is one this upgrade describes at all, so callers know if a stat recalculation is owed.
-	/// </summary>
 	private bool ApplyUpgradeToEntity(Entity entity, string techId, int level)
 	{
 		if (!IsAffectedByUpgrade(entity, techId)) return false;
@@ -165,8 +157,6 @@ public class ServerTechLevels
 
 	private bool IsAffectedByUpgrade(Entity entity, string techId)
 	{
-		// An upgrade with no affected list covers the player's whole army; '*' says the same thing out loud, for a map
-		// author who would rather not rely on an empty array meaning "everything".
 		string[]? affected = _map.Catalog.FindUpgrade(techId)?.AffectedUnitIds;
 		if (affected == null || affected.Length == 0) return true;
 		if (!_context.World.TryGet<DefinitionId>(entity, out DefinitionId definition)) return false;

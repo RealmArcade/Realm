@@ -6,11 +6,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Distribution.Tests;
 
-/// <summary>
-///     A map transfer is the one frame kind whose payload is sized by a map rather than by the match, and a transport that
-///     refuses a frame answers with nothing at all: the joiner waits out its timeout and reports that the lobby never
-///     answered. A bundle therefore travels as pieces that each fit one message, and these hold that contract.
-/// </summary>
 [TestFixture]
 public class MapTransferFrameTests
 {

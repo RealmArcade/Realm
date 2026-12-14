@@ -1,6 +1,3 @@
-﻿// Ability introspection for the command card: is it hidden, what icon and tooltip does it get, is the
-// caster alive, what does it cost, is it disabled, on cooldown or out of mana, and what callback fires.
-// Every one of these asks the same host/wasm-runtime pair, which is why they read as one block.
 
 using System;
 using System.Collections.Generic;
@@ -39,14 +36,10 @@ public partial class CommandPanel
 
 	private string ResolveAbilityTooltip(string abilityId, AbilityDefinition? abilityDef, bool disabled, float manaCost)
 	{
-		// The description is map text, so it is looked up in the player's catalog before its placeholders are resolved:
-		// a translation keeps the {{tokens}} it was given, and TooltipTemplate fills them in on the way to the tooltip.
 		string body = abilityDef != null && !string.IsNullOrEmpty(abilityDef.TooltipTemplate)
 			? MapText.TranslateTemplate(abilityDef.TooltipTemplate)
 			: GetDefaultAbilityTooltip(abilityId);
 
-		// An ability the engine can auto-cast says so, because a right-click on the card is the only place that switch
-		// exists and nothing else on the card would tell a player it is there.
 		if (abilityDef?.AutoCastEnabled == true)
 		{
 			body = $"{body}\n\n" + TranslationServer.Translate("Right-click to toggle auto-cast.");
@@ -55,10 +48,6 @@ public partial class CommandPanel
 		return UIHelper.PrependAbilityHeader(abilityId, abilityDef, body, manaCost, disabled);
 	}
 
-	/// <summary>
-	///     Whether the map script has disabled this ability for the casting unit through SetAbilityState, as opposed to a
-	///     cooldown or mana shortfall.
-	/// </summary>
 	private static bool IsAbilityStateDisabled(Entity casterEntity, string abilityId)
 	{
 		if (casterEntity == Entity.Null) return false;
@@ -91,17 +80,12 @@ public partial class CommandPanel
 
 	private Action GetAbilityCallback(string abilityId, AbilityDefinition? abilityDef)
 	{
-		// A card that places a template arms the standard construction placement, so the player picks the ground from the
-		// silhouette of what is going there rather than from a targeting cross-hair. Nothing is cast, and no worker is
-		// named: the player's own order raises the template.
 		if (!string.IsNullOrWhiteSpace(abilityDef?.PlacementTemplateId))
 		{
 			string placementTemplateId = abilityDef.PlacementTemplateId;
 			return () => GameContext.Host?.EnterBuildingPlacement(placementTemplateId, needsBuilder: false);
 		}
 
-		// A passive card is a description with an icon: there is no cast to start, so pressing it is deliberately inert
-		// rather than entering targeting or being greyed out like an unaffordable active.
 		if (abilityDef?.IsPassive ?? false) return static () => { };
 		if (abilityDef?.IsInstant ?? false) return () => GameContext.Host?.CastInstantAbility(abilityId);
 		return () => GameContext.Host?.EnterSpellTargeting(abilityId);
@@ -111,8 +95,6 @@ public partial class CommandPanel
 	{
 		if (host == null) return false;
 
-		// A unit the map drives keeps its cards, so a player can read what the army does, but the cards are disabled:
-		// casting is the map's decision for that unit, and a click here would either be refused or fight the script.
 		if (GameContext.World != null && casterEntity != Entity.Null && GameContext.World.Has<PlayerOrdersLocked>(casterEntity)) return true;
 
 		if (GameContext.RegistryService.IsAbilityDisabledForUnit(unitWrapper, abilityId)) return true;
@@ -145,11 +127,6 @@ public partial class CommandPanel
 		return false;
 	}
 
-	/// <summary>
-	///     The icon the card that offers a placeable draws. A unit, building or hero names its own, which is how a Build menu
-	///     selling twenty heroes draws twenty different buttons; one that names none keeps the placeholder, so a map that
-	///     never set an icon for a placeable still gets a card.
-	/// </summary>
 	private static string GetUnitIcon(string unitId)
 	{
 		if (GameHost.TryGetUnitOrBuildingMetadata(unitId, out Realm.Shared.Metadata.UnitMetadata metadata) && !string.IsNullOrWhiteSpace(metadata.IconPath))

@@ -2,8 +2,23 @@ using Realm.Ecs.AI.Affordances;
 
 namespace Realm.Ecs.AI.Policy;
 
+/// <summary>
+///     Scores every affordance a bot could take by the dot product of its feature vector and the bot's weights, then
+///     picks one. It is linear on purpose: a bot's choice stays explainable from the features and the weights alone.
+/// </summary>
 public class LinearUtilityPolicy
 {
+	/// <summary>
+	///     Picks one affordance to take, either the highest scoring one or a weighted draw among them. A small epsilon keeps
+	///     a bot from settling into one plan forever, and a temperature above zero spreads its choices.
+	/// </summary>
+	/// <param name="affordances">The affordances the genre offered, or null for a bot with nothing to do.</param>
+	/// <param name="weights">One weight per feature, in the order the genre states its features.</param>
+	/// <param name="epsilon">The chance of taking a random affordance instead of scoring them, from zero to one.</param>
+	/// <param name="temperature">How much the draw is spread; zero picks the best score outright.</param>
+	/// <param name="aggressionMultiplier">Scales the lane pressure feature, so a bot can be made more or less aggressive.</param>
+	/// <param name="random">The stream to draw from, or null to draw from the shared one.</param>
+	/// <returns>The affordance the bot takes, or null when it was offered none.</returns>
 	public GenericAffordance? SelectAction(IReadOnlyList<GenericAffordance> affordances, float[] weights, float epsilon = 0.0f, float temperature = 0.0f, float aggressionMultiplier = 1.0f, SeededRandom? random = null)
 	{
 		if (affordances == null || affordances.Count == 0 || weights == null || weights.Length == 0)
@@ -91,6 +106,14 @@ public class LinearUtilityPolicy
 		return affordances[count - 1];
 	}
 
+	/// <summary>
+	///     Scores one affordance: the dot product of its features and the weights, with the lane pressure feature scaled by
+	///     the aggression multiplier. Features past the shorter of the two arrays are ignored.
+	/// </summary>
+	/// <param name="featureVector">The affordance's features, in the genre's order.</param>
+	/// <param name="weights">One weight per feature.</param>
+	/// <param name="aggressionMultiplier">Scales the lane pressure feature.</param>
+	/// <returns>The score, which is zero when either array is missing.</returns>
 	public float ComputeUtility(float[] featureVector, float[] weights, float aggressionMultiplier = 1.0f)
 	{
 		if (featureVector == null || weights == null)

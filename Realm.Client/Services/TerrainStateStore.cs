@@ -4,16 +4,10 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Reads and replaces the terrain grid the simulation keeps on the world entity. The rule that matters — which
-///     fields survive a replacement, and that a new grid's dimensions follow the arrays that came with it — lived in
-///     two places (the node's setters and the editor's restore path); it lives here once.
-/// </summary>
 public static class TerrainStateStore
 {
 	private const int DefaultDimension = 128;
 
-	/// <summary>The live state, or the default one a world with no terrain answers with.</summary>
 	public static TerrainState Read()
 	{
 		if (GameContext.Host != null
@@ -44,10 +38,6 @@ public static class TerrainStateStore
 		WriteScalar(state => new TerrainState(state.Width, depth, state.QuadSize, state.CellSize,
 			state.Cells, state.PathingCodes, state.NavMesh, state.NavMeshQuery));
 
-	/// <summary>
-	///     Replaces one or both grids, taking the new dimensions from whichever array was supplied and keeping the
-	///     other grid, the quad size, the cell size and the baked navmesh as they were.
-	/// </summary>
 	public static void ReplaceGrid(TerrainCell[,]? cells, int[,]? pathingCodes) =>
 		Write(state =>
 		{
@@ -69,15 +59,10 @@ public static class TerrainStateStore
 				cells ?? state.Cells, pathingCodes ?? state.PathingCodes, state.NavMesh, state.NavMeshQuery);
 		});
 
-	/// <summary>Replaces the whole grid at a new size, as an editor restore does.</summary>
 	public static void ReplaceGrid(int width, int depth, float quadSize, TerrainCell[,] cells, int[,] pathingCodes) =>
 		Write(state => new TerrainState(width, depth, quadSize, state.CellSize,
 			cells, pathingCodes, state.NavMesh, state.NavMeshQuery));
 
-	/// <summary>
-	///     Hands the state to the navmesh baker and stores what it produced. The bake itself belongs to the
-	///     simulation, so this only moves the component across the call.
-	/// </summary>
 	public static void BakeNavMesh()
 	{
 		if (GameContext.Host == null
@@ -93,7 +78,6 @@ public static class TerrainStateStore
 		world.Set(GameContext.Simulation.WorldEntity, state);
 	}
 
-	/// <summary>Terrain data lives in the ECS world; asking to change it before one exists is a caller bug.</summary>
 	private static EcsWorld World => GameContext.World
 		?? throw new InvalidOperationException("Terrain state changed before a world existed.");
 

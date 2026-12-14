@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>the surface aware pass and the feathering it applies.</summary>
 public static partial class GlbPlayerColorProcessor
 	{
 	private static HashSet<int> ProcessFacesSurfaceAware(

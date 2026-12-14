@@ -5,12 +5,6 @@ using Realm.Ecs.Components.Core;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Who is whose ally. Every order this service takes about teams and alliances lands here, and the table
-///     it derives is written onto the world entity for the simulation to read. Until the authority's own
-///     table arrives, derivation is this screen's best guess from the teams it knows plus the explicit
-///     allied pairs; after that the authority's answer stands and derivation stops.
-/// </summary>
 public sealed class PlayerRelationshipTable
 {
 	private readonly Func<int, int> _teamOf;
@@ -200,13 +194,6 @@ public sealed class PlayerRelationshipTable
 		return playerIndex != otherPlayerIndex;
 	}
 
-	/// <summary>
-	///     Whether this match's relationship table is the authority's. A screen keeps its own reading of who is whose ally
-	///     only until the authority describes one, because the table it derives can only guess at what a map decided: a
-	///     map's wave clones belong to slots the screen has never been told a team for, and every one of them would read as
-	///     hostile. Once the authority's table is here, deriving over it would answer a question this screen has already
-	///     been answered.
-	/// </summary>
 	public bool RelationshipsAreAuthoritative { get; private set; }
 
 	public void MarkRelationshipsAuthoritative() => RelationshipsAreAuthoritative = true;

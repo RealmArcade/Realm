@@ -12,6 +12,8 @@ public struct PickupTask
 	/// <summary>Gets or sets the ground item this unit is walking to.</summary>
 	public Entity LootEntity;
 
+	/// <summary>Sends a unit to collect one ground item.</summary>
+	/// <param name="lootEntity">The ground item the unit walks to.</param>
 	public PickupTask(Entity lootEntity)
 	{
 		LootEntity = lootEntity;

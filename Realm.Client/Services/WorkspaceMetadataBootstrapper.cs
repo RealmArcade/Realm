@@ -6,11 +6,6 @@ using Realm.Shared.Metadata;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Turns a folder into a usable map workspace: it seeds metadata.json from the template, fills in a name when the file
-///     is empty, copies the template assets and writes the UGC licence. Every step tolerates a missing template, because a
-///     workspace that is only half scaffolded is still better than an editor that refuses to open.
-/// </summary>
 public static class WorkspaceMetadataBootstrapper
 {
 	private const string UgcLicenseSummaryText = @"REALM USER-GENERATED CONTENT (UGC) LICENSE, VERSION 2.0

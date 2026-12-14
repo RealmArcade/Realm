@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>the in-memory entry point and the mask it builds.</summary>
 public static partial class GlbPlayerColorProcessor
 	{
 	public static (bool Success, byte[]? OutputBytes, string? ErrorMessage, int MaskedFaces, int TotalFaces, string? DetectedChromaKey) ProcessBytes(

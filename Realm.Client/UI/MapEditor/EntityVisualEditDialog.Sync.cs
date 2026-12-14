@@ -1,5 +1,3 @@
-// Controls <- model. One entry point, then a refresher per section that mirrors the Build* methods, so a
-// field added to a section needs its line here too.
 
 using System;
 using System.Collections.Generic;

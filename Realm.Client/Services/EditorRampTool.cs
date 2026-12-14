@@ -7,11 +7,6 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-/// The ramp tool: the world-space start point of a ramp drag and the height interpolation along it, with
-/// the pathing and terrain writes each touched grid node needs. It owns the drag state and writes through
-/// <see cref="EditorTerrainSurface"/>; the editor only starts and applies it.
-/// </summary>
 public sealed class EditorRampTool
 {
 	private readonly EditorTerrainSurface _surface;

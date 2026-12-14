@@ -230,13 +230,6 @@ public partial class LobbyRoom
 		}
 	}
 
-	/// <summary>
-	///     Says what to do when the host and this screen run different builds. Both are Steam installs of the same game, so
-	///     the remedy is the Steam update this screen has not taken yet; there is no second build to install and nothing to
-	///     relaunch by hand.
-	/// </summary>
-	/// <param name="hostVersion">The build the host runs.</param>
-	/// <param name="clientVersion">The build this screen runs.</param>
 	private void ShowVersionMismatchPopup(string hostVersion, string clientVersion)
 	{
 		string msg = $"{string.Format(Tr("Host Version: {0}"), hostVersion)}\n{string.Format(Tr("Client Version: {0}"), clientVersion)}\n\n{Tr("Restart Realm through Steam to update the game, then join again.")}";
@@ -253,12 +246,6 @@ public partial class LobbyRoom
 		}, confirmText: TranslationServer.Translate("START GAME"), cancelText: TranslationServer.Translate("CANCEL"), titleOverride: TranslationServer.Translate("NOT ALL PLAYERS READY"));
 	}
 
-	/// <summary>
-	///     Shows the warning the lobby's map asked its host to read before the match starts. The authority has not begun
-	///     its countdown, so leaving the dialog alone abandons the start and accepting it starts the match the host asked
-	///     for, on the reading of readiness it had already chosen.
-	/// </summary>
-	/// <param name="warning">The text the map wants its host to read.</param>
 	private void OnStartWarningReceived(string warning)
 	{
 		if (!Lobby.IsHost) return;

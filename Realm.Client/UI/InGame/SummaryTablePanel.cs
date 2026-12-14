@@ -4,10 +4,6 @@ using Realm.Client.Services;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-///     Renders the rows of a summary table into a container the scoreboard owns. Visibility and collapsing belong to
-///     the scoreboard, so this only draws what the last update described.
-/// </summary>
 public class SummaryTablePanel
 {
 	private VBoxContainer _rowsContainer;

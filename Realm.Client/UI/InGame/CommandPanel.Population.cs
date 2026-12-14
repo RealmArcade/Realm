@@ -24,16 +24,11 @@ public partial class CommandPanel
 
 		if (focusedUnit.IsBuilding && focusedUnit.IsUnderConstruction)
 		{
-			// A site keeps every choice its map drew on it: a map that offers the buildings a site may become, or asks
-			// anything else of the player before it is raised, has nowhere else to put those.
 			foreach (var ability in focusedUnit.Abilities)
 			{
 				AddItem(items, CreateAbilityItem(ability, focusedUnit.Entity));
 			}
 
-			// Taking a site down is the engine's own command, so it is offered on the sites the engine is raising. A map
-			// holding one short of completion owns that site's grid and its own way out of it, and an engine cancel there
-			// would take the site out from under the map's rules.
 			if (IsRaisedByTheEngine(focusedUnit.Entity)) items.Add(CreateCancelConstructionItem(focusedUnit.Entity));
 			return items;
 		}
@@ -58,12 +53,6 @@ public partial class CommandPanel
 		if (item != null) items.Add(item);
 	}
 
-	/// <summary>
-	///     Reports whether a site is being raised by the engine rather than held short of completion by its map. A map
-	///     that states a lesser ceiling is holding the site itself, and the site is then the map's to finish or abandon.
-	/// </summary>
-	/// <param name="siteEntity">The site the grid is being drawn for.</param>
-	/// <returns>True when nothing but the site's own work stands between it and a finished building.</returns>
 	private static bool IsRaisedByTheEngine(Entity siteEntity)
 	{
 		EcsWorld? world = GameContext.World;
@@ -320,12 +309,6 @@ public partial class CommandPanel
 
 	private readonly Dictionary<int, double> _wideAbilityGridLogAt = new();
 
-	/// <summary>
-	///     A building's grid is its own handful of abilities plus whatever its map offered it, so a grid this wide is the
-	///     one a widened type draws when nothing on the unit withholds the rest. Naming the unit, its described list and
-	///     the states this screen still holds for it separates a declaration the map made from a delivery this screen
-	///     dropped, which a screenshot cannot.
-	/// </summary>
 	private void ReportWideAbilityGrid(SelectedUnitInfo focusedUnit, int drawnAbilities)
 	{
 		if (drawnAbilities < 12 || !focusedUnit.IsBuilding) return;
@@ -465,9 +448,6 @@ public partial class CommandPanel
 				return "";
 			};
 
-			// What an upgrade costs is not a reason to darken its card: a greyed card says no without saying why, and the
-			// map's resources move while the card is on screen. A player who cannot pay is told so when they ask to buy,
-			// and one who has just been paid for it can always try.
 			items.Add(new CommandCardItem
 			{
 				Id = "upgrade_" + upgradeId,

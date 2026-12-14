@@ -42,6 +42,16 @@ namespace Realm.Ecs.Services
 			ProcessAoeKillList();
 		}
 
+		/// <summary>
+		/// Damages every unit standing in a radius around a point, resolving each hit against its own resistances and
+		/// crediting the kill to the caster, so one spell that hits many units reads as one spell.
+		/// </summary>
+		/// <param name="position">The centre of the effect.</param>
+		/// <param name="radius">How far from the centre a unit is still hit.</param>
+		/// <param name="damage">The damage one hit deals, before mitigation.</param>
+		/// <param name="casterEntity">The unit that cast the effect, or <see cref="Entity.Null" /> for none.</param>
+		/// <param name="enemyOnly">Whether units of the caster's own team are spared.</param>
+		/// <param name="damageType">The damage type the hit deals, which decides what mitigates it.</param>
 		public void DealSpellDamageAOE(Vector3 position, float radius, float damage, Entity casterEntity, bool enemyOnly = true, string damageType = "magic")
 		{
 			_aoeKillList.Clear();
@@ -218,6 +228,14 @@ namespace Realm.Ecs.Services
 			}
 		}
 
+		/// <summary>
+		/// Heals every unit of the caster's team standing in a radius around a point, with the caster's healing multiplier
+		/// applied once to the whole effect.
+		/// </summary>
+		/// <param name="position">The centre of the effect.</param>
+		/// <param name="radius">How far from the centre a unit is still healed.</param>
+		/// <param name="healAmount">The health one unit regains, before the caster's healing multiplier.</param>
+		/// <param name="casterEntity">The unit that caused the heal, or <see cref="Entity.Null" /> for none.</param>
 		public void HealAOE(Vector3 position, float radius, float healAmount, Entity casterEntity = default)
 		{
 			int casterPlayer = GetPlayerIndexForEntity(casterEntity);

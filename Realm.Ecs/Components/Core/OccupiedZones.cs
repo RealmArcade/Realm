@@ -8,8 +8,12 @@ namespace Realm.Ecs.Components.Core;
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct OccupiedZones
 {
+	/// <summary>One bit per script zone, set while the unit stands inside that zone.</summary>
 	public OccupiedZoneMask Mask;
 
+	/// <summary>Reports whether the unit currently stands inside one zone.</summary>
+	/// <param name="zoneIndex">The zone to check.</param>
+	/// <returns>Whether the zone holds the unit.</returns>
 	public bool Contains(int zoneIndex)
 	{
 		if (zoneIndex < 0 || zoneIndex >= OccupiedZoneMask.Capacity) return false;
@@ -17,6 +21,9 @@ public struct OccupiedZones
 		return (Mask[zoneIndex >> 6] & (1UL << (zoneIndex & 63))) != 0;
 	}
 
+	/// <summary>Records that the unit entered a zone, and reports false when it was already inside it.</summary>
+	/// <param name="zoneIndex">The zone the unit entered.</param>
+	/// <returns>Whether the zone was not recorded before.</returns>
 	public bool Add(int zoneIndex)
 	{
 		if (zoneIndex < 0 || zoneIndex >= OccupiedZoneMask.Capacity) return false;
@@ -29,6 +36,9 @@ public struct OccupiedZones
 		return true;
 	}
 
+	/// <summary>Records that the unit left a zone, and reports false when it was not inside it.</summary>
+	/// <param name="zoneIndex">The zone the unit left.</param>
+	/// <returns>Whether the zone was recorded before.</returns>
 	public bool Remove(int zoneIndex)
 	{
 		if (zoneIndex < 0 || zoneIndex >= OccupiedZoneMask.Capacity) return false;
@@ -41,6 +51,7 @@ public struct OccupiedZones
 		return true;
 	}
 
+	/// <summary>Forgets every zone, which a teleport or a respawn writes before the zones are found again.</summary>
 	public void Clear()
 	{
 		Mask = default;

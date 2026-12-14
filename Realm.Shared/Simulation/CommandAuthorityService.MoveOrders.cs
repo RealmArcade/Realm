@@ -17,7 +17,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Shared.Simulation;
 
-/// <summary>move, queued move and attack move.</summary>
 public partial class CommandAuthorityService
 	{
 	private void HandleMoveCommand(int peerId, NetworkCommand cmd, List<int> rejectedServerEntityIds, ref string rejectionReason)

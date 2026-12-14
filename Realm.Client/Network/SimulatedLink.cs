@@ -7,19 +7,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Client.Network;
 
-/// <summary>
-///     A link between this screen and the authority that behaves like a network instead of like loopback: every frame
-///     waits the configured one-way delay before it is handed on, and a seeded share of the frames on a stream that never
-///     retransmits is dropped. It sits above ENet rather than below it because a datagram relay is not a link ENet will
-///     use: the connect handshake names the address the peer can be reached at, so the authority would answer the screen
-///     directly and nothing would ever cross the relay.
-///     <para>
-///         Only the unreliable stream loses frames. A reliable frame is never lost on a real link, only delayed by the
-///         retransmission a lost datagram costs, and dropping one here would invent a fault ENet does not have.
-///     </para>
-///     It is configured from the environment so only a harness that sets those variables pays for it; a normal screen
-///     runs with no link at all and hands every frame straight on.
-/// </summary>
 public class SimulatedLink
 {
 	public const string RoundTripMillisecondsVariable = "REALM_SIMULATED_LINK_RTT_MS";
@@ -85,10 +72,6 @@ public class SimulatedLink
 		return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? value : 0;
 	}
 
-	/// <summary>
-	///     Takes one frame the screen is sending and either holds it for the link's delay or drops it. A reliable frame is
-	///     never the one dropped.
-	/// </summary>
 	public bool TryQueueOutbound(NetworkFrameKind kind, byte[] payload, bool unreliable)
 	{
 		if (!IsEnabled) return false;
@@ -102,16 +85,9 @@ public class SimulatedLink
 		return true;
 	}
 
-	/// <summary>
-	///     Takes one frame that arrived for this screen and holds it for the link's delay. Frames are held and dropped on
-	///     this side too, so a round trip the screen measures is the round trip the link actually costs.
-	/// </summary>
 	public bool TryQueueInbound(NetworkFrameKind kind, byte[] payload, bool unreliable)
 	{
 		if (!IsEnabled) return false;
-		// Descriptions arrive here, so this is the direction the loss has to be applied in: a link that only dropped what
-		// the screen sent would lose acknowledgements and probes and never a description, which is not what a lossy link
-		// costs a match.
 		if (unreliable && _unreliableLossPercent > 0 && _random.Next(100) < _unreliableLossPercent)
 		{
 			_droppedFrameCount++;
@@ -127,10 +103,6 @@ public class SimulatedLink
 		long jitterTicks = _jitterTicks > 0 ? _random.Next(_jitterMilliseconds + 1) * System.Diagnostics.Stopwatch.Frequency / 1000L : 0L;
 		long dueTimestamp = System.Diagnostics.Stopwatch.GetTimestamp() + _delayTicks + jitterTicks;
 
-		// Each stream is a queue, and jitter is a delay spread over the queue rather than a reordering of it: ENet
-		// never delivers a reliable frame ahead of the one sent before it, and an ordered-unreliable frame that turns
-		// up late is dropped rather than drawn out of order. A frame is therefore never due before the frame queued
-		// ahead of it on the same stream, which keeps jitter from inventing an out-of-order link that no real one is.
 		int stream = (outbound ? 2 : 0) + (unreliable ? 1 : 0);
 		dueTimestamp = Math.Max(dueTimestamp, _lastDueTimestampPerStream[stream]);
 		_lastDueTimestampPerStream[stream] = dueTimestamp;
@@ -138,11 +110,6 @@ public class SimulatedLink
 		_pendingFrames.Add(new PendingFrame(outbound, kind, payload, unreliable, dueTimestamp));
 	}
 
-	/// <summary>
-	///     Answers the frame that has waited its delay and comes due first. Every frame is due no earlier than the one
-	///     queued ahead of it on its own stream, so a stream is handed back in the order it was taken; across the two
-	///     directions and the two streams the earliest due time is simply the first one the link owes.
-	/// </summary>
 	public bool TryDequeue(out bool outbound, out NetworkFrameKind kind, out byte[] payload, out bool unreliable)
 	{
 		outbound = false;
@@ -179,10 +146,6 @@ public class SimulatedLink
 		LagProbe.SetCount(LagEvent.LinkFramesDropped, _droppedFrameCount);
 	}
 
-	/// <summary>
-	///     States what the link carried and what it threw away, so a run proves the conditions it was asked for were the
-	///     ones it actually ran under rather than one it merely named.
-	/// </summary>
 	public void WriteStatistics(string path)
 	{
 		if (!IsEnabled || string.IsNullOrEmpty(path)) return;

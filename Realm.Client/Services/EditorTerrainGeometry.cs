@@ -5,11 +5,6 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Reading and writing a terrain grid's corner heights, plus the cell and splat-quad rotations and reflections a
-///     paste applies. Every member is a pure function of the grid it is handed, so the drawing path that closes a brush
-///     stroke and the paste path that rotates a copied block both use it without touching editor state.
-/// </summary>
 public static class EditorTerrainGeometry
 {
 	public static void SetGridNodeHeight(ref TerrainState terrain, int gx, int gz, float height)

@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>reading index accessors and the accessor metadata helpers.</summary>
 public static unsafe partial class GlbMeshSmoother
 	{
 	private static uint[]? ExtractIndices(JsonObject primObj, JsonArray accessors, JsonArray bufferViews, byte[] binChunk, int vertexCount)

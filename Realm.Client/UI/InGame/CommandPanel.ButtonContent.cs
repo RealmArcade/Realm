@@ -44,9 +44,6 @@ public partial class CommandPanel
 		var def = GameContext.Host?.GetAbilityDefinition(item.AbilityId);
 		if (def == null) return;
 
-		// Godot drops the tooltip popup as soon as its text changes while it is on screen, and a server sync can
-		// resolve a slightly different string moments after the hover opened it. Leave the text alone while the
-		// pointer is on the card so the tooltip stays up for as long as the player keeps hovering.
 		if (!IsPointerOver(btn))
 		{
 			string transTooltip = ResolveAbilityTooltip(item.AbilityId, def, IsAbilityStateDisabled(item.CasterEntity, item.AbilityId), item.ManaCost);

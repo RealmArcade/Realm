@@ -16,7 +16,6 @@ using FileAccess = System.IO.FileAccess;
 
 namespace Realm.ListenServer;
 
-/// <summary>executing a map supplied custom formula.</summary>
 public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisposable
 	{
 	public float ExecuteCustomFormula(string functionName, float baseValue, float modifierValue, int level)

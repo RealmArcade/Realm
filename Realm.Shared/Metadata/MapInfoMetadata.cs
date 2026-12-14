@@ -143,22 +143,15 @@ public class MapInfoMetadata
 	[SchemaRange(1, 24)]
 	public int? PlayablePlayerSlots { get; set; }
 
-	/// <summary>Whether units draw an overhead health bar. On unless the map says otherwise.</summary>
 	[SchemaDescription("Whether units draw a health bar above them.")]
 	public bool? ShowUnitHealthBar { get; set; }
 
-	/// <summary>Whether units draw an overhead mana bar beneath the health bar. Off unless the map says otherwise.</summary>
 	[SchemaDescription("Whether units draw a mana bar under their health bar.")]
 	public bool? ShowUnitManaBar { get; set; }
 
-	/// <summary>Whether units the script gives an overhead badge to draw it to the left of their overhead bars. Off unless the map says otherwise.</summary>
 	[SchemaDescription("Whether units the script gives an overhead badge to draw it to the left of their overhead bars.")]
 	public bool? ShowUnitLevel { get; set; }
 
-	/// <summary>
-	///     The number of inventory slots every unit of the match may fill. Relics and other equipment take slots the way a
-	///     gathered piece does, so the number bounds what a unit can carry home. Defaults to six.
-	/// </summary>
 	[SchemaDescription("How many inventory slots every unit may fill. Relics and other equipment take slots the way a gathered piece does, so this bounds what a unit can carry home. Absent means six.")]
 	public int? InventorySlots { get; set; }
 

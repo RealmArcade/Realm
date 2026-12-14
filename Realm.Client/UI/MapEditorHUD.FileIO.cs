@@ -268,11 +268,6 @@ namespace Realm.Client.UI
 			}
 		}
 
-		/// <summary>
-		///     Takes the opened workspace's own text table, so the panel, the palette and every tooltip drawn over the map
-		///     being edited resolve its tokens. Only opening a workspace and saving it install the table; any other read of a
-		///     metadata document, such as a map list, a history entry or another map's credits, leaves it alone.
-		/// </summary>
 		private void InstallWorkspaceStringTable()
 		{
 			string editingDirectory = GameContext.EditorService._editingDirectory;

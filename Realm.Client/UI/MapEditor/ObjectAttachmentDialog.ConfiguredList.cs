@@ -1,5 +1,3 @@
-﻿// The configured-attachments list: one card per (socket, attachment) pair, the sockets dropdown and
-// picker sync, and the lookup that maps a card back to its entry.
 
 using System;
 using System.Collections.Generic;

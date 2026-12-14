@@ -1,6 +1,3 @@
-﻿// Turning the selected source into the rows the user sees: clear, resolve the default code scope,
-// reload the candidate lists, then rebuild the visible rows for whichever kind is selected, filtered
-// by the search text. The filter matchers live with the row builders because they only serve them.
 
 using System;
 using System.Collections.Generic;

@@ -41,11 +41,6 @@ namespace Realm.Client.Services;
 
 public partial class EditorService : IEditorAPI
 {
-	/// <summary>
-	/// The world the editor's terrain and entity edits are recorded against. Editor paths only
-	/// run once a world exists, so reaching one without a world is a programming error;
-	/// stating that once keeps each edit path from re-deriving it.
-	/// </summary>
 	private static EcsWorld World => GameContext.World
 		?? throw new InvalidOperationException("EditorService used before a world existed.");
 

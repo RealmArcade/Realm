@@ -165,13 +165,6 @@ public partial class MapEditorHUD
 		RetireOptimizedScriptLeftBehind(GameContext.EditorService._editingDirectory);
 	}
 
-	/// <summary>
-	///     Removes the optimized build a playtest has just made older than the sources. Nothing in this workspace may run
-	///     code the author has already changed: a match would otherwise run the previous release while the author watches a
-	///     playtest of the current one, and the two would disagree without saying so. A publish, an export or a release
-	///     compile builds a new one, and until then a match runs the playtest build and says so in its log.
-	/// </summary>
-	/// <param name="editingDirectory">The map workspace the playtest compiled.</param>
 	private void RetireOptimizedScriptLeftBehind(string editingDirectory)
 	{
 		string? optimizedScript = MapWorkspaceService.FindExistingWasmFileDomain(editingDirectory);

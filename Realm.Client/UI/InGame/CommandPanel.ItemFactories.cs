@@ -16,10 +16,6 @@ namespace Realm.Client.UI.InGame;
 
 public partial class CommandPanel
 {
-	/// <summary>
-	///     Asks for an upgrade, and answers for it when the player cannot pay: the cost is named along with what is
-	///     missing, rather than the card being pre-emptively dark and silent.
-	/// </summary>
 	private void PurchaseUpgrade(string upgradeId, string name, float gold, float wood, float stone, int playerIndex)
 	{
 		InGameHUD? hud = GameContext.InGameHud;

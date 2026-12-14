@@ -10,7 +10,6 @@ using Realm.Shared.Textures;
 
 namespace Realm.Shared.Metadata;
 
-/// <summary>stripping metadata for the asset hash.</summary>
 public static partial class RealmMetadataHelper
 	{
 	public static byte[] StripMetadataEphemeral(byte[] bytes, string? extensionOrPath = null)

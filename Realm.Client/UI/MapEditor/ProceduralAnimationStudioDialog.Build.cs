@@ -1,6 +1,3 @@
-﻿// Scene construction for the studio panel: the sliders, toggles and pickers of the sway, flutter,
-// impulse and shader sections. The template picker and the region box are built by their own
-// partials, since each owns a sub-dialog worth of widgets.
 
 using System;
 using System.Collections.Generic;

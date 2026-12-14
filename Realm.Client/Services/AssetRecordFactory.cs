@@ -13,12 +13,6 @@ using JsonSerializer = System.Text.Json.JsonSerializer;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Turns one file on disk into an index record: reads its sidecar metadata, derives the asset type, computes or
-///     carries its hash and assembles its tags. Shared by the directory scan and by manifest registration, so both
-///     record the same file the same way. Every member is a pure function of the path, the file and its metadata; none
-///     of them reads a collection or takes a lock, and the callers keep their own lock for the write that follows.
-/// </summary>
 public static class AssetRecordFactory
 {
 

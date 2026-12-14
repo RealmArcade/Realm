@@ -18,13 +18,6 @@ using Key = NSec.Cryptography.Key;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Bringing an asset file into a map workspace: glTF animation splitting, ranim naming and
-///     deduplication, decal import, texture, skybox, sprite and icon import, resolving a decal's
-///     texture file, the animation directory, raw rtex layer reads and the creator key registration
-///     call. None of it holds editor state, so EditorService forwards the public members because they
-///     are its IEditorAPI surface.
-/// </summary>
 public static class EditorAssetImport
 {
 	public static (bool Success, string ErrorMessage, IReadOnlyList<string> ExtractedAnimationFiles, string FileName) ImportGlbAssetFromExtensionDomain(string sourceFilePath, string category, string wsPath, Action<string, string, string, string?> updateMetadataAction)

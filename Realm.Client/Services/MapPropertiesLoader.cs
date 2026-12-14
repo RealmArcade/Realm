@@ -56,11 +56,6 @@ public class MapPropertiesLoader
 		TryUpdateWeather(world, worldEntity, mapProperties);
 	}
 
-	/// <summary>
-	///     Draws the map under the sky it names. Without this a map's skybox only reached the screen when an author picked
-	///     it in the settings dialog, because nothing else ever applied the path the map stores.
-	/// </summary>
-	/// <param name="mapProperties">The map's own properties from its metadata.</param>
 	private static void ApplySkybox(MapInfoMetadata mapProperties)
 	{
 		if (mapProperties.SkyboxPath is not { } skyboxPath) return;
@@ -105,11 +100,6 @@ public class MapPropertiesLoader
 		world.Mutate<ShroudState>(worldEntity, (ref ShroudState s) => s.VisibilityMode = mode);
 	}
 
-	/// <summary>
-	///     Applies the shroud mode the lobby's host configured, which a host sets to play a map it holds with vision
-	///     limited, or with the whole board revealed, rather than with the mode the map itself states.
-	/// </summary>
-	/// <param name="worldEntity">The world whose visibility is being set.</param>
 	private static void ApplyLobbyShroudOverride(Entity worldEntity)
 	{
 		if (worldEntity == Entity.Null) return;
@@ -127,13 +117,6 @@ public class MapPropertiesLoader
 		GameContext.World.Mutate<ShroudState>(worldEntity, (ref ShroudState s) => s.VisibilityMode = visibilityMode);
 	}
 
-	/// <summary>
-	///     Reads the shroud mode a map's properties state, so a lobby can show what a board plays before anyone has said
-	///     anything about it: the mode is the one the map's own metadata names, and a map that names none answers
-	///     <see cref="MatchShroudMode.FromMap" />.
-	/// </summary>
-	/// <param name="mapName">The map whose properties are read, or nothing when no map is known.</param>
-	/// <returns>The mode the map states, or <see cref="MatchShroudMode.FromMap" />.</returns>
 	public static MatchShroudMode ReadMapShroudMode(string? mapName)
 	{
 		if (string.IsNullOrWhiteSpace(mapName)) return MatchShroudMode.FromMap;

@@ -6,7 +6,6 @@ using SkiaSharp;
 
 namespace Realm.Shared.Textures;
 
-/// <summary>copying pixels out of a skia bitmap.</summary>
 public static partial class TextureConverter
 	{
 	private static unsafe void CopyPixelsRgba(byte* srcBase, byte* dstPtr, int width, int height, int rowBytes)

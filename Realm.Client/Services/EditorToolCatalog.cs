@@ -3,10 +3,6 @@ using Realm.Client.Core;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-/// The editor's tool catalogue: the blurb each tool shows while it is active, the paste anchors a copied area can be
-/// pinned to, the spoke counts the symmetry overlay offers, and which tools paint a texture swatch.
-/// </summary>
 public static class EditorToolCatalog
 {
 	public static readonly string[] PasteAnchorNames = new string[]

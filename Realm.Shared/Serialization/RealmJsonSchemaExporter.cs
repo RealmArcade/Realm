@@ -8,12 +8,6 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace Realm.Shared.Serialization;
 
-/// <summary>
-///     The canonical keyword vocabulary a Realm JSON schema is allowed to carry, so the transform cannot invent one and
-///     a consumer can enumerate what it may meet. The <c>x-realm-*</c> keywords are documented in
-///     <c>RealmJsonSchemaExporter</c>; the remaining entries are the standard JSON Schema keywords the exporter emits or
-///     that the vocabulary adds.
-/// </summary>
 public static class RealmSchemaKeywords
 {
 	public const string Description = "description";
@@ -33,7 +27,6 @@ public static class RealmSchemaKeywords
 	public const string Derived = "x-realm-derived";
 	public const string SchemaVersion = "x-realm-schema-version";
 
-	/// <summary>Every <c>x-realm-*</c> keyword the generator is allowed to emit.</summary>
 	public static readonly string[] RealmKeywords =
 	{
 		EnumLabels,
@@ -47,7 +40,6 @@ public static class RealmSchemaKeywords
 		SchemaVersion
 	};
 
-	/// <summary>Every keyword the generated schema may carry at all.</summary>
 	public static readonly string[] CanonicalKeywords =
 	{
 		"type",
@@ -77,11 +69,6 @@ public static class RealmSchemaKeywords
 	};
 }
 
-/// <summary>
-///     One generated schema and everything the generator wants to report about it.
-/// </summary>
-/// <param name="Json">The exact text written to the schema file.</param>
-/// <param name="MissingDescriptions">One entry per model member, object type and enum value that carries no description.</param>
 public class RealmSchemaDocument
 {
 	public RealmSchemaDocument(string json, IReadOnlyList<string> missingDescriptions)
@@ -90,61 +77,13 @@ public class RealmSchemaDocument
 		MissingDescriptions = missingDescriptions;
 	}
 
-	/// <summary>The exact text written to the schema file.</summary>
 	public string Json { get; }
 
-	/// <summary>One entry per member, object type and enum value that carries no description.</summary>
 	public IReadOnlyList<string> MissingDescriptions { get; }
 }
 
-/// <summary>
-///     Turns a strongly typed Realm model into its JSON schema.
-/// </summary>
-/// <remarks>
-///     <para>
-///         Structural shape comes from <see cref="JsonSchemaExporter" /> reflecting over the model, so a new property
-///         arrives with its type, its <c>[JsonPropertyName]</c> and its object and array shapes without the generator
-///         knowing about it. Meaning comes from the attributes in <see cref="RealmSchemaVocabulary" /> declared beside
-///         that property, which the transform below turns into keywords.
-///     </para>
-///     <para>
-///         The transform is the only code that knows how a declaration is spelled. It emits
-///         <c>description</c> (member, object type and enum value), <c>title</c> (declared, else the JSON name),
-///         <c>enum</c> and <c>enumDescriptions</c> for a string-serialized enum, <c>x-realm-enum-labels</c> for a numeric
-///         enum or an integer member with declared names, <c>x-realm-reference</c>, <c>x-realm-asset</c>,
-///         <c>x-realm-control</c>, <c>x-realm-unit</c>, <c>x-realm-flags</c>, <c>x-realm-sensitive</c>,
-///         <c>x-realm-derived</c>, <c>minimum</c>/<c>maximum</c> from a declared range, and
-///         <c>additionalProperties: false</c> for every strongly typed object. <c>x-realm-schema-version</c> is written
-///         once, at the root. Nothing outside <see cref="RealmSchemaKeywords.CanonicalKeywords" /> is ever emitted, and
-///         a generated document is checked against that list before it is returned.
-///     </para>
-///     <para>
-///         Numeric enum labels are derived by one rule: the label of a value is the name of the enum member that declares
-///         it, and the value is the number the member stores. A label is declared explicitly only where the meaning is not
-///         obvious from the member name, which for the metadata model is the pathing bitmasks. Labels are written in
-///         ascending value order rather than in the order reflection happens to return the members, because that order is
-///         not part of the runtime's contract and a reordering would silently rewrite every label list.
-///     </para>
-///     <para>
-///         <c>x-realm-unit</c> names the unit of the number as it is stored. <c>%</c> is therefore reserved for a number
-///         already expressed in percent, between zero and a hundred; a proportion stored as a fraction of one carries no
-///         unit and declares its scale with <c>minimum</c> and <c>maximum</c> instead, so a consumer that writes the unit
-///         beside the value cannot be wrong by a factor of a hundred.
-///     </para>
-///     <para>
-///         Determinism is a contract, not a coincidence. Property order follows model declaration order, keywords are
-///         inserted in a fixed order, indentation and line endings are pinned to two spaces and LF, and no unordered
-///         collection reaches the writer. Regenerating an unchanged model therefore produces a byte-identical file on
-///         every machine.
-///     </para>
-/// </remarks>
 public static class RealmJsonSchemaExporter
 {
-	/// <summary>
-	///     The version of the keyword vocabulary carried by every generated document as
-	///     <c>x-realm-schema-version</c>. It is informational: a consumer uses it to report that a schema is too old for a
-	///     feature it has. It never selects between two behaviours, because there are no fallbacks.
-	/// </summary>
 	public const int VocabularyVersion = 1;
 
 	private static readonly JsonSerializerOptions SchemaSerializerOptions = new(JsonSerializerOptions.Default)
@@ -164,21 +103,11 @@ public static class RealmJsonSchemaExporter
 		Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
 	};
 
-	/// <summary>
-	///     Generates the schema of a model type as the exact text that belongs in the committed schema file.
-	/// </summary>
-	/// <param name="type">The root model type.</param>
-	/// <returns>The schema document, including its vocabulary version and its trailing newline.</returns>
 	public static string GenerateJsonSchema(Type type)
 	{
 		return GenerateSchema(type).Json;
 	}
 
-	/// <summary>
-	///     Generates the schema of a model type together with the report of what the model failed to declare.
-	/// </summary>
-	/// <param name="type">The root model type.</param>
-	/// <returns>The generated document and its missing-description report.</returns>
 	public static RealmSchemaDocument GenerateSchema(Type type)
 	{
 		var missingDescriptions = new List<string>();
@@ -200,13 +129,6 @@ public static class RealmJsonSchemaExporter
 		return new RealmSchemaDocument(text, report);
 	}
 
-	/// <summary>
-	///     Reports whether regenerating the model still produces the committed text, which is what a build checks so a
-	///     hand-edited or stale schema cannot be committed.
-	/// </summary>
-	/// <param name="type">The root model type.</param>
-	/// <param name="committedSchemaPath">The committed schema file path.</param>
-	/// <returns>Null when the committed file matches, otherwise the reason it does not.</returns>
 	public static string? FindSchemaDrift(Type type, string committedSchemaPath)
 	{
 		if (!File.Exists(committedSchemaPath))
@@ -474,8 +396,6 @@ public static class RealmJsonSchemaExporter
 	{
 		foreach (FieldInfo field in fields)
 		{
-			// A string enum may rename a value in JSON, and the description belongs to the value a map meets on the wire
-			// rather than to the identifier behind it: target_spell is described by the member declared TargetSpell.
 			if (string.Equals(field.Name, name, StringComparison.Ordinal) || string.Equals(ReadEnumJsonName(field), name, StringComparison.Ordinal))
 			{
 				return ReadDescription(field);

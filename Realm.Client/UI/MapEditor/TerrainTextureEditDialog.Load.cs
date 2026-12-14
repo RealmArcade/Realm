@@ -1,4 +1,3 @@
-﻿// Reading an existing texture back into the dialog from the map's typed metadata.
 
 using System.IO;
 using System.Collections.Generic;

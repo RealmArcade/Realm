@@ -5,11 +5,6 @@ using Realm.Client.Core;
 
 namespace Realm.Client.Services.MapHistory;
 
-/// <summary>
-///     Making the stored history less granular. A plan keeps the pinned versions and, for everything else,
-///     the newest commit of each tree plus the first commit inside each age bracket, and the rewrite then
-///     re-parents the kept commits into one chain and re-applies the labels that pointed at them.
-/// </summary>
 public static class HistoryCondensation
 {
 	public static void TrimHistoryAfterCommit(MapHistoryStoreSession session)

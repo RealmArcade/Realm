@@ -107,8 +107,6 @@ public partial class GameHost
 
 		World.SetOrAdd(entity, new BuildingSpawnOffset(new System.Numerics.Vector3(0f, 0f, 8f)));
 
-		// A screen in a match holds the body the authority stated and works nothing out for itself; only a screen
-		// playing no match supplies its own radius.
 		if (GameContext.ServerSession != null) return;
 		if (World.Has<CollisionRadius>(entity)) return;
 
@@ -152,12 +150,6 @@ public partial class GameHost
 		return unit3D;
 	}
 
-	/// <summary>
-	///     Plays the sound a unit makes as it arrives on the field, which is the metadata's ready call. The editor places
-	///     units without meaning them to speak, so it stays quiet there.
-	/// </summary>
-	/// <param name="id">The unit or building template that appeared.</param>
-	/// <param name="position">Where it appeared.</param>
 	private static void PlayUnitSpawnSound(string id, Vector3 position)
 	{
 		if (GameContext.SessionState.IsMapEditorMode) return;

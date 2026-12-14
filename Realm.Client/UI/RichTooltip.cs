@@ -69,10 +69,6 @@ public partial class RichTooltip : PanelContainer
 		return panel;
 	}
 
-	/// <summary>
-	///     Fills the tooltip label, turning inline icon markup into real textures. The UI icons the tooltips point at
-	///     are imported as kept files, so a rich text [img] tag cannot resolve them through the resource loader.
-	/// </summary>
 	private static void FillContent(RichTextLabel label, string? text)
 	{
 		if (string.IsNullOrEmpty(text))

@@ -7,7 +7,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>the key vector, the bitmap preparation and the despill entry.</summary>
 public static partial class GlbInMemoryColorPreprocessor
 	{
 	private static bool TryCalculateKeyUnitVector(string chromaKeyHex, out Vector2 keyUnitVector)

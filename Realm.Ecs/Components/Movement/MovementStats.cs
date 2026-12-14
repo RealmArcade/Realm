@@ -10,12 +10,30 @@ namespace Realm.Ecs.Components.Movement;
 [MapApiComponent]
 public struct MovementStats
 {
+	/// <summary>The top speed the entity steers toward, in world units per second.</summary>
 	public float Speed;
+
+	/// <summary>How quickly the entity reaches its speed, in world units per second squared.</summary>
 	public float Acceleration;
+
+	/// <summary>How fast the entity turns toward its heading, in degrees per second.</summary>
 	public float TurnRate;
+
+	/// <summary>Who wins when two units push each other apart, where a higher value pushes a lower one.</summary>
 	public int PushPriority;
+
+	/// <summary>How the entity travels, which decides the terrain and the obstacle layers it may cross.</summary>
 	public MovementType Type;
 
+	/// <summary>
+	///     Builds movement stats in one call. Acceleration, turn rate and push priority default to zero, and a type that omits
+	///     the movement type walks on the ground.
+	/// </summary>
+	/// <param name="speed">The top speed the entity steers toward.</param>
+	/// <param name="acceleration">How quickly the entity reaches its speed.</param>
+	/// <param name="turnRate">How fast the entity turns toward its heading.</param>
+	/// <param name="pushPriority">Who wins when two units push each other apart.</param>
+	/// <param name="movementType">How the entity travels.</param>
 	public MovementStats(
 		float speed,
 		float acceleration = 0f,
@@ -30,6 +48,12 @@ public struct MovementStats
 		Type = movementType;
 	}
 
+	/// <summary>Builds movement stats from a movement type by name, so a map file can state it as text.</summary>
+	/// <param name="speed">The top speed the entity steers toward.</param>
+	/// <param name="acceleration">How quickly the entity reaches its speed.</param>
+	/// <param name="turnRate">How fast the entity turns toward its heading.</param>
+	/// <param name="pushPriority">Who wins when two units push each other apart.</param>
+	/// <param name="movementType">How the entity travels, by name.</param>
 	public MovementStats(
 		float speed,
 		float acceleration,
@@ -40,6 +64,7 @@ public struct MovementStats
 	{
 	}
 
+	/// <summary>How the entity travels by name, which reads and writes the type the simulation uses.</summary>
 	public string MovementType
 	{
 		get => Type switch

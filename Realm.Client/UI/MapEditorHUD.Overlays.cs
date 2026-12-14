@@ -92,8 +92,6 @@ namespace Realm.Client.UI
 				() => GameContext.Host?.EditorHasUnsavedChanges ?? false,
 				() =>
 				{
-					// A save made outside the editor can introduce members this build does not state, so the document is
-					// brought to this build's shape before either refresh reads it.
 					CanonicalizeMetadataForOpen(GameContext.EditorService._editingDirectory);
 					ReadMetadataAndRefreshTextures();
 					ViewLoadMapProperties();
@@ -512,7 +510,6 @@ namespace Realm.Client.UI
 
 		private TextureSwatchGrid? _swatchGrid;
 
-		/// <summary>The texture palette: its buttons, both selection overlays and the thumbnail cache.</summary>
 		public TextureSwatchGrid Swatches => _swatchGrid ??= new TextureSwatchGrid(
 			new SwatchGridHooks(
 				SelectTerrainTexture,

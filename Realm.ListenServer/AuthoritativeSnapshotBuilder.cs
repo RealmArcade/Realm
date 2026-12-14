@@ -16,11 +16,6 @@ public partial class AuthoritativeSnapshotBuilder
 	{
 	private const float MaximumDescribedCoordinate = 100000f;
 
-	/// <summary>
-	///     How many descriptions a component removal is stated in. One lost description is what leaves a peer holding a
-	///     component the authority dropped, so a handful of statements make that cost a burst of consecutive loss rather
-	///     than a single datagram that did not arrive.
-	/// </summary>
 	private const int RemovalRestateSequences = 6;
 	private const float VisionCellSize = 16f;
 	private const float DefaultVisionRadius = 15f;
@@ -78,10 +73,6 @@ public partial class AuthoritativeSnapshotBuilder
 	private Entity _viewer = Entity.Null;
 	private int _viewerPlayerIndex = -1;
 
-	/// <summary>
-	///     The deltas a match without a scripted ability registry has. A peer is described every tick, and an empty list
-	///     made for each of those descriptions was allocated only to be read for its count.
-	/// </summary>
 	private static readonly List<AbilityStateDelta> NoAbilityDeltas = new();
 
 	public AuthoritativeSnapshotBuilder(EcsWorld world, SimulationContext context, Entity worldEntity, MapRulesCatalog rules, SnapshotPeerStateStore peerStates, SnapshotDescriptionCache descriptions)
@@ -117,10 +108,6 @@ public partial class AuthoritativeSnapshotBuilder
 
 	public void PrepareFor(ReadOnlySpan<int> peerIdByPlayerSlot) => peerIdByPlayerSlot.CopyTo(_peerIdByPlayerSlot);
 
-	/// <summary>
-	///     Creates the component buffers a description reads while the world is still the owner's alone, so the first
-	///     publish never opens the shared buffer store from inside a lane.
-	/// </summary>
 	public void WarmDescriptionQueries()
 	{
 		_world.GetBuffer<UnitOwnerPlayer>();

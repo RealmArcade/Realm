@@ -216,15 +216,11 @@ public partial class LobbyManager
 			{
 				MapReferenceResolver.ClearReadOnlyRecursive(targetDirectory);
 				MapAssetManager.ExtractManifestFiles(manifest, targetDirectory);
-				// The host's manifest replaces whatever manifest was there, byte for byte, because that file is what makes
-				// this copy the advertised package rather than one that only reads the same.
 				File.WriteAllBytes(Path.Combine(targetDirectory, "manifest.json"), servedManifestBytes);
 				GameContext.AssetIndexService.RegisterManifest(manifest, Path.Combine(targetDirectory, "manifest.json"));
 				MapReferenceResolver.SetReadOnlyRecursive(targetDirectory);
 			});
 
-			// The rate is what tells a host whether a slow download is the line or this screen: it is the compressed bytes
-			// that actually crossed the connection, over the wall clock the whole transfer took.
 			double seconds = Math.Max(transferClock.Elapsed.TotalSeconds, 0.001);
 			GameLog.LogToConsole($"[LobbyManager] '{targetMap}' arrived as {transferredBytes} byte(s) in {seconds:F1} s ({transferredBytes / seconds / 1024.0:F0} KB/s)");
 
@@ -245,20 +241,6 @@ public partial class LobbyManager
 		}
 	}
 
-	/// <summary>
-	///     Whether this machine already holds the package the lobby advertises, which is what makes taking the host's copy
-	///     unnecessary. A package is the map's own manifest, so holding a different version of the same map is a package
-	///     this screen does not have and has to be given. A lobby that states no package hash says nothing to compare with,
-	///     and whatever is installed is then what it plays.
-	/// </summary>
-	/// <remarks>
-	///     The copy a join prepared is asked about first, because a map taken from a Workshop item is read where Steam put it
-	///     and never enters the download archive. Asking the archive alone would have this screen wait for a download of the
-	///     package it is already holding.
-	/// </remarks>
-	/// <param name="mapName">The map's path name.</param>
-	/// <param name="mapVersion">The map's version, as the lobby states it.</param>
-	/// <returns>Whether the advertised package is the one on this machine.</returns>
 	private bool HoldsAdvertisedMapCopy(string mapName, string mapVersion)
 	{
 		string advertisedHash = SteamLobbyDirectory.GetData(SteamLobbyId, SteamLobbyDirectory.MapHashKey);
@@ -285,13 +267,6 @@ public partial class LobbyManager
 		return localHash.Length == 0 || string.Equals(advertisedHash, localHash, StringComparison.OrdinalIgnoreCase);
 	}
 
-	/// <summary>
-	///     Tells the lobby which files of the map this machine already holds, so its bundles carry only what is missing.
-	/// </summary>
-	/// <param name="targetMap">The map being transferred.</param>
-	/// <param name="transferId">The transfer the announcement belongs to.</param>
-	/// <param name="manifest">The manifest the lobby served.</param>
-	/// <returns>Whether the lobby recorded the announcement.</returns>
 	private async Task<bool> AnnounceHeldFilesAsync(string targetMap, string transferId, MapManifest manifest)
 	{
 		List<string> missing = await Task.Run(() => MapAssetManager.GetMissingHashes(manifest.Files.Values));
@@ -343,8 +318,6 @@ public partial class LobbyManager
 		TaskCompletionSource<MapTransferReply>? waiting = _transferReplyTcs;
 		if (waiting != null && waiting.TrySetResult(reply)) return;
 
-		// One request can be answered with several pieces, and the screen is reading them one at a time, so a piece that
-		// arrives with nobody waiting for it is held for the next read rather than dropped.
 		_unreadTransferReplies.Enqueue(reply);
 	}
 

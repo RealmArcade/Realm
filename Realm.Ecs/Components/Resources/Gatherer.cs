@@ -9,8 +9,11 @@ namespace Realm.Ecs.Components.Resources;
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct Gatherer
 {
+	/// <summary>The string registry id of the resource the worker is gathering.</summary>
 	public int ResourceTypeStringId;
+	/// <summary>The node the worker is harvesting, or the drop-off it is returning to.</summary>
 	public Entity TargetEntity;
+	/// <summary>Whether the worker is carrying what it gathered back to a drop-off, kept as a byte to stay blittable.</summary>
 	public byte ReturningToBaseByte;
 
 	/// <summary>Gets or sets the seconds one swing lasts, or zero to swing at the unit's own attack interval.</summary>
@@ -31,12 +34,16 @@ public struct Gatherer
 	/// <summary>Gets or sets the fraction of a point of the node's health the last hit earned but had not yet filled.</summary>
 	public float HarvestRemainder;
 
+	/// <summary>Whether the worker is carrying what it gathered back to a drop-off.</summary>
 	public bool ReturningToBase
 	{
 		get => ReturningToBaseByte != 0;
 		set => ReturningToBaseByte = value ? (byte)1 : (byte)0;
 	}
 
+	/// <summary>Starts a gather order on one node, with nothing swung and nothing carried yet.</summary>
+	/// <param name="type">The resource the node yields.</param>
+	/// <param name="targetEntity">The node the worker is sent to.</param>
 	public Gatherer(string type, Entity targetEntity)
 	{
 		ResourceTypeStringId = StringRegistry.GetOrAdd(type);
@@ -50,6 +57,7 @@ public struct Gatherer
 		HarvestRemainder = 0f;
 	}
 
+	/// <summary>The resource the worker gathers, resolved through the string registry.</summary>
 	public string ResourceType
 	{
 		get => StringRegistry.Get(ResourceTypeStringId);

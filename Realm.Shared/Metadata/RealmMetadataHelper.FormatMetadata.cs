@@ -10,7 +10,6 @@ using Realm.Shared.Textures;
 
 namespace Realm.Shared.Metadata;
 
-/// <summary>the per-format metadata readers and writers.</summary>
 public static partial class RealmMetadataHelper
 	{
 	public static string? ExtractMetadataFromRmesh(string filePath)

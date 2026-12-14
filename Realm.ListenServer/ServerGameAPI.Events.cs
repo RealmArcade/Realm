@@ -30,9 +30,6 @@ public partial class ServerGameAPI
 
 	public event Action<int>? OnTimerExpired;
 
-	// Zone entry and item sales are part of the IGameAPI contract this class implements. No host
-	// raises them yet, and the compiler reports an event nobody raises as unused, so the pair is
-	// declared with the diagnostic silenced rather than dropped from the interface contract.
 #pragma warning disable CS0067
 	public event Action<UnitId, int>? OnUnitEnterZone;
 

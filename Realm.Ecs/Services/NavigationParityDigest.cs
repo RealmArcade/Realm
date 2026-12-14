@@ -11,19 +11,34 @@ namespace Realm.Ecs.Services;
 /// </summary>
 public struct NavigationParityDigest
 {
+	/// <summary>Whether the world carried terrain at all, because a world without it digests nothing.</summary>
 	public bool HasTerrainState;
+	/// <summary>Whether the terrain carried a baked nav mesh at the captured instant.</summary>
 	public bool HasNavMesh;
+	/// <summary>The pathing grid width in cells.</summary>
 	public int Width;
+	/// <summary>The pathing grid depth in cells.</summary>
 	public int Depth;
+	/// <summary>A hash of every cell's pathing code, which is the input the bake read.</summary>
 	public uint PathingHash;
+	/// <summary>How many cells allow any movement at all.</summary>
 	public int WalkableCellCount;
+	/// <summary>How many cells allow no movement at all.</summary>
 	public int BlockedCellCount;
+	/// <summary>How many navigation polygons the baked mesh holds.</summary>
 	public int PolyCount;
+	/// <summary>How many of those polygons are ground, so a mesh that lost a cliff still differs.</summary>
 	public int GroundPolyCount;
+	/// <summary>A hash of every polygon's centre, flags, area and vertex count.</summary>
 	public uint PolyHash;
+	/// <summary>How many obstacle volumes the bake consumed.</summary>
 	public int ObstacleVolumeCount;
+	/// <summary>A hash of every obstacle volume's position and radius.</summary>
 	public uint ObstacleHash;
 
+	/// <summary>Whether two digests were taken over the same pathing grid, which is what decides a route before the bake.</summary>
+	/// <param name="other">The digest to compare against.</param>
+	/// <returns>Whether the grid matches in size, hash and walkable and blocked counts.</returns>
 	public bool HasEqualPathing(in NavigationParityDigest other)
 	{
 		return Width == other.Width
@@ -33,6 +48,9 @@ public struct NavigationParityDigest
 			&& BlockedCellCount == other.BlockedCellCount;
 	}
 
+	/// <summary>Whether two digests were taken over the same baked mesh, which is what a unit actually walks on.</summary>
+	/// <param name="other">The digest to compare against.</param>
+	/// <returns>Whether both worlds hold a mesh and the meshes match in size and hash.</returns>
 	public bool HasEqualNavMesh(in NavigationParityDigest other)
 	{
 		return HasNavMesh == other.HasNavMesh

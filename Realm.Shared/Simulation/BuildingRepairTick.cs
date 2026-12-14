@@ -13,11 +13,6 @@ using Realm.Shared.Metadata;
 
 namespace Realm.Shared.Simulation;
 
-/// <summary>
-///     Advances the mending a unit is doing on a building. Repair is a share of the building's maximum health per second,
-///     so a hero spends the same time raising a building from zero as it does mending one that lost that much, and the
-///     work only advances while the unit stands within reach of what it is mending.
-/// </summary>
 public class BuildingRepairTick
 {
 	private static readonly QueryDescription RepairQuery = new QueryDescription().WithAll<Position, RepairTask>().WithNone<Dead>();
@@ -35,7 +30,6 @@ public class BuildingRepairTick
 		_advanceRepairer = AdvanceRepairer;
 	}
 
-	/// <summary>Called with the building each time one is restored to full health by a repairing unit.</summary>
 	public event Action<Entity>? Repaired;
 
 	public void Step(float deltaSeconds)

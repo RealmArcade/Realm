@@ -2,11 +2,6 @@ using Godot;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// The chrome's look under the editor's appearance preferences: whether the screen frame is drawn, how far the side
-/// panels and minimap dim when the frame is hidden, and the panel opacity. The nodes are looked up by path because they
-/// belong to the scene, so these passes take the editor as the lookup root.
-/// </summary>
 public static class MapEditorChromeAppearance
 {
 	public const string ScreenFramePath = "MapEditorScreenFrame";
@@ -26,9 +21,6 @@ public static class MapEditorChromeAppearance
 		}
 	}
 
-	/// <summary>
-	/// The artwork frame is the editor's only border; hiding it is what switches the chrome into its frameless mode.
-	/// </summary>
 	private static void ApplyScreenFrame(Node owner, EditorPreferencesData prefs)
 	{
 		var screenFrame = owner.GetNodeOrNull<TextureRect>(ScreenFramePath);
@@ -38,10 +30,6 @@ public static class MapEditorChromeAppearance
 		}
 	}
 
-	/// <summary>
-	/// With the frame hidden the panels and minimap dim to half so the map shows through, and the top bar disappears
-	/// entirely because it would otherwise float without a border to sit in.
-	/// </summary>
 	private static void ApplyPanelModulation(Node owner, EditorPreferencesData prefs)
 	{
 		var leftPanel = owner.GetNodeOrNull<Panel>(LeftPanelPath);

@@ -7,8 +7,10 @@ namespace Realm.Ecs.Components.Combat;
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct AutoCombatState
 {
+	/// <summary>Backing byte of <see cref="Enabled" />, so the struct stays blittable.</summary>
 	public byte EnabledByte;
 
+	/// <summary>Whether the unit looks for enemies and fights them on its own.</summary>
 	public bool Enabled
 	{
 		get => EnabledByte != 0;

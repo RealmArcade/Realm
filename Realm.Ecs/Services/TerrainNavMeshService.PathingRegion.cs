@@ -1,4 +1,3 @@
-// Extracted from TerrainNavMeshService.cs (task 6 decomposition).
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -14,6 +13,7 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Ecs.Services;
 
+/// <inheritdoc />
 public partial class TerrainNavMeshService
 {
 	private void GetRegionGridBounds(int width, int depth, float quadSize, float minX, float minZ, float maxX, float maxZ, out float x1, out float x2, out float z1, out float z2, out int startX, out int endX, out int startZ, out int endZ, out float halfW, out float halfD)
@@ -32,6 +32,17 @@ public partial class TerrainNavMeshService
 		endZ = Math.Clamp((int)Math.Ceiling((z2 + halfD) / quadSize), 0, depth - 1);
 	}
 
+	/// <summary>
+	///     Sets or clears pathing flags over a square region, then re-flags the polygons inside it and invalidates the paths
+	///     that crossed the region, so nothing keeps walking a route the new flags forbid.
+	/// </summary>
+	/// <param name="state">The terrain whose pathing changes.</param>
+	/// <param name="minX">The world X of one corner of the region.</param>
+	/// <param name="minZ">The world Z of one corner of the region.</param>
+	/// <param name="maxX">The world X of the opposite corner.</param>
+	/// <param name="maxZ">The world Z of the opposite corner.</param>
+	/// <param name="flags">The movement flags to set or clear.</param>
+	/// <param name="blocked">Whether to clear the flags instead of setting them.</param>
 	public void SetRegionPathing(ref TerrainState state, float minX, float minZ, float maxX, float maxZ, int flags, bool blocked)
 	{
 		if (state.PathingCodes == null) return;
@@ -86,6 +97,13 @@ public partial class TerrainNavMeshService
 		InvalidateIntersectingPaths(new Vector3(cx, 0, cz), maxDim + quadSize * 2f);
 	}
 
+	/// <summary>Reads the movement flags every cell of a region allows, as the flags all of them share.</summary>
+	/// <param name="state">The terrain to read.</param>
+	/// <param name="minX">The world X of one corner of the region.</param>
+	/// <param name="minZ">The world Z of one corner of the region.</param>
+	/// <param name="maxX">The world X of the opposite corner.</param>
+	/// <param name="maxZ">The world Z of the opposite corner.</param>
+	/// <returns>The flags shared by every cell of the region, or the open-ground flags when the terrain holds no pathing grid.</returns>
 	public int GetRegionPathing(in TerrainState state, float minX, float minZ, float maxX, float maxZ)
 	{
 		if (state.PathingCodes == null) return (int)(TerrainPathingFlags.Ground | TerrainPathingFlags.Buildable | TerrainPathingFlags.Flying);

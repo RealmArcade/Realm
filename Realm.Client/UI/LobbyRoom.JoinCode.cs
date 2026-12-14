@@ -5,11 +5,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Client.UI;
 
-/// <summary>
-///     The join code field a lobby that gates its seats with a code shows the members who arrived without it. It is not a
-///     password in front of the room: the player is already standing in the lobby, reading its seats and its chat, and this
-///     field is what turns their presence into a seat.
-/// </summary>
 public partial class LobbyRoom
 {
 	private PanelContainer _joinCodePanel = null!;
@@ -20,13 +15,8 @@ public partial class LobbyRoom
 
 	private Label _title = null!;
 
-	/// <summary>
-	///     Whether the host has the code field open. The host decides the code, so the field waits behind the header button
-	///     instead of covering the seats of a lobby that may not gate anything.
-	/// </summary>
 	private bool _joinCodePanelRequested;
 
-	/// <summary>Builds the join code field, hidden until the lobby says its seats are gated.</summary>
 	private void CreateJoinCodeUI()
 	{
 		_joinCodePanel = new PanelContainer();
@@ -94,10 +84,6 @@ public partial class LobbyRoom
 		UpdateJoinCodeVisibility();
 	}
 
-	/// <summary>
-	///     Sends the code the player typed to the authority, which is the only place it is compared. The host's own field sets
-	///     the code instead, because the host is the one who decides whether the lobby gates its seats at all.
-	/// </summary>
 	private void OnJoinCodeSubmitted()
 	{
 		string typed = (_joinCodeInput.Text ?? string.Empty).Trim();
@@ -117,13 +103,6 @@ public partial class LobbyRoom
 		Lobby.PresentJoinCode(typed);
 	}
 
-	/// <summary>
-	///     Shows the field when the lobby gates its seats and this screen does not hold one yet, and takes it away the
-	///     moment the seat is held, which is what a cleared code does without a reconnect.
-	/// </summary>
-	/// <summary>
-	///     Opens or closes the host's code field. It is the header button's action and nothing else opens it for a host.
-	/// </summary>
 	private void ToggleJoinCodePanel()
 	{
 		GameContext.UserInterface?.PlayClickSound();
@@ -135,8 +114,6 @@ public partial class LobbyRoom
 	{
 		if (_joinCodePanel == null) return;
 
-		// A single-player match seats this screen and the map's computer players, so there is nobody a code could keep out
-		// and no Steam lobby for the code to be compared against.
 		if (Lobby.IsSinglePlayer)
 		{
 			_joinCodePanel.Visible = false;
@@ -145,8 +122,6 @@ public partial class LobbyRoom
 
 		if (Lobby.IsHost)
 		{
-			// The host writes the code rather than presenting it, so the field opens from the header button and says what it
-			// is for. A host who never opens it keeps the lobby open to everybody who can see it.
 			_joinCodePanel.Visible = _joinCodePanelRequested;
 			if (_title != null) _title.Text = TranslationServer.Translate("Set a join code so only players who know it can take a seat. Leave it empty to let anyone who can see the lobby join.");
 			return;

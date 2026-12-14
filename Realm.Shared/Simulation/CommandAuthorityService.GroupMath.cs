@@ -17,7 +17,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Shared.Simulation;
 
-/// <summary>splitting a group order across the units and scattering their destinations.</summary>
 public partial class CommandAuthorityService
 	{
 	private void CalculateGroupMovement(int peerId, List<int> unitEntityIds, NetworkVector3 targetPosition, out System.Numerics.Vector3 moveDir, out System.Numerics.Vector3 right)
@@ -113,9 +112,6 @@ private void ClearActionOrders(Entity entity)
 		if (_context.World.Has<PickupTask>(entity)) _context.World.Remove<PickupTask>(entity);
 		if (_context.World.Has<DropItemTask>(entity)) _context.World.Remove<DropItemTask>(entity);
 
-		// A move or an attack is a new order, so work at a building ends with the orders it was given under. Leaving the
-		// build task behind let the construction tick walk the unit back to the site on the next frame, which made a site
-		// keep rising after its builder had been sent somewhere else.
 		if (_context.World.Has<BuildTask>(entity)) _context.World.Remove<BuildTask>(entity);
 	}
 }

@@ -132,11 +132,6 @@ public partial class MapEditorHUD
 		return false;
 	}
 
-	/// <summary>
-	/// Scrolls the sidebar column under the mouse with the wheel. The columns hold cards that grow to their content
-	/// rather than clip it, so a stack taller than the screen is reachable by scrolling it; the wheel is taken here
-	/// because the cards themselves cover the column and swallow the event before the scroller can see it.
-	/// </summary>
 	public bool TryScrollSidebarUnderMouse(InputEventMouseButton wheelEvent)
 	{
 		if (wheelEvent.ButtonIndex != MouseButton.WheelUp && wheelEvent.ButtonIndex != MouseButton.WheelDown) return false;

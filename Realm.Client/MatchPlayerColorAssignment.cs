@@ -32,15 +32,6 @@ public static class MatchPlayerColorAssignment
 		return PlayerColorConfig.GetColor(playerIndex);
 	}
 
-	/// <summary>
-	///     Reads the colour one player's units are drawn in on a minimap of one scheme, when the match's map stated one.
-	/// </summary>
-	/// <param name="playerIndex">The player index.</param>
-	/// <param name="scheme">Which of the minimap's two colourings is being drawn.</param>
-	/// <param name="color">The colour the map stated for that player under that scheme.</param>
-	/// <returns>
-	///     Whether the map stated a colour, false when the scheme's own reading of the player decides how it is drawn.
-	/// </returns>
 	public static bool TryGetMinimapColor(int playerIndex, MinimapColorScheme scheme, out Color color)
 	{
 		color = Colors.Transparent;
@@ -55,13 +46,6 @@ public static class MatchPlayerColorAssignment
 		return true;
 	}
 
-	/// <summary>
-	///     Reads the player index one player index stands in for on the minimap that paints players by their relation to
-	///     the screen looking at it, which is how the match's map states that a player it drives itself carries a real
-	///     player's army.
-	/// </summary>
-	/// <param name="playerIndex">The player index the minimap is drawing.</param>
-	/// <returns>The player index it reads as, which is its own index while the map stated none.</returns>
 	public static int ProxyOwnerOf(int playerIndex)
 	{
 		if (playerIndex <= 0) return playerIndex;
@@ -87,12 +71,6 @@ public static class MatchPlayerColorAssignment
 		return defaults;
 	}
 
-	/// <summary>
-	///     Identifies the seat list and the colours the match's map keeps for its player indexes, so a change to either is
-	///     what makes the assignment run again.
-	/// </summary>
-	/// <param name="seats">The seats the lobby published.</param>
-	/// <returns>A value that differs between two different seat-and-overlay readings.</returns>
 	private static int ComputeSignature(IReadOnlyList<PlayerInfo>? seats)
 	{
 		LobbyManager? lobby = GameContext.Lobby;
@@ -147,7 +125,6 @@ public static class MatchPlayerColorAssignment
 		LobbyManager? lobby = GameContext.Lobby;
 		for (int slot = 1; slot < AssignedColors.Length; slot++)
 		{
-			// A seat states its own colour; an overlay only stands in for a player index nobody holds.
 			if (IsSeated(seats, slot)) continue;
 
 			uint overlay = LobbyManager.ColorAt(lobby?.ColorOverlays, slot);

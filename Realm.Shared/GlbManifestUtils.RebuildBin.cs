@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>rebuilding the binary chunk around the re-encoded images.</summary>
 public static partial class GlbManifestUtils
 	{
 	private static byte[] RebuildBinaryChunk(

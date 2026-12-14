@@ -1,4 +1,3 @@
-// Extracted from UIStyle.cs (task 7 role split).
 using System;
 using System.Collections.Generic;
 using Godot;

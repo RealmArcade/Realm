@@ -12,22 +12,16 @@ using Realm.Shared.Network;
 
 namespace Realm.ListenServer;
 
-/// <summary>forgetting the components of units the peer no longer has.</summary>
 public partial class AuthoritativeSnapshotBuilder
 	{
 	private void ForgetUntrackedUnitComponents(SnapshotPeerState state, ref WorldSnapshot snapshot, bool isBaseline)
 	{
-		// Only the units that left this peer's sight are dropped, found by comparing the set it was described with last
-		// tick against the one it is described with now. Walking every remembered component instead cost a full pass over
-		// the peer's whole history every tick, and a peer whose sight is steady has nothing to forget at all.
 		_forgottenEntityIds.Clear();
 		foreach (int rememberedEntityId in state.DescribedEntityIds)
 		{
 			if (!_describedEntityIds.Contains(rememberedEntityId)) _forgottenEntityIds.Add(rememberedEntityId);
 		}
 
-		// The comparison is also what the peer needs in order to drop the replica. A baseline states the whole world and a
-		// peer recovers from one by forgetting what it held, so it states nothing retired.
 		if (!isBaseline) snapshot.RetiredEntityIds!.AddRange(_forgottenEntityIds);
 
 		for (int index = 0; index < _forgottenEntityIds.Count; index++)

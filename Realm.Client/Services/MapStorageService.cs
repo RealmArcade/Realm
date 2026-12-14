@@ -221,13 +221,6 @@ public class MapStorageService
 		}
 	}
 
-	/// <summary>
-	///     Asks the Workshop whether the newest published item for a map is newer than the copies on this machine.
-	/// </summary>
-	/// <param name="mapTitle">The map's folder name.</param>
-	/// <param name="localVersions">The versions already on this machine.</param>
-	/// <param name="cancellationToken">Gives up the query.</param>
-	/// <returns>Whether a newer version exists, which version it is, and the item it is published as.</returns>
 	public async Task<(bool HasNewer, string? NewerVersion, string? MapId)> CheckForNewerVersionAsync(
 		string mapTitle,
 		List<string> localVersions,
@@ -253,13 +246,6 @@ public class MapStorageService
 		}
 	}
 
-	/// <summary>
-	///     Subscribes to the Workshop item a newer version is published as and waits for Steam to install it.
-	/// </summary>
-	/// <param name="mapId">The Workshop item id, as the version check reported it.</param>
-	/// <param name="progressCallback">How much of the download Steam has taken.</param>
-	/// <param name="cancellationToken">Gives up waiting.</param>
-	/// <returns>True when the newer version is on this machine afterwards.</returns>
 	public async Task<bool> DownloadUpdatedVersionAsync(
 		string mapId,
 		Action<float>? progressCallback = null,
@@ -620,16 +606,6 @@ public class MapStorageService
 		}
 	}
 
-	/// <summary>
-	///     Moves the script a build produced out of its staging folder and into the one the map runs its scripts from,
-	///     under the name that states its flavor. The other flavor's artifact is left exactly as it was, so a playtest and a
-	///     release build of the same workspace both stay available.
-	/// </summary>
-	/// <param name="scriptOutputDirectory">The folder the map's scripts are published into.</param>
-	/// <param name="stagingDirectory">The folder this build wrote into.</param>
-	/// <param name="isDebug">Whether this build carries debug information.</param>
-	/// <param name="onError">Reports why the artifact could not be published.</param>
-	/// <returns>Whether the artifact was published.</returns>
 	private static bool PublishCompiledScript(string scriptOutputDirectory, string stagingDirectory, bool isDebug, Action<string>? onError)
 	{
 		string? builtScript = null;
@@ -715,17 +691,6 @@ public class MapStorageService
 		}
 	}
 
-	/// <summary>
-	///     Counts who made the assets a map ships, so the credit a published map states names the people whose work is in
-	///     it. Each asset carries its own author in its metadata, which is read here instead of being asked of a server:
-	///     the file itself is the record.
-	/// </summary>
-	/// <param name="workspace">The map folder being signed.</param>
-	/// <param name="mapTitle">The map's title.</param>
-	/// <param name="mapVersion">The map's version.</param>
-	/// <param name="authorName">The map's own author.</param>
-	/// <param name="contributorsList">Everyone already credited, which is extended with the asset authors found.</param>
-	/// <returns>How many of the map's assets each author contributed.</returns>
 	private static Dictionary<string, int> CollectWorkspaceAssetAuthors(string workspace, string mapTitle, string mapVersion, string authorName, HashSet<string> contributorsList)
 	{
 		var authorCounts = new Dictionary<string, int>();

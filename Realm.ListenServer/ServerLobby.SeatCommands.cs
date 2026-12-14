@@ -9,7 +9,6 @@ using Realm.Shared.Services;
 
 namespace Realm.ListenServer;
 
-/// <summary>ready flags, seat updates and the locked-field helpers.</summary>
 public partial class ServerLobby
 	{
 	private void SetReady(LobbySeat sender, bool ready)

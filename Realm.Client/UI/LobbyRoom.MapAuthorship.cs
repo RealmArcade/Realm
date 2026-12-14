@@ -102,11 +102,6 @@ public partial class LobbyRoom
 		_primaryAuthorLabel.Visible = true;
 	}
 
-	/// <summary>
-	///     The author a map folder states about itself. A metadata file keeps its display properties under MapProperties,
-	///     while the manifest beside it is the file the lobby browser and the archive headers read the author from, so the
-	///     folder is asked in the order its own files describe it.
-	/// </summary>
 	private static string? ReadStatedAuthor(MapMetadata metadata, string mapJsonPath)
 	{
 		string? statedAuthor = metadata.MapProperties?.Author;
@@ -118,12 +113,6 @@ public partial class LobbyRoom
 		return ReadManifestAuthor(manifestJsonPath);
 	}
 
-	/// <summary>
-	///     Checks the signature the map states about itself against the key it states beside it. The map file is the whole
-	///     record here: there is no server holding a second copy of who published it, so the claim is either signed by the
-	///     key it names or it is not a claim this screen can show as verified.
-	/// </summary>
-	/// <param name="mapJsonPath">The map's metadata file.</param>
 	private Task VerifyAuthorSignatureAsync(string mapJsonPath)
 	{
 		if (IsManifestMapFilePath(mapJsonPath))
@@ -181,11 +170,6 @@ public partial class LobbyRoom
 		return Task.CompletedTask;
 	}
 
-	/// <summary>
-	///     Reads the people the map's own metadata credits beside its author, which the attribution popover lists. The map
-	///     states them when it was signed, and nothing else has to be asked for them.
-	/// </summary>
-	/// <param name="mapJsonPath">The map's metadata file.</param>
 	private void CollectStatedContributors(string mapJsonPath)
 	{
 		try
@@ -276,10 +260,6 @@ public partial class LobbyRoom
 		_attributionPopover?.Close();
 	}
 
-	/// <summary>
-	///     Composes the briefing this screen shows from the selected map's own metadata, so a map describes itself and the
-	///     lobby never states something the map did not say.
-	/// </summary>
 	private static string BuildBriefingText(MapBriefingDetails selectedMap)
 	{
 		var builder = new StringBuilder();

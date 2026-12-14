@@ -4,10 +4,6 @@ using Realm.Shared.Metadata;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-///     Edits one upgrade template. An upgrade carries only its identity, its icon and the text that describes it - it
-///     changes no model and grants nothing - so this dialog holds nothing beyond what every template has.
-/// </summary>
 [GlobalClass]
 public partial class UpgradeEditDialog : IconTemplateEditDialogBase
 {

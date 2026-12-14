@@ -304,8 +304,6 @@ namespace Realm.Client.UI
 		private void BuildTopLeftToolbar()
 		{
 			_topToolbar = new TopToolbarPanel();
-			// The toolbar is chrome: the panel builds and owns its nodes and receives every action as a hook, so
-			// nothing in it reaches back into the HUD.
 			_topToolbar.Build(new TopToolbarHooks(
 				this, _topLeftBox, StyleMapEditorTopButton, StyleCompactMapEditorTopButton, StyleOptionButtonPopup,
 				SetupButton, SetupOptionButton, SetupIconButton, GetFontAwesomeFont, UpdateMapNameHeader,
@@ -320,7 +318,6 @@ namespace Realm.Client.UI
 
 		private void BuildWindowChrome()
 		{
-			// Window-level readouts belong with the toolbar row, which already feeds the same top-bar controller.
 			_topToolbar.BuildWindowChrome();
 		}
 
@@ -328,8 +325,6 @@ namespace Realm.Client.UI
 		private void BuildFileOperationsPanel()
 		{
 			_filePanel = new FileOperationsPanel();
-			// The random-generation menu is built between the reset button and the settings entries, so the panel
-			// calls back for it at that point to keep the content order unchanged.
 			_filePanel.Build(new FileOperationsHooks(
 				this, StyleAccordionHeader, SetupAccordion, SetupOptionButton,
 				LoadMapAction, ImportMapArchiveAction, SaveMapActionExternal, SaveAsMapAction, PublishMapActionExternal,
@@ -338,10 +333,6 @@ namespace Realm.Client.UI
 		}
 
 
-		/// <summary>
-		/// Asks before replacing the open map with a blank one. The wording differs for an untitled map because its
-		/// contents are what gets replaced, while a named map stays in its folder.
-		/// </summary>
 		private void ResetMapWithConfirmation()
 		{
 			string confirmMessage = MapNaming.IsUntitledMapName(GetMapNameFromMetadata())
@@ -355,9 +346,6 @@ namespace Realm.Client.UI
 		private void BuildViewportNavigationPanel()
 		{
 			_viewportPanel = new ViewportPanel();
-			// The panel builds the accordion, both toolbar popups, the minimap references, the measurement readout and
-			// the polar controls; the camera popup, its initial state and the map-settings dialog follow here because
-			// they are editor state rather than viewport nodes.
 			_viewportPanel.Build(new ViewportPanelHooks(
 				this, StyleAccordionHeader, SetupAccordion, SetupButton, SetupOptionButton, StylePopupMenu,
 				OpenOverlayModePopup, OpenEnvironmentPopup, SetupEnvLightingDropdown, SetupEnvWeatherDropdown,
@@ -385,10 +373,6 @@ namespace Realm.Client.UI
 		}
 
 
-		/// <summary>
-		/// The tape measure button toggles: pressing it while the tool is active clears the measurement and returns to
-		/// the tool the user had before, otherwise it activates the tape measure.
-		/// </summary>
 		private void ToggleMeasureTool(Button measureButton)
 		{
 			if (GameContext.Host == null) return;
@@ -417,8 +401,6 @@ namespace Realm.Client.UI
 		private void BuildToolAccordion()
 		{
 			_toolPanel = new ToolAccordionPanel();
-			// The per-tool buttons the panel creates come back through its properties, so tool highlighting and the
-			// sidebar morph keep reading one set of cards; only selection and the object/coordinate actions are handed in.
 			_toolPanel.Build(new ToolAccordionHooks(
 				this, StyleAccordionHeader, SetupAccordion, SetupButton, SetupOptionButton, (tool, btn) => TriggerToolSelection(tool, btn),
 				GetFontAwesomeFont, () => _entityPaletteController?.TriggerAddObjectMode(), DeleteSelectedObjectAction,
@@ -561,10 +543,6 @@ namespace Realm.Client.UI
 		private void SetupButton(Button btn, string text, Action? onClick, int fontSize = 13, string tooltip = "") =>
 			MapEditorStyle.DialogButton(btn, text, onClick, fontSize, tooltip, GetFontAwesomeFont());
 
-		/// <summary>
-		/// Picks the cliff texture. The clicked swatch is passed through when the palette is the source of the choice, so
-		/// the cliff ring settles on that button even before the label pass recomputes it from the index.
-		/// </summary>
 		private void SelectCliffTexture(int index, Button? clickedSwatch = null)
 		{
 			if (GameContext.Host != null)
@@ -588,8 +566,6 @@ namespace Realm.Client.UI
 		private void InitializeInspectorPanel()
 		{
 			_inspectorView = new InspectorPanel();
-			// Dialog creation, the water swatch refresh and the preference pass sit between the inspector's rows and
-			// its action buttons, so they arrive as hooks rather than moving: dialogs belong to the whole editor.
 			_inspectorView.Build(new InspectorPanelHooks(
 				this, SetupButton, GetFontAwesomeFont,
 				RotateSelectedObjectAction, ScaleSelectedObjectAction, LocateSelectedObjectAction, DeleteSelectedObjectAction,
@@ -599,17 +575,11 @@ namespace Realm.Client.UI
 		}
 
 
-		/// <summary>
-		/// Opens the item template editor, which is where a selected drop's ground model, icon, name and grants live. The
-		/// visual inspector has no item controls, so an item is never handed to it.
-		/// </summary>
-		/// <param name="templateId">The item template the selected drop is spawned from.</param>
 		public void OpenItemTemplateEditor(string templateId)
 		{
 			_templateManagerDialog?.OpenItemEditor(templateId);
 		}
 
-		/// <summary>Opens the visual template editor for the object selected in the inspector.</summary>
 		private void EditSelectedTemplate()
 		{
 			if (GameContext.Host != null && GodotObject.IsInstanceValid(GameContext.Host.SelectedEditorObject))
@@ -619,10 +589,6 @@ namespace Realm.Client.UI
 		}
 
 
-		/// <summary>
-		/// Opens the VFX studio for the selected procedural VFX instance. When its VFX id has a template the studio
-		/// starts from a clone, so edits produce a new configuration instead of mutating the shared template.
-		/// </summary>
 		private void EditSelectedVfx()
 		{
 			if (GameContext.Host == null || !GodotObject.IsInstanceValid(GameContext.Host.SelectedEditorObject) || GameContext.Host.SelectedEditorObject is not ProceduralVfxInstance3D vfx) return;

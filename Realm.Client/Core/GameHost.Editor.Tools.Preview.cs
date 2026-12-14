@@ -75,11 +75,6 @@ namespace Realm.Client.Core
 			else if (ActiveEditorTool == EditorTool.PlaceItem) CreateOrUpdatePreviewItem(reqId);
 		}
 
-		/// <summary>
-		///     Draws the drop an item placement would leave on the ground, as the same node the placement spawns, so the
-		///     silhouette the cursor carries is the object the map will hold rather than a generic marker.
-		/// </summary>
-		/// <param name="reqId">The item template the drop would hold.</param>
 		private void CreateOrUpdatePreviewItem(string reqId)
 		{
 			string? resolvedId = ResolveItemTemplateId(reqId);

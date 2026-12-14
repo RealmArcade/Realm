@@ -4,11 +4,6 @@ using System.Text.Json;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Reading a candidate map folder from disk without opening it: whether a folder holds a map at
-///     all, whether it sits inside another map or contains one, and which of its documents fail to
-///     parse. Only filesystem state is consulted, so no editor session is needed.
-/// </summary>
 public static class EditorMapFolderInspector
 {
 	public static bool IsExistingFolder(string? folder)

@@ -8,14 +8,6 @@ using Realm.Shared.Simulation;
 
 namespace Realm.Client.UI;
 
-/// <summary>
-///     The panel a lobby's host sets the match rules in. It is opened from the lobby room, because hosting a game takes
-///     the host straight into its lobby rather than through a confirmation of the settings first. The rows it offers are
-///     the ones the core game owns for every map - the shroud, whether a team's players sit together, and whether a late
-///     joiner waits before the board is described - followed by every match setting this lobby's map declared for itself.
-///     A map that declares nothing offers its host the core settings alone, so the panel never shows a rule the board it is
-///     played on does not have.
-/// </summary>
 [GlobalClass]
 public partial class MatchSettingsPanel : Control
 {
@@ -33,7 +25,6 @@ public partial class MatchSettingsPanel : Control
 	private CheckBox? _spectatorDelayCheck;
 	private Label? _messageLabel;
 
-	/// <summary>Raised when the host left the panel.</summary>
 	public event Action? Closed;
 
 	public override void _Ready()
@@ -44,7 +35,6 @@ public partial class MatchSettingsPanel : Control
 		ZIndex = 1100;
 	}
 
-	/// <summary>Opens the panel on this lobby's current settings.</summary>
 	public void Open()
 	{
 		RebuildLayout();
@@ -52,10 +42,6 @@ public partial class MatchSettingsPanel : Control
 		Visible = true;
 	}
 
-	/// <summary>
-	///     Reads the lobby's settings into the controls, so the panel always shows what the match will play. A row the map
-	///     declared after the panel was built is added rather than left out.
-	/// </summary>
 	public void RefreshFromLobby()
 	{
 		if (GameContext.Lobby is not { } lobby) return;
@@ -94,9 +80,6 @@ public partial class MatchSettingsPanel : Control
 		}
 	}
 
-	/// <summary>States something in the panel's message line, which is where a refused setting is explained.</summary>
-	/// <param name="text">The message to state.</param>
-	/// <param name="isError">Whether the message is a refusal rather than a note.</param>
 	public void ShowMessage(string text, bool isError)
 	{
 		if (_messageLabel == null || !GodotObject.IsInstanceValid(_messageLabel)) return;
@@ -106,10 +89,6 @@ public partial class MatchSettingsPanel : Control
 		_messageLabel.Visible = !string.IsNullOrEmpty(text);
 	}
 
-	/// <summary>
-	///     Whether the rows on screen still describe this lobby's map, which is what a map that declared its settings after
-	///     the panel was first opened makes false.
-	/// </summary>
 	private bool NeedsRebuild(LobbyManager lobby)
 	{
 		if (lobby.MatchSettings.Count != _counts.Count + _toggles.Count + _choices.Count) return true;
@@ -278,13 +257,6 @@ public partial class MatchSettingsPanel : Control
 		AddFill(rows, row);
 	}
 
-	/// <summary>
-	///     Adds the row one setting the lobby's map declared is edited with, which is drawn from the declaration alone: a
-	///     toggle is a checkbox, a choice is the dropdown its options name, and a count is a spinner inside the range the map
-	///     stated.
-	/// </summary>
-	/// <param name="rows">The column the row is added to.</param>
-	/// <param name="setting">The setting the map declared.</param>
 	private void AddDeclaredSettingRow(VBoxContainer rows, LobbyMatchSetting setting)
 	{
 		var row = new HBoxContainer { Name = $"MatchSettingsDeclared{setting.SettingId}_HBoxContainer" };

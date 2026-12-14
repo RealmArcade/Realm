@@ -3,11 +3,6 @@ using Realm.Shared.Distribution;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The order the save file writes its contents in: by template id, then by distance from the map's
-///     top-left corner, then by the remaining properties. A stable order keeps a map's save file from
-///     churning between writes that changed nothing.
-/// </summary>
 public static class MapSaveOrdering
 {
 	private static int CompareDistanceAndPosition(float aPosX, float aPosY, float aPosZ, float aRotY, float bPosX, float bPosY, float bPosZ, float bRotY, float topLeftX, float topLeftZ)

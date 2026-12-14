@@ -6,11 +6,6 @@ using Realm.Shared.Metadata;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the water panel needs from the editor: its node tree and the sibling it follows, the shared accordion and
-/// highlight styling, the profile dialog it opens, and the slider-drag flag. Row styling is not here: it is shared
-/// chrome, so the panel calls MapEditorStyle directly.
-/// </summary>
 public sealed record WaterSettingsHooks(
 	Node Owner,
 	Node? InsertAfter,
@@ -21,11 +16,6 @@ public sealed record WaterSettingsHooks(
 	Action OpenProfileSwap,
 	Action<bool> SetSliderDragging);
 
-/// <summary>
-/// The water accordion in the editor's right panel: water height, the add/remove action pair, and the water
-/// profile picker with its swatch list. It owns the accordion and every control in it, and reads the profile list
-/// and the active profile from the terrain, so the editor only builds it and asks it to refresh.
-/// </summary>
 public sealed class WaterSettingsPanel
 {
 	public VBoxContainer Accordion { get; private set; } = null!;
@@ -238,10 +228,6 @@ public sealed class WaterSettingsPanel
 		Content.AddChild(SwapProfilesButton);
 	}
 
-	/// <summary>
-	/// Rebuilds the profile list from the terrain's water profiles, keeping the profile that was selected. Falls
-	/// back to the shipped defaults when no terrain is loaded, and pushes the active profile to the environment.
-	/// </summary>
 	public void RefreshSwatches()
 	{
 		if (ModeOption == null) return;

@@ -126,10 +126,6 @@ public partial class GameHost
 		}
 	}
 
-	/// <summary>
-	/// The ground terrain for paths that cannot run without it. Call sites that can cope with a
-	/// session that has no ground read the nullable <see cref="GroundTerrain"/> instead.
-	/// </summary>
 	public RuntimeTerrain RequireGroundTerrain()
 	{
 		return GroundTerrain ?? throw new InvalidOperationException("The current session has no ground terrain.");

@@ -19,12 +19,6 @@ using Realm.Shared.Services;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Finding and importing the assets a template points at: the index query, the search query derived from a template
-///     id, template JSON traversal, asset-type mapping and the property-to-type rules. None of it reads editor state, so
-///     it can run without an editor session; EditorService forwards the public methods because they are the IEditorAPI
-///     surface. The random-assignment orchestration stays on EditorService because it owns the metadata-sync timestamp.
-/// </summary>
 public static partial class EditorAssetOperations
 {
 	[GeneratedRegex(@"[^a-zA-Z]+")]
@@ -651,10 +645,6 @@ public static partial class EditorAssetOperations
 	}
 }
 
-/// <summary>
-///     One template property that points at an asset file, with the template it belongs to and the value currently written
-///     there, so a caller can swap in a different file name without walking the template again.
-/// </summary>
 public class AssetPropertyTarget
 {
 	public object Parent { get; set; } = null!;
@@ -669,10 +659,6 @@ public class AssetPropertyTarget
 	}
 }
 
-/// <summary>
-///     Finds, replaces and removes the template a slug names in a map's typed metadata, across the template lists and the
-///     keyed template tables, so the editor never has to name a member of the map document by string.
-/// </summary>
 public static class TemplateObjectLocator
 {
 	private static readonly string[] IdentityPropertyNames =

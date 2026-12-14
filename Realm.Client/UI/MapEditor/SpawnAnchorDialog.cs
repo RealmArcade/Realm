@@ -8,14 +8,6 @@ using Realm.EditorAPI;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-///     The editor's spawn anchor table: one row per seat, naming the player that row seats and which authored coordinate
-///     the player begins a match inside, with a button that moves the camera to that coordinate. The row a seat occupies
-///     is the seat itself, so the player column is read-only and the coordinate is the only thing a row states. A row
-///     whose coordinate is unassigned seats nobody, so the board states one mapping per seat and a match picks the point
-///     within the mapped coordinate when it starts. Every change commits through <see cref="GameContext.IEditorAPI" />,
-///     so the table, the undo history and the markers drawn on the terrain all describe the same anchors.
-/// </summary>
 [GlobalClass]
 public partial class SpawnAnchorDialog : FloatingDialogBase
 {
@@ -201,11 +193,6 @@ public partial class SpawnAnchorDialog : FloatingDialogBase
 		return row.CoordinateOption.GetItemText(row.CoordinateOption.Selected);
 	}
 
-	/// <summary>
-	///     Rewrites every row from the anchors the editor currently holds: the coordinate each row may choose from, the
-	///     seat each row states, and whether that row has somewhere to locate. It runs after every change so the table
-	///     always reads the same anchors the terrain markers were drawn from.
-	/// </summary>
 	public void RefreshRows()
 	{
 		if (_rows.Count == 0) return;

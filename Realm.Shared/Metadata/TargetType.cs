@@ -3,10 +3,6 @@ using Realm.Shared.Serialization;
 
 namespace Realm.Shared.Metadata;
 
-/// <summary>
-///     Which units an aimed ability accepts as its target. The screen colours the unit under the cursor by this while the
-///     ability is armed, so a player reads whether the click will land before making it.
-/// </summary>
 [SchemaDescription("Which units an aimed ability accepts as its target, which decides whether the unit under the cursor is marked as a valid target while the ability is armed.")]
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum TargetType

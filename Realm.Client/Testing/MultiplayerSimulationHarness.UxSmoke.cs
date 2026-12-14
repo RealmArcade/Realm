@@ -92,9 +92,6 @@ public partial class MultiplayerSimulationHarness : Node
 		Check("game host present", currentHost != null);
 		if (hud == null || currentHost == null) return FinishUxSmoke(report, passed);
 
-		// A headless window keeps the pointer at the top-left corner, which is inside the edge-pan margin and drags the
-		// camera every frame. Edge panning is a player's pointer rule, not part of what a focus is being measured for, so
-		// it is switched off for the run: otherwise every centring check is answered by the pan that follows it.
 		if (GameContext.InputService.TryGetCameraState(out CameraState cameraState))
 		{
 			cameraState.EnableEdgePanning = false;
@@ -123,9 +120,6 @@ public partial class MultiplayerSimulationHarness : Node
 			var offers = new List<Button>();
 			foreach (Button button in FindCommandButtons(hud))
 			{
-				// A package card says that it drafts its building for wood, which is the one line no hero card, order
-				// card or relic card carries. The description then mentions mana and the worker crew, so filtering on
-				// those words would drop the very cards the draw is being read for.
 				if (!button.TooltipText.Contains("Draft ", StringComparison.Ordinal)) continue;
 				if (button.TooltipText.Contains("Abandon Construction", StringComparison.OrdinalIgnoreCase)) continue;
 				offers.Add(button);
@@ -221,8 +215,6 @@ public partial class MultiplayerSimulationHarness : Node
 			Check("the hero returns when its revival timer expires", revived != null);
 			if (revived == null) return null;
 
-			// The feedback label is one line, and the idle hint can claim it the same moment the hero stands up, so the
-			// announcement is watched frame by frame instead of read as whichever notice happened to land last.
 			for (int frame = 0; frame < 20; frame++)
 			{
 				string line = ReadFeedback(hud);
@@ -246,21 +238,13 @@ public partial class MultiplayerSimulationHarness : Node
 		currentHost.SelectUnitInternal(new UnitId(hero.Entity.Id));
 		FocusCamera(hero.GlobalPosition);
 		await ToSignal(GetTree().CreateTimer(2.0f), SceneTreeTimer.SignalName.Timeout);
-		// The presentation places a replicated node on its first drawn frame, so the first focus can land on the
-		// placeholder the node was built at. Focusing again once the world has been drawn measures the camera, not
-		// the frame the node spent at the origin.
 		FocusCamera(hero.GlobalPosition);
 		await ToSignal(GetTree().CreateTimer(0.4f), SceneTreeTimer.SignalName.Timeout);
 		Check("the hero stands on screen", IsOnScreen(hero.GlobalPosition), $"hero {hero.GlobalPosition} camera {ActiveCamera()?.Position}");
 
-		// The ruleset's own food cap has to be the one the readout states, and a building has to spend from it rather
-		// than raising the cap. The label is read as the player sees it, not from the player component behind it.
 		Node? supplyReadout = hud.FindChild("SupplyLabel", true, false);
 		Check("the population readout states the ruleset cap", supplyReadout is Label supplyLabel && supplyLabel.Text.EndsWith("/ 8", StringComparison.Ordinal), (supplyReadout as Label)?.Text ?? "missing");
 
-		// Focusing a unit has to bring it to the middle of the screen, not the top of the frustum. The camera is moved
-		// off the hero first so centering cannot pass by being where the camera already was. The control-group recall
-		// and the focus key both route through CenterCameraAt, so this measures the rule they share.
 		FocusCamera(hero.GlobalPosition + new Vector3(30f, 0f, 30f));
 		await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 		currentHost.CenterCameraOnSelectedOrBase();
@@ -272,8 +256,6 @@ public partial class MultiplayerSimulationHarness : Node
 			Check("double-tapping a control group centers it on screen", unitOnScreen.DistanceTo(screenCenter) < 60f, $"unit at {unitOnScreen}, center {screenCenter}");
 		}
 
-		// The readings block is gone: what a unit carries is its buff strip and what it is belongs on the portrait, so the
-		// hero's sheet has to show Bulwark as a hoverable buff icon instead of a row of labels.
 		Node? readings = hud.FindChild("UnitStatsReadings_VBoxContainer", true, false);
 		Check("the stat sheet no longer draws a readings block", readings == null, readings?.Name ?? "absent");
 
@@ -302,9 +284,6 @@ public partial class MultiplayerSimulationHarness : Node
 			portraitTooltip is TextureRect portrait && portrait.TooltipText.Contains(FactionDescriptionFragment, StringComparison.OrdinalIgnoreCase),
 			(portraitTooltip as Control)?.TooltipText ?? "missing");
 
-		// The stat sheet is read through category icons: the frame stays a short strip, and hovering a category shows the
-		// rows that belong to it. The pointer is driven by emitting the same signals Godot sends, so the popup path is
-		// exercised without depending on where the operating system's cursor happens to be during an automated run.
 		Node? categoryStrip = hud.FindChild("UnitStatsCategories_HBoxContainer", true, false);
 		Check("the stat sheet folds into category icons", categoryStrip is HBoxContainer, categoryStrip?.Name ?? "missing");
 		if (categoryStrip is HBoxContainer strip)
@@ -333,8 +312,6 @@ public partial class MultiplayerSimulationHarness : Node
 			Check("the removed Damage Per Second row stays gone",
 				hud.FindChildren("UnitStatsRowDamagePerSecond_*", string.Empty, true, false).Count == 0);
 
-			// The capacity readings a map publishes for a building live in the sheet itself, so they are the only rows a
-			// unit may draw before a category is hovered. The hero publishes none, so its sheet draws none.
 			int foldedRows = 0;
 			foreach (Node row in hud.FindChildren("UnitStatsRow*_HBoxContainer", string.Empty, true, false))
 			{
@@ -389,8 +366,6 @@ public partial class MultiplayerSimulationHarness : Node
 			Check("Sable's card offers Backdraft", FindCommandButton(hud, "Backdraft") != null);
 		}
 
-		// The innate is a standard card in the grid, with the same icon and tooltip an active has. It is not cast and not
-		// greyed out, so the only thing pressing it may do is nothing.
 		Button? innateCard = FindCommandButton(hud, FactionInnate);
 		Check("the innate is drawn as a standard ability card", innateCard != null, FactionInnate);
 		if (innateCard != null)
@@ -410,8 +385,6 @@ public partial class MultiplayerSimulationHarness : Node
 		{
 			Check("begin construction card enabled", !beginButton.Disabled);
 
-			// A card's key is the slot it is drawn in, so the build command may not be wired to B regardless of where the
-			// grid puts it: the tooltip has to name a grid key, and that key has to be the one the card answers.
 			string beginTooltip = beginButton.TooltipText;
 			char beginKey = beginTooltip.StartsWith('[') && beginTooltip.Length > 2 ? beginTooltip[1] : '\0';
 			Check("begin construction names a grid key", "QWERASDFZXCV".Contains(beginKey), beginTooltip);
@@ -430,8 +403,6 @@ public partial class MultiplayerSimulationHarness : Node
 			string draftFeedback = ReadFeedback(hud);
 			Check("the draw announces its offers", draftFeedback.Contains("offered", StringComparison.OrdinalIgnoreCase), draftFeedback);
 
-			// The offers belong to the unidentified site that stands where the placement put it, not to the hero that pressed
-			// the card. A player who never selects the site sees no packages, which is what separates the two grids.
 			Unit3D? site = FindUnit(currentHost, "building/construction_site", 1);
 			Check("the draw stands on the board as an unidentified site", site != null);
 			Check("the hero does not list the drawn packages", FindDraftOffers().Count == 0, $"hero cards={FindDraftOffers().Count}");
@@ -443,8 +414,6 @@ public partial class MultiplayerSimulationHarness : Node
 				List<Button> draftOptions = FindDraftOffers();
 				Check("all three drawn packages are on the site's grid", draftOptions.Count == 3, $"cards={draftOptions.Count}");
 
-				// A package states the worker crew it raises and the buffs it gives them instead of an invented income
-				// rate, so what the draw tooltip says has to reach the card the player hovers.
 				for (int offerIndex = 0; offerIndex < draftOptions.Count; offerIndex++)
 				{
 					Note($"draft offer[{offerIndex}] tooltip='{draftOptions[offerIndex].TooltipText.Split('\n')[0]}'");
@@ -467,15 +436,11 @@ public partial class MultiplayerSimulationHarness : Node
 				Check("the drawn card has no duplicate keys", HasDuplicateHotkeys(draftKeys) == false, string.Join(", ", draftKeys));
 				SaveUxScreenshot("ux_smoke_draft.png", "draft", Note);
 
-				// What the draw offers is read from the hero's sheet while the site holds the cards, so both halves of
-				// the draw are exercised: the packages where they are picked, the offer list where it is read.
 				currentHost.SelectUnitInternal(new UnitId(hero.Entity.Id));
 				await ToSignal(GetTree().CreateTimer(0.4f), SceneTreeTimer.SignalName.Timeout);
 				Check("begin construction is withdrawn while its draw is open", FindCommandButton(hud, "Begin Construction") == null);
 				Check("the draw leaves no offer rows on the hero's stat sheet", hud.FindChild("UnitStatsReadings_VBoxContainer", true, false) == null);
 
-				// Abandoning is the only way back out of a draw, so it is played before anything is locked: the reserved
-				// wood has to return, the begin card has to come back and the offers have to leave both grids.
 				currentHost.SelectUnitInternal(new UnitId(site.Entity.Id));
 				await ToSignal(GetTree().CreateTimer(0.4f), SceneTreeTimer.SignalName.Timeout);
 				Button? abandonButton = FindCommandButton(hud, "Abandon Construction");
@@ -533,8 +498,6 @@ public partial class MultiplayerSimulationHarness : Node
 					Check("the second draw offers three packages", FindDraftOffers().Count == 3, $"cards={FindDraftOffers().Count}");
 				}
 
-				// A hero can die while its draw is open, and the draw has to close with it: the reserved wood comes back
-				// and the card returns to the state a player who never began a construction sees.
 				Note("dying with the second draw open");
 				string midDrawDeath = await SacrificeHeroAsync(hero);
 				Check("the death states when the hero returns", midDrawDeath.Contains("returns in", StringComparison.OrdinalIgnoreCase), midDrawDeath);
@@ -586,8 +549,6 @@ public partial class MultiplayerSimulationHarness : Node
 				{
 					int buildingsBefore = CountPlayerBuildings(currentHost, 1);
 
-					// The Mender Shrine is preferred when the draw offers it, because its soldier carries an ability card:
-					// that is the only way this run can see a locked soldier's card stay readable and unpressable.
 					Button drafted = draftOptions.Find(option => option.TooltipText.Contains("Mender Shrine", StringComparison.OrdinalIgnoreCase)) ?? draftOptions[0];
 					string draftedCard = drafted.TooltipText.Split('\n')[0];
 					int offerIndex = draftCard.IndexOf(drafted);
@@ -597,8 +558,6 @@ public partial class MultiplayerSimulationHarness : Node
 					bool lockedByHotkey = offerHotkey != Key.None && hud.HandleCommandCardHotkey(offerHotkey, (KeyModifierMask)0);
 					Check("the drafted offer answers its hotkey", lockedByHotkey, offerKey);
 
-					// The announcement is a transient line the HUD replaces when it next speaks, such as the idle-worker
-					// notice that follows a finished unit. It is watched for as it appears instead of read once later.
 					bool siteAnnounced = false;
 					string siteFeedback = string.Empty;
 					for (int attempt = 0; attempt < 15; attempt++)
@@ -730,9 +689,6 @@ public partial class MultiplayerSimulationHarness : Node
 		await ToSignal(GetTree().CreateTimer(1.5f), SceneTreeTimer.SignalName.Timeout);
 		Check("the hotkeyed relic spends its gold", hud.Gold <= goldBeforeHotkeyRelic - 90f, $"{goldBeforeHotkeyRelic:0.##} -> {hud.Gold:0.##}");
 
-		// A site is raised only while a unit the map lets build actually works on it, so the player's next move is the
-		// order a person gives: select the hero and send it to the site. The walk, the work and the completion are all
-		// measured here rather than assumed from the site existing.
 		Unit3D? draftedSite = FindPlayerProductionBuilding(currentHost);
 		if (draftedSite != null)
 		{
@@ -742,9 +698,6 @@ public partial class MultiplayerSimulationHarness : Node
 			await ToSignal(GetTree().CreateTimer(0.5f), SceneTreeTimer.SignalName.Timeout);
 		}
 
-		// The design floats a soldier-granting building's charge count over it for every player, without a selection. The
-		// badge is read from the plate the screen actually draws, so a badge that stopped following the charges fails here
-		// even while the inspector still reports them.
 		Unit3D? chargeBuilding = FindPlayerProductionBuilding(currentHost);
 		UnitHealthBarOverlay? healthBars = hud.FindChild("UnitHealthBarOverlay", true, false) as UnitHealthBarOverlay;
 		bool badgeAppeared = false;
@@ -756,9 +709,6 @@ public partial class MultiplayerSimulationHarness : Node
 		}
 		Check("a soldier-granting building floats its production count without a selection", badgeAppeared,
 			$"building={chargeBuilding?.UnitId ?? "missing"}");
-		// A building's mana and the plate that follows it are published and drawn on separate cadences, so the badge is
-		// allowed the refresh it takes to catch up with a production the building has just spent. A badge that never
-		// catches up still fails here; only the frame the spend lands on is not read as a disagreement.
 		bool badgeFollowsMana = await WaitUntilAsync(() => ReadOverheadProduction(chargeBuilding, healthBars, out _, out _), 2f);
 		Check("the floating production count matches the mana the building holds", badgeFollowsMana,
 			ReadOverheadProduction(chargeBuilding, healthBars, out int badgeNow, out int availableNow) ? string.Empty : $"badge={badgeNow} available={availableNow}");
@@ -785,11 +735,6 @@ public partial class MultiplayerSimulationHarness : Node
 			Node? soldierStats = hud.FindChild("UnitStatsCategories_HBoxContainer", true, false);
 			Check("the soldier shows the standard stat sheet", soldierStats is HBoxContainer { Visible: true }, soldierStats?.Name ?? "missing");
 
-			// A soldier is the map's to command: its cards stay on the grid so a player can read what the army does, but
-			// nothing on that grid may be pressed. The order cards are left off entirely rather than offered and refused.
-			// The lock is a replicated component, so it may land a description after the unit's spawn record does. Waiting
-			// for it is part of the check: reading the grid the instant the soldier appears measured the frame before the
-			// map's own tag had been applied and called a correct lock a missing one.
 			bool soldierOrdersLocked = await WaitUntilAsync(
 				() => GameContext.World != null && GameContext.World.Has<PlayerOrdersLocked>(soldier.Entity), 5f);
 			Note($"selected unit type={soldier.UnitId} entity={soldier.Entity.Id} player={soldier.Player} ordersLocked={soldierOrdersLocked}");
@@ -815,9 +760,6 @@ public partial class MultiplayerSimulationHarness : Node
 			SaveUxScreenshot("ux_smoke_soldier.png", "soldier", Note);
 		}
 
-		// A worker is a unit the player watches and inspects, not an abstract income rate: it has to be selectable and
-		// show the standard stat sheet, so a player can reason about its gathering rate from its own damage, speed and
-		// buffs. Its cards stay empty because the map owns its orders.
 		Unit3D? worker = await WaitForUnitAsync(currentHost, "unit/worker", 1, 25f);
 		Check("the drafted building raises a worker crew", worker != null);
 		if (worker != null)
@@ -833,8 +775,6 @@ public partial class MultiplayerSimulationHarness : Node
 			Node? workerCategoryStrip = hud.FindChild("UnitStatsCategories_HBoxContainer", true, false);
 			Check("the worker shows the standard stat sheet", workerCategoryStrip is HBoxContainer);
 
-			// The building's permanent buff is part of what a player reads to judge the worker, so it has to appear on
-			// the stat sheet next to the stats it raises.
 			Node? workerEffects = BuffStrip();
 			int workerBuffIcons = workerEffects?.GetChildCount() ?? 0;
 			Check("the worker lists the buff its building gave it", workerBuffIcons >= 1, $"effects={workerBuffIcons}");
@@ -865,8 +805,6 @@ public partial class MultiplayerSimulationHarness : Node
 
 			Node? buildingStats = hud.FindChild("UnitStatsCategories_HBoxContainer", true, false);
 			Check("the building shows the standard stat sheet", buildingStats is HBoxContainer { Visible: true }, buildingStats?.Name ?? "missing");
-			// This ruleset's buildings field their units from auto-cast abilities, so there is no queue and no production
-			// box: what the building maintains is read from the stat sheet instead.
 			Node? buildingProductionBox = hud.FindChild("ProductionBox_VBoxContainer", true, false);
 			Check("a building with no production queue shows no production box", buildingProductionBox is not Control { Visible: true }, buildingProductionBox?.Name ?? "missing");
 			Node? buildingCapacitySection = hud.FindChild("UnitStatsCapacity_VBoxContainer", true, false);
@@ -884,10 +822,6 @@ public partial class MultiplayerSimulationHarness : Node
 			Check("the drafted building stands on screen", IsOnScreen(productionBuilding.GlobalPosition), $"building {productionBuilding.GlobalPosition} camera {ActiveCamera()?.Position}");
 			SaveUxScreenshot("ux_smoke_building.png", "building", Note);
 
-			// A drafted building that is reduced to zero health is a ruin on the board, not a gap: the plate it draws is
-			// crossed out, its readings say what would bring it back, and the hero mends it by being sent to it. The kill
-			// cheat goes through the same damage pipeline a player's army does, so the ruin this screen shows is the one
-			// an attacker leaves behind.
 			currentHost.SelectUnitInternal(new UnitId(productionBuilding.Entity.Id));
 			await ToSignal(GetTree().CreateTimer(0.5f), SceneTreeTimer.SignalName.Timeout);
 			Check("the destruction cheat is accepted on the drafted building", hud.TryTriggerCheat("cooked"));
@@ -923,9 +857,6 @@ public partial class MultiplayerSimulationHarness : Node
 			SaveUxScreenshot("ux_smoke_repaired.png", "repaired", Note);
 		}
 
-		// The board guards its middle with a neutral camp, and the soldier that was just raised is the army sent to
-		// clear it. This is the only fight the screen can show before the enemy base is described: the hero marches
-		// there, the camp fights back, the kill pays the bounty its template states, and the camp returns on its timer.
 		Check("the shroud cheat is accepted", hud.TryTriggerCheat("aura"));
 		Unit3D? boar = await WaitForUnitAsync(currentHost, "unit/crest_boar", 0, 15f);
 		if (boar != null) boar = FindNearestUnit(currentHost, "unit/crest_boar", 0, hero.GlobalPosition) ?? boar;
@@ -942,8 +873,6 @@ public partial class MultiplayerSimulationHarness : Node
 			bool arrived = await WaitUntilAsync(() => GodotObject.IsInstanceValid(hero) && hero.GlobalPosition.DistanceTo(campPosition) < 12f, 75f);
 			Check("the army marches to the neutral camp", arrived, $"{hero.GlobalPosition} -> camp {campPosition}");
 
-			// The soldier walks slower than the hero and follows its slot, so the army is gathered at the camp rather
-			// than beside the hero at every moment of the march.
 			bool soldierJoined = await WaitUntilAsync(() =>
 			{
 				Unit3D? follower = FindRaisedSoldier();
@@ -991,9 +920,6 @@ public partial class MultiplayerSimulationHarness : Node
 				$"camps {campsAfterKill} -> {CountUnits(currentHost, "unit/crest_boar", 0)}");
 		}
 
-		// The camp fight can kill the hero, and a revival replaces its view: the hero this run keeps handing around
-		// would then be a freed node, and every order aimed at it would name nothing. The flow starts from whoever is
-		// standing now, waiting out a revival if the camp won.
 		hero = await WaitForLiveHeroAsync();
 		Check("the hero is standing for the death and revival flow", hero != null);
 		if (hero == null) return FinishUxSmoke(report, passed);
@@ -1019,10 +945,6 @@ public partial class MultiplayerSimulationHarness : Node
 			SaveUxScreenshot("ux_smoke_revived.png", "revived", Note);
 		}
 
-		// A match only ends when the enemy Nexus falls, so the hero is sent at it through the same attack order a right
-		// click issues and given the damage a developer needs to reach the end in one blow. What the screen has to show is
-		// the fight and then the victory it causes. The board is already revealed by the shroud cheat, so the enemy base
-		// is described and can be clicked without marching there to look first.
 		Unit3D? enemyNexus = await WaitForUnitAsync(currentHost, "building/nexus", 2, 10f);
 		Check("the enemy Nexus replicates once the board is revealed", enemyNexus != null);
 		Unit3D? attacker = FindUnit(currentHost, "hero/", 1);
@@ -1034,10 +956,6 @@ public partial class MultiplayerSimulationHarness : Node
 			Check("the hero is the screen's selection", currentHost.SelectedUnits.Count == 1 && currentHost.SelectedUnits[0].Entity == attacker.Entity, $"selected={currentHost.SelectedUnits.Count}");
 			Note($"attack ids: hero player={attacker.Player} controllable={GameContext.PerspectiveFilter.CanControl(attacker.Player)} server={currentHost.GetServerEntityIdForHarness(attacker.Entity.Id)} nexus server={currentHost.GetServerEntityIdForHarness(enemyNexus.Entity.Id)}");
 
-			// A player reaches the enemy base by walking there, so the hero does the same and the crossing is checked
-			// before the fight. The attack is ordered once the hero arrives: a revealed building across the board can
-			// have no walkable approach within melee reach, and the match refuses such a target rather than walking the
-			// hero to a spot from which it could never land a blow, which is the case its own chase tests pin down.
 			float distanceBefore = attacker.GlobalPosition.DistanceTo(enemyNexus.GlobalPosition);
 			currentHost.IssueMoveCommand(enemyNexus.GlobalPosition);
 			bool approached = await WaitUntilAsync(() => GodotObject.IsInstanceValid(attacker) && attacker.GlobalPosition.DistanceTo(enemyNexus.GlobalPosition) < 12f, 45f);
@@ -1074,9 +992,6 @@ public partial class MultiplayerSimulationHarness : Node
 				Check("the hero's attack takes the enemy Nexus's health", struck, $"nexus {nexusHealthBefore:0.#} -> {nexusHealthAfter:0.#} hero={attacker.GlobalPosition}");
 				SaveUxScreenshot("ux_smoke_combat.png", "combat", Note);
 
-				// Breaking a 6000 point Nexus with one hero takes minutes of real fighting, so the ending is reached the way
-				// a developer reaches it: the end-match cheat, after which the screen has to be the victory card and not the
-				// match still running behind it.
 				Check("the end-match cheat is accepted", hud.TryTriggerCheat("ezclap"));
 				bool victoryShown = await WaitUntilAsync(() =>
 				{
@@ -1359,10 +1274,6 @@ public partial class MultiplayerSimulationHarness : Node
 		return world.Get<Health>(unit.Entity).Current;
 	}
 
-	/// <summary>
-	///     Finishes the placement a card armed, which is what a click on the ground does: the silhouette is only a preview,
-	///     and the order that raises the template is submitted by the placement the click ends.
-	/// </summary>
 	private static void PlaceActiveBuilding(GameHost host, Vector3 position)
 	{
 		MethodInfo? place = typeof(GameHost).GetMethod("ExecuteBuildingPlacement", BindingFlags.Instance | BindingFlags.NonPublic);

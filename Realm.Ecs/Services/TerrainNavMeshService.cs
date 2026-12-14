@@ -13,6 +13,11 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Ecs.Services;
 
+/// <summary>
+///     Builds the navigation mesh the units path across, and rebuilds it when the terrain or the obstacles that block the
+///     ground change. It also works out which units stand on walkable ground after a rebake, so a unit never follows a path
+///     the new mesh no longer holds.
+/// </summary>
 public partial class TerrainNavMeshService
 {
 	/// <summary>
@@ -62,6 +67,11 @@ public partial class TerrainNavMeshService
 	private float _checkCellZ;
 	private bool _isCellBlockedByOtherObstacle;
 
+	/// <summary>
+	///     Binds the service to one process's simulation and builds the callbacks its queries reuse, so a rebake allocates no
+	///     delegate of its own.
+	/// </summary>
+	/// <param name="context">The simulation context this service belongs to.</param>
 	public TerrainNavMeshService(SimulationContext context)
 	{
 		_context = context;

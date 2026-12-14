@@ -7,32 +7,14 @@ namespace Realm.Client.Testing;
 
 public static partial class MultiplayerEcsSyncTestSupport
 {
-	/// <summary>
-	///     How far apart two screens' records of the same unit may sit before they are held against each other. Each
-	///     screen dumps its command grid once a second from its own game time, so the two clocks are compared at the
-	///     nearest record rather than at an exact instant; a record further apart is one the other screen never took.
-	/// </summary>
 	private const float AbilityGridMatchWindowSeconds = 2.5f;
 
-	/// <summary>
-	///     How long before the end of the run a divergence has to hold before it is a failure. What a map declared about
-	///     a unit is restated over a few descriptions after that unit's ability list changes, so a screen caught inside
-	///     that window offers everything for a fraction of a second and then heals on its own. A grid that is still
-	///     wrong for this long is one nothing will heal, which is the failure this check exists for.
-	/// </summary>
 	private const float AbilityGridPersistenceSeconds = 2.0f;
 
 	private readonly record struct AbilityGridRecord(float Time, int ServerEntityId, string UnitType, string Visible, string BuildVisible, int BuildOptionCount);
 
 	private readonly record struct AbilityGridPair(AbilityGridRecord Client, AbilityGridRecord Host);
 
-	/// <summary>
-	///     Holds the two screens' command grids against each other. A map that withholds an option from a unit speaks to
-	///     every screen about it, by name rather than by the unit's ability list, and those statements are the only thing
-	///     that keeps the withheld option off the grid: a screen that loses them offers everything the unit's template
-	///     declares, which reads as a screen playing a different game from the one beside it. The grid is dumped by each
-	///     screen rather than computed here, so this compares exactly what the panel would draw.
-	/// </summary>
 	private static void CompareAbilityGridRecords(string hostDirectory, string clientDirectory, MultiplayerEcsSyncReport report)
 	{
 		Dictionary<string, List<AbilityGridRecord>> hostRecords = ReadAbilityGridRecords(Path.Combine(hostDirectory, "host.log"));
@@ -74,8 +56,6 @@ public static partial class MultiplayerEcsSyncTestSupport
 
 			if (!differedAtAll) continue;
 
-			// The failure is a grid nothing is going to heal: it is wrong now, and it was already wrong a persistence
-			// window earlier. A single late sample of a restatement in flight is not that.
 			if (!hasTailPair || !differedThroughoutTheTail)
 			{
 				healedMismatchCount++;
@@ -103,11 +83,6 @@ public static partial class MultiplayerEcsSyncTestSupport
 		for (int index = 0; index < Math.Min(divergences.Count, 8); index++) report.AddSummaryLine($"  {divergences[index]}");
 	}
 
-	/// <summary>
-	///     Holds each of one screen's records against the other screen's nearest record in time. A screen dumps a grid
-	///     every second, so pairing them this way compares the two grids at the same moments instead of at the two
-	///     screens' first and last dumps, which can be seconds apart.
-	/// </summary>
 	private static List<AbilityGridPair> PairAbilityGridRecords(List<AbilityGridRecord> clientUnitRecords, List<AbilityGridRecord> hostUnitRecords)
 	{
 		List<AbilityGridPair> pairs = new();
@@ -137,11 +112,6 @@ public static partial class MultiplayerEcsSyncTestSupport
 
 	private static string DescribeCount(string ids) => ids.Split('|', StringSplitOptions.RemoveEmptyEntries).Length.ToString(CultureInfo.InvariantCulture);
 
-	/// <summary>
-	///     Reads every command grid each screen dumped for every unit, in the order it dumped them. The key is the unit's
-	///     template and the server identifier it holds, because one screen draws both seats' builders and those are two
-	///     units of one type.
-	/// </summary>
 	private static Dictionary<string, List<AbilityGridRecord>> ReadAbilityGridRecords(string logPath)
 	{
 		var records = new Dictionary<string, List<AbilityGridRecord>>(StringComparer.Ordinal);

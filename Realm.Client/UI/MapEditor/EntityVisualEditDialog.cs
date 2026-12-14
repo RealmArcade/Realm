@@ -697,8 +697,6 @@ public partial class EntityVisualEditDialog : FloatingDialogBase
 	{
 		if (selectedObject == null || !GodotObject.IsInstanceValid(selectedObject) || GameContext.Host == null) return;
 
-		// An item is edited by the item template dialog, which owns the ground model, the icon and the grants, so a drop
-		// selected on the terrain is handed there rather than given this dialog's transform and shader controls.
 		if (selectedObject is LootItem3D lootItem)
 		{
 			if (!string.IsNullOrEmpty(lootItem.ItemTypeId)) Hud?.OpenItemTemplateEditor(lootItem.ItemTypeId);

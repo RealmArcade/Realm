@@ -1,4 +1,3 @@
-// Extracted from UIStyle.cs (task 7 role split).
 using System;
 using System.Collections.Generic;
 using Godot;
@@ -30,10 +29,6 @@ public static partial class UIStyle
 		return infoVBox;
 	}
 
-	/// <summary>
-	/// Configures a popover root: hidden until shown, full-rect and blocking input
-	/// so a click outside the card dismisses it instead of reaching the screen below.
-	/// </summary>
 	public static void ConfigurePopoverRoot(Control root, string nodeName)
 	{
 		root.Name = nodeName;
@@ -50,10 +45,6 @@ public static partial class UIStyle
 		return grid;
 	}
 
-	/// <summary>
-	/// Binds the three-panel chrome (background plus both pillars) that the lobby,
-	/// map and menu scenes all declare with the same node names.
-	/// </summary>
 	public static (Panel Background, Panel LeftPillar, Panel RightPillar) BindStandardChrome(Node root)
 	{
 		return (root.GetNode<Panel>("Background"),
@@ -72,10 +63,6 @@ public static partial class UIStyle
 		return scroll;
 	}
 
-	/// <summary>
-	/// Gives a scroll container's vertical bar the console treatment: a bronze grabber over a dark track, brightening to
-	/// gold on hover and cyan while held. Width, corner rounding and grabber tint are the parts that vary between panels.
-	/// </summary>
 	public static void ApplyScrollBar(VScrollBar? vScroll, float width = 4f, int cornerRadius = 2, Color? grabberColor = null, float trackAlpha = 0.3f)
 	{
 		if (vScroll == null) return;
@@ -107,11 +94,6 @@ public static partial class UIStyle
 		return center;
 	}
 
-	/// <summary>
-	/// The frame the editor's modal popups are all built from: a full-screen wash, a stone card centred on it, and a
-	/// vertical body filling that card. The card and body sizes are the only things a caller varies. The wash comes
-	/// back with the body because a popup that closes itself frees the wash rather than the card.
-	/// </summary>
 	public static (Panel wash, VBoxContainer body) CreateModalCard(Node owner, Vector2 cardSize, Vector2 bodySize)
 	{
 		var wash = new Panel();

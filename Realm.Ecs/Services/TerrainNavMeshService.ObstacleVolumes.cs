@@ -1,4 +1,3 @@
-// Extracted from TerrainNavMeshService.cs (task 6 decomposition).
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -14,6 +13,7 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Ecs.Services;
 
+/// <inheritdoc/>
 public partial class TerrainNavMeshService
 {
 	private void InvalidatePathsQueryAction(Entity entity, ref Position pos, ref MoveTo moveTo, ref PathFollow pf)
@@ -45,6 +45,12 @@ public partial class TerrainNavMeshService
 		}
 	}
 
+	/// <summary>
+	///     Drops the paths that run through a place whose walkability just changed, so a unit crossing the new obstacle
+	///     plans again instead of walking into it.
+	/// </summary>
+	/// <param name="center">The middle of the changed area.</param>
+	/// <param name="radius">How far from the middle the change reaches.</param>
 	public void InvalidateIntersectingPaths(Vector3 center, float radius)
 	{
 		_invalidateCenter = center;

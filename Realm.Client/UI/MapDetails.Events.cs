@@ -1,5 +1,3 @@
-﻿// Event wiring. Each Register* group pairs a set of children with the callbacks that move the
-// page: carousel arrows, the download button, the smooth scroll containers, and the hover rows.
 
 using System;
 using System.Collections.Generic;

@@ -10,7 +10,6 @@ using Realm.Shared.Textures;
 
 namespace Realm.Shared.Metadata;
 
-/// <summary>the compression flag.</summary>
 public static partial class RealmMetadataHelper
 	{
 	public static bool ExtractIsCompressed(string? metadataJson)

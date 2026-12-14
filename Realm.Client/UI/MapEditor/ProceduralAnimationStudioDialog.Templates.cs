@@ -1,6 +1,3 @@
-﻿// The template catalogue behind the picker: presets, map templates, metadata templates, host
-// registry entries and sample templates are all flattened into one id set before the picker is
-// populated, so a template that exists in two sources still appears once.
 
 using System;
 using System.Collections.Generic;

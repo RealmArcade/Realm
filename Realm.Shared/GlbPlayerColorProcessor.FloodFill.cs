@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>the flood fill over the mask.</summary>
 public static partial class GlbPlayerColorProcessor
 	{
 	private static bool[] RunFloodFill(

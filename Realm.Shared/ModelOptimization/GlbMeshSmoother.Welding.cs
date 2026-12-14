@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>the spatial lookup, corner normals and welded tangents.</summary>
 public static unsafe partial class GlbMeshSmoother
 	{
 	private static Dictionary<SpatialPositionKey, List<(int TriIdx, int CornerIdx)>> BuildSpatialPosMap(int triangleCount, uint[] indices, Vector3[] positions)

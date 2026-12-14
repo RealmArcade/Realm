@@ -6,16 +6,8 @@ using System;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-///     The four commands every selection has: move, stop, hold and build. They are styled and wired here because they
-///     share one look and one notice; everything else on the command card is the selection's own business.
-/// </summary>
 public static class CommandCardButtons
 {
-	/// <summary>
-	///     Styles and wires the four buttons found in the scene. <paramref name="feedback" /> shows the command's notice
-	///     and <paramref name="enterBuildMenu" /> opens the build sub-menu.
-	/// </summary>
 	public static void Wire(Button move, Button stop, Button hold, Button build,
 		Action<string, Color> feedback, Action enterBuildMenu)
 	{
@@ -39,10 +31,6 @@ public static class CommandCardButtons
 			enterBuildMenu);
 	}
 
-	/// <summary>
-	///     The look shared by the console's icon buttons: a trimmed icon, a translated tooltip with the original as the
-	///     fallback when a translation is missing, and a flat plate with no focus ring.
-	/// </summary>
 	public static void Style(Button btn, string iconPath, string tooltip, Action onClick)
 	{
 		btn.Flat = false;

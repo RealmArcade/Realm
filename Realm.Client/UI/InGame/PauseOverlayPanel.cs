@@ -5,11 +5,6 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-/// The multiplayer pause overlay: who paused, everyone still connected, and the resume-for-everyone button with its
-/// countdown. The panel builds itself on the first pause (there is no reason to hold an invisible modal for a whole
-/// match) and re-reads the network service each time it is asked to update.
-/// </summary>
 public sealed class PauseOverlayPanel
 {
 	public PanelContainer? Root { get; private set; }
@@ -18,10 +13,6 @@ public sealed class PauseOverlayPanel
 	private Button? _resumeButton;
 	private VBoxContainer? _playerListContainer;
 
-	/// <summary>
-	/// Brings the overlay in line with the pause state: shown only while paused, and rebuilt on every update while it is
-	/// because the player list changes as people leave.
-	/// </summary>
 	public void Update(Node owner)
 	{
 		if (Root == null) Build(owner);
@@ -86,10 +77,6 @@ public sealed class PauseOverlayPanel
 		owner.AddChild(Root);
 	}
 
-	/// <summary>
-	/// The resume button is held down while the countdown runs so nobody can restart it mid-way; the label counts that
-	/// countdown rather than saying "resume".
-	/// </summary>
 	private void UpdateResumeButton()
 	{
 		if (_resumeButton == null) return;
@@ -125,9 +112,6 @@ public sealed class PauseOverlayPanel
 		foreach (var child in _playerListContainer.GetChildren()) child.QueueFree();
 	}
 
-	/// <summary>
-	/// Only the players still in the match are listed; spectators are not paused and would be noise here.
-	/// </summary>
 	private void PopulatePlayerList()
 	{
 		if (GameContext.Lobby == null || _playerListContainer == null) return;

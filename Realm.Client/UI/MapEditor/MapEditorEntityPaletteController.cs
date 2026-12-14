@@ -214,12 +214,6 @@ public class MapEditorEntityPaletteController
 		SelectCategory("Units", triggerAddObject: false);
 	}
 
-	/// <summary>
-	///     Names a category the way the list shows it. Each label is a literal translation call site, which is what keeps the
-	///     category names in the catalogs rather than only in the code that builds the list.
-	/// </summary>
-	/// <param name="category">The category whose label is wanted.</param>
-	/// <returns>The translated label, or the category id itself when the category has no label of its own.</returns>
 	private static string GetCategoryLabel(string category)
 	{
 		return category switch
@@ -235,14 +229,6 @@ public class MapEditorEntityPaletteController
 		};
 	}
 
-	/// <summary>
-	///     Builds one labelled row of the selector: the name of what the row chooses, then the list itself. The two rows
-	///     read as one control, so the object palette is a category and a template rather than a wall of category buttons.
-	/// </summary>
-	/// <param name="labelText">The text naming what the row chooses.</param>
-	/// <param name="labelTooltip">What the row's list is for.</param>
-	/// <param name="optionName">The node name the list is registered under, which names the row after it.</param>
-	/// <returns>The list the row holds.</returns>
 	private OptionButton CreateRow(string labelText, string labelTooltip, string optionName)
 	{
 		var row = new HBoxContainer();
@@ -302,11 +288,6 @@ public class MapEditorEntityPaletteController
 		}
 	}
 
-	/// <summary>
-	///     Points the category list at the category the editor is placing from, so a category chosen anywhere else - an
-	///     eyedropper pick or a restored session - reads in the list rather than leaving it on a category nothing uses.
-	/// </summary>
-	/// <param name="category">The category the palette is showing.</param>
 	private void SyncCategorySelection(string category)
 	{
 		if (_optCategory == null) return;

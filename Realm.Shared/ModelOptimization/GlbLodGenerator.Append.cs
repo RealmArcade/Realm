@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>appending the simplified primitive and its index stream.</summary>
 public static unsafe partial class GlbLodGenerator
 	{
 	private static bool TryAppendCompactedPrimitive(JsonObject primObj, uint[] simplifiedIndices, PrimitiveGeometry geometry, JsonObject root, byte[] binBytes, MemoryStream newBinStream, JsonArray newPrimitives)

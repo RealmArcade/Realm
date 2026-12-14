@@ -6,10 +6,18 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Ecs.Services;
 
+/// <summary>
+///     Advances the shroud of a world: it resolves which players share a vision group, then stamps and clears a vision disc
+///     for every living unit that reveals ground, so what a group sees is the sum of its units.
+/// </summary>
 public static class ShroudSimulationService
 {
+	/// <summary>How often the shroud is recomputed, in seconds, which is slower than the simulation tick.</summary>
 	public const float UpdateInterval = 0.1f;
 
+	/// <summary>Recomputes the explored and visible cells of the world's shroud for this tick.</summary>
+	/// <param name="world">The world whose shroud is advanced.</param>
+	/// <param name="worldEntity">The entity that carries the shroud and terrain state.</param>
 	public static unsafe void Tick(EcsWorld world, Entity worldEntity)
 	{
 		if (world == null || !world.IsAlive(worldEntity) || !world.Has<ShroudState>(worldEntity)) return;
@@ -86,8 +94,6 @@ public static class ShroudSimulationService
 			int playerIndex = owner.PlayerIndex;
 			if ((uint)playerIndex >= (uint)ShroudGrid.MaxGroups) continue;
 
-			// Sight is what lifts the shroud, and it is the one number a template states for it: a unit that only stated a
-			// scan radius is measured by that, because before sight was separated from scanning it was the same number.
 			float sightRange = world.Has<TargetIntel>(entity) ? world.Get<TargetIntel>(entity).SightRange : 0f;
 			if (sightRange <= 0f) sightRange = world.Has<ScanRadius>(entity) ? world.Get<ScanRadius>(entity).Value : 0f;
 			if (sightRange <= 0f) continue;

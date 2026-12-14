@@ -9,69 +9,34 @@ using Steamworks;
 
 namespace Realm.Client.Network;
 
-/// <summary>
-///     The lobby directory, which is Steam's. It creates, lists, joins and leaves Steam lobbies, keeps the short
-///     advertisement in Steam metadata, and carries pre-match chat through Steam's lobby chat so it works before the match
-///     connection exists. Nothing here calls a Realm server: there is no registry, no heartbeat, no GeoIP and no address to
-///     share, and a lobby is found because Steam knows about it.
-/// </summary>
 public static class SteamLobbyDirectory
 {
-	/// <summary>The map's path name, which is what the browser shows and the join matches on.</summary>
 	public const string MapKey = "map";
 
-	/// <summary>The map's version string.</summary>
 	public const string MapVersionKey = "mapVersion";
 
-	/// <summary>
-	///     The package hash of the map the host will run, which is the hash of the manifest that package carries. Two
-	///     machines holding the same package read the same value from it, and reading it costs one file read, so a joiner
-	///     can tell before it connects whether this screen already holds the map the lobby plays or has to be sent it.
-	/// </summary>
 	public const string MapHashKey = "mapHash";
 
-	/// <summary>
-	///     The Workshop item Steam can hand the lobby's exact map from, or zero when Steam cannot: the map was never
-	///     published, or the host is playing a copy it imported rather than the folder Steam installs. It is what a joiner
-	///     subscribes to when it does not hold the map, and an absence is what tells it the host has to send the map itself.
-	/// </summary>
 	public const string MapWorkshopIdKey = "mapWorkshopId";
 
-	/// <summary>The engine generation the map declares, which decides whether an older game can play it.</summary>
 	public const string EngineGenerationKey = "generation";
 
-	/// <summary>The game build the host runs.</summary>
 	public const string GameBuildKey = "build";
 
-	/// <summary>The match mode the lobby plays.</summary>
 	public const string ModeKey = "mode";
 
-	/// <summary>How many seats the lobby's map offers.</summary>
 	public const string SeatsKey = "seats";
 
-	/// <summary>The host's SteamID64, which is what a joiner connects to.</summary>
 	public const string HostSteamIdKey = "hostSteamId";
 
-	/// <summary>
-	///     Whether the host's copy of the map is trusted, which the browser draws as a badge and the join asks about once.
-	///     The host states it because it is the side that holds the map; a joiner cannot judge a map it has not downloaded.
-	/// </summary>
 	public const string MapTrustKey = "mapTrust";
 
-	/// <summary>Why the host's map is not trusted, as a <c>MapTrustReason</c> value so the joiner can name the reason.</summary>
 	public const string MapTrustReasonKey = "mapTrustReason";
 
-	/// <summary>Whether the lobby has a join code. The code itself is never written here, because metadata is public.</summary>
 	public const string RequiresCodeKey = "requiresCode";
 
-	/// <summary>The largest lobby Steam will hold.</summary>
 	public const int MaximumSteamLobbyMembers = 250;
 
-	/// <summary>
-	///     The headroom a code-gated lobby is given over its seats. A member may stand in a code-gated room before entering
-	///     the code, so a room sized exactly to its seats would fill with people who cannot play and shut out the ones holding
-	///     the code.
-	/// </summary>
 	public const int CodeGatedHeadroom = 2;
 
 	private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
@@ -96,29 +61,14 @@ public static class SteamLobbyDirectory
 
 	private static Callback<LobbyDataUpdate_t>? _dataUpdateCallback;
 
-	/// <summary>
-	///     Raised when Steam reports a member entering or leaving the lobby this screen is in. The roster is reconciled from
-	///     this rather than from polling, so a player who leaves is removed as soon as Steam says so.
-	/// </summary>
 	public static event Action<SteamLobbyMembershipChange>? MembershipChanged;
 
-	/// <summary>Raised when another member says something in the lobby's chat.</summary>
 	public static event Action<SteamLobbyChatEntry>? ChatMessageReceived;
 
-	/// <summary>Raised when the lobby this screen is in is no longer joinable or no longer exists.</summary>
 	public static event Action? LobbyClosed;
 
-	/// <summary>Whether Steamworks is running, which is the only state in which a lobby can exist.</summary>
 	public static bool IsAvailable => GameContext.Steam.IsAvailable;
 
-	/// <summary>
-	///     Creates a Steam lobby for this host. The visibility is Steam's own: public lobbies appear in the browser,
-	///     friends-only ones in a friend's list, private ones only through an invitation, and invisible ones nowhere.
-	/// </summary>
-	/// <param name="visibility">The Steam visibility the host chose.</param>
-	/// <param name="seatCount">The playable slots the lobby's map offers.</param>
-	/// <param name="requiresCode">Whether a join code gates seating, which needs headroom above the seats.</param>
-	/// <returns>The Steam lobby's id, or zero when Steam refused to create one.</returns>
 	public static async Task<ulong> CreateAsync(ELobbyType visibility, int seatCount, bool requiresCode)
 	{
 		if (!IsAvailable) return 0;
@@ -170,12 +120,6 @@ public static class SteamLobbyDirectory
 		pending?.TrySetResult(created.m_ulSteamIDLobby);
 	}
 
-	/// <summary>
-	///     Enters a Steam lobby by id. Entry is Steam's decision: a lobby that closed, is full, or is friends-only answers a
-	///     refusal this method states in the player's words.
-	/// </summary>
-	/// <param name="lobbyId">The Steam lobby id.</param>
-	/// <returns>An empty string when the screen is in the lobby, or the reason it is not.</returns>
 	public static async Task<string> JoinAsync(ulong lobbyId)
 	{
 		if (!IsAvailable) return GameContext.Steam.UnavailableExplanation;
@@ -240,11 +184,6 @@ public static class SteamLobbyDirectory
 		return TranslationServer.Translate("This lobby could not be entered. It may be full, friends-only or closed.");
 	}
 
-	/// <summary>
-	///     Asks Steam for the lobbies this screen could join, filtered to the game build and protocol the running game speaks
-	///     so a screen that has not restarted after an update is never offered a lobby it cannot play.
-	/// </summary>
-	/// <returns>The lobbies Steam listed, newest answer replacing the last one.</returns>
 	public static async Task<IReadOnlyList<ulong>> BrowseAsync()
 	{
 		if (!IsAvailable) return Array.Empty<ulong>();
@@ -265,8 +204,6 @@ public static class SteamLobbyDirectory
 
 		try
 		{
-			// The build number is the lock: Steam keeps players in step, and a screen that has not restarted after an update is
-			// filtered out here rather than offered a lobby it would fail to join.
 			SteamMatchmaking.AddRequestLobbyListStringFilter(GameBuildKey, RealmVersion.GameBuildNumber, ELobbyComparison.k_ELobbyComparisonEqual);
 			SteamAPICall_t call = SteamMatchmaking.RequestLobbyList();
 			_listResult.Set(call);
@@ -304,8 +241,6 @@ public static class SteamLobbyDirectory
 		return lobbyIds;
 	}
 
-	/// <summary>Leaves the Steam lobby this screen is in, if it is in one.</summary>
-	/// <param name="lobbyId">The lobby to leave, or zero to leave whatever lobby Steam says this screen is in.</param>
 	public static void Leave(ulong lobbyId)
 	{
 		if (!IsAvailable) return;
@@ -335,7 +270,6 @@ public static class SteamLobbyDirectory
 		}
 	}
 
-	/// <summary>Writes one short advertisement value into a lobby's metadata.</summary>
 	public static void SetData(ulong lobbyId, string key, string value)
 	{
 		if (!IsAvailable || lobbyId == 0) return;
@@ -350,7 +284,6 @@ public static class SteamLobbyDirectory
 		}
 	}
 
-	/// <summary>Reads one advertisement value out of a lobby's metadata.</summary>
 	public static string GetData(ulong lobbyId, string key)
 	{
 		if (!IsAvailable || lobbyId == 0) return string.Empty;
@@ -366,7 +299,6 @@ public static class SteamLobbyDirectory
 		}
 	}
 
-	/// <summary>Reads a lobby's member count as Steam states it.</summary>
 	public static int GetMemberCount(ulong lobbyId)
 	{
 		if (!IsAvailable || lobbyId == 0) return 0;
@@ -381,7 +313,6 @@ public static class SteamLobbyDirectory
 		}
 	}
 
-	/// <summary>The SteamID64 of a lobby's owner, who is the host.</summary>
 	public static ulong GetOwnerSteamId(ulong lobbyId)
 	{
 		if (!IsAvailable || lobbyId == 0) return 0;
@@ -396,7 +327,6 @@ public static class SteamLobbyDirectory
 		}
 	}
 
-	/// <summary>The SteamID64s of everybody standing in a lobby, in Steam's order.</summary>
 	public static IReadOnlyList<ulong> GetMembers(ulong lobbyId)
 	{
 		if (!IsAvailable || lobbyId == 0) return Array.Empty<ulong>();
@@ -420,11 +350,6 @@ public static class SteamLobbyDirectory
 		return members;
 	}
 
-	/// <summary>
-	///     Sets how Steam lists the lobby: public ones appear in the browser, friends-only ones in a friend's list, private
-	///     ones only through an invitation and invisible ones nowhere. A host may change this between opening the room and
-	///     publishing it, which is why it is written again when the lobby is published.
-	/// </summary>
 	public static void SetVisibility(ulong lobbyId, ELobbyType visibility)
 	{
 		if (!IsAvailable || lobbyId == 0) return;
@@ -439,10 +364,6 @@ public static class SteamLobbyDirectory
 		}
 	}
 
-	/// <summary>
-	///     Opens or closes the lobby to new members. A code-gated lobby closes once its seats are taken, so a stranger
-	///     without the code can never occupy the last one.
-	/// </summary>
 	public static void SetJoinable(ulong lobbyId, bool joinable)
 	{
 		if (!IsAvailable || lobbyId == 0) return;
@@ -457,7 +378,6 @@ public static class SteamLobbyDirectory
 		}
 	}
 
-	/// <summary>Says something in the lobby's chat, which every member receives before the match connection exists.</summary>
 	public static void SendChat(string message)
 	{
 		if (!IsAvailable || string.IsNullOrEmpty(message)) return;
@@ -473,7 +393,6 @@ public static class SteamLobbyDirectory
 		}
 	}
 
-	/// <summary>Opens Steam's own invitation dialog for the lobby this screen is in.</summary>
 	public static bool OpenInviteDialog(ulong lobbyId)
 	{
 		if (!IsAvailable || lobbyId == 0) return false;
@@ -566,15 +485,11 @@ public static class SteamLobbyDirectory
 	}
 }
 
-/// <summary>One member entering or leaving a Steam lobby, as Steam reported it.</summary>
 public readonly record struct SteamLobbyMembershipChange(ulong LobbyId, ulong SteamId, uint StateChangeFlags)
 {
-	/// <summary>Whether this change is somebody entering the lobby.</summary>
 	public bool Entered => (StateChangeFlags & (uint)EChatMemberStateChange.k_EChatMemberStateChangeEntered) != 0;
 
-	/// <summary>Whether this change is somebody leaving the lobby for any reason.</summary>
 	public bool Left => !Entered;
 }
 
-/// <summary>One line of pre-match chat, with the Steam identity that said it.</summary>
 public readonly record struct SteamLobbyChatEntry(ulong LobbyId, ulong SteamId, string PersonaName, string Text);

@@ -3,10 +3,6 @@ using Realm.Shared.Metadata;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Reading a definition's presentation settings out of the one placeable store: collision radius, brightness,
-///     colour tint and death shader, and the luminance flag the editor toggles across every placeable kind at once.
-/// </summary>
 public static class RegistryLookups
 {
 	public static float GetRegistryCollisionCircleRatio(RegistryService registries, string primaryKey)

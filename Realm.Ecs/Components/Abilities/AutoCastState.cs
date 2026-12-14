@@ -7,8 +7,10 @@ namespace Realm.Ecs.Components.Abilities;
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct AutoCastState
 {
+	/// <summary>Whether auto-cast is on for the unit, stored as a byte so the component stays blittable.</summary>
 	public byte EnabledByte;
 
+	/// <summary>Whether the unit casts the abilities it has auto-cast switched on for without being told to.</summary>
 	public bool Enabled
 	{
 		get => EnabledByte != 0;

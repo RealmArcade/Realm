@@ -6,20 +6,11 @@ using static Godot.Control;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the texture accordion needs from the editor: the option-button styling every button in it uses, the label
-/// refresh the two apply checkboxes trigger, and the replace-texture dialog, which the editor owns and reuses.
-/// </summary>
 public sealed record TextureSettingsHooks(
 	Action<Button, string, Action, int, string> SetupOptionButton,
 	Action RefreshLabels,
 	Action OpenReplaceTextureDialog);
 
-/// <summary>
-/// The texture paint accordion: the ground/cliff texture labels with their apply checkboxes, the global swap button,
-/// the swatch grid and the scroll container that clips it, and the replace-texture button. It builds the controls and
-/// exposes them; the swatch population and label refresh stay in the editor, which is where the selected indices live.
-/// </summary>
 public sealed class TextureSettingsPanel
 {
 	private readonly TextureSettingsHooks _hooks;
@@ -39,11 +30,6 @@ public sealed class TextureSettingsPanel
 	public Control? SwatchesGrid { get; private set; }
 	public Button ReplaceButton { get; private set; } = null!;
 
-	/// <summary>
-	/// Builds the accordion inside <paramref name="container"/>. The two apply checkboxes are built, laid out into
-	/// their rows and wired here because the "at least one must stay on" rule is a property of this panel, not of the
-	/// editor; the swatch grid is only located and wrapped, then left for the editor to fill.
-	/// </summary>
 	public void Build(VBoxContainer container)
 	{
 		TerrainLabel = container.GetNode<Label>("LblTerrainTexture");
@@ -83,8 +69,6 @@ public sealed class TextureSettingsPanel
 		CliffApply.AddThemeFontSizeOverride("font_size", 10);
 		UIStyle.ApplyCheckboxStyle(CliffApply);
 
-		// Turning one off while the other is already off would leave nothing to paint with, so the last one on wins:
-		// the other is switched back on without re-emitting the signal.
 		GroundApply.Toggled += toggled =>
 		{
 			if (!toggled && (CliffApply == null || !CliffApply.ButtonPressed))
@@ -106,10 +90,6 @@ public sealed class TextureSettingsPanel
 		};
 	}
 
-	/// <summary>
-	/// Moves each label out of the container and into a row beside its checkbox, restoring the label's original
-	/// index so the rows sit where the labels were instead of at the bottom of the accordion.
-	/// </summary>
 	private void LayoutTextureRows(VBoxContainer container)
 	{
 		GroundRow = BuildRow(container, TerrainLabel, GroundApply, "RowGroundTexture");
@@ -146,10 +126,6 @@ public sealed class TextureSettingsPanel
 		}, 11, "Globally swap grass/dirt texture assignment indices (X)");
 	}
 
-	/// <summary>
-	/// Puts the swatch grid inside a scroll container when the scene ships it unwrapped. The wrap keeps the grid's
-	/// position in the accordion, so the palette does not jump to the bottom once it can scroll.
-	/// </summary>
 	private void WrapSwatchGridInScrollContainer(VBoxContainer container)
 	{
 		SwatchesScroll = container.GetNodeOrNull<ScrollContainer>("ScrollSwatches");

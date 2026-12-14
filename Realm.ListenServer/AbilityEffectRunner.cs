@@ -23,10 +23,6 @@ public class AbilityEffectRunner
 	private int _castingPlayerIndex;
 	private Entity _castingEntity;
 
-	/// <summary>
-	///     Raised with the caster, the point it aimed at and the radius to search, which is how a gather effect hands the
-	///     order to the authority that owns the resource nodes.
-	/// </summary>
 	public Action<Entity, Vector3, float>? GatherRequested { get; set; }
 
 	public AbilityEffectRunner(SimulationContext context, Func<int, int, bool> areAllied, Func<string, Vector3, int, UnitId> summon)

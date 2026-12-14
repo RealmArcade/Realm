@@ -12,12 +12,17 @@ public readonly ref struct QueryEnumerable
 	private readonly EcsWorld _world;
 	private readonly QueryDescription _query;
 
+	/// <summary>Binds a world and a filter, which the loop over this value then walks.</summary>
+	/// <param name="world">The world to enumerate.</param>
+	/// <param name="query">The filter the entities must match.</param>
 	public QueryEnumerable(EcsWorld world, QueryDescription query)
 	{
 		_world = world;
 		_query = query;
 	}
 
+	/// <summary>The enumerator a foreach loop over this value uses, which allocates nothing.</summary>
+	/// <returns>A fresh enumerator over the same world and filter.</returns>
 	public QueryEnumerator GetEnumerator() => new QueryEnumerator(_world, _query);
 }
 
@@ -32,6 +37,9 @@ public ref struct QueryEnumerator
 	private ulong _currentMatch;
 	private Entity _current;
 
+	/// <summary>Binds a world and a filter to one enumeration.</summary>
+	/// <param name="world">The world to enumerate.</param>
+	/// <param name="query">The filter the entities must match.</param>
 	public QueryEnumerator(EcsWorld world, QueryDescription query)
 	{
 		_world = world;
@@ -41,6 +49,8 @@ public ref struct QueryEnumerator
 		_current = Entity.Null;
 	}
 
+	/// <summary>Steps to the next matching entity, skipping the chunks that hold no match.</summary>
+	/// <returns>Whether another matching entity was found.</returns>
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	public bool MoveNext()
 	{
@@ -59,5 +69,6 @@ public ref struct QueryEnumerator
 		return true;
 	}
 
+	/// <summary>The matching entity the last step landed on.</summary>
 	public readonly Entity Current => _current;
 }

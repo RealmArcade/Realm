@@ -10,13 +10,8 @@ using Realm.Shared.Network;
 
 namespace Realm.Shared.Simulation;
 
-/// <summary>drop orders: a unit walking an item it carries to a spot and putting it down there, or handing it over.</summary>
 public partial class CommandAuthorityService
 {
-	/// <summary>
-	///     How far the unit a drop was pointed at may stand from the spot the click landed on. A click resolves only the
-	///     ground behind a unit, so the spot is a shadow of the unit and sits a body length or two from it.
-	/// </summary>
 	private const float DropOnUnitReach = 80f;
 
 	private void HandleDropItemCommand(int peerId, NetworkCommand cmd, List<int> rejectedServerEntityIds, ref string rejectionReason)
@@ -67,15 +62,6 @@ public partial class CommandAuthorityService
 		}
 	}
 
-	/// <summary>
-	///     Reads the unit a drop was pointed at. A client that names the unit it clicked resolves it to that unit, while
-	///     one that only sends the spot it clicked is matched to a unit of the same player standing on that spot, so a
-	///     drop aimed at a unit hands the pieces over however the sender phrased the order.
-	/// </summary>
-	/// <param name="giving">The unit letting the pieces go, which is never its own recipient.</param>
-	/// <param name="recipientEntityId">The server entity id the client named, or zero.</param>
-	/// <param name="targetPosition">The spot the click landed on.</param>
-	/// <returns>The unit the pieces go to, or <see cref="Entity.Null" /> when they go to the ground.</returns>
 	private Entity ResolveDropRecipient(Entity giving, int recipientEntityId, Vector3 targetPosition)
 	{
 		if (recipientEntityId > 0)
@@ -103,10 +89,6 @@ public partial class CommandAuthorityService
 		return best;
 	}
 
-	/// <summary>
-	///     Answers whether a unit can take pieces handed to it: it has to be alive and whole rather than a building,
-	///     which has no inventory to hand into.
-	/// </summary>
 	private bool ReceivesHandover(Entity unit)
 	{
 		return unit != Entity.Null

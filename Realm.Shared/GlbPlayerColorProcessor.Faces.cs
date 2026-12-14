@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>extracting face uvs and positions.</summary>
 public static partial class GlbPlayerColorProcessor
 	{
 	private static void AppendIndexedFaces<T>(List<(T, T, T)> result, List<T> data, List<int> indices)

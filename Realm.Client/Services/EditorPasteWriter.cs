@@ -7,11 +7,6 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-/// Writes a copied area back into the terrain grid: one rotated, reflected, folded and mirrored cell at a
-/// time, with the height, splat, cliff-splat and pathing writes that each copied cell carries. It writes
-/// through <see cref="EditorTerrainSurface"/>, so the editor only decides the layout and hands it over.
-/// </summary>
 public sealed class EditorPasteWriter
 {
 	private readonly EditorTerrainSurface _surface;

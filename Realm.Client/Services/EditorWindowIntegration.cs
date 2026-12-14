@@ -8,10 +8,6 @@ using Realm.Client.UI;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The Windows half of hosting the external editor: keep the child process inside a job object so it dies with the game,
-///     and give its window the game's taskbar identity and icon. Every entry point is a no-op off Windows.
-/// </summary>
 public static class EditorWindowIntegration
 {
 	public const int SW_RESTORE = 9;

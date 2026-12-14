@@ -270,7 +270,6 @@ public partial class VfxStudioDialog : FloatingPreview3DDialogBase
 		RestartPreviewVfx();
 	}
 
-	// Rows are built lazily per primitive type, so an absent row is normal rather than a bug.
 	private static void SetVisibleSafe(Control? c, bool visible)
 	{
 		if (c != null) c.Visible = visible;
@@ -291,8 +290,6 @@ public partial class VfxStudioDialog : FloatingPreview3DDialogBase
 		SetVisibleSafe(_rowParticleMesh, isParticle && isMeshMode);
 	}
 
-	// The particle controls cannot render an absent section, so touching one creates it rather than
-	// reporting a null the caller would have to re-check at every widget.
 	private SpellParticleConfig Particle => _currentConfig.ParticleConfig ??= new SpellParticleConfig
 	{
 		ParticleId = _currentConfig.VfxId,

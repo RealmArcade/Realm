@@ -6,11 +6,6 @@ using Realm.Shared;
 
 namespace Realm.Client.UI;
 
-/// <summary>
-///     The one identity screen. Steam is the account, so this shows the player's own Steam name, avatar and SteamID64
-///     and nothing has to be signed into, renamed or signed out of: a copy of the game that owns Realm through Steam is
-///     already the person using it, and a copy running without Steam says so here instead of offering a login.
-/// </summary>
 public partial class PlayerProfileDialog : Control
 {
 	private const string SteamIconPath = "res://Assets/UI/steam_icon.webp";
@@ -24,7 +19,6 @@ public partial class PlayerProfileDialog : Control
 	private Label _warningLabel = null!;
 	private Button _steamProfileButton = null!;
 
-	/// <summary>Raised when this screen closed and the menu behind it should read the identity again.</summary>
 	public Action? SignedIn { get; set; }
 
 	public override void _Ready()
@@ -50,7 +44,6 @@ public partial class PlayerProfileDialog : Control
 		_warningLabel.Text = steam.IsAvailable ? string.Empty : steam.UnavailableExplanation;
 	}
 
-	/// <summary>Shows the screen, reading the identity again first so it is never a frame behind.</summary>
 	public void Open()
 	{
 		RefreshPresentation();

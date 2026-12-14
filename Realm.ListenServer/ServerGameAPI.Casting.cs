@@ -52,11 +52,8 @@ public partial class ServerGameAPI
 
 	private void PublishCast(Entity caster, UnitId unit, AbilityDefinition definition, Vector3 casterPosition, Vector3 targetPosition)
 	{
-		// A unit takes its casting pose towards the point it cast at, which is the pose a player reads a spell by. A building's
-		// abilities are its production, which is not something it poses for, so a building casts without one.
 		if (!_context.World.Has<Building>(caster)) PulseUnitAnimation(unit, nameof(RealmAnimationType.Spell_Cast));
 
-		// An ability that names a projectile fires it as its own visual, and its landing is reported back to the map.
 		LaunchAbilityProjectile(unit, definition, casterPosition, targetPosition);
 
 		if (!string.IsNullOrEmpty(definition.VisualEffect))

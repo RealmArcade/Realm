@@ -7,12 +7,6 @@ using Realm.Client.Network;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Keeping the index free of rows that point nowhere: template folders, archive files that were turned
-///     into folders by accident, assets whose directory is no longer indexed and whose map is unknown, and
-///     package rows whose manifest file is gone. It also creates the content-addressed store's directory on
-///     first run, which is the moment the index is initialised from the archives.
-/// </summary>
 public static class AssetIndexOrphanCleanup
 {
 	public static void Initialize(AssetIndexTarget target, object syncLock)

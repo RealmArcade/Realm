@@ -8,11 +8,6 @@ using UnitId = Realm.Ecs.UnitId;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Turning a UnitId into the entity or the script wrapper behind it: the cache of wrappers built for
-///     this match, the fallback walk over the host's live unit list, and the count of a player's living
-///     units.
-/// </summary>
 public sealed class UnitLookup
 {
 	private readonly Dictionary<int, Unit_WasmRuntime> _cache;

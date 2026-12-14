@@ -40,9 +40,6 @@ public partial class AssetManagerDialog
 			titleOverride: TranslationServer.Translate("Download Editor Art Assets?"));
 	}
 
-	// Passed as the confirmation dialog's onConfirm callback, so the signature has to stay void. The download had no
-	// catch, and a fault left _assetPackDownloadRunning true for the rest of the session while the import button
-	// stayed disabled, with nothing in the log to say why.
 	private async void StartAssetPackDownload()
 	{
 		try

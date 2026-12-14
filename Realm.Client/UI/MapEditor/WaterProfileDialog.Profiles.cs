@@ -1,5 +1,3 @@
-﻿// The profile list and the form it drives: open with a set of profiles, keep the list selection in
-// step, and copy the selected profile into the tab widgets.
 
 using System;
 using System.Collections.Generic;

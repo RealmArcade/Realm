@@ -6,16 +6,8 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// The map's display name in the editor's top bar: resolving it from the workspace (manifest first, then metadata, then
-/// a running host, then the placeholder) and rendering the header, which marks unsaved changes.
-/// </summary>
 public static class MapEditorMapTitle
 {
-	/// <summary>
-	/// The cache is two seconds long because the header refreshes on a timer and re-reading the manifest each tick would
-	/// hit the disk for a name that cannot have changed without the saved-state flag moving too.
-	/// </summary>
 	private const long CacheLifetimeMs = 2000;
 
 	public static string Resolve(bool forceReload)
@@ -60,10 +52,6 @@ public static class MapEditorMapTitle
 		}
 	}
 
-	/// <summary>
-	/// Both the text and the tooltip are written only when they change, because this runs on the header timer and every
-	/// assignment makes Godot re-layout the label.
-	/// </summary>
 	public static void UpdateHeader(Label? mapNameLabel)
 	{
 		if (mapNameLabel == null) return;

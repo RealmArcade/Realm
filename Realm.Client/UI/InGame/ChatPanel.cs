@@ -22,11 +22,6 @@ public class ChatPanel
 
 	public PanelContainer Panel => _chatPanelNode;
 
-	/// <summary>
-	///     Resolves the scene's chat nodes, paints them and returns the controller. The panel's "panel" stylebox is
-	///     installed here because <see cref="UpdateChatPanelActiveState" /> reaches back for it to dim the log when the
-	///     input is closed.
-	/// </summary>
 	public static ChatPanel Create(Node root)
 	{
 		var panel = root.GetNode<PanelContainer>("ChatPanel");

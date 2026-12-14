@@ -9,7 +9,9 @@ namespace Realm.Ecs.Components.Meta;
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct OverheadBadge
 {
+	/// <summary>The number the badge shows, such as a rank or a level.</summary>
 	public int Value;
 
+	/// <summary>The colour the badge is drawn in, as 0xRRGGBB.</summary>
 	public uint ColorRgb;
 }

@@ -3,11 +3,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Simulation.Tests;
 
-/// <summary>
-///     Holds the drop order's argument to what the client composes and the authority reads back. The field that names the
-///     unit an item is handed to was added after the item and the pieces, so an argument written without it still reads
-///     as a drop on the ground rather than as an item nobody can name.
-/// </summary>
 [TestFixture]
 public class DropItemArgumentTests
 {

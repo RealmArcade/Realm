@@ -12,7 +12,6 @@ using Realm.Shared.Network;
 
 namespace Realm.ListenServer;
 
-/// <summary>the rule and text catalog entries a snapshot carries.</summary>
 public partial class AuthoritativeSnapshotBuilder
 	{
 	private void AppendRuleEntries(List<CatalogEntry> entries)
@@ -57,12 +56,6 @@ public partial class AuthoritativeSnapshotBuilder
 
 	private const string TextChannel = "string";
 
-	/// <summary>
-	///     Appends the text this peer has not been given yet. The cursor is what makes this a statement rather than a
-	///     report: a description that never arrives takes the strings it carried with it, and the cursor has already moved
-	///     past them. A description that states everything therefore starts from the beginning of the table, which is why
-	///     forgetting the cursor is all that a refresh has to do here.
-	/// </summary>
 	private void AppendTextEntries(SnapshotPeerState state, List<CatalogEntry> entries, bool statesEverything)
 	{
 		int entryCount = StringRegistry.EntryCount;
@@ -87,16 +80,6 @@ public partial class AuthoritativeSnapshotBuilder
 
 	private readonly List<(int Id, string Text)> _stringTableEntries = new();
 
-	/// <summary>
-	///     Describes the text a text-list payload names in the same snapshot that describes the payload itself.
-	/// </summary>
-	/// <remarks>
-	///     The incremental text table only tells a peer about text registered since its cursor, and the cursor advances on
-	///     the snapshot that carries those entries. A payload whose text was registered long before it — an ability list a
-	///     unit type only ever fields when it is first spawned, for instance — therefore arrives with handles this peer has
-	///     never been given the text for, and every slot renders as a blank named slot until the next baseline. Pairing the
-	///     two makes the payload carry its own text, so a payload arriving is enough to render it.
-	/// </remarks>
 	private void AppendTextBehindPayload(WorldSnapshot snapshot, int handle)
 	{
 		int textCount = ContentIdStore.GetTextListCount(handle);

@@ -1,4 +1,3 @@
-// Extracted from TerrainNavMeshService.cs (task 6 decomposition).
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -14,6 +13,7 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Ecs.Services;
 
+/// <inheritdoc/>
 public partial class TerrainNavMeshService
 {
 	private float[,] GetBakeHeights(in TerrainState state, int width, int depth)

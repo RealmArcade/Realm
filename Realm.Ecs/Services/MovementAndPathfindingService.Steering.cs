@@ -1,4 +1,3 @@
-// Extracted from MovementAndPathfindingService.cs (task 6 decomposition).
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -16,6 +15,7 @@ using Realm.Ecs.Services;
 
 namespace Realm.Ecs.Services
 {
+	/// <inheritdoc/>
 	public partial class MovementAndPathfindingService
 	{
 		private void AccumulateSteeringForces(Entity entity, Vector3 current, long key, ref Vector3 cohesion, ref Vector3 alignment, ref Vector3 separation, ref int neighborCount)
@@ -201,9 +201,6 @@ namespace Realm.Ecs.Services
 
 			float lateralFraction = oz / otherDist;
 
-			// A body pressed exactly head-on has no sideways component to slide along, so pushing it straight back
-			// would cancel its own step every tick and leave it pressed against the other body forever. Giving the
-			// push a fixed sideways lean turns that deadlock into a slide around the contact.
 			if (MathF.Abs(lateralFraction) < HeadOnLateralLeanThreshold) lateralFraction = HeadOnLateralLean;
 
 			Vector3 pushDir = Vector3.Normalize(new Vector3(ox / otherDist, 0f, lateralFraction));

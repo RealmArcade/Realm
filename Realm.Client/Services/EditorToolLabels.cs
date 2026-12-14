@@ -6,11 +6,6 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-/// The editor's user-facing text: the tool names and the status line under the cursor. Kept apart from
-/// the editor itself because it is presentation, and because the status line is the only place that has
-/// to explain a pathing cell's layers.
-/// </summary>
 public static class EditorToolLabels
 {
 	public static string GetLocalizedToolName(EditorTool tool)

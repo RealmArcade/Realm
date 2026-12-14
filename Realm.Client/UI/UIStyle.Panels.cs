@@ -1,4 +1,3 @@
-// Extracted from UIStyle.cs (task 7 role split).
 using System;
 using System.Collections.Generic;
 using Godot;
@@ -289,10 +288,6 @@ public static partial class UIStyle
 		return CreateTexturedPanel("res://Assets/UI/map_editor_publish.webp", 140);
 	}
 
-	/// <summary>
-	/// A fill with rounded corners and nothing else: no rule, no inset. Used where the plate marks a region rather than a
-	/// control.
-	/// </summary>
 	public static StyleBoxFlat CreateFlatFillPlate(Color bgColor, int cornerRadius = 4)
 	{
 		var style = new StyleBoxFlat();
@@ -301,7 +296,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>Clears a panel's plate so the artwork behind it shows through instead.</summary>
 	public static void ClearPanelBackground(Control? panel)
 	{
 		if (panel == null) return;
@@ -309,10 +303,6 @@ public static partial class UIStyle
 		panel.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
 	}
 
-	/// <summary>
-	/// A filled card traced with a border, the shape every list row and section block on a detail screen takes. The
-	/// colours and the border width are what change between an ordinary row and an accented one, so they are arguments.
-	/// </summary>
 	public static StyleBoxFlat CreateCardPlate(Color bgColor, Color borderColor, int borderWidth, int cornerRadius,
 		int left = 8, int right = 8, int top = 8, int bottom = 8)
 	{
@@ -328,10 +318,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>
-	/// A transparent plate traced with a border, which is how the in-game HUD marks the selected unit button. The fill
-	/// is optional because most of these plates are only an outline over the button's own artwork.
-	/// </summary>
 	public static StyleBoxFlat CreateBorderPlate(Color borderColor, int borderWidth, Color? bgColor = null, int cornerRadius = 0)
 	{
 		var style = new StyleBoxFlat();
@@ -342,10 +328,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>
-	/// The floating plate a popover hangs off its anchor with: near-black, gold-edged, rounded, and lifted off the page
-	/// by a shadow rather than a border thick enough to see.
-	/// </summary>
 	public static StyleBoxFlat CreatePopoverPanelPlate()
 	{
 		var style = new StyleBoxFlat();

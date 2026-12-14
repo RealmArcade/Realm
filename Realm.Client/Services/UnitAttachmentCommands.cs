@@ -7,11 +7,6 @@ using Realm.Shared.Distribution;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Writing a unit's object attachments: resolving which registry a unit id belongs to, updating the
-///     live registry and the metadata file, applying the result to the running instances, and the
-///     save/restore pair the editor's undo uses.
-/// </summary>
 public static class UnitAttachmentCommands
 {
 	public static void SaveUnitObjectAttachment(string unitId, HumanoidBone hand, string attachmentId, HandAttachmentOrientation orientation, string wsPath)

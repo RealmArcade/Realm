@@ -196,11 +196,6 @@ public partial class VisualProjectile3D : Node3D
 		}
 	}
 
-	/// <param name="honourDestination">
-	///     When true the flight always runs to completion at the requested destination instead of being cut short by the
-	///     weapon's MaxLifetime/FailsafeRange, which exist to clean up projectiles whose moving target vanished. Script-spawned
-	///     projectiles (Spawning a projectile at a fixed point) need the visual to stay alive until it actually arrives.
-	/// </param>
 	public void Initialize(Vector3 start, Vector3 target, WeaponMetadata weapon, Entity targetEntity = default, bool honourDestination = false)
 	{
 		if (_vfxSequence != null && GodotObject.IsInstanceValid(_vfxSequence))

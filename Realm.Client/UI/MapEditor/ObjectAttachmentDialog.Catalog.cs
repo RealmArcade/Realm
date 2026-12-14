@@ -1,5 +1,3 @@
-﻿// The attachment id catalogue the picker offers: VFX registry, workspace assets, metadata, map
-// templates and the running host are unioned into one ordered, case-insensitive set.
 
 using System;
 using System.Collections.Generic;

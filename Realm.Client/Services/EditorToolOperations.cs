@@ -5,12 +5,6 @@ using Realm.EditorAPI;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The tool partial's operations that need no editor state: each one reaches the live host through
-///     <see cref="GameContext" /> and nothing else, so it can run without a paint session and holds no state. EditorService
-///     keeps every one as a forwarder, because that is the surface IEditorAPI is implemented against; the terrain paint
-///     flush and its dirty flags stay on EditorService because they are the editor's own pending flush state.
-/// </summary>
 public static class EditorToolOperations
 {
 	public static void FloodFillTerrainAt(float worldX, float worldY, float worldZ, int textureIndex, bool cliff)

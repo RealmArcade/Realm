@@ -1,4 +1,3 @@
-// Extracted from MovementAndPathfindingService.cs (task 6 decomposition).
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -16,6 +15,7 @@ using Realm.Ecs.Services;
 
 namespace Realm.Ecs.Services
 {
+	/// <inheritdoc />
 	public partial class MovementAndPathfindingService
 	{
 		private bool TryGetMovementContext(Entity entity, Vector3 pos, Vector3 target, out ushort pathingFlags, out bool isFlying, out bool hasPf, out PathFollow pf)

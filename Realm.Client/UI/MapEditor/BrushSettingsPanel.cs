@@ -6,11 +6,6 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the brush panel needs from the editor: its node tree, the shared accordion and button styling, the
-/// symmetry dropdown, status feedback, the brush-shape broadcast, and the three refreshes a block-mode toggle
-/// kicks off.
-/// </summary>
 public sealed record BrushSettingsHooks(
 	Node Owner,
 	Action<Button> StyleAccordionHeader,
@@ -22,11 +17,6 @@ public sealed record BrushSettingsHooks(
 	Action BlockModeChanged,
 	Action<bool> SetSliderDragging);
 
-/// <summary>
-/// The brush accordion in the editor's right panel: brush size, strength, shape and symmetry, block mode with its
-/// step height, and the exact height slider. It owns the accordion and every control in it; the value plumbing
-/// stays in <see cref="MapEditorBrushSettings"/>, which the editor hands these controls to.
-/// </summary>
 public sealed class BrushSettingsPanel
 {
 	private const string BasePath = "RightSlidePanel/RightScroll/AccordionContainer/BrushAccordion";

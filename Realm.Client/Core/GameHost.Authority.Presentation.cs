@@ -312,9 +312,6 @@ public partial class GameHost
 
 			case PresentationKind.TooltipNumberSet:
 			case PresentationKind.TooltipTextSet:
-				// A map declares the numbers its cards tooltips quote as the match starts, which can be before this screen
-				// has a HUD holding a registry to publish them into, so they are held and replayed like the rest of what a
-				// map declares about itself.
 				HoldHudPresentation(message);
 				break;
 
@@ -349,8 +346,6 @@ public partial class GameHost
 			case PresentationKind.SteamCloudFilesRequested:
 			case PresentationKind.SteamCloudFileWritten:
 			case PresentationKind.SteamCloudFileDeleted:
-				// The map asked this screen's Steam account for something. The bridge checks the seat itself, because an
-				// ally's or a spectator's own Steam account is not the one the map meant.
 				SteamScriptBridge.Apply(in message);
 				break;
 

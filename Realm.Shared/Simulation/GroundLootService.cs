@@ -165,12 +165,6 @@ public class GroundLootService
 		return false;
 	}
 
-	/// <summary>
-	///     Ages every ground item and removes the ones whose time ran out. A unit never takes an item just by standing
-	///     near it: the item goes to that unit only when it was ordered to pick it up, so a drop waits on the ground
-	///     until a player right-clicks it with a unit selected. The order itself is walked in <see cref="StepPickupOrders" />.
-	/// </summary>
-	/// <param name="deltaSeconds">The length of the simulation tick the items are aged by.</param>
 	public void Step(float deltaSeconds)
 	{
 		StepDropOrders();
@@ -234,14 +228,6 @@ public class GroundLootService
 		}
 	}
 
-	/// <summary>
-	///     Puts the pieces leaving a unit's hands straight into the inventory of the unit it walked up to. Only the room
-	///     that unit has is handed over: the rest goes to the ground at the giver's feet, so a full recipient never
-	///     swallows the item and a partial handover never leaves the piece in limbo between the two inventories.
-	/// </summary>
-	/// <param name="holder">The unit letting the pieces go.</param>
-	/// <param name="dropped">How many pieces left its inventory.</param>
-	/// <returns>True when the pieces went to a unit and no ground item is owed.</returns>
 	private bool HandOver(DropHolder holder, int dropped)
 	{
 		Entity recipient = holder.Recipient;
@@ -261,11 +247,6 @@ public class GroundLootService
 		return true;
 	}
 
-	/// <summary>
-	///     Walks every unit that carries a pickup order: the item is taken once the unit stands within the item's own
-	///     pickup radius, and the order is dropped when the item is gone or the unit has stopped short of it, so an
-	///     order never leaves a unit standing at a wall waiting for something it cannot reach.
-	/// </summary>
 	private void StepPickupOrders()
 	{
 		_pickupHolders.Clear();

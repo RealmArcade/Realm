@@ -6,10 +6,6 @@ using Realm.Client.Core;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Makes the opencode CLI usable by the OpenCode Panel extension: installs it if it is missing and
-///     points its data directory at the per-user location Realm owns.
-/// </summary>
 public static class OpencodeCliBootstrap
 {
 	public static async Task EnsureInstalledAsync()

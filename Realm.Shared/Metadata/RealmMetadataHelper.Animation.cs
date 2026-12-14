@@ -10,7 +10,6 @@ using Realm.Shared.Textures;
 
 namespace Realm.Shared.Metadata;
 
-/// <summary>animation metadata, in files and in bytes.</summary>
 public static partial class RealmMetadataHelper
 	{
 	public static string? ExtractMetadataFromRanim(string filePath)

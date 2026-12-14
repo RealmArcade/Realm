@@ -7,11 +7,6 @@ using Realm.Ecs.Common;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-///     Owns the one scoreboard panel a match shows. Its dropdown holds every visible leaderboard board and, when the
-///     match publishes one, the summary table, so the combat statistics and the standings share a single collapsible
-///     card instead of stacking two panels on the same corner of the screen.
-/// </summary>
 public class ScoreboardPanel
 {
 	private const string SummaryEntryId = "__summary";
@@ -45,10 +40,6 @@ public class ScoreboardPanel
 	private int _lastBoardSignature = int.MinValue;
 	private int _lastGroupSignature = int.MinValue;
 
-	/// <summary>
-	/// Builds the scoreboard into <paramref name="dock" /> and returns the controller that owns it. The nodes never
-	/// leave this class: the HUD only ever talks to the controller.
-	/// </summary>
 	public static ScoreboardPanel Create(Control dock) => new(ScoreboardBuilder.Create(dock));
 
 	public ScoreboardPanel(ScoreboardNodes nodes)

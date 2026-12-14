@@ -12,6 +12,8 @@ public struct RepairTask
 	/// <summary>Gets or sets the building this unit is mending.</summary>
 	public Entity BuildingEntity;
 
+	/// <summary>States the building a unit starts mending.</summary>
+	/// <param name="buildingEntity">The building to mend.</param>
 	public RepairTask(Entity buildingEntity)
 	{
 		BuildingEntity = buildingEntity;

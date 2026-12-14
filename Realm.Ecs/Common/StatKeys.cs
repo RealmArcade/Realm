@@ -10,7 +10,6 @@ namespace Realm.Ecs.Common;
 /// </summary>
 public static class StatKeys
 {
-	// Attributes
 	public const string Strength = "Strength";
 	public const string Agility = "Agility";
 	public const string Vitality = "Vitality";
@@ -18,7 +17,6 @@ public static class StatKeys
 	public const string Wisdom = "Wisdom";
 	public const string Fortune = "Fortune";
 
-	// Derived combat stats
 	public const string MaxHp = "MaxHp";
 	public const string HpRegen = "HpRegen";
 	public const string MaxMana = "MaxMana";
@@ -74,6 +72,9 @@ public static class StatKeys
 
 	private static readonly HashSet<string> WarnedKeys = new(StringComparer.OrdinalIgnoreCase);
 
+	/// <summary>Answers whether a key is one of the canonical stat keys the engine itself knows.</summary>
+	/// <param name="key">The stat key to test.</param>
+	/// <returns>True when the key is canonical, so a map-defined key of its own is not.</returns>
 	public static bool IsKnown(string? key) => !string.IsNullOrWhiteSpace(key) && CanonicalKeys.Contains(key);
 
 	/// <summary>

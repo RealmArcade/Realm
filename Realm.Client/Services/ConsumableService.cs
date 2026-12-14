@@ -21,8 +21,6 @@ public class ConsumableService
 
 		string displayName = GameContext.Host?.GetAbilityDefinition(abilityId)?.DisplayName ?? abilityId;
 
-		// Paying is the authority's job, but a buyer who is short of a resource should hear that on the click that asked,
-		// not watch a purchase quietly fail to arrive. The authority charges all three resources, so all three are checked.
 		InGameHUD? hud = GameContext.InGameHud;
 		if (hud != null)
 		{

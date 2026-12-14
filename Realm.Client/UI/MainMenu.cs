@@ -61,8 +61,6 @@ public partial class MainMenu : Control
 	{
 		TextureFilter = TextureFilterEnum.LinearWithMipmaps;
 
-		// A session copy left half-built by a run that ended in the middle of preparing a map is swept here, before any
-		// screen can open a lobby and mistake it for a retained copy.
 		GameContext.MapSessionCopy.SweepOrphans();
 
 		BindNodes();
@@ -77,11 +75,6 @@ public partial class MainMenu : Control
 		ShowCrashOfferIfAny();
 	}
 
-	/// <summary>
-	///     Offers, once, to export the diagnostics of a session that ended unexpectedly. It is a single non-blocking row: a
-	///     modal on the main menu would greet a player with a dialog about a failure they have already moved past, and the
-	///     offer is recorded as seen so it cannot repeat.
-	/// </summary>
 	private void ShowCrashOfferIfAny()
 	{
 		string? crashPath = DiagnosticsService.UnacknowledgedCrashReport;
@@ -140,10 +133,6 @@ public partial class MainMenu : Control
 		if (_profileDialog != null && GodotObject.IsInstanceValid(_profileDialog)) _profileDialog.RefreshPresentation();
 	}
 
-	/// <summary>
-	///     The profile button states the name this screen plays under and, when no account owns it, that it is unverified, so the
-	///     name other players will see is readable without opening the profile screen.
-	/// </summary>
 	private void ApplyProfileNameLabels()
 	{
 		if (_profileButton == null) return;
@@ -159,16 +148,12 @@ public partial class MainMenu : Control
 
 		if (statusLabel != null)
 		{
-			// The badge is the one thing money can buy, so it says what it is: a supporter mark, not a rank.
 			statusLabel.Text = !signedIn
 				? TranslationServer.Translate("STEAM OFFLINE")
 				: GameContext.Steam.HasSupporterFlair ? TranslationServer.Translate("SUPPORTER") : string.Empty;
 		}
 	}
 
-	/// <summary>
-	///     Opens the one identity screen, which shows the name, the multiplayer record and the Steam account actions together.
-	/// </summary>
 	private void OpenProfileDialog()
 	{
 		if (_profileDialog != null && GodotObject.IsInstanceValid(_profileDialog)) _profileDialog.QueueFree();
@@ -235,8 +220,6 @@ public partial class MainMenu : Control
 			{
 				GameContext.SessionState.IsMapEditorMode = false;
 				GameContext.SessionState.IsTestMode = false;
-				// The mode is stated here, on state that exists whether or not a lobby does, so the create screen never has to
-				// infer it from the last lobby this session held.
 				GameContext.SessionState.IsSinglePlayerLobbyMode = true;
 				if (GameContext.Lobby != null) GameContext.Lobby.IsSinglePlayer = true;
 				NavigateTo(GameScreen.LobbyCreate);
@@ -390,11 +373,6 @@ public partial class MainMenu : Control
 		if (_socialPopoverOverlay != null) _socialPopoverOverlay.Visible = false;
 	}
 
-	/// <summary>
-	///     States the build this screen is running and, when Steamworks could not start, that Steam features are off, with the
-	///     one action that can change it. A build difference is a Steam update, so nothing here offers to fetch or run another
-	///     version of the game.
-	/// </summary>
 	private void CreateVersionSelector()
 	{
 		var versionBox = new HBoxContainer();
@@ -455,11 +433,6 @@ public partial class MainMenu : Control
 		}
 	}
 
-	/// <summary>
-	///     Play opens the lobby browser, which is Steam's directory. With no Steam client there is nothing to list and nothing to
-	///     join, so the browser states that reason and offers no lobby; single player, the editor and local maps are reached from
-	///     their own buttons and never depend on Steam.
-	/// </summary>
 	private void OnPlayPressed()
 	{
 		GameContext.SessionState.IsMapEditorMode = false;
@@ -475,10 +448,6 @@ public partial class MainMenu : Control
 		container.Visible = false;
 	}
 
-	/// <summary>
-	///     Switches screens, reporting instead of throwing when no UI manager is registered: during teardown this menu can
-	///     outlive the manager, and then a click genuinely has nowhere to go.
-	/// </summary>
 	private static void NavigateTo(GameScreen screen)
 	{
 		if (GameContext.UserInterface is { } userInterface)

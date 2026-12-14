@@ -1,5 +1,3 @@
-﻿// The theme pass for the editor chrome: cards, accordions, content boxes, scroll containers, action and
-// tool buttons, checkboxes, sub-containers, the top bar and the status labels, in that order.
 
 using System;
 using System.Globalization;
@@ -55,12 +53,6 @@ namespace Realm.Client.UI
 			ApplyStatusLabelStyles();
 		}
 
-		/// <summary>
-		/// The sidebar's cards, in the order they appear. Every card pass walks this one list, so a new card is styled by
-		/// all of them instead of being added to each pass by hand. Only the file and viewport cards cap their content;
-		/// the tool cards keep their content at its natural height, because a card that clips its own content crops the
-		/// sidebar even when the column has room for it.
-		/// </summary>
 		private MapEditorCard[] Cards() => new[]
 		{
 			new MapEditorCard(_accordionFile, _filePanel.Content, 300f),
@@ -88,20 +80,12 @@ namespace Realm.Client.UI
 			foreach (var card in Cards()) MapEditorCardTheme.SetupScroll(card.Content, card.ScrollMaxHeight, card.AllowExpand, card.Scrollable);
 		}
 
-		/// <summary>
-		/// The two row buttons in the editor's own chrome. The file card's buttons take the same look from
-		/// <see cref="FileOperationsPanel.StyleOperations"/>, which runs with the other panel passes.
-		/// </summary>
 		private void ApplyActionButtonsStyles()
 		{
 			if (_topToolbar.TestMapButton != null) StyleRowButton(_topToolbar.TestMapButton);
 			StyleRowButton(_btnRandomGen);
 		}
 
-		/// <summary>
-		/// The checkboxes the editor itself owns: the terrain flags on the pathing card. Every other checkbox in the
-		/// sidebar belongs to a panel that styles its own rows.
-		/// </summary>
 		private void ApplyCheckBoxStyles()
 		{
 			StyleCheckBoxRow(_chkShallowWater);
@@ -111,10 +95,6 @@ namespace Realm.Client.UI
 			StyleCheckBoxRow(_chkBuildable);
 		}
 
-		/// <summary>
-		/// The plates the editor itself owns, on the tool-settings card. The brush, placement and paste panels plate their
-		/// own sections in their own style passes.
-		/// </summary>
 		private void ApplySubContainerStyles()
 		{
 			StyleSubContainer(_containerTextureSettings, "Texture Paint Palette");
@@ -131,11 +111,6 @@ namespace Realm.Client.UI
 			FitSidebarWidths();
 		}
 
-		/// <summary>
-		/// The columns are sized to the cards, not the cards to the columns: whenever the widest card in a column changes
-		/// - a card is expanded, shows more rows, or is rebuilt with different texture names - the column reports a new
-		/// minimum and the panel is re-fitted, so no card is ever drawn past the panel's edge.
-		/// </summary>
 		private void HookSidebarWidthChanges()
 		{
 			if (_sidebarWidthsHooked) return;
@@ -150,11 +125,6 @@ namespace Realm.Client.UI
 			GetViewport()?.SizeChanged += FitSidebarWidths;
 		}
 
-		/// <summary>
-		/// Widens each sidebar panel to the width its column needs and remembers it, so the expand/collapse tweens slide
-		/// the panel by its real width. A measurement that has not changed is not applied, which keeps the
-		/// <see cref="Control.MinimumSizeChanged"/> that triggered it from re-entering.
-		/// </summary>
 		private void FitSidebarWidths()
 		{
 			float viewportWidth = GetViewportRect().Size.X;

@@ -3,11 +3,6 @@ using Godot;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// The build-mismatch modal: the map folder and the two builds it compares, the progress bar and
-/// status line the migration reports through, and the upgrade/cancel pair. It owns every node it
-/// builds, so the editor only reads the controls it needs instead of constructing the layout inline.
-/// </summary>
 public partial class MapUpgradeDialog : Control
 {
 	public ProgressBar Progress { get; private set; } = null!;
@@ -15,11 +10,6 @@ public partial class MapUpgradeDialog : Control
 	public Button UpgradeButton { get; private set; } = null!;
 	public Button CancelButton { get; private set; } = null!;
 
-	/// <summary>
-	/// Builds the dialog for one upgrade attempt. Call before adding it to the tree; the nodes exist
-	/// immediately, which is what lets the upgrade flow read the controls straight after construction.
-	/// The progress bar and status line start hidden — they appear once the upgrade is confirmed.
-	/// </summary>
 	public void Initialize(string selectedFolder, string? currentVersion, string targetVersion)
 	{
 		Name = "MapUpgradeDialog";

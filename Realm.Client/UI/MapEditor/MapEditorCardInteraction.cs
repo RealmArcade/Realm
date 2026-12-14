@@ -6,19 +6,10 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What card interaction needs from the editor: the node it looks the two sidebar columns up in, and the feedback line
-/// the reset and double-click gestures report through.
-/// </summary>
 public sealed record CardInteractionHooks(
 	Node Owner,
 	Action<string> Feedback);
 
-/// <summary>
-/// Dragging and collapsing the editor's cards. A card is dragged by its header: a press starts the gesture, movement
-/// past a small threshold lifts the card out of its column, and a release without movement is read as a click that
-/// collapses or expands the card instead. Double-clicking a header puts that card back in its column.
-/// </summary>
 public sealed class MapEditorCardInteraction
 {
 	private const float DragThresholdSquared = 16.0f;
@@ -31,7 +22,6 @@ public sealed class MapEditorCardInteraction
 		_hooks = hooks;
 	}
 
-	/// <summary>The cards that have been made draggable, in registration order.</summary>
 	public IReadOnlyCollection<Control> Cards => _cards.Keys;
 
 	public void Register(Control cardNode, Button headerBtn, Control? contentControl = null, string? titleText = null)
@@ -50,7 +40,6 @@ public sealed class MapEditorCardInteraction
 		headerBtn.GuiInput += (@event) => HandleGuiInput(@event, cardNode, headerBtn, contentControl, titleText, data);
 	}
 
-	/// <summary>Puts every card back in its column, which is what the toolbar's reset-layout button asks for.</summary>
 	public void ResetAll()
 	{
 		foreach (var card in new List<Control>(_cards.Keys))
@@ -64,7 +53,6 @@ public sealed class MapEditorCardInteraction
 		_hooks.Feedback(TranslationServer.Translate("All panel positions reset to default layout."));
 	}
 
-	/// <summary>Opens a card that some other action needs visible, without closing one that is already open.</summary>
 	public void Expand(Button headerBtn, Control contentControl, string titleText)
 	{
 		if (headerBtn == null || contentControl == null) return;
@@ -175,10 +163,6 @@ public sealed class MapEditorCardInteraction
 		}
 	}
 
-	/// <summary>
-	/// Re-sorts the card's own container and then the column around it, because collapsing a card changes the height of
-	/// both and Godot does not re-run the layout until the next frame otherwise.
-	/// </summary>
 	private static void SortCardContainers(Button headerBtn)
 	{
 		var cardParent = headerBtn.GetParent() as Control;

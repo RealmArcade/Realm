@@ -4,43 +4,19 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Realm.Shared.Distribution;
 
-/// <summary>
-///     What rewriting one source file of a referenced map produced.
-/// </summary>
 public class MapSourceRewriteResult
 {
-	/// <summary>
-	///     The rewritten source, ready to be written into the composed folder.
-	/// </summary>
 	public string Source { get; init; } = string.Empty;
 
-	/// <summary>
-	///     Whether this file declares the top-level <c>MapScript</c> class a composed map is started through.
-	/// </summary>
 	public bool DeclaresEntryScript { get; init; }
 }
 
-/// <summary>
-///     Rewrites the C# a referenced map contributes so it can compile beside the map that composed it: its namespace
-///     moves under the composition, the types it declares stop being sealed, and the members it declared private are
-///     widened so the composing map can override them.
-/// </summary>
-/// <remarks>
-///     The rewrite is syntactic. It never has to compile the file, and it works on the syntax tree rather than on text,
-///     so a keyword that appears inside a string, a comment or an identifier is not touched.
-/// </remarks>
 public static class MapSourceRewriter
 {
 	private const string RootNamespace = "Realm.Maps";
 
 	private const string ComposedNamespacePrefix = "Realm.Maps.Composed";
 
-	/// <summary>
-	///     Rewrites one source file for composition.
-	/// </summary>
-	/// <param name="sourceText">The file's text.</param>
-	/// <param name="composedNamespace">The namespace the map's own namespace is moved under.</param>
-	/// <returns>The rewritten text and whether this file declares the map's entry script.</returns>
 	public static MapSourceRewriteResult Rewrite(string sourceText, string composedNamespace)
 	{
 		SyntaxTree tree = CSharpSyntaxTree.ParseText(sourceText, new CSharpParseOptions(LanguageVersion.Latest));
@@ -55,11 +31,6 @@ public static class MapSourceRewriter
 		};
 	}
 
-	/// <summary>
-	///     Answers whether a syntax tree declares the top-level <c>MapScript</c> class a match starts a map through.
-	/// </summary>
-	/// <param name="root">The tree's root.</param>
-	/// <returns>True when the file declares the entry script.</returns>
 	public static bool DeclaresMapScript(SyntaxNode root)
 	{
 		foreach (ClassDeclarationSyntax declaration in root.DescendantNodes().OfType<ClassDeclarationSyntax>())
@@ -182,14 +153,6 @@ public static class MapSourceRewriter
 			return visited.WithModifiers(RewriteModifiers(node, visited.Modifiers));
 		}
 
-		/// <summary>
-		///     Drops <c>sealed</c> from a declaration and, when it was declared <c>private</c>, replaces that with the most
-		///     capable accessibility the declaration's context accepts: <c>protected</c> where a derived type could reach it,
-		///     otherwise <c>internal</c>, otherwise <c>public</c>.
-		/// </summary>
-		/// <param name="declaration">The declaration whose modifiers are being rewritten.</param>
-		/// <param name="modifiers">Its modifiers.</param>
-		/// <returns>The modifiers it keeps, with any private accessibility replaced.</returns>
 		private SyntaxTokenList RewriteModifiers(SyntaxNode declaration, SyntaxTokenList modifiers)
 		{
 			bool removesSealed = modifiers.Any(SyntaxKind.SealedKeyword);
@@ -223,12 +186,6 @@ public static class MapSourceRewriter
 			return SyntaxKind.PublicKeyword;
 		}
 
-		/// <summary>
-		///     Answers whether a member declared <c>protected</c> would be legal where this declaration sits and would reach
-		///     further than <c>internal</c> does.
-		/// </summary>
-		/// <param name="declaration">The declaration being widened.</param>
-		/// <returns>True when <c>protected</c> is legal in this context.</returns>
 		private static bool ProtectedReachesDeclaration(SyntaxNode declaration)
 		{
 			if (declaration is AccessorDeclarationSyntax)
@@ -256,12 +213,6 @@ public static class MapSourceRewriter
 			return !containingType.Modifiers.Any(SyntaxKind.StaticKeyword);
 		}
 
-		/// <summary>
-		///     Answers whether <c>internal</c> is legal for this declaration. Every member a composed map can declare sits
-		///     in one assembly, so <c>internal</c> is legal wherever it matters.
-		/// </summary>
-		/// <param name="declaration">The declaration being widened.</param>
-		/// <returns>True when <c>internal</c> can be written on the declaration.</returns>
 		private static bool InternalReachesDeclaration(SyntaxNode declaration)
 		{
 			return true;

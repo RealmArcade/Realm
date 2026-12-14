@@ -78,12 +78,6 @@ public static partial class MapWorkspaceService
 
 	public static string GetScriptStagingDirectory(string workspace, bool isDebug) => MapFileService.ResolveScriptStagingDirectory(workspace, isDebug);
 
-	/// <summary>
-	///     Finds the compiled script of one flavor in a workspace, which is the artifact that flavor's build produced.
-	/// </summary>
-	/// <param name="workspace">The map workspace.</param>
-	/// <param name="isDebug">Whether the artifact carrying debug information is the one wanted.</param>
-	/// <returns>The compiled script of that flavor, or nothing when the workspace has never been compiled for it.</returns>
 	public static string? FindExistingWasmFileDomain(string workspace, bool isDebug = false)
 	{
 		return MapScriptArtifacts.FindCompiledScript(workspace, isDebug);
@@ -257,12 +251,6 @@ public static partial class MapWorkspaceService
 		MapWorkspaceScaffolding.EnsureLldbScript(directory);
 	}
 
-	/// <summary>
-	///     Refreshes the inputs a map compile and its debugger depend on, so the WIT surface, the API and ECS
-	///     assemblies, the generated entry point, the LLDB script and the launch configuration all match the
-	///     build that is about to run.
-	/// </summary>
-	/// <param name="directory">The map workspace being compiled.</param>
 	public static void RefreshDebuggerAssets(string directory)
 	{
 		if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory)) return;
@@ -339,11 +327,6 @@ public static partial class MapWorkspaceService
 		MapTemplateGeneratorService.EnsureMapTemplates(directory);
 	}
 
-	/// <summary>
-	///     Imports the C# of the maps this folder references so the workspace compiles with those rules in it. A save does
-	///     the same thing, and this runs when a folder is opened so a freshly cloned map compiles before its first save.
-	/// </summary>
-	/// <param name="directory">The map folder being opened.</param>
 	public static void ComposeReferencedScripts(string directory)
 	{
 		if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory)) return;

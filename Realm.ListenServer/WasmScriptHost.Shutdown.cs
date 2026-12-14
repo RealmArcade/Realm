@@ -16,14 +16,8 @@ using FileAccess = System.IO.FileAccess;
 
 namespace Realm.ListenServer;
 
-/// <summary>the watchdog and disposal.</summary>
 public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisposable
 	{
-	/// <summary>
-	///     Interrupts a guest call that has run past the deadline the executing thread stated for it. It runs on the
-	///     thread pool and is stopped through the same gate disposal holds, because a timer that is merely disposed does
-	///     not wait for a callback already in flight, and the engine that callback interrupts is freed next.
-	/// </summary>
 	private void RunWatchdog(object? state)
 	{
 		lock (_watchdogGate)
@@ -55,8 +49,6 @@ public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisp
 		FlushWasiLogFile();
 		UnsubscribeAutoEvents();
 
-		// Waits out a callback that is already interrupting a guest call, and turns away any that the pool has queued,
-		// before the engine they call into is freed.
 		lock (_watchdogGate)
 		{
 			_watchdogStopped = true;

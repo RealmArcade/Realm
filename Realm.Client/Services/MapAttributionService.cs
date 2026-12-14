@@ -12,22 +12,16 @@ using Realm.Shared.Services;
 
 namespace Realm.Client.Services;
 
-/// <summary>One creator whose work a map carries, with everything the credits panel can say about them.</summary>
 public class MapCreditEntry
 {
-	/// <summary>The map the content came from, as the package states it.</summary>
 	public string SourceMap { get; init; } = string.Empty;
 
-	/// <summary>The Steam persona to draw beside the source, or the name the package states when Steam cannot be asked.</summary>
 	public string AuthorName { get; init; } = string.Empty;
 
-	/// <summary>The source creator's SteamID64, or zero when the package names nobody.</summary>
 	public ulong AuthorSteamId { get; init; }
 
-	/// <summary>The Workshop item the source map was published as, or zero when it was never published.</summary>
 	public ulong SourceWorkshopId { get; init; }
 
-	/// <summary>The imported assets or scripts this source contributed, as the map names them.</summary>
 	public List<string> Assets { get; init; } = new();
 }
 
@@ -67,13 +61,6 @@ public class MapAttributionService
 			.ToList();
 	}
 
-	/// <summary>
-	///     Builds the credits a map folder states: every source map it carries, the author that source names, the Workshop
-	///     item it was published as, and the assets the map attributes to it. Composition and hand-copied files appear the
-	///     same way, because both leave the source map's name in the package.
-	/// </summary>
-	/// <param name="mapFolder">The map folder, installed or being authored.</param>
-	/// <returns>One entry per source, sorted by source name, or an empty list when the map credits nobody.</returns>
 	public IReadOnlyList<MapCreditEntry> CollectCredits(string mapFolder)
 	{
 		if (string.IsNullOrEmpty(mapFolder) || !Directory.Exists(mapFolder)) return Array.Empty<MapCreditEntry>();

@@ -5,11 +5,6 @@ using static Godot.Control;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// The pathing-mask accordion: the five mask checkboxes with their coloured rows, the bordered mode row, and the
-/// add/clear mode dropdown. It builds those controls from the container it is given and wires their changes into the
-/// view model, so the editor only reads the checkboxes its mask gathering needs.
-/// </summary>
 public class MapEditorPathingPanel
 {
 	private Action<CheckBox> _styleCheckBoxRow = null!;
@@ -21,10 +16,6 @@ public class MapEditorPathingPanel
 	public CheckBox Buildable { get; private set; } = null!;
 	public OptionButton Mode { get; private set; } = null!;
 
-	/// <summary>
-	/// Builds the accordion inside <paramref name="container"/>. The checkbox-row styling comes from the editor,
-	/// which is where the shared checkbox styling lives, rather than being reimplemented here.
-	/// </summary>
 	public void Build(VBoxContainer container, Action<CheckBox> styleCheckBoxRow)
 	{
 		_styleCheckBoxRow = styleCheckBoxRow;
@@ -81,10 +72,6 @@ public class MapEditorPathingPanel
 		};
 	}
 
-	/// <summary>
-	/// Wraps the mode dropdown in a bordered panel so it reads as one row of the mask list. The row keeps its
-	/// position in the list, which is why it is moved rather than appended.
-	/// </summary>
 	private static void WrapModeRow(VBoxContainer pathingContent)
 	{
 		var pathingModeRow = pathingContent.GetNodeOrNull<HBoxContainer>("PathingModeRow");
@@ -103,10 +90,6 @@ public class MapEditorPathingPanel
 		pathingContent.MoveChild(modePanel, modeIdx);
 	}
 
-	/// <summary>
-	/// Turns one mask checkbox into a full row: the checkbox, a colour chip that toggles it, and the bordered panel
-	/// that holds both, all in the checkbox's original position in the list.
-	/// </summary>
 	private void SetupCheckBoxRow(VBoxContainer parent, CheckBox chk, Color color, string labelText)
 	{
 		if (chk == null || parent == null) return;

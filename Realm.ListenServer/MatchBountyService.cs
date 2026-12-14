@@ -10,13 +10,6 @@ using Realm.Shared.Metadata;
 
 namespace Realm.ListenServer;
 
-/// <summary>
-///     Pays the authored bounty of every unit that dies to a player's kill: gold to the killer's team and experience to
-///     the killer's hero, which is the unit whose level every soldier of that player follows. A bounty is read from the
-///     victim's own template, so any map that states GoldBounty or XpBounty on a unit gets paid for every one of them
-///     without a rule written for a particular unit. What a unit pays is then multiplied by its own bounty multiplier,
-///     which is how a level's bounty growth makes a monster worth more than the flat number its template states.
-/// </summary>
 public class MatchBountyService
 {
 	private readonly LoadedMap _map;
@@ -28,13 +21,6 @@ public class MatchBountyService
 		_api = api;
 	}
 
-	/// <summary>
-	///     Counts the kill on the killer's scoreboard and pays what the victim's template states. A kill by nothing, a
-	///     kill of a unit its own team owns, and a kill of a unit whose template states no bounty all pay nothing, but an
-	///     enemy kill still counts.
-	/// </summary>
-	/// <param name="victim">The unit that died.</param>
-	/// <param name="killer">The unit that landed the killing blow.</param>
 	public void PayKill(UnitId victim, UnitId killer)
 	{
 		if (!victim.IsValid || !killer.IsValid) return;
@@ -42,8 +28,6 @@ public class MatchBountyService
 		Entity victimEntity = new(victim.Value);
 		Entity killerEntity = new(killer.Value);
 
-		// The victim is already marked dead by the time the kill is published, so the question is whether its body is
-		// still in the world, not whether it is standing. The killer has to be standing to earn anything.
 		if (!_map.World.IsAlive(victimEntity) || !IsAlive(killer)) return;
 		if (!_map.World.TryGet<UnitOwnerPlayer>(killerEntity, out UnitOwnerPlayer killerOwner)) return;
 		int killerPlayerIndex = killerOwner.Value;
@@ -66,10 +50,6 @@ public class MatchBountyService
 		PayExperience(killerPlayerIndex, killer, payableExperience);
 	}
 
-	/// <summary>
-	///     Reads the bounty multiplier the victim's own stat snapshot states, which is where a level's bounty growth lands.
-	///     Anything that states no multiplier is worth exactly its authored bounty.
-	/// </summary>
 	private float ReadBountyMultiplier(Entity victimEntity)
 	{
 		if (!_map.World.TryGet(victimEntity, out Stats stats)) return 1f;

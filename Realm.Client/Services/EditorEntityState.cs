@@ -7,11 +7,6 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-/// The editor's own state as it lives on its entity: the block and water tool settings, the camera
-/// bounds, the skybox and the unsaved-changes flag. Every member here is a straight read or write of
-/// that <see cref="EditorState"/> component, defaulting the way the editor opens a fresh map.
-/// </summary>
 public static class EditorEntityState
 {
 	private static EcsWorld World => GameContext.World

@@ -7,11 +7,6 @@ using Realm.Shared.Distribution;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Which files in a map workspace or an extracted source map count as C# code, and the read that
-///     turns them into the import service's source files. The manifest is preferred; anything it does
-///     not carry is read from the map folder, and the editor's scratch and template files are skipped.
-/// </summary>
 public static class CodeWorkspaceFiles
 {
 

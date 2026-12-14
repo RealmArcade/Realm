@@ -8,6 +8,9 @@ namespace Realm.Ecs.Components.Terrain;
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct ShroudState
 {
+	/// <summary>The handle of the shroud grid the world owns, which points into the world's payload store.</summary>
 	public int GridHandle;
+
+	/// <summary>How much of the map the shroud hides, as the map authored it.</summary>
 	public ShroudVisibilityMode VisibilityMode;
 }

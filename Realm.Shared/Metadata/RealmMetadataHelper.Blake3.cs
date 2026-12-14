@@ -10,7 +10,6 @@ using Realm.Shared.Textures;
 
 namespace Realm.Shared.Metadata;
 
-/// <summary>computing the canonical asset identifier.</summary>
 public static partial class RealmMetadataHelper
 	{
 	public static string ComputeBlake3(byte[] bytes, string? extensionOrPath = null)

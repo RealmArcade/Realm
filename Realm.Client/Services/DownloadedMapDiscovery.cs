@@ -9,11 +9,6 @@ using Realm.Shared.Distribution;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Reads the download archive directories and turns the manifests it finds into the map list the import dialog shows.
-///     Every member here is a pure function of the filesystem, so it holds no state and can be called from any thread that
-///     is willing to pay for the directory walk.
-/// </summary>
 public static class DownloadedMapDiscovery
 {
 	public static IReadOnlyList<DownloadedMapInfo> Collect(bool includeBundledMaps)

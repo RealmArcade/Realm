@@ -1,5 +1,3 @@
-﻿// "Can this model be rigged?" - the check behind the animation-studio buttons: mesh presence, the model
-// cache, then the scene graph, each answering for one kind of visual mode.
 
 using System;
 using System.Collections.Generic;

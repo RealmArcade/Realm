@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>welding vertices and computing the smoothed normals and weights.</summary>
 public static unsafe partial class GlbMeshSmoother
 	{
 	private static Vector3[,] CalculateNormalsAndWeights(int triangleCount, uint[] indices, Vector3[] positions, float cosThreshold)

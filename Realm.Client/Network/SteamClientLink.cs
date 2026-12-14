@@ -8,12 +8,6 @@ using Steamworks;
 
 namespace Realm.Client.Network;
 
-/// <summary>
-///     One screen's Steam peer-to-peer connection to a host. There is no address, port, punch ticket or relay plan in it:
-///     the host is a SteamID, Steam authenticates both ends and picks a direct or relayed route by itself, and the game's
-///     frames ride on top unchanged. It is driven by <see cref="Poll" /> from the channel's frame, because a Steam message
-///     is only delivered while the connection is being drained.
-/// </summary>
 public class SteamClientLink : IDisposable
 {
 	private const int MaximumMessagesPerPoll = 64;
@@ -38,13 +32,10 @@ public class SteamClientLink : IDisposable
 
 	private ulong _hostSteamId;
 
-	/// <summary>Raised once the connection Steam reports as established delivers its first frame or state.</summary>
 	public event Action? Connected;
 
-	/// <summary>Raised when <see cref="Poll" /> finds a frame the host sent.</summary>
 	public event Action<NetworkFrameKind, byte[]>? FrameArrived;
 
-	/// <summary>Raised once with a player-readable reason when the connection ends or never forms.</summary>
 	public event Action<string>? Closed;
 
 	public SteamClientLink()
@@ -57,13 +48,6 @@ public class SteamClientLink : IDisposable
 	public bool IsConnecting => _state is ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_Connecting
 		or ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_FindingRoute;
 
-	/// <summary>
-	///     Opens a Steam connection to the host this screen was told to join. It fails immediately and with a stateable
-	///     reason when Steamworks is not running, because a session Steam cannot identify is a session this game cannot seat.
-	/// </summary>
-	/// <param name="hostSteamId">The SteamID64 of the host's authority.</param>
-	/// <param name="failure">Why no connection could be started.</param>
-	/// <returns>Whether Steam accepted the attempt.</returns>
 	public bool Connect(ulong hostSteamId, out string failure)
 	{
 		failure = string.Empty;
@@ -88,8 +72,6 @@ public class SteamClientLink : IDisposable
 
 		if (GameContext.Steam.SteamId != 0 && GameContext.Steam.SteamId == hostSteamId)
 		{
-			// The host's own seat travels over loopback, never over Steam to itself: a self-addressed connection is not
-			// refused, it is relayed over the network to the same machine.
 			failure = "this screen is the host, so its own seat uses the loopback connection";
 			return false;
 		}
@@ -99,9 +81,6 @@ public class SteamClientLink : IDisposable
 			var identity = new SteamNetworkingIdentity();
 			identity.SetSteamID64(hostSteamId);
 
-			// The joiner is the side a map's pieces arrive on, so its receive buffer and send rate are stated as this process's
-			// Steam defaults before the connection is opened: a setting Steam will not take is logged and left at Steam's own,
-			// because a value that cannot be applied must not be the reason a screen cannot join.
 			ApplyConnectionDefaults();
 
 			_connection = SteamNetworkingSockets.ConnectP2P(ref identity, 0, 0, Array.Empty<SteamNetworkingConfigValue_t>());
@@ -123,12 +102,6 @@ public class SteamClientLink : IDisposable
 		return true;
 	}
 
-	/// <summary>
-	///     States the connection settings a map transfer needs as this process's Steam defaults, which the connection opened
-	///     afterwards inherits. Steam paces a peer connection by an estimate of the path and bounds that estimate with a clamp,
-	///     and it buffers far less than one window of pieces on the receiving side; both defaults suit a match's own traffic
-	///     rather than a map's assets, so a transfer would spend its time against them instead of the line.
-	/// </summary>
 	private void ApplyConnectionDefaults()
 	{
 		ApplyConnectionDefault(ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_SendRateMin, LobbyLimits.ConnectionSendRateMinimumBytesPerSecond);
@@ -136,13 +109,6 @@ public class SteamClientLink : IDisposable
 		ApplyConnectionDefault(ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_RecvBufferSize, LobbyLimits.ConnectionReceiveBufferBytes);
 	}
 
-	/// <summary>
-	///     Sets one of those defaults, stating the value in the type Steam says it holds. A setting Steam refuses is written to
-	///     the log and left alone, because a transfer still works at Steam's own value and a join that cannot be started does
-	///     not.
-	/// </summary>
-	/// <param name="value">The setting to state.</param>
-	/// <param name="bytes">Its value, in bytes or bytes per second.</param>
 	private static void ApplyConnectionDefault(ESteamNetworkingConfigValue value, int bytes)
 	{
 		ESteamNetworkingConfigDataType dataType;
@@ -183,10 +149,6 @@ public class SteamClientLink : IDisposable
 		}
 	}
 
-	/// <summary>
-	///     Delivers everything Steam has ready for this connection: state changes it raised, and the frames the host sent. It
-	///     runs once per rendered frame on the main thread and never blocks.
-	/// </summary>
 	public void Poll()
 	{
 		if (_disposed || _connection == HSteamNetConnection.Invalid) return;
@@ -314,12 +276,6 @@ public class SteamClientLink : IDisposable
 		}
 	}
 
-	/// <summary>
-	///     The round trip Steam measured for this connection, with jitter derived from the variance of recent samples. Steam
-	///     does not report a packet-loss count, so the percentage is its own connection-quality figure.
-	/// </summary>
-	/// <param name="statistics">What Steam reported for this connection.</param>
-	/// <returns>Whether Steam had a reading yet.</returns>
 	public bool TryReadLink(out PeerLinkStatistics statistics)
 	{
 		statistics = default;
@@ -353,8 +309,6 @@ public class SteamClientLink : IDisposable
 		}
 	}
 
-	/// <summary>Ends the connection and states the reason once, for whatever the screen is showing.</summary>
-	/// <param name="reason">A player-readable reason the connection is over.</param>
 	public void Close(string reason)
 	{
 		if (_disposed) return;

@@ -16,7 +16,6 @@ using FileAccess = System.IO.FileAccess;
 
 namespace Realm.ListenServer;
 
-/// <summary>the api call profile, its scope and its breakdown.</summary>
 public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisposable
 	{
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]

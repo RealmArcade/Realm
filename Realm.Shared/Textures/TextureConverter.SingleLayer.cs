@@ -6,7 +6,6 @@ using SkiaSharp;
 
 namespace Realm.Shared.Textures;
 
-/// <summary>the single layer texture and its metadata.</summary>
 public static partial class TextureConverter
 	{
 	private static string BuildSingleLayerMetadata(string assetType, string? originalBlake3, string? customMetadataJson)

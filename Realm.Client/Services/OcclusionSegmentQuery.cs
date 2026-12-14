@@ -3,10 +3,6 @@ using System.Numerics;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Whether the line of sight from an eye point to a target passes through an axis-aligned box: the slab test a
-///     building occluder is decided by. It works on plain vectors so the answer does not need a scene.
-/// </summary>
 public static class OcclusionSegmentQuery
 {
 	public static bool SegmentIntersectsBox(Vector3 start, Vector3 end, Vector3 center, Vector3 halfExtents)

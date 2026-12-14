@@ -466,8 +466,6 @@ public partial class EnvironmentConfigDialog : FloatingDialogBase
 
 		var rng = new Random();
 
-		// One hue for the clouds and the haze keeps a random atmosphere readable as one kind of weather rather than as
-		// several skies layered on top of each other.
 		float baseHue = (float)rng.NextDouble();
 		Color cloudShade = Color.FromHsv(baseHue, 0.12f + (float)rng.NextDouble() * 0.22f, 0.18f + (float)rng.NextDouble() * 0.28f);
 		Color cloudLit = Color.FromHsv(baseHue, 0.02f + (float)rng.NextDouble() * 0.18f, 0.62f + (float)rng.NextDouble() * 0.33f);
@@ -487,7 +485,6 @@ public partial class EnvironmentConfigDialog : FloatingDialogBase
 		_activePreset.SkyHorizonHazeColorHex = "#" + haze.ToHtml(false);
 		_activePreset.SkyHazeStrength = (float)Math.Round(0.30 + rng.NextDouble() * 0.70, 2);
 
-		// The controls have to show what was rolled, and the viewport has to draw it, or the button looks like nothing.
 		PopulateFormFromActivePreset();
 		ApplyLivePreview();
 	}

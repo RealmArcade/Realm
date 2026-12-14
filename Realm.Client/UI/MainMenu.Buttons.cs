@@ -1,5 +1,3 @@
-﻿// The hero button factories: play, avatar and icon buttons, each with its own container shape, plus the
-// hover/press animations and the sound hooks they share.
 
 using System;
 using System.Collections.Generic;

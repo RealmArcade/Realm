@@ -4,20 +4,11 @@ using Realm.Client.Services;
 
 namespace Realm.Client.UI;
 
-/// <summary>
-///     The one confirmation a player reads before entering a lobby whose map Steam does not vouch for. It says what an
-///     unvouched map can mean - a map still being tested, a modified copy of an official one, or a host in a country where
-///     Steam Workshop is blocked - because the map script is sandboxed either way and the warning is about where the map
-///     came from, not about safety. Leaving is always allowed, and nothing is hidden before this point: the lobby was
-///     listed and the player chose it, so this is the last chance to say what they are walking into rather than a filter.
-/// </summary>
 [GlobalClass]
 public partial class UntrustedMapConfirmDialog : Control
 {
 	private Action? _onConfirmed;
 
-	/// <summary>Builds the dialog for one lobby's map. The caller adds it to the tree and it draws itself.</summary>
-	/// <param name="onConfirmed">What to do when the player accepts the warning.</param>
 	public UntrustedMapConfirmDialog(Action onConfirmed)
 	{
 		Name = "UntrustedMapConfirmDialog";

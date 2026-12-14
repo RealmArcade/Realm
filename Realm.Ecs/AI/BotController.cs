@@ -5,6 +5,11 @@ using Realm.Ecs.AI.Policy;
 
 namespace Realm.Ecs.AI;
 
+/// <summary>
+///     Runs one computer-controlled seat: on its decision interval it asks the genre provider for the actions it could
+///     take, scores them with the profile weights and hands the choice back to the provider to execute. The controller
+///     owns no world state, so a seat can change genre or profile between decisions.
+/// </summary>
 public class BotController
 {
 	private IAiGenreProvider _genreProvider = new StandardRtsGenreProvider();
@@ -23,32 +28,46 @@ public class BotController
 	private float _timer = 0.0f;
 	private int _playerIndex;
 
+	/// <summary>Seat index this controller decides for, updated by the last tick.</summary>
 	public int PlayerIndex => _playerIndex;
+	/// <summary>Weights applied to the genre provider's feature vector, in its feature order.</summary>
 	public float[] Weights => _weights;
+	/// <summary>Weights applied to the candidates a map supplies through <see cref="MapCandidateSource" />.</summary>
 	public float[] MapCandidateWeights => _mapCandidateWeights;
+	/// <summary>Seconds between two decisions.</summary>
 	public float DecisionInterval => _decisionInterval;
+	/// <summary>Multiplier that makes the seat pick fights more or less readily.</summary>
 	public float AggressionMultiplier => _aggressionMultiplier;
+	/// <summary>Softmax temperature over the candidate scores; zero always takes the best one.</summary>
 	public float ActionTemperature => _actionTemperature;
 
+	/// <summary>Chance from zero to one that a decision takes a random action instead, which keeps the bot beatable.</summary>
 	public float MistakeChance
 	{
 		get => _mistakeChance;
 		set => _mistakeChance = Math.Clamp(value, 0.0f, 1.0f);
 	}
+	/// <summary>The profile the seat is playing, whose values were copied into the fields above on load.</summary>
 	public BotProfile Profile => _profile;
 
+	/// <summary>Provider that scans the world for candidates and executes the chosen one; never null.</summary>
 	public IAiGenreProvider GenreProvider
 	{
 		get => _genreProvider;
 		set => _genreProvider = value ?? new StandardRtsGenreProvider();
 	}
 
+	/// <summary>Policy that scores and picks a candidate; never null.</summary>
 	public IBotDecisionPolicy DecisionPolicy
 	{
 		get => _decisionPolicy;
 		set => _decisionPolicy = value ?? new LinearUtilityDecisionPolicy();
 	}
 
+	/// <summary>
+	///     Receives the action id, target position, intent name and payload id of a candidate that has no source entity,
+	///     which lets a map run its own actions the engine cannot execute.
+	/// </summary>
 	public Action<int, string, Vector3, string, string>? CustomActionCallback { get; set; }
 
 	/// <summary>
@@ -59,8 +78,13 @@ public class BotController
 	/// </summary>
 	public Func<List<GenericAffordance>?>? MapCandidateSource { get; set; }
 
+	/// <summary>True when the loaded profile's weights did not fit the genre's feature count and the defaults were used.</summary>
 	public bool ProfileWeightsRejected { get; private set; }
 
+	/// <summary>Creates the seat and loads a profile, falling back to the genre's default weights.</summary>
+	/// <param name="playerIndex">Seat the controller decides for.</param>
+	/// <param name="profile">Profile to play; a null profile loads the default for the genre.</param>
+	/// <param name="genreProvider">Provider to scan and execute with; a null provider keeps the standard RTS one.</param>
 	public BotController(int playerIndex = 0, BotProfile? profile = null, IAiGenreProvider? genreProvider = null)
 	{
 		_playerIndex = playerIndex;
@@ -72,6 +96,13 @@ public class BotController
 		LoadProfile(profile ?? BotProfile.CreateDefault("GenericMap", _genreProvider.GenreName));
 	}
 
+	/// <summary>
+	///     Takes over a profile: it swaps in the profile's genre provider, applies its custom parameters and copies the
+	///     interval, multipliers and weights. A weight array shorter than the feature count is refused and reported through
+	///     <see cref="ProfileWeightsRejected" />, so a stale profile plays with the genre defaults instead of misreading
+	///     features.
+	/// </summary>
+	/// <param name="profile">The profile to play.</param>
 	public void LoadProfile(BotProfile profile)
 	{
 		if (profile == null)
@@ -113,6 +144,13 @@ public class BotController
 			: Array.Empty<float>();
 	}
 
+	/// <summary>
+	///     Advances the decision timer and, once the interval elapses, takes and executes one decision. Candidates the map
+	///     supplies win over the genre scan for that tick.
+	/// </summary>
+	/// <param name="world">The world the seat decides in.</param>
+	/// <param name="playerIndex">Seat being ticked.</param>
+	/// <param name="delta">Seconds since the previous tick.</param>
 	public void Tick(EcsWorld world, int playerIndex, float delta)
 	{
 		_playerIndex = playerIndex;

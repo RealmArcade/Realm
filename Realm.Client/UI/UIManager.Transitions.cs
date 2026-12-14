@@ -1,6 +1,3 @@
-﻿// Screen transitions end to end: the fade overlay, the pre-transition state fixups, the screen music,
-// clearing the old screen, instancing and configuring the new one, and the scene lookups that decide
-// what to instantiate. The fade callbacks sit at both ends because that is where the order matters.
 
 using System;
 using System.IO;
@@ -110,10 +107,6 @@ public partial class UIManager
 		}
 	}
 
-	/// <summary>
-	///     Plays the tracks of a screen in order and wraps back to the first once the last one finishes, so a screen
-	///     keeps its music instead of falling silent when a track ends.
-	/// </summary>
 	public void PlayMusicPlaylist(string[] playlist)
 	{
 		if (playlist == null || playlist.Length == 0) return;

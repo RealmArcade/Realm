@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>ensuring every node is parented or in a scene.</summary>
 public static partial class GlbManifestUtils
 	{
 	public static bool EnsureAllNodesParentedOrInScene(JsonObject root)

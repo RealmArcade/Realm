@@ -5,11 +5,6 @@ using Realm.Client.UI.InGame;
 
 namespace Realm.Client.UI;
 
-/// <summary>
-///     The in-match Instructions menu. It only shows what the authority published for this map: the selector lists the
-///     page titles in the order the map registered them, and choosing one swaps the text below it. A screen with no pages
-///     is never opened, so the menu cannot offer a blank entry.
-/// </summary>
 [GlobalClass]
 public partial class InstructionsDialog : Control
 {
@@ -30,8 +25,6 @@ public partial class InstructionsDialog : Control
 
 		BuildLayout();
 
-		// The pages are kept as the map published them, so changing the language under an open menu is a matter of asking
-		// for them again: nothing about a page is a translated string until it is drawn.
 		LocalizationManager.LanguageChanged += OnLanguageChanged;
 	}
 

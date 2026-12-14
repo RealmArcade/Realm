@@ -150,9 +150,6 @@ public static partial class MultiplayerEcsSyncTestSupport
 			List<string> digestTarget = hostSentBaselineToThisPeer ? mismatches : transientDigestMismatches;
 			int digestMismatchCountBefore = transientDigestMismatches.Count;
 			ulong clientPeerMask = BuildPeerMask(hostEntry.Value.DescribedPeerIds, clientPeerIds);
-			// Loot is described whenever its signature changes rather than only when the world is stated whole, so it is
-			// counted on every paired record: a run that compares it only at baselines says nothing about the loot that
-			// appeared since one, which is most of it.
 			foreach (MultiplayerLootState describedLoot in hostEntry.Value.Loot.Values)
 			{
 				if (describedLoot.NamedByPeers == SyncRecordFormat.NamedByEveryPeer || (describedLoot.NamedByPeers & clientPeerMask) != 0) comparedLootEntities++;

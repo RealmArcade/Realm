@@ -6,10 +6,6 @@ using Realm.EditorAPI;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     How an indexed asset's reported type and extension become an AssetType, and how that type names the
-///     metadata category and the folder an imported asset lands in.
-/// </summary>
 public static class AssetTypeMapping
 {
 	private static readonly Dictionary<string, AssetType> PathSegmentToAssetType = new(StringComparer.OrdinalIgnoreCase)

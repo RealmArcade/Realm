@@ -9,7 +9,6 @@ using Realm.Shared.Services;
 
 namespace Realm.ListenServer;
 
-/// <summary>admin checks and the slot, team, colour and name defaults.</summary>
 public partial class ServerLobby
 	{
 	private bool RequireAdmin(int peerId, bool isAdmin, out int slot, string what)
@@ -47,10 +46,6 @@ public partial class ServerLobby
 		return -1;
 	}
 
-	/// <summary>
-	///     Whether the seat may hold a team. A seat on team zero is a spectator, which sits in the row it already holds; a
-	///     seat that plays has to sit in a slot the lobby leaves open.
-	/// </summary>
 	private bool CanSeatPlayTeam(int slot, int team, int heldTeam)
 	{
 		if (team < 1) return true;
@@ -107,11 +102,6 @@ public partial class ServerLobby
 		return false;
 	}
 
-	/// <summary>
-	///     Leaves a name alone unless another seat already holds it, in which case this seat's number is appended. Two peers
-	///     that never signed in, or that share a Steam persona name, would otherwise be described by the same string in the
-	///     roster and in chat.
-	/// </summary>
 	private string MakeNameDistinct(string name, int slot)
 	{
 		if (string.IsNullOrEmpty(name)) return name;

@@ -1,5 +1,3 @@
-﻿// The selected-unit panel refresh. One entry point decides which sub-refresher runs, then each of them
-// writes a single group of the panel: basic stats, state text, inventory, production and abilities.
 
 using System;
 using System.Collections.Generic;
@@ -120,8 +118,6 @@ public partial class InGameHUDViewModel
 		if (world.Has<Name>(u.Entity))
 			info.Name = world.Get<Name>(u.Entity).Value;
 
-		// The description belongs to the portrait's tooltip now, not the stat sheet, and it is available as soon as
-		// the unit is known rather than only after the authority has described its ability list.
 		if (info.Description == null && GameHost.TryGetUnitOrBuildingMetadata(u.UnitId, out var registryMetadata))
 			info.Description = registryMetadata.Description;
 
@@ -153,8 +149,6 @@ public partial class InGameHUDViewModel
 
 	private void UpdateUnitStateText(EcsWorld world, Unit3D u, SelectedUnitInfo info)
 	{
-		// A ruin is still a unit a player can select, so it says in its state line how it comes back. The stat sheet has no
-		// readings block to carry that sentence any more, and the line is where a player already looks for what a unit is doing.
 		if (world.Has<Dormant>(u.Entity))
 		{
 			info.StateText = TranslationServer.Translate("Destroyed (repair to restore)");
@@ -163,8 +157,6 @@ public partial class InGameHUDViewModel
 
 		info.StateText = GetBaseStateText(world, u);
 
-		// A map states what a unit is doing in its own words when the engine's reading would say nothing useful, which is
-		// how a site that has not been committed to a building yet tells every player what the deck has reserved there.
 		string? publishedNote = ReadPublishedStateNote(u.Entity);
 		if (!string.IsNullOrEmpty(publishedNote))
 		{
@@ -178,12 +170,6 @@ public partial class InGameHUDViewModel
 		}
 	}
 
-	/// <summary>
-	///     Reads the note a map published for a unit, which is text any player reads on the unit they select rather than
-	///     something only its owner sees. Whitespace is treated as no note, so a map clears one by publishing nothing.
-	/// </summary>
-	/// <param name="entity">The selected unit.</param>
-	/// <returns>The note the map published for that unit, or null when it published none.</returns>
 	private static string? ReadPublishedStateNote(Entity entity)
 	{
 		TooltipValueStore? published = GameContext.RegistryService?.TooltipValues;
@@ -218,14 +204,6 @@ public partial class InGameHUDViewModel
 		return carried > 0 ? $"{stateLabel} ({carried} {resource})" : $"{stateLabel} ({resource})";
 	}
 
-	/// <summary>
-	///     Counts the pieces of the gathered item the unit is actually holding, so the state line reads the inventory
-	///     rather than a carried total the gathering state keeps of its own.
-	/// </summary>
-	/// <param name="world">The world the unit belongs to.</param>
-	/// <param name="entity">The unit whose inventory is read.</param>
-	/// <param name="itemStringId">The item the node yields, or zero when the unit has not worked one yet.</param>
-	/// <returns>The pieces of that item across every slot, or zero when it carries none.</returns>
 	private static int CarriedPiecesOf(EcsWorld world, Entity entity, int itemStringId)
 	{
 		if (itemStringId == 0) return 0;
@@ -272,8 +250,6 @@ public partial class InGameHUDViewModel
 
 	private void UpdateUnitProduction(EcsWorld world, Unit3D u, SelectedUnitInfo info)
 	{
-		// A site being raised has no production to draw: the work on it is its health, so the bar over the building is
-		// where its progress reads, and the panel keeps no second clock for it.
 		if (world.Has<UnderConstruction>(u.Entity)) return;
 
 		if (!info.IsEnemy && world.Has<ProductionQueue>(u.Entity))
@@ -323,11 +299,6 @@ public partial class InGameHUDViewModel
 		}
 	}
 
-	/// <summary>
-	///     Whether the authority has described a different ability list for this unit since the panel last read one. The
-	///     list a unit offers is the one its description carries, and a description arrives after the unit is first drawn,
-	///     so the panel has to read it again when it lands rather than keep whatever it saw on the frame it was selected.
-	/// </summary>
 	private static bool DescribedAbilityListChanged(EcsWorld world, Unit3D u, SelectedUnitInfo info)
 	{
 		int handle = world.Has<AbilityState>(u.Entity) ? world.Get<AbilityState>(u.Entity).Handle : 0;
@@ -341,10 +312,6 @@ public partial class InGameHUDViewModel
 
 		if (!world.Has<AbilityState>(u.Entity)) return;
 
-		// What a replicated unit offers is what the authority described, and nothing else. The template a map ships is not
-		// that list: a map narrows a unit's abilities per unit at runtime, and it also widens a unit type with the
-		// abilities of every type it can be replaced by, so painting the template while the description is still in
-		// flight offered every ability the type was widened with.
 		world.Get<AbilityState>(u.Entity).CopyTo(info.Abilities);
 	}
 }

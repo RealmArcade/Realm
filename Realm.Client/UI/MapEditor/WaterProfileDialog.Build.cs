@@ -1,6 +1,3 @@
-﻿// Scene construction: the top row and each tab of the container, split further where a tab holds
-// two independent groups (normals, emissive, pathing/bombing). The rule lists build their rows here
-// and then lean on UpdateDecalRuleSetting / UpdateVfxRuleSetting to write a row back.
 
 using System;
 using System.Collections.Generic;

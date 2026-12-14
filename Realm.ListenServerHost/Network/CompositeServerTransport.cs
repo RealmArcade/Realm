@@ -4,17 +4,6 @@ using Realm.Shared.Network;
 
 namespace Realm.ListenServerHost.Network;
 
-/// <summary>
-///     The one transport a hosted match sees. Two links stand behind it: the loopback socket the host's own screen uses, and
-///     Steam's peer-to-peer listener every remote player arrives on. Both are presented as one peer set with disjoint
-///     internal ids, so the simulation keeps its small-integer peer contract and knows nothing about which link a seat
-///     travelled over.
-///     <para>
-///         Internal ids are handed out from a counter that never repeats inside a match. ENet would otherwise recycle an id
-///         after a peer leaves, and a recycled id inherits the repair ring and queued frames of the peer it replaces, which
-///         delivers one player's world to another.
-///     </para>
-/// </summary>
 public class CompositeServerTransport : IServerTransport
 {
 	private const int FirstLoopbackPeerId = 1;
@@ -41,11 +30,6 @@ public class CompositeServerTransport : IServerTransport
 
 	private IServerTransportSink? _sink;
 
-	/// <summary>
-	///     Builds the transport a hosted match uses.
-	/// </summary>
-	/// <param name="loopback">The socket the host's own screen connects to, bound to the loopback address.</param>
-	/// <param name="steam">The Steam listener remote peers arrive on, or <c>null</c> for a match nobody else can join.</param>
 	public CompositeServerTransport(EnetServerTransport loopback, SteamServerTransport? steam)
 	{
 		_loopback = loopback;
@@ -69,8 +53,6 @@ public class CompositeServerTransport : IServerTransport
 		_sink = sink;
 		failure = string.Empty;
 
-		// The loopback socket is always bound to the loopback address: a machine with a permissive firewall must not be
-		// listening for a player this game no longer admits, and no screen offers an address for one to arrive at.
 		if (!_loopback.TryStart(maximumPeers, loopbackOnly: true, _loopbackSink, out failure)) return false;
 
 		if (_steam == null || _steamSink == null) return true;
@@ -173,8 +155,6 @@ public class CompositeServerTransport : IServerTransport
 	{
 		if (!_peerByNativeId[link].TryGetValue(nativePeerId, out int peerId)) return;
 
-		// The peer's id is retired for the rest of the match rather than handed back out, so nothing it left behind can be
-		// read as the next peer's.
 		_peerByNativeId[link].Remove(nativePeerId);
 		_linkByPeer.Remove(peerId);
 		_nativeIdByPeer.Remove(peerId);
@@ -182,10 +162,6 @@ public class CompositeServerTransport : IServerTransport
 		_sink?.OnPeerDisconnected(peerId, reason);
 	}
 
-	/// <summary>
-	///     One link's own view of the sink. It exists so a callback arriving from a sub-transport states which link it came
-	///     from, which is what keeps an internal peer id bound to one transport for the life of the match.
-	/// </summary>
 	private sealed class LinkSink : IServerTransportSink
 	{
 		private readonly CompositeServerTransport _owner;

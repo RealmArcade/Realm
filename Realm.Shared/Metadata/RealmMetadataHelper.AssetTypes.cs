@@ -10,7 +10,6 @@ using Realm.Shared.Textures;
 
 namespace Realm.Shared.Metadata;
 
-/// <summary>the asset type tables and the normalisation and validation over them.</summary>
 public static partial class RealmMetadataHelper
 	{
 	public static string? ExtractMetadata(string filePath)

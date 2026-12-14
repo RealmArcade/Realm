@@ -6,19 +6,8 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// Theme overrides shared by the map editor's chrome. These were instance methods on
-/// <see cref="MapEditorHUD"/> even though they only read their arguments and the FontAwesome
-/// fallback font, which is why they take that font as a parameter here rather than reaching
-/// for the HUD through a back-reference.
-/// </summary>
 public static class MapEditorStyle
 {
-	/// <summary>
-	/// Accordion headers: a textured plate when the map editor header art is available, and a
-	/// flat panel of the same proportions when it is not, so an accordion that fails to load
-	/// its texture still lines up with the ones that did.
-	/// </summary>
 	public static void AccordionHeader(Button btn, Font? font)
 	{
 		if (btn == null) return;
@@ -76,10 +65,6 @@ public static class MapEditorStyle
 		btn.Alignment = HorizontalAlignment.Left;
 	}
 
-	/// <summary>
-	/// Square icon buttons: takes the glyph, not the button's existing text, because the caller
-	/// owns what the icon means and the font is the same FontAwesome set for all of them.
-	/// </summary>
 	public static void IconButton(Button? btn, string iconText, string tooltipText, Font? font)
 	{
 		if (btn == null) return;
@@ -169,10 +154,6 @@ public static class MapEditorStyle
 		lbl.VerticalAlignment = VerticalAlignment.Center;
 	}
 
-	/// <summary>
-	/// The top bar's textured plate. The compact variant used for the grouped toolbar buttons is the same plate with
-	/// tighter side padding, so both go through here rather than carrying a copy of the four styleboxes each.
-	/// </summary>
 	public static void TopButton(Button btn, int horizontalMargin = 12)
 	{
 		if (btn == null) return;
@@ -204,10 +185,6 @@ public static class MapEditorStyle
 		return style;
 	}
 
-	/// <summary>
-	/// The primary button used in the editor's dialogs: taller than an option button and drawn with the standard button
-	/// plates. The click sound lives here because every one of these buttons is a command.
-	/// </summary>
 	public static void DialogButton(Button btn, string text, Action? onClick, int fontSize, string tooltip, Font? font)
 	{
 		if (btn == null) return;
@@ -234,10 +211,6 @@ public static class MapEditorStyle
 		};
 	}
 
-	/// <summary>
-	/// The option button used throughout the editor's cards and dialogs: gold on hover, no focus ring, and a translated
-	/// tooltip. The tooltip is the only thing it translates — the label is the caller's own text.
-	/// </summary>
 	public static void OptionButton(Button btn, string text, Action? onClick, int fontSize, string tooltip, Font? font)
 	{
 		if (btn == null) return;
@@ -273,11 +246,6 @@ public static class MapEditorStyle
 		}
 	}
 
-	/// <summary>
-	/// A button whose face is an image rather than a glyph: the texture is inset on all four sides and the icon dims to
-	/// gold-dull until hovered, so the toolbar reads as dark plates with lit icons. The existing
-	/// <see cref="IconButton"/> is the glyph version of this.
-	/// </summary>
 	public static void IconButtonFromPath(Button btn, string iconPath, Action onClick, string tooltip)
 	{
 		if (btn == null) return;
@@ -330,10 +298,6 @@ public static class MapEditorStyle
 		};
 	}
 
-	/// <summary>
-	/// A checkbox that reads as a row in a settings column: a full-height hit area, the panel's small text, and the gold
-	/// hover the rest of the editor uses. Shared because the panels and the editor both style checkboxes they own.
-	/// </summary>
 	public static void CheckBoxRow(CheckBox chk)
 	{
 		if (chk == null) return;
@@ -451,10 +415,6 @@ public static class MapEditorStyle
 		return slider;
 	}
 
-	/// <summary>
-	/// The tinted plate behind a palette row. Both terrain rows want the same plate in different colours and the
-	/// plate is created on first use, so the panel is reused if a later pass runs again.
-	/// </summary>
 	public static void RowBackground(Control row, Color bgColor, Color borderColor)
 	{
 		if (row == null) return;
@@ -475,10 +435,6 @@ public static class MapEditorStyle
 
 		panel.AddThemeStyleboxOverride("panel", style);
 	}
-	/// <summary>
-	/// The row button used for every list entry in the editor's panels: a flat plate with a bottom rule, a gold hover
-	/// and a left-aligned label. Shared because a dozen panels draw their rows with it and they must stay identical.
-	/// </summary>
 	public static void RowButton(Button btn)
 	{
 		if (btn == null) return;

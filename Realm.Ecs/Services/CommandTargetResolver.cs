@@ -12,11 +12,23 @@ namespace Realm.Ecs.Services;
 /// </summary>
 public readonly struct ProductionCosts
 {
+	/// <summary>The gold one order costs.</summary>
 	public readonly float Gold;
+
+	/// <summary>The wood one order costs.</summary>
 	public readonly float Wood;
+
+	/// <summary>The stone one order costs.</summary>
 	public readonly float Stone;
+
+	/// <summary>How long one order takes to build, in seconds.</summary>
 	public readonly float ProductionTime;
 
+	/// <summary>States everything one order of a unit, building or upgrade costs.</summary>
+	/// <param name="gold">The gold one order costs.</param>
+	/// <param name="wood">The wood one order costs.</param>
+	/// <param name="stone">The stone one order costs.</param>
+	/// <param name="productionTime">How long one order takes to build, in seconds.</param>
 	public ProductionCosts(float gold, float wood, float stone, float productionTime)
 	{
 		Gold = gold;
@@ -31,10 +43,19 @@ public readonly struct ProductionCosts
 /// </summary>
 public readonly struct AbilityRules
 {
+	/// <summary>The mana the cast spends, which a cheat can waive.</summary>
 	public readonly float ManaCost;
+
+	/// <summary>How long the ability stays on cooldown after a cast, in seconds.</summary>
 	public readonly float Cooldown;
+
+	/// <summary>How far a target may be from the caster, in world units.</summary>
 	public readonly float TargetRange;
 
+	/// <summary>States everything one ability costs and how far it reaches.</summary>
+	/// <param name="manaCost">The mana the cast spends.</param>
+	/// <param name="cooldown">How long the ability stays on cooldown after a cast, in seconds.</param>
+	/// <param name="targetRange">How far a target may be from the caster, in world units.</param>
 	public AbilityRules(float manaCost, float cooldown, float targetRange)
 	{
 		ManaCost = manaCost;
@@ -50,12 +71,27 @@ public readonly struct AbilityRules
 /// </summary>
 public readonly struct UpgradeRules
 {
+	/// <summary>The template's own identifier, which every process keys the player's level by.</summary>
 	public readonly string CanonicalId;
+
+	/// <summary>The highest level the track goes to.</summary>
 	public readonly int MaxLevel;
+
+	/// <summary>The gold each level costs.</summary>
 	public readonly float Gold;
+
+	/// <summary>The wood each level costs.</summary>
 	public readonly float Wood;
+
+	/// <summary>The stone each level costs.</summary>
 	public readonly float Stone;
 
+	/// <summary>States what one tech track costs and how far it goes.</summary>
+	/// <param name="canonicalId">The template's own identifier.</param>
+	/// <param name="maxLevel">The highest level the track goes to.</param>
+	/// <param name="gold">The gold each level costs.</param>
+	/// <param name="wood">The wood each level costs.</param>
+	/// <param name="stone">The stone each level costs.</param>
 	public UpgradeRules(string canonicalId, int maxLevel, float gold, float wood, float stone)
 	{
 		CanonicalId = canonicalId;
@@ -84,6 +120,8 @@ public class CommandTargetResolver
 	private Vector3 _closestPropOrigin;
 	private string? _closestPropFilter;
 
+	/// <summary>Creates the resolver for one simulation context, whose world and mapping it reads.</summary>
+	/// <param name="context">The context that owns the world the resolver reads.</param>
 	public CommandTargetResolver(SimulationContext context)
 	{
 		_context = context;
@@ -102,6 +140,10 @@ public class CommandTargetResolver
 		return TryResolve(wireEntityId, out Entity entity) ? entity : Entity.Null;
 	}
 
+	/// <summary>Resolves a wire id without throwing when it names nothing alive, for a caller that can carry on.</summary>
+	/// <param name="wireEntityId">The id the command arrived with.</param>
+	/// <param name="entity">The entity the id names here, or <see cref="Entity.Null" /> when it names nothing alive.</param>
+	/// <returns>True when the id names a living entity in this process.</returns>
 	public bool TryResolve(int wireEntityId, out Entity entity)
 	{
 		entity = Entity.Null;
@@ -139,7 +181,16 @@ public class CommandTargetResolver
 		return _context.World.Get<NetworkMappingState>(worldEntity).ClientToServerEntityMap.TryGetValue(entity.Id, out int serverEntityId) ? serverEntityId : 0;
 	}
 
-	/// <summary>The nearest prop to a position, optionally restricted to one template id. Null when the world holds none.</summary>
+	/// <summary>
+	///     Finds the prop nearest a position, which is how a gather order that names an area rather than an entity picks its
+	///     target. An empty template id accepts any prop.
+	/// </summary>
+	/// <param name="position">The world position to search from.</param>
+	/// <param name="propId">The template id to restrict the search to, or empty to accept any prop.</param>
+	/// <param name="propEntity">The prop found, or <see cref="Entity.Null" /> when none matched.</param>
+	/// <param name="resolvedPropId">The template id of the prop found, or empty when none matched.</param>
+	/// <param name="propPosition">Where the prop found stands, or zero when none matched.</param>
+	/// <returns>True when a prop matched.</returns>
 	public bool TryFindClosestProp(Vector3 position, string propId, out Entity propEntity, out string resolvedPropId, out Vector3 propPosition)
 	{
 		_closestProp = Entity.Null;

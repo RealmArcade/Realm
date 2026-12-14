@@ -24,14 +24,8 @@ using Environment = System.Environment;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>Asks the editor for the authorship key a publish is signed with; false when none is selected.</summary>
 public delegate bool AuthorshipKeyProvider(out Key? key);
 
-/// <summary>
-/// What the publish flow needs from the editor: the node it may parent its dialog to (and take process-frame waits
-/// from), the status surfaces it reports through, and the editor-owned steps it cannot perform itself - sign-in,
-/// authorship, asset validation, metadata naming and signing, the WASM compile and the thumbnail.
-/// </summary>
 public sealed record PublishHooks(
 	Node Owner,
 	Action<string> Feedback,
@@ -51,11 +45,6 @@ public sealed record PublishHooks(
 	Func<string, Task>? SaveMinimapThumbnail,
 	Action InvalidateMetadataCache);
 
-/// <summary>
-/// The publish pipeline: validate the workspace, compile the map script, package and sign the assets, then hand the
-/// package to Steam Workshop, which is the publication. It runs on the editor's node so the process-frame waits and the
-/// dialog child behave as they did inside the HUD, and reports every outcome through <see cref="PublishProgressView"/>.
-/// </summary>
 public sealed class MapPublishController
 {
 	private readonly PublishHooks _hooks;
@@ -65,9 +54,6 @@ public sealed class MapPublishController
 		_hooks = hooks;
 	}
 
-	// The out-of-date assets a workspace can hold are discovered while it builds, and this report is what still ships when
-	// the author is stopped before a build runs. The check that decides whether a publish proceeds is the one below, after
-	// the build, which is the package's own state.
 	private void ReportMissingAssets(string workspace, List<string> missingAssets)
 	{
 		_hooks.Feedback(string.Format(TranslationServer.Translate("Publish failed: Map is missing required asset files:\n{0}"), string.Join(", ", missingAssets.Take(4)) + (missingAssets.Count > 4 ? "..." : "")));
@@ -149,9 +135,6 @@ public sealed class MapPublishController
 		var closeBtn = publishDialog.CloseButton;
 		var view = new PublishProgressView(progressBar, statusLabel, closeBtn);
 
-		// The author decides where the map goes before anything is uploaded. Nothing is uploaded at all until the map has
-		// been played by enough different people, which is the one rule that keeps unfinished maps off the Workshop instead
-		// of publishing them into it unlisted. Cancelling before the upload starts leaves the item exactly as it was.
 		var decision = new TaskCompletionSource<MapPublishDialog.PublishDestination?>(TaskCreationOptions.RunContinuationsAsynchronously);
 		publishDialog.PublishRequested += () => decision.TrySetResult(publishDialog.Destination);
 		publishDialog.Cancelled += () =>
@@ -170,8 +153,6 @@ public sealed class MapPublishController
 			MapPublishDialog.PublishDestination? destination = await decision.Task;
 			if (destination == null) return;
 
-			// The dialog disables publishing until the map qualifies, and this is the check behind it: an item is not created
-			// before the map has been played, so the Workshop never carries a map nobody but its author has seen.
 			if (!context.Greenlit)
 			{
 				string notPlaytested = string.Format(TranslationServer.Translate("This map cannot be published yet: {0} of {1} different testers have played it. Host a match with testers, or send them the .rmap, and publish once they have played."), context.Summary.Testers, context.Threshold);
@@ -207,8 +188,6 @@ public sealed class MapPublishController
 				return;
 			}
 
-			// Building the script is the step that can still change which files the map holds, so what the upload carries is
-			// checked once more after it rather than trusting the check that ran before it.
 			(assetsValid, missingAssets) = MapAssetHelper.ValidateWorkspaceAssets(workspace);
 			if (!assetsValid)
 			{
@@ -313,8 +292,6 @@ public sealed class MapPublishController
 
 			if (publishResult.Success)
 			{
-				// Kept by map name and author: the map has qualified, and this record means a later update - or the same map
-				// published as a fresh item - needs no new testers even if the ledger on this machine is lost.
 				GameContext.Playtest.MarkGreenlit(context.MapKey, context.OwnerSteamId, publishResult.PublishedFileId);
 
 				view.Stage(100, TranslationServer.Translate("Map published to the Steam Workshop."));
@@ -405,14 +382,6 @@ public sealed class MapPublishController
 		});
 	}
 
-	/// <summary>
-	/// Turns the map's own thumbnail into the image Steam accepts as an item preview, because Steam reads PNG and JPEG
-	/// and the editor writes WebP. The preview sits beside the uploaded folder rather than inside it, so the map the
-	/// player downloads is not carrying the storefront's copy of its own picture.
-	/// </summary>
-	/// <param name="workspace">The map folder holding the thumbnail.</param>
-	/// <param name="stagingRoot">Where the upload is being staged.</param>
-	/// <returns>The preview image's path, or null when the map has no thumbnail.</returns>
 	private static string? PrepareWorkshopPreview(string workspace, string stagingRoot)
 	{
 		string thumbnailPath = Path.Combine(workspace, MapEditorMinimap.ThumbnailFileName);
@@ -438,33 +407,8 @@ public sealed class MapPublishController
 		}
 	}
 
-	/// <summary>
-	///     What a publish needs to know about this map before the author chooses where it goes: the key its playtest ledger is
-	///     kept under, how many different people it asks for, whether it has qualified to be published at all, the item it
-	///     updates, where that item currently sits, and one change note's worth of what the package contains.
-	/// </summary>
-	/// <summary>What a publish needs to know before it starts, read once so the dialog and the upload agree.</summary>
-	/// <param name="MapKey">The key the map's ledger and greenlight record are filed under: its name and its author.</param>
-	/// <param name="CodeMapKey">The key the map's vote codes name, which is the map's name alone.</param>
-	/// <param name="Threshold">How many distinct testers this map asks for.</param>
-	/// <param name="Greenlit">Whether this map may be published publicly now.</param>
-	/// <param name="ItemId">The Workshop item it publishes to, or zero before the first publish.</param>
-	/// <param name="OwnerSteamId">The account publishing now.</param>
-	/// <param name="ObjectCount">How many templates the package carries.</param>
-	/// <param name="PlayerCount">How many seats the map starts with.</param>
-	/// <param name="Description">The description a public release requires.</param>
-	/// <param name="DefaultDestination">Where an update stays unless the author says otherwise.</param>
-	/// <param name="Summary">What the ledger says about the map.</param>
 	private sealed record PublishContext(string MapKey, string CodeMapKey, int Threshold, bool Greenlit, ulong ItemId, ulong OwnerSteamId, int ObjectCount, int PlayerCount, string Description, MapPublishDialog.PublishDestination DefaultDestination, PlaytestLedgerSummary Summary);
 
-	/// <summary>
-	///     Runs the checks that catch an accidental publish before anything is uploaded, and reads what the ledger says about
-	///     the map. Every refusal names what is missing, because a creator whose upload was stopped needs to know which thing
-	///     to fix rather than that something is wrong.
-	/// </summary>
-	/// <param name="workspace">The map folder being published.</param>
-	/// <param name="mapTitle">The title the map would be published under.</param>
-	/// <returns>What the publish needs, or null when the map is not publishable yet.</returns>
 	private async Task<PublishContext?> ResolvePublishContextAsync(string workspace, string mapTitle)
 	{
 		if (string.IsNullOrWhiteSpace(mapTitle) || MapNaming.IsUntitledMapName(mapTitle))
@@ -522,8 +466,6 @@ public sealed class MapPublishController
 
 		bool greenlit = GameContext.Playtest.IsGreenlit(mapKey, ownerSteamId, threshold);
 
-		// Where the item already sits is where an update should stay unless the author says otherwise, and a map that has
-		// no item yet is one the author chose to release publicly, because it only gets an item once it has qualified.
 		MapPublishDialog.PublishDestination defaultDestination = existingItem?.Visibility switch
 		{
 			ERemoteStoragePublishedFileVisibility.k_ERemoteStoragePublishedFileVisibilityFriendsOnly => MapPublishDialog.PublishDestination.FriendsOnly,
@@ -549,21 +491,12 @@ public sealed class MapPublishController
 			summary);
 	}
 
-	/// <summary>Stops a publish that the map is not ready for, and says which check refused it.</summary>
-	/// <param name="reason">The sentence the creator reads.</param>
 	private void RefusePublish(string reason)
 	{
 		_hooks.Feedback(reason);
 		_hooks.AppendLog($"[ERROR] {reason}");
 	}
 
-	/// <summary>
-	///     Checks one tester's code and appends it to this map's ledger. A code is refused rather than counted when its bytes
-	///     were edited, when it was minted for another map, or when that Steam identity is already counted.
-	/// </summary>
-	/// <param name="context">The map being published.</param>
-	/// <param name="code">The code the author pasted.</param>
-	/// <returns>Whether the vote counted, and what the author is told.</returns>
 	private static (bool Accepted, string Message) AddTesterCode(PublishContext context, string code)
 	{
 		bool added = GameContext.Playtest.TryAppendCode(context.MapKey, context.CodeMapKey, code, replaceExistingAnswer: false, out string failure);
@@ -574,27 +507,12 @@ public sealed class MapPublishController
 		return (true, string.Format(TranslationServer.Translate("Added. {0} of {1} testers have played this."), summary.Testers, context.Threshold));
 	}
 
-	/// <summary>
-	///     Writes what this upload is, in the note Steam records against the version. That note is what an author chooses on
-	///     the item's Change Notes tab to put a bad build back with one click, so it names the build, the package and what the
-	///     map is made of rather than a date.
-	/// </summary>
-	/// <param name="mapVersion">The version label the author saved.</param>
-	/// <param name="packageHash">The hash of the packaged manifest.</param>
-	/// <param name="context">What the package contains.</param>
-	/// <returns>The change note, never empty.</returns>
 	private static string BuildChangeNote(string mapVersion, string packageHash, PublishContext context)
 	{
 		string hashPrefix = packageHash.Length > 8 ? packageHash[..8] : packageHash;
 		return $"{RealmVersion.GameBuildNumber} · v{mapVersion} · {context.ObjectCount} objects · {context.PlayerCount} player(s) · package {hashPrefix}";
 	}
 
-	/// <summary>
-	/// Reduces a map's title to a folder name, so two maps whose titles differ only in characters a filesystem refuses
-	/// do not stage into the same place.
-	/// </summary>
-	/// <param name="title">The map's title.</param>
-	/// <returns>A name that is safe as one folder.</returns>
 	private static string SanitizeFolderName(string title)
 	{
 		string cleaned = string.Join("_", title.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries)).Trim();

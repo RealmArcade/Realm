@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>removing extensions and remapping node indices.</summary>
 public static partial class GlbManifestUtils
 	{
 	private static bool RemoveExtension(JsonObject root, string listName, string extensionName)

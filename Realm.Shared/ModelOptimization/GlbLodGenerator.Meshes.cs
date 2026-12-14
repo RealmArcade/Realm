@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>walking the meshes and building each lod tier.</summary>
 public static unsafe partial class GlbLodGenerator
 	{
 	private static Dictionary<int, List<int>> ProcessMeshes(JsonObject root, float[] ratios, byte[] binBytes, MemoryStream newBinStream, LodDecimationProfile? decimationProfile, int[] tierTriangleCounts, float uvSeamMergeTolerance)

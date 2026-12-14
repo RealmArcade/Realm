@@ -16,12 +16,6 @@ using Vector3 = System.Numerics.Vector3;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The production queue of every building: whether an entity is already busy, dequeuing its next task
-///     into the command list the host executes each tick, and the retry-then-drop behaviour when the next
-///     task cannot be started. Completion of a building is the same subject, so the construction components
-///     come off here too.
-/// </summary>
 public sealed class BuildQueueProcessor
 {
 	private readonly List<(Entity Entity, string? Type, Vector3 Position, Entity Target)> _pending;

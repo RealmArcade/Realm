@@ -7,7 +7,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>the glb walk that finds the albedo and orm images.</summary>
 public static partial class GlbInMemoryColorPreprocessor
 	{
 	private static byte[] TryProcessGlbCore(byte[] glbBytes, string effectiveChromaKey, ulong cacheKey)

@@ -6,11 +6,6 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Where the model file for a prop id lives: the registries first (prop, resource, unit, then building), then the
-///     id taken as a path, then the asset conventions <see cref="ModelCache" /> knows. Owns the resolved-path cache so a
-///     node only ever asks, and keeps the lookup usable without a scene tree.
-/// </summary>
 public static class PropModelPathResolver
 {
 	private static readonly Dictionary<string, string> ResolvedPathCache = new(StringComparer.OrdinalIgnoreCase);
@@ -28,11 +23,6 @@ public static class PropModelPathResolver
 		return resolved;
 	}
 
-	/// <summary>
-	///     The same lookup for a caller that only wants a path that names a file: the registries first, then the key taken
-	///     as the model path it already is, and no memo, because these keys are rewritten by the editor while it runs. A
-	///     key the registries do not name and that resolves to no file reads as no path at all.
-	/// </summary>
 	public static string ResolveRegistered(string assetKey)
 	{
 		if (string.IsNullOrEmpty(assetKey))
@@ -53,13 +43,6 @@ public static class PropModelPathResolver
 		return ResolveKeyAsModelPath(assetKey);
 	}
 
-	/// <summary>
-	///     A template's model path is often the only thing its asset key says, and the file it names need not share the
-	///     name of any template: the melee ruleset names <c>gold_mine.rmesh</c> while its template is
-	///     <c>resource/melee_gold_mine</c>. Such a key is a real model, so it is allowed to name itself as long as the path
-	///     resolves to a file, which is what keeps a key that names nothing at all from becoming an empty prop group.
-	/// </summary>
-	/// <param name="assetKey">The key a prop registry entry or a model path gives.</param>
 	private static string ResolveKeyAsModelPath(string assetKey)
 	{
 		string? resolvedPath = ModelCache.ResolveModelPath(assetKey);

@@ -119,8 +119,6 @@ public class InventoryPanel
 			blackTile.MouseFilter = Control.MouseFilterEnum.Ignore;
 			slotRoot.AddChild(blackTile);
 
-			// Item and consumable tooltips are map text, which can carry [color] tags, so the slot needs the rich tooltip
-			// panel rather than the plain tooltip a bare Button draws.
 			var btn = new RichTooltipButton();
 			btn.Name = "Btn_Button";
 			btn.Flat = false;
@@ -203,13 +201,6 @@ public class InventoryPanel
 		}
 	}
 
-	/// <summary>
-	///     Starts a drop from the clicked slot: the next left-click on the ground walks the focused unit there and puts
-	///     the pieces that slot holds down as one ground item. A consumable is a card rather than an inventory item, so it
-	///     has nothing to put down and keeps its card behaviour only.
-	/// </summary>
-	/// <param name="slotIndex">The inventory slot the pointer was over.</param>
-	/// <param name="@event">The input event the slot received.</param>
 	private void OnSlotGuiInput(int slotIndex, InputEvent @event)
 	{
 		if (@event is not InputEventMouseButton mouseButton) return;
@@ -346,13 +337,6 @@ public class InventoryPanel
 		}
 	}
 
-	/// <summary>
-	///     Answers how many of the plate's slots the unit may fill: the resolved count the panel state carries, which
-	///     the match's slot rule and the unit's own unlocked count already narrowed. A unit with no inventory fills
-	///     every slot the plate draws.
-	/// </summary>
-	/// <param name="focusedUnit">The unit whose inventory is being drawn.</param>
-	/// <returns>The number of slots to draw as usable, never above the plate's slot count.</returns>
 	private static int UsableSlotsOf(SelectedUnitInfo focusedUnit)
 	{
 		if (!focusedUnit.HasInventory) return InventorySlotCount;
@@ -360,13 +344,6 @@ public class InventoryPanel
 		return Math.Clamp(focusedUnit.UsableInventorySlots, 0, InventorySlotCount);
 	}
 
-	/// <summary>
-	///     Adds up every slot that holds one item, which is what a tooltip reports as the amount carried rather than the
-	///     pieces of the one slot the cursor is over.
-	/// </summary>
-	/// <param name="focusedUnit">The unit whose inventory is being read.</param>
-	/// <param name="itemId">The item definition identifier to add up.</param>
-	/// <returns>The number of pieces of that item across every slot, or zero when it is not carried.</returns>
 	private static int TotalCarriedOf(SelectedUnitInfo focusedUnit, string itemId)
 	{
 		int total = 0;

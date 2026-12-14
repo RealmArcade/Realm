@@ -3,9 +3,6 @@ using Realm.Shared.Serialization;
 
 namespace Realm.Shared.Metadata;
 
-/// <summary>
-///     Who a unit picks when it casts an ability on its own.
-/// </summary>
 [SchemaDescription("Who a unit picks when it casts an ability on its own.")]
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum AutoCastTargetRule

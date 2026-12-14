@@ -8,7 +8,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Shared.Simulation;
 
-/// <summary>routing and applying a player's auto-cast toggle.</summary>
 public partial class CommandAuthorityService
 {
 	private bool DispatchAutoCastCommand(int peerId, NetworkCommand cmd, List<int> rejectedServerEntityIds, ref string rejectionReason)
@@ -31,11 +30,6 @@ public partial class CommandAuthorityService
 		return true;
 	}
 
-	/// <summary>
-	///     Turns one ability's auto-cast slot on or off for every unit the order names. A slot is the position the ability
-	///     holds in the unit's own ability list, which is the same list the map's metadata states and the screen draws, so
-	///     the order names the ability and the authority resolves the slot rather than trusting a number from a client.
-	/// </summary>
 	private void HandleAutoCastCommand(int peerId, NetworkCommand cmd, bool active, List<int> rejectedServerEntityIds, ref string rejectionReason)
 	{
 		string abilityId = cmd.ArgString ?? string.Empty;

@@ -10,7 +10,6 @@ using Realm.Shared.Textures;
 
 namespace Realm.Shared.Metadata;
 
-/// <summary>the team colour flags and the chroma key that goes with them.</summary>
 public static partial class RealmMetadataHelper
 	{
 	public static bool ExtractSupportsTeamColorFromMetadataJson(string? metaJson)

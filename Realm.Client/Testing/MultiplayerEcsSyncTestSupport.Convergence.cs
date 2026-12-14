@@ -21,9 +21,6 @@ public static partial class MultiplayerEcsSyncTestSupport
 		string hostDonePath = Path.Combine(settings.OutputDirectory, "host_done.txt");
 		string clientSequencePath = Path.Combine(clientOutputDirectory, "client_final_sequence.txt");
 
-		// A run whose only screen is the harness's own host client has one sequence to compare, and it is written where the
-		// host's own finish marker goes: there is no second process to hold a separate record, and reporting the page of
-		// convergence checks short because of it hid the record of what the link actually lost.
 		if (!File.Exists(clientSequencePath) && File.Exists(hostDonePath)) clientSequencePath = hostDonePath;
 		report.AddSummaryLine($"Network profile: {settings.Profile} (one-way {settings.OneWayDelayMilliseconds} ms, jitter {settings.JitterMilliseconds} ms, loss {settings.PacketLossPercent}%)");
 		report.AddSummaryLine($"Injected ping (round trip): {settings.PingMilliseconds} ms");
@@ -105,9 +102,6 @@ public static partial class MultiplayerEcsSyncTestSupport
 
 		report.AddSummaryLine($"Repair scenario: the peer discarded snapshot {discardedSequence}, leaving one clear bit in its acknowledgement mask; the authority described it from scratch {baselinesAfter} time(s) afterwards ({baselinesAfterText}).");
 
-		// A description the match still holds is sent again by name, which is what the acknowledgement mask is for. A
-		// baseline is the fallback for a run the ring no longer has, so zero is the healthy number and one is the worst a
-		// single discard may cost. Repeating one every cooldown was the defect this asserts against.
 		if (baselinesAfter > 1)
 		{
 			report.AddFailure($"A discarded snapshot produced {baselinesAfter} baselines; a description the match still holds is meant to be sent again by name, and one baseline is the fallback rather than the first answer.");
@@ -313,10 +307,4 @@ public static partial class MultiplayerEcsSyncTestSupport
 		return seenSequences;
 	}
 
-	/// <summary>
-	///     Reads a run's records, and reports the file as ending inside a record rather than failing the comparison for it.
-	///     This log is written while the match runs and the process behind it is terminated where the match ends, so the final
-	///     record is cut off wherever that happened: the records before it are complete, and they are what the comparison is
-	///     made from. A record whose sequence does not advance is the file read against the wrong layout, which still fails.
-	/// </summary>
 }

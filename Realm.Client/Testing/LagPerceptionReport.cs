@@ -9,48 +9,14 @@ namespace Realm.Client.Testing;
 
 public sealed record LagScenario(string Name, int AddedRoundTripMilliseconds, int PacketLossPercent)
 {
-	/// <summary>
-	///     The most presentation delay this scenario may settle at. A buffer is only behind the match by the trip it is
-	///     paying for, plus the sequence that keeps it fed, so this is the link and not the code: a run above it means the
-	///     client has deepened its buffer to hide something, which a human feels as input that arrives late.
-	/// </summary>
 	public double MaximumPresentationDelayMilliseconds { get; init; } = double.MaxValue;
 
-	/// <summary>
-	///     The oldest the drawn world may be on average. It is the measure a player feels as a match that responds late,
-	///     and unlike a peak it is not satisfied by the buffer holding still for most of the run.
-	/// </summary>
 	public double MaximumDrawnWorldAgeMilliseconds { get; init; } = double.MaxValue;
 
-	/// <summary>
-	///     How many times this scenario may rebuild the world. A baseline is a whole world rather than the units that
-	///     changed, which puts about ten kilobytes on the reliable stream, and it is the fallback a screen pays for when a
-	///     run it was waiting on never arrives. It is not a visible snap: a baseline is applied through the same per-unit
-	///     description path a delta is, so a unit it describes where the timeline already has it is drawn where it was
-	///     already going. The unit jumps this harness watches for are counted separately.
-	/// </summary>
 	public double MaximumBaselines { get; init; } = double.MaxValue;
 
-	/// <summary>
-	///     The longest the drawn world may stand still in one go. This is what a stall looks like on screen: every unit
-	///     holding its ground while the clock behind them is frozen. A pause the width of a frame is invisible, a fifth of
-	///     a second reads as a hitch, and a second is a freeze a player remembers.
-	///     <para>
-	///         Read it beside the longest client frame this run drew. A harness that runs twelve players, an authority and
-	///         a screen on one machine stalls that machine, and a screen that stopped for a third of a second cannot draw the
-	///         descriptions that arrived during it; those stalls reach this figure without the link having done anything.
-	///         The ceilings here are set where a person notices rather than where the best run landed, because below this
-	///         the measurement is of the machine.
-	///     </para>
-	/// </summary>
 	public double MaximumLongestFreezeMilliseconds { get; init; } = double.MaxValue;
 
-	/// <summary>
-	///     How many times this scenario may ask the match for descriptions it is missing. It is the ceiling that keeps
-	///     recovery traffic proportional to the loss: a screen that asks per lost description asks about once per loss, and
-	///     one that asks again for what it has already asked about asks many times per loss, which is a stream that spends
-	///     its bandwidth on its own recovery and loses more for it.
-	/// </summary>
 	public double MaximumRepairRequests { get; init; } = double.MaxValue;
 
 	public string Describe()
@@ -61,19 +27,8 @@ public sealed record LagScenario(string Name, int AddedRoundTripMilliseconds, in
 		return $"{delayText}, {lossText}{roomText}";
 	}
 
-	/// <summary>
-	///     How many screens this scenario plays. It is the number of networked peers, and every one of them is described,
-	///     acknowledged and repaired separately: one screen is the client's own share of the work, a full room is the
-	///     authority's share too, and a cost that is invisible at one peer can be the whole tick at twelve.
-	/// </summary>
 	public int PeerCount { get; init; } = 1;
 
-	/// <summary>
-	///     Names every way the metrics this scenario produced exceed its ceilings. The ceilings are stated per scenario
-	///     because the link is, and they are set above the figures measured on a quiet machine rather than at them: a
-	///     budget tight enough to fail on the run-to-run spread of the worst case would be a test that fails on its own
-	///     noise.
-	/// </summary>
 	public List<string> FindBudgetViolations(Dictionary<string, double> metrics)
 	{
 		List<string> violations = new();
@@ -426,19 +381,11 @@ public static class LagPerceptionReport
 		return Path.Combine(rootDirectory, $"pass{pass}", scenario.Name);
 	}
 
-	/// <summary>
-	///     Reads a scenario's reports into one metric dictionary. The 'client.*' keys are the first screen's own numbers,
-	///     which is what a single-client scenario has always reported; 'room.*' keys summarise every screen of the room,
-	///     because a full room is judged by its worst screen rather than by whichever one happened to be read.
-	/// </summary>
 	public static Dictionary<string, double> ReadScenarioMetrics(string scenarioDirectory)
 	{
 		Dictionary<string, double> metrics = new(StringComparer.Ordinal);
 		ReadProbeFile(Path.Combine(scenarioDirectory, "lag_authority.json"), "authority", metrics);
 
-		// A scenario played by this screen alone has no separate client process: the host screen is its only screen, and
-		// it is the one the 'client.*' keys have always described. A room adds real client processes, and the first of
-		// those stands in its place so the same keys keep meaning the same thing.
 		Dictionary<string, double> firstClientScreen = new(StringComparer.Ordinal);
 		ReadProbeFile(Path.Combine(scenarioDirectory, "lag_client.json"), "client", firstClientScreen);
 
@@ -470,11 +417,6 @@ public static class LagPerceptionReport
 		return metrics;
 	}
 
-	/// <summary>
-	///     Summarises every screen of a room. A mean hides the one screen the player is looking at, so each figure is
-	///     reported both as the mean across the room and as the worst screen: the mean is what the room feels like, the
-	///     worst is what one person felt, and a full-room decision is made against the second.
-	/// </summary>
 	private static void AppendRoomAggregates(Dictionary<string, double> metrics, List<Dictionary<string, double>> screens)
 	{
 		if (screens.Count == 0) return;

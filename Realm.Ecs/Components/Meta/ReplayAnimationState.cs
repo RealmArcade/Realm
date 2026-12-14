@@ -7,13 +7,17 @@ namespace Realm.Ecs.Components.Meta
 	[StructLayout(LayoutKind.Sequential, Pack = 4)]
 	public struct ReplayAnimationState
 	{
+		/// <summary>The string registry id of the animation playing.</summary>
 		public int StringId;
 
+		/// <summary>Records the animation a replay starts this unit with.</summary>
+		/// <param name="animation">The animation that plays.</param>
 		public ReplayAnimationState(string animation)
 		{
 			StringId = StringRegistry.GetOrAdd(animation);
 		}
 
+		/// <summary>The animation playing, resolved through the string registry.</summary>
 		public string Animation
 		{
 			get => StringRegistry.Get(StringId);

@@ -21,7 +21,7 @@ uniform vec2 uv_scroll_speed_1 = vec2(0.3, 0.15);
 uniform vec2 uv_scroll_speed_2 = vec2(-0.2, 0.3);
 uniform float threshold_cutoff : hint_range(0.0, 1.0) = 0.5;
 uniform float threshold_smoothness : hint_range(0.001, 0.5) = 0.1;
-uniform int emission_mask_source : hint_range(0, 3) = 0; // 0=Noise, 1=Vertex Color / Spikes, 2=Fresnel, 3=Alpha
+uniform int emission_mask_source : hint_range(0, 3) = 0;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);

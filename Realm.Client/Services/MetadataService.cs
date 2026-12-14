@@ -66,14 +66,6 @@ public class MetadataService
 		return metadata;
 	}
 
-	/// <summary>
-	///     The editor is the one surface allowed to change a map's document, and it does so before reading it: a metadata
-	///     file that was edited by hand or written by another build is brought to this build's shape the first time anything
-	///     in the editor reads it. Every editor path therefore repairs before it reads - the properties form, the water
-	///     profiles, the texture swatches, an external-change reload and a playtest - instead of only the folder-open path,
-	///     which is how a map whose file changed after it was opened reached the strict reader and left the terrain
-	///     untextured. A path outside the editing folder, including everything a running match reads, is never written.
-	/// </summary>
 	private void CanonicalizeBeforeEditorRead(string targetPath)
 	{
 		string editingDirectory = GameContext.EditorService._editingDirectory;
@@ -138,12 +130,6 @@ public class MetadataService
 		}
 	}
 
-	/// <summary>
-	///     Brings a metadata document on disk to the shape this build states, before anything reads it strictly: members the
-	///     model does not declare are removed, members the document leaves out are added with their defaults, and a
-	///     signature the rewrite invalidates is dropped. A document that is already canonical is left untouched, signature
-	///     included. Members are reported so a map that was written for another build surfaces instead of hiding.
-	/// </summary>
 	public MetadataDocumentRepairResult CanonicalizeMetadataFile(string pathOrDirectory)
 	{
 		string targetPath = ResolveMetadataPath(pathOrDirectory);

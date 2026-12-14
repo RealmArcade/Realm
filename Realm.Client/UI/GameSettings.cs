@@ -57,10 +57,6 @@ public static class GameSettings
 	public static bool DisplayPing { get; set; } = false;
 	public static bool RecordReplays { get; set; } = false;
 
-	/// <summary>
-	///     The name this machine plays under before an account is signed in. It is empty by default, which means the Steam
-	///     persona name is used when Steamworks is available.
-	/// </summary>
 	public static string PlayerName { get; set; } = string.Empty;
 	public static bool DisableShadows { get; private set; } = false;
 	public static bool DisableDayNightLighting { get; private set; } = false;
@@ -92,9 +88,6 @@ public static class GameSettings
 
 	public static string LastOpenedFolder { get; set; } = string.Empty;
 
-	/// <summary>
-	///     The map and version this machine last hosted, so the create-match screen can open on that same choice.
-	/// </summary>
 	public static string LastHostedMapName { get; set; } = string.Empty;
 	public static string LastHostedMapVersion { get; set; } = string.Empty;
 
@@ -373,7 +366,6 @@ public static class GameSettings
 		return fpsLimit == 0 || (fpsLimit >= MinFpsLimit && fpsLimit <= MaxFpsLimit);
 	}
 
-	/// <summary>Snaps a free slider value onto a limit the engine will accept: zero stays unlimited, anything else clamps.</summary>
 	public static int NormalizeFpsLimit(int fpsLimit)
 	{
 		if (fpsLimit <= 0) return 0;

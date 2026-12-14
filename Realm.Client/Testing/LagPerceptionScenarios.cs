@@ -15,18 +15,6 @@ public static class LagPerceptionScenarios
 
 	public const int SeededLinkSeed = 20261023;
 
-	/// <summary>
-	///     The scenarios this harness measures, each with the perception ceilings its link allows. The ceilings sit above
-	///     what the scenarios measured when the link was last characterised, not at it: a link paying a quarter of its
-	///     datagrams has a worst case that moves with where the loss falls, and a budget inside that spread would fail on
-	///     its own noise instead of on a regression. They are tight enough to have caught every state this harness was
-	///     written to find, which is what they are for.
-	/// </summary>
-	/// <summary>
-	///     The link an ordinary player has: a regional connection's round trip, and the share of datagrams a home Wi-Fi
-	///     link quietly loses. It is played by a full room of screens rather than one, because the authority's per-peer
-	///     work is the part of the match a single client cannot show.
-	/// </summary>
 	public const int OrdinaryRoundTripMilliseconds = 100;
 
 	public const int OrdinaryPacketLossPercent = 10;
@@ -152,9 +140,6 @@ public static class LagPerceptionScenarios
 				DateTime startedAt = DateTime.UtcNow;
 				await MultiplayerEcsSyncTestSupport.RunAsync(settings);
 
-				// A room is verified against one of the screens that joined it, not against the screen that hosted it: a
-				// joining screen states the peer it connected as, and without that number the comparison holds its records
-				// against every peer's baselines and reports a mismatch for each one it was never sent.
 				string verificationDirectory = scenario.PeerCount > 1
 					? settings.ResolveClientDirectory(2)
 					: Path.Combine(scenarioDirectory, "host");

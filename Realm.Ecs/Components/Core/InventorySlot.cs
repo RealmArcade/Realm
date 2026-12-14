@@ -8,6 +8,8 @@ namespace Realm.Ecs.Components.Core;
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct InventorySlot
 {
+	/// <summary>The string registry id of the item the slot holds.</summary>
 	public int ItemStringId;
+	/// <summary>How many charges of the item remain.</summary>
 	public int Count;
 }

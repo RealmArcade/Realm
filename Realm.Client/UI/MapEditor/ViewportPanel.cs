@@ -7,10 +7,6 @@ using Realm.Ecs.Components.Core;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the viewport panel needs from the editor: its node tree, the shared accordion and button styling, the
-/// overlay and environment refreshes its popups broadcast, and the tool and pivot actions behind its toolbar.
-/// </summary>
 public sealed record ViewportPanelHooks(
 	Node Owner,
 	Action<Button> StyleAccordionHeader,
@@ -32,11 +28,6 @@ public sealed record ViewportPanelHooks(
 	Action<OptionButton> SetupRadialStepDropdown,
 	Action ResetPivot);
 
-/// <summary>
-/// The "Viewport &amp; Navigation" accordion in the editor's left panel: its header and content, the toolbar buttons
-/// for overlays, environment and the tape measure, the minimap frame and camera indicator, the measurement readout
-/// in the bottom bar, and the two popups behind the overlay and environment buttons along with the polar controls.
-/// </summary>
 public sealed class ViewportPanel
 {
 	private const string BasePath = "LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion";
@@ -294,11 +285,6 @@ public sealed class ViewportPanel
 		hooks.SetupOptionButton(ResetPivotButton, $"{UnicodeIcons.CROSSHAIRS} RESET PIVOT", () => hooks.ResetPivot(), 10, "Reset symmetry and polar overlay center pivot to true map center");
 	}
 
-	/// <summary>
-	/// The navigation bar row: four icon buttons, the toolbar plate and the spacing of the polar/symmetry controls.
-	/// Returns that row because whether it is visible depends on editor state the panel does not hold - the editor
-	/// decides when symmetry is active and keeps the row around for later toggles.
-	/// </summary>
 	public HBoxContainer? StyleNavigationBar(Font? font, Button? cameraToggle)
 	{
 		var target = MapEditorStyle.ContentTarget(Content);
@@ -337,10 +323,6 @@ public sealed class ViewportPanel
 		return polarRow;
 	}
 
-	/// <summary>
-	/// Applies a lighting preset from the environment dropdown. The panel owns the dropdown and already reads editor
-	/// state from GameContext elsewhere, so only the feedback line comes in as a callback.
-	/// </summary>
 	public void SetLighting(int index, Action<string> feedback)
 	{
 		var envService = GameContext.EnvironmentService;
@@ -349,7 +331,6 @@ public sealed class ViewportPanel
 		feedback(string.Format(TranslationServer.Translate("Lighting: {0} {1}"), icon, TranslationServer.Translate(timeName)));
 	}
 
-	/// <summary>Applies a weather preset the same way, relabelling the service's capitalised answer.</summary>
 	public void SetWeather(int index, Action<string> feedback)
 	{
 		var envService = GameContext.EnvironmentService;
@@ -358,11 +339,6 @@ public sealed class ViewportPanel
 		feedback(string.Format(TranslationServer.Translate("Weather: {0} {1}"), icon, TranslationServer.Translate(applied.Capitalize())));
 	}
 
-	/// <summary>
-	/// Reflects the editor's current ring spacing in the dropdown. The value lives on the editor's tools and the
-	/// dropdown lives here, so the editor calls this when the spacing changes; selecting without signalling is what
-	/// keeps the change from re-entering the setter.
-	/// </summary>
 	public void RefreshRingSpacingSelection()
 	{
 		if (RingSpacingOption == null || GameContext.Host == null) return;
@@ -382,10 +358,6 @@ public sealed class ViewportPanel
 		}
 	}
 
-	/// <summary>
-	/// Reflects the current spoke count. Under rotational symmetry the spokes are the fold count and the dropdown is
-	/// locked to it, which is what the tooltip says in that mode.
-	/// </summary>
 	public void RefreshRadialStepSelection()
 	{
 		if (RadialStepOption == null || GameContext.Host == null) return;

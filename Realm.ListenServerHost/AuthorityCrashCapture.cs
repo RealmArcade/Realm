@@ -5,22 +5,12 @@ using Realm.Shared;
 
 namespace Realm.ListenServerHost;
 
-/// <summary>
-///     Turns an unexpected failure in the authority into a file beside the authority's log instead of a process that
-///     disappears. The authority runs on its own machine and its log is what the screen can hand back, so the crash record
-///     travels with it and an export from the client picks it up the same way it picks up any other log.
-/// </summary>
 public static class AuthorityCrashCapture
 {
 	private static string _logPath = string.Empty;
 
 	private static int _written;
 
-	/// <summary>
-	///     Installs the process-wide handler. It is idempotent because the authority's entry node can be rebuilt, and it
-	///     writes at most one record per process: a failure during shutdown must not produce a second report over the first.
-	/// </summary>
-	/// <param name="logPath">The log file this authority is writing, whose folder receives the crash record.</param>
 	public static void Install(string logPath)
 	{
 		_logPath = logPath;

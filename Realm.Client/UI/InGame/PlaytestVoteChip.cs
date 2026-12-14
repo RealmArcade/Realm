@@ -7,21 +7,6 @@ using Realm.Shared.Steam;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-///     The one control a hosted match offers the people playing it: did this map hold up?
-///     <para>
-///         It exists so a map's author has a reason to put it in front of a few people before strangers find it, and so an
-///         accidentally published test map never reaches the public catalogue in the first place. The answer goes to the
-///         authority for this match only; nothing is signed, uploaded or sent to Realm, and a player who ignores the chip
-///         entirely is not asked twice.
-///     </para>
-///     <para>
-///         It stays disabled until five minutes of the match have been played, because an answer from the first ten seconds
-///         is about the loading screen. After voting it shows the code the tester hands to the map's author: an opaque
-///         envelope that carries their SteamID and their answer, so one person counts once and so the code is safe to paste
-///         where other people are reading.
-///     </para>
-/// </summary>
 public sealed class PlaytestVoteChip
 {
 	private const int MinimumSecondsBeforeVote = 300;
@@ -103,19 +88,10 @@ public sealed class PlaytestVoteChip
 		SetLockedState();
 	}
 
-	/// <summary>The node the HUD adds to its own tree.</summary>
 	public Control Root => _root;
 
-	/// <summary>
-	///     Builds the chip for a match that is being hosted and played.
-	/// </summary>
-	/// <returns>The chip, ready to be added to the HUD.</returns>
 	public static PlaytestVoteChip Create() => new();
 
-	/// <summary>
-	///     Keeps the chip's lock state and hint in step with the match, which is the only thing that changes while it is up.
-	/// </summary>
-	/// <param name="gameElapsedSeconds">How long the match has been running.</param>
 	public void Update(float gameElapsedSeconds)
 	{
 		if (_voted) return;
@@ -133,9 +109,6 @@ public sealed class PlaytestVoteChip
 		SetLockedState();
 	}
 
-	/// <summary>
-	///     Stops listening to the match, so a chip that leaves with its match cannot keep the session alive.
-	/// </summary>
 	public void Dispose()
 	{
 		ClientServerSession? session = GameContext.ServerSession;
@@ -206,8 +179,6 @@ public sealed class PlaytestVoteChip
 
 		_voted = true;
 		_code = answer.Code;
-		// The answer stays changeable until the match ends, so both choices stay live; the authority replaces this seat's vote
-		// and the ledger keeps one answer per Steam identity either way.
 		_playtestedButton.Disabled = false;
 		_notReadyButton.Disabled = false;
 		_statusLabel.Text = TranslationServer.Translate("Thank you. This code tells the map's author who you are, so you count once. Paste it to them.");
@@ -216,12 +187,8 @@ public sealed class PlaytestVoteChip
 
 	private void OnVoteRecorded(PlaytestVoteRecordMessage record)
 	{
-		// Every screen in the match is told about every accepted vote, because the map's author may be any seat. Only the
-		// screen hosting the match keeps the ledger, which is the machine the author publishes from.
 		if (GameContext.Lobby is not { IsHost: true } && !GameContext.SessionState.IsSinglePlayerLobbyMode) return;
 
-		// Filed under the map's name and this screen's Steam identity, which is the same key the editor publishes from, so
-		// the count survives a fresh folder, a new version and a move onto a different Workshop item.
 		string ledgerKey = PlaytestStore.BuildMapKey(record.MapTitle, GameContext.Steam.SteamId);
 		GameContext.Playtest.TryAppendCode(ledgerKey, record.MapKey, record.Code, replaceExistingAnswer: true, out string failure);
 		if (failure.Length > 0) GameLog.LogError($"[Playtest] {failure}");

@@ -12,12 +12,6 @@ using Realm.Shared.Distribution;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The directories the user has asked to have indexed: registering one, scanning its files into the
-///     index, dropping the rows of files that are gone, unregistering it again, and rescanning one or all
-///     of them. The set of directories being scanned right now lives here, so a scan started from the
-///     editor and a rescan started from the asset browser cannot both claim the same directory.
-/// </summary>
 public sealed class AssetIndexDirectoryIndexer
 {
 	private readonly Func<AssetIndexTarget> _target;

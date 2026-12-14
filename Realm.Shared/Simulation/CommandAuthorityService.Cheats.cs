@@ -17,7 +17,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Shared.Simulation;
 
-/// <summary>the cheat command and the effects it applies.</summary>
 public partial class CommandAuthorityService
 	{
 	private void HandleCheatCommand(int peerId, NetworkCommand cmd, ref string rejectionReason)
@@ -160,12 +159,6 @@ public partial class CommandAuthorityService
 		_context.World.Mutate<ShroudState>(worldEntity, (ref ShroudState shroud) => shroud.VisibilityMode = ShroudVisibilityMode.None);
 	}
 
-	/// <summary>
-	///     Kills the units the order names, so a developer can reach a death the match would otherwise have to be played
-	///     into. The blow is dealt through the damage pipeline rather than by marking the unit dead, because a death the
-	///     resolver never saw is one the match, the map and every bounty rule would never be told about. Only the caller's
-	///     own units answer, because a cheat still goes through the same authority check an order does.
-	/// </summary>
 	private void KillSelectedUnits(int peerId, NetworkCommand cmd)
 	{
 		if (cmd.UnitEntityIds == null) return;

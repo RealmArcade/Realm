@@ -10,11 +10,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Holding the ground loot the host describes in step with what this screen has spawned: an entry the
-///     snapshot still lists is refreshed in place (or spawned), and a loot entity it no longer lists is
-///     destroyed, so a picked-up pile cannot linger on this screen after the host has removed it.
-/// </summary>
 public sealed class ReplicatedLootApplier
 {
 	private static EcsWorld Ecs => GameContext.World

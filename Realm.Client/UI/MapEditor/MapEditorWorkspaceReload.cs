@@ -8,10 +8,6 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the reload needs from the editor: where its active directory is, whether the in-memory map has unsaved work,
-/// the two refresh paths for metadata, version recording and the feedback line.
-/// </summary>
 public sealed record WorkspaceReloadHooks(
 	Func<string> ActiveEditingDirectory,
 	Func<bool> HasUnsavedChanges,
@@ -19,11 +15,6 @@ public sealed record WorkspaceReloadHooks(
 	Action RecordExternalChangeVersion,
 	Action<string> Feedback);
 
-/// <summary>
-/// Picking up edits made outside the editor. The workspace watcher reports that files changed, and this decides when it
-/// is safe to act on that - the editor defers while a drag, a modal, a sync or a pending autosave could be writing the
-/// same files.
-/// </summary>
 public sealed class MapEditorWorkspaceReload
 {
 	private readonly WorkspaceReloadHooks _hooks;
@@ -53,7 +44,6 @@ public sealed class MapEditorWorkspaceReload
 
 		_hooks.RecordExternalChangeVersion();
 
-		// An unsaved map is never replaced from disk: the version history keeps the other copy, and the user decides.
 		if (_hooks.HasUnsavedChanges())
 		{
 			_hooks.Feedback(TranslationServer.Translate("The terrain files changed outside the editor - your map was left as it is. The other version is in MAP VERSIONS."));
@@ -63,10 +53,6 @@ public sealed class MapEditorWorkspaceReload
 		ReloadTerrain(editingDirectory);
 	}
 
-	/// <summary>
-	/// Loads the terrain the watcher reported. The syncing flag is what tells the watcher to ignore the writes this load
-	/// causes, so it is cleared in a finally even when the load throws.
-	/// </summary>
 	private void ReloadTerrain(string editingDirectory)
 	{
 		if (GameContext.Host is not { } host) return;

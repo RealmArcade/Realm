@@ -7,21 +7,11 @@ using static Godot.Control;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the code-editor card needs from the editor: the node it parents the overlay to and takes its poll timer
-/// from, the way back into the editor once an install finishes, and the editor's button styling so the dismiss
-/// button keeps the icon font the rest of the editor uses.
-/// </summary>
 public sealed record CodeEditorHooks(
 	Node Owner,
 	Action OpenEditor,
 	Action<Button, string, Action> StyleButton);
 
-/// <summary>
-/// The code editor's availability as the editor reports it: the blocking "editor installing" overlay and the poll
-/// that closes it and opens the editor when the background install lands, plus the two notices for an editor that
-/// could not be installed or that opened with components missing.
-/// </summary>
 public sealed class CodeEditorAvailability
 {
 	private readonly CodeEditorHooks _hooks;
@@ -88,7 +78,6 @@ public sealed class CodeEditorAvailability
 		StartPolling();
 	}
 
-	/// <summary>Frees the overlay if it is still alive; safe to call whether or not the card was shown.</summary>
 	public void CloseInstallingCard()
 	{
 		if (_installingCard != null && GodotObject.IsInstanceValid(_installingCard)) _installingCard.QueueFree();
@@ -102,8 +91,6 @@ public sealed class CodeEditorAvailability
 
 	private void OnPollTimeout()
 	{
-		// The editor can close while an install is in flight, which frees both the owner and the card; a poll that
-		// fires after that must do nothing rather than reach into a dead node.
 		if (!OperatingSystem.IsWindows() || !GodotObject.IsInstanceValid(_hooks.Owner)) return;
 		if (_installingCard == null || !GodotObject.IsInstanceValid(_installingCard)) return;
 
@@ -127,10 +114,6 @@ public sealed class CodeEditorAvailability
 		);
 	}
 
-	/// <summary>
-	/// Reports the editor's dependency state after it opens: nothing when it is complete, otherwise why it is
-	/// missing and what still works without it.
-	/// </summary>
 	public void ReportDependencyState()
 	{
 		if (!OperatingSystem.IsWindows() || !GodotObject.IsInstanceValid(_hooks.Owner))

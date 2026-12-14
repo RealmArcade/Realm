@@ -1,5 +1,3 @@
-﻿// Exporting one map version to a file: the button's busy state, the destination and file name, the
-// progress popup, and the per-chunk progress updates that drive it.
 
 using System;
 using System.Collections.Generic;

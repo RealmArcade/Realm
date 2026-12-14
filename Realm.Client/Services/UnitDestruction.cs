@@ -16,12 +16,6 @@ using Vector3 = System.Numerics.Vector3;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Taking a unit off the world. Marking it dead is the light path the authority's kill message uses;
-///     destroying it is the full one - uncarving a building's ground in the editor, dropping the network
-///     mapping and the cached script wrapper, and clearing every LastAttacker that pointed at it so no stale
-///     entity reference outlives the unit.
-/// </summary>
 public sealed class UnitDestruction
 {
 	private readonly Dictionary<int, Unit_WasmRuntime> _wrapperCache;
@@ -45,8 +39,6 @@ public sealed class UnitDestruction
 	{
 		if (!SimulationService.World.IsAlive(entity)) return;
 
-		// Only the editor opens ground itself. In a match the mesh is baked from the authority's obstacle set, so a screen
-		// that uncarved here would path through a blocker the authority still has.
 		if (isBuilding && GameContext.SessionState.IsMapEditorMode)
 		{
 			if (SimulationService.World.IsAlive(GameContext.Simulation.WorldEntity) && SimulationService.World.Has<TerrainState>(GameContext.Simulation.WorldEntity))
@@ -120,8 +112,6 @@ public sealed class UnitDestruction
 		_wrapperCache.Remove(unitEntity.Id);
 		GameContext.NetworkService.ForgetReferencesHeldBy(unitEntity.Id);
 
-		// The exceptions a map withheld on this unit are held beside the replica, keyed by a local entity identifier the
-		// world hands out again: the next unit to take it would inherit every ability this one had withheld or offered.
 		GameContext.RegistryService?.ClearAbilityStateForUnit(new UnitId(unitEntity.Id));
 
 		SimulationService.World.Destroy(unitEntity);

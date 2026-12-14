@@ -101,18 +101,6 @@ namespace Realm.Ecs.Services
 			return reach;
 		}
 
-		// Decides whether a ground attacker can ever fight a target by checking the REAL navmesh
-		// route instead of a vertical-heuristic shortcut. A unit can commit to a target only if a
-		// valid corridor exists AND its closest approach lands within effective range. A tower on a
-		// raised mountain has no corridor to the summit, so the route resolves to the walkable base
-		// at the attacker's elevation, whose distance to the elevated target exceeds range — that is
-		// exactly the unreachable case this replaces the crude vertical guess with.
-		// Flying attackers ignore the check.
-		//
-		// The result is cached per (attacker, target). Reachable verdicts are recomputed only when
-		// the attacker or target moved meaningfully or the navmesh was rebuilt. Negative verdicts
-		// also expire after RouteCacheNegativeMaxAge, because an attacker that cannot reach its
-		// target never moves far enough to invalidate the entry by position change alone.
 		private bool IsReachableWithinRange(Entity attacker, Entity target, Vector3 attackerPos, Vector3 targetPos, float effectiveRange, bool isMelee, float meleeVerticalReach)
 		{
 			bool attackerIsFlying = IsFlying(attacker);
@@ -124,7 +112,6 @@ namespace Realm.Ecs.Services
 		{
 			if (attackerIsFlying || !isMelee)
 			{
-				// Ranged attackers (like towers) shoot through the air and do not need a navmesh path.
 				return Distance(attackerPos, targetPos) <= effectiveRange + RouteReachMargin;
 			}
 
@@ -242,7 +229,6 @@ namespace Realm.Ecs.Services
 					? stuck + _combatDelta
 					: _combatDelta;
 
-				// Do not abandon target if stuck; allow units to jostle and swarm
 			}
 
 			_lastChaseDist[entity] = dist;

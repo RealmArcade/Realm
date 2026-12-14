@@ -23,28 +23,10 @@ public class ServerMapScript : IDisposable
 
 	public bool IsRunning => _host != null;
 
-	/// <summary>
-	///     Initializes the map script for a match that is starting.
-	/// </summary>
-	/// <param name="map">The world the match plays on.</param>
-	/// <param name="paths">Where this match's map, data and logs live.</param>
-	/// <param name="randomSeed">The seed this match's script draws from.</param>
-	/// <param name="log">The authority's log.</param>
-	/// <param name="presentation">The queue the script presents through.</param>
-	/// <param name="items">The match's item grants.</param>
-	/// <param name="loot">The match's ground loot.</param>
-	/// <param name="wasmDebug">Whether a script this call has to instantiate is built for a debugger.</param>
-	/// <param name="mapWorkspacePath">The workspace a script this call has to instantiate was published from.</param>
-	/// <param name="preparedHost">A script the lobby already instantiated and warmed on this same world, which the match takes over instead of instantiating its own.</param>
-	/// <param name="scriptPathOverride">The exact script this match must run, which replaces the search for one inside the map folder and fails loudly when it is missing.</param>
-	/// <param name="lobbySettings">The values the lobby's host chose for the map's own settings, which the script reads while it initializes.</param>
-	/// <param name="teamSpawnCoordinates">The board coordinate each team begins inside, as the lobby's map seated them.</param>
 	public static ServerMapScript Load(LoadedMap map, ServerMatchPaths paths, int randomSeed, ServerLog log, ServerPresentationQueue presentation, ItemGrantService items, GroundLootService loot, bool wasmDebug = false, string? mapWorkspacePath = null, WasmScriptHost? preparedHost = null, string? scriptPathOverride = null, Realm.Shared.Simulation.LobbySettingSet? lobbySettings = null, IReadOnlyList<string?>? teamSpawnCoordinates = null)
 	{
 		var api = new ServerGameAPI(map, log, presentation, items, loot, paths, teamSpawnCoordinates);
 
-		// The host's values are in place before the script runs its first line, because a map reads them once while it
-		// starts and never asks again.
 		if (lobbySettings != null) api.LobbySettings.CopyFrom(lobbySettings);
 
 		if (preparedHost != null)
@@ -95,17 +77,6 @@ public class ServerMapScript : IDisposable
 
 	public ServerGameAPI Api => _api;
 
-	/// <summary>
-	///     Finds the compiled script the map ships for one context. A map carries one artifact per flavor in the folder the
-	///     editor publishes into: the optimized script every match runs, and the script carrying debug information a playtest
-	///     attaches a debugger to. A map whose build of the requested flavor is missing still runs, on the other one, and the
-	///     caller is told so it can say which one was used.
-	/// </summary>
-	/// <param name="mapPath">The map folder.</param>
-	/// <param name="wasmDebug">Whether the script carrying debug information is the one wanted.</param>
-	/// <param name="wasmPath">The compiled script, or nothing when the map ships none.</param>
-	/// <param name="flavorMatched">Whether the script is the flavor that was asked for.</param>
-	/// <returns>Whether the map ships a compiled script.</returns>
 	public static bool TryFindScript(string mapPath, bool wasmDebug, out string wasmPath, out bool flavorMatched)
 	{
 		if (TryFindScriptOfFlavor(mapPath, wasmDebug, out wasmPath))

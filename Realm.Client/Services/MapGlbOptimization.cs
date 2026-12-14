@@ -13,13 +13,6 @@ using Realm.Shared.Distribution;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Bringing the .glb models in a map workspace up to the editor's optimization: every model is checked
-///     for the optimizer's completion marker, its animations are moved into per-animation files before the
-///     mesh is rewritten, and the result replaces the model in place with its metadata hashes updated. The
-///     per-file result is cached against the file's write time, so a workspace that has already been
-///     optimized costs one read per model.
-/// </summary>
 public static class MapGlbOptimization
 {
 	private static readonly ConcurrentDictionary<string, (DateTime LastWriteTime, bool HasFlag)> _optimizedFlagCache = new(StringComparer.OrdinalIgnoreCase);

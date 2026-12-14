@@ -24,7 +24,6 @@ using Realm.Shared.Abilities;
 namespace Realm.Client.Core;
 public partial class GameHost
 {
-	/// <summary>How long a unit that keeps being selected waits before it repeats its ready call.</summary>
 	private const float UnitReadySoundThrottleSeconds = 1f;
 
 	private void PerformSingleClickSelection(Vector2 clickPos)
@@ -127,8 +126,6 @@ public partial class GameHost
 			return;
 		}
 
-		// A unit this screen cannot command is still selectable so its details can be read, whether it belongs to an ally
-		// or an enemy. Every order path skips a unit this screen does not own, so the selection stays read-only.
 		if (!filter.CanControl(clickedUnit.Player))
 		{
 			ClearSelection();
@@ -178,18 +175,12 @@ public partial class GameHost
 		var viewOnlyUnits = new List<Unit3D>();
 		CollectUnitsInRect(camera, dragRect, commandableUnits, viewOnlyUnits);
 
-		// A box that catches anything of this screen's own is a command in the making, so it takes only what can be
-		// commanded. A box that catches nothing of its own is a look: every visible unit it sweeps is selected, whatever
-		// player owns it, so allied and enemy units alike can be read. Every order path skips a unit this screen does not
-		// own, so the selection stays read-only.
 		if (commandableUnits.Count > 0)
 		{
 			SelectUnits(commandableUnits);
 		}
 		else if (viewOnlyUnits.Count > 0)
 		{
-			// A shift-drag that sweeps more units extends what is being read, but it never turns a command into a look:
-			// a selection this screen can order around is dropped rather than mixed with units it cannot.
 			if (SelectedUnits.Count > 0 && GameContext.PerspectiveFilter.CanControl(SelectedUnits[0].Player))
 			{
 				ClearSelection();
@@ -199,8 +190,6 @@ public partial class GameHost
 		}
 		else
 		{
-			// A box that sweeps no unit reaches for the things standing on the ground instead: a mine or a tree first,
-			// then a dropped item, since both are read the same way and neither can be ordered anywhere.
 			ClearSelection();
 			if (!SelectResourcePropInRect(camera, dragRect))
 			{
@@ -276,13 +265,6 @@ public partial class GameHost
 		}
 	}
 
-	/// <summary>
-	///     Selects the resource node a box swept, which is the node the drag was drawn around. A node is drawn by a shared
-	///     multi mesh, so it is matched against the screen position of every live node rather than through a collider.
-	/// </summary>
-	/// <param name="camera">The camera the board is seen through.</param>
-	/// <param name="dragRect">The box the pointer was dragged out, in screen coordinates.</param>
-	/// <returns>True when the box caught a node, which is what leaves a dropped item the only thing left to look for.</returns>
 	private bool SelectResourcePropInRect(Camera3D camera, Rect2 dragRect)
 	{
 		Entity selectedEntity = Entity.Null;
@@ -309,13 +291,6 @@ public partial class GameHost
 		return true;
 	}
 
-	/// <summary>
-	///     Selects the dropped item a box swept, which lets a player read a drop the same way a click on it does. A box
-	///     is aimed at where the drop stands rather than at its silhouette, and the nearest one to the pointer's end of
-	///     the drag is taken so a crowded pile answers with a single item.
-	/// </summary>
-	/// <param name="camera">The camera the board is seen through.</param>
-	/// <param name="dragRect">The box the pointer was dragged out, in screen coordinates.</param>
 	private void SelectLootItemInRect(Camera3D camera, Rect2 dragRect)
 	{
 		LootItem3D? closest = null;
@@ -345,17 +320,6 @@ public partial class GameHost
 	private const float ResourceNodePickPixels = 26f;
 	private const float ResourceNodePickHeight = 1.5f;
 
-	/// <summary>
-	///     Finds the resource node a click landed on. A node is drawn by a shared multi mesh, so it has no collider to
-	///     hit; the click is matched against the screen position of every live node instead, and the nearest node within a
-	///     small pixel radius is taken. A click on the ground at a node's feet is matched through the same reach the gather
-	///     order uses, so clicking either the trunk or the ground beside it selects the node.
-	/// </summary>
-	/// <param name="camera">The camera the board is seen through.</param>
-	/// <param name="screenPosition">The click, in screen coordinates.</param>
-	/// <param name="nodeEntity">The node the click landed on, or <see cref="Entity.Null" />.</param>
-	/// <param name="propId">The template the node is placed from.</param>
-	/// <returns>True when the click found a resource node.</returns>
 	private bool TryPickResourceNodeAtScreenPoint(Camera3D camera, Vector2 screenPosition, out Entity nodeEntity, out string propId)
 	{
 		nodeEntity = Entity.Null;

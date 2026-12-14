@@ -7,12 +7,6 @@ using Realm.Shared.Services;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Writing editor changes back to a map's metadata.json and to the registries that mirror it:
-///     unit animations, ability presentation, and the model or portrait path of a unit, building,
-///     resource or prop. Every entry point returns the metadata file's new timestamp, or null when
-///     it declined to write, so EditorService keeps owning the sync-time field.
-/// </summary>
 public static class EditorMetadataWrites
 {
 	public static long? SaveCustomUnitAnimations(string wsPath, string unitId, Dictionary<string, List<UnitAnimationEntry>> animations)

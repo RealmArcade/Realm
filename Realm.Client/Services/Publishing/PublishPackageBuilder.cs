@@ -15,11 +15,6 @@ using Realm.Shared.Metadata;
 
 namespace Realm.Client.Services.Publishing;
 
-/// <summary>
-/// Turns a map workspace into everything the registry needs to verify a publish: the engine stamp on
-/// metadata.json, the manifest, its signature, and the hash-to-path map the uploader and the error messages
-/// look names up in. It builds artefacts only - the modal, the progress bar and the console belong to the flow.
-/// </summary>
 public static class PublishPackageBuilder
 {
 	public readonly record struct Package(
@@ -29,14 +24,6 @@ public static class PublishPackageBuilder
 		List<string> ReferencedHashes,
 		Dictionary<string, string> HashToRelativePath);
 
-	/// <summary>
-	/// Writes metadata.json's engine version, signs the metadata, then creates, signs and stores the manifest
-	/// plus the workspace files it lists.
-	/// </summary>
-	/// <param name="signMetadataAsync">
-	/// The signing step, which reads the selected authorship key and reports through the editor's console, so it
-	/// stays with the caller rather than being duplicated here.
-	/// </param>
 	public static async Task<Package> BuildAsync(
 		string workspace, string metadataPath, string mapTitle, string mapVersion, string authorName,
 		Key authorshipKey, bool isTestVersion, Func<Task> signMetadataAsync)

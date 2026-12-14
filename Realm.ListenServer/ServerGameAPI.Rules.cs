@@ -5,7 +5,6 @@ namespace Realm.ListenServer;
 
 public partial class ServerGameAPI
 {
-	/// <summary>Gets the values the lobby's host chose for the match settings the map declared.</summary>
 	public LobbySettingSet LobbySettings { get; } = new();
 
 	public int GetLobbySetting(int settingId)

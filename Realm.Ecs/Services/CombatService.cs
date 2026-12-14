@@ -15,6 +15,8 @@ public class CombatService
 {
 	private readonly SimulationContext _context;
 
+	/// <summary>Creates the service against the simulation it resolves attacks for.</summary>
+	/// <param name="context">The simulation the attacker and defender belong to.</param>
 	public CombatService(SimulationContext context)
 	{
 		_context = context;

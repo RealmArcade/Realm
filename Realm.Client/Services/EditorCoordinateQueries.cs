@@ -5,11 +5,6 @@ using Vector3 = System.Numerics.Vector3;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Answering questions about the map's named editor coordinates: whether a name is taken, the
-///     corner a coordinate starts and ends at, and whether a world position falls inside one. The
-///     coordinate list is supplied by the caller, so the answers depend only on what it is given.
-/// </summary>
 public static class EditorCoordinateQueries
 {
 	public static bool HasCoordinate(List<EditorCoordinate> coordinates, string coordinateName)

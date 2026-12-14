@@ -10,14 +10,8 @@ using Realm.Shared.Services;
 
 namespace Realm.ListenServer;
 
-/// <summary>computer seats, difficulty, kicks and seat removal.</summary>
 public partial class ServerLobby
 	{
-	/// <summary>
-	///     Seats a computer player in one player slot, or in the first slot that accepts a player when no slot is named. The
-	///     named slot has to be one the lobby offers and nobody holds, so the order the host gave is answered exactly.
-	/// </summary>
-	/// <param name="requestedSlot">The player slot to seat the computer in, or zero for the first one that accepts a player.</param>
 	private void AddComputer(int requestedSlot)
 	{
 		if (requestedSlot > 0 && (!IsSlotOpen(requestedSlot) || _seats.ContainsKey(requestedSlot)))
@@ -90,8 +84,6 @@ public partial class ServerLobby
 		}
 
 		_log.Write($"peer {targetPeerId} ('{target.Name}') was removed from the lobby by its administrator");
-		// Steam membership survives a kick, so the refusal that a reconnect meets is the Steam identity the removed player
-		// plays as. It is the one name both the connection and its replacement pass through.
 		if (target.SteamId != 0) _refusedSteamIds.Add(target.SteamId);
 		bool stillConnected = _slotByPeer.ContainsKey(target.PeerId);
 		RemoveSeat(target.PeerId, $"{target.Name} was removed from the lobby.");
@@ -122,10 +114,4 @@ public partial class ServerLobby
 		BroadcastState();
 	}
 
-	/// <summary>
-	///     Asks the lobby's map whether the host must read a warning before the match starts, which is how a map stops a
-	///     start its seats make unfair. A map that declines or answers nothing lets the start through.
-	/// </summary>
-	/// <param name="warning">The text the host has to accept, or empty when the map has nothing to warn about.</param>
-	/// <returns>Whether the host must accept a warning first.</returns>
 }

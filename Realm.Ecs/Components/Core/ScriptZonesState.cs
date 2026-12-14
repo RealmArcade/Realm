@@ -10,9 +10,13 @@ namespace Realm.Ecs.Components.Core;
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct ScriptZonesState
 {
+	/// <summary>The content id handle of the interned zone list, or 0 when the map registered none.</summary>
 	public int Handle;
+	/// <summary>How many zones the list holds.</summary>
 	public int Count;
 
+	/// <summary>Interns the zones a map starts with.</summary>
+	/// <param name="zones">The starting zones, or null to start empty.</param>
 	public ScriptZonesState(IReadOnlyList<ZoneBounds>? zones)
 	{
 		this = default;
@@ -27,6 +31,8 @@ public struct ScriptZonesState
 		Apply(buffer);
 	}
 
+	/// <summary>Adds a zone to the end of the list, reinterning the payload because it is immutable.</summary>
+	/// <param name="zone">The zone to add.</param>
 	public void Add(in ZoneBounds zone)
 	{
 		ReadOnlySpan<ZoneBounds> existing = GetZones();
@@ -37,6 +43,9 @@ public struct ScriptZonesState
 		Apply(buffer);
 	}
 
+	/// <summary>Reads the zone at an index, or default bounds when the index is out of range.</summary>
+	/// <param name="zoneIndex">The zone to read.</param>
+	/// <returns>The bounds of that zone.</returns>
 	public ZoneBounds GetZone(int zoneIndex)
 	{
 		if (zoneIndex < 0) return default;
@@ -45,11 +54,16 @@ public struct ScriptZonesState
 		return zoneIndex < zones.Length ? zones[zoneIndex] : default;
 	}
 
+	/// <summary>The zones this state holds, read straight from the interned payload.</summary>
+	/// <returns>The zones, or an empty span when the state holds none.</returns>
 	public ReadOnlySpan<ZoneBounds> GetZones()
 	{
 		return GetZones(Handle);
 	}
 
+	/// <summary>Reads the zones behind a content id handle, so a copy of the state resolves the same list.</summary>
+	/// <param name="handle">The content id handle of a zone list.</param>
+	/// <returns>The zones, or an empty span when the handle holds anything else.</returns>
 	public static ReadOnlySpan<ZoneBounds> GetZones(int handle)
 	{
 		if (handle == 0) return ReadOnlySpan<ZoneBounds>.Empty;
@@ -59,6 +73,7 @@ public struct ScriptZonesState
 		return MemoryMarshal.Cast<byte, ZoneBounds>(payload);
 	}
 
+	/// <summary>Drops every zone the map registered.</summary>
 	public void Clear()
 	{
 		Handle = 0;

@@ -27,7 +27,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The append-only guard compares the replicated component table with what shipped, so the baseline travels with the test. -->
     <None Include="..\ReplicationComponents.baseline.json" Link="ReplicationComponents.baseline.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

@@ -38,10 +38,15 @@ public class MapRulesCatalog
 	/// <summary>Answers the population a unit costs, which the per-player population totals are summed from.</summary>
 	public Func<string, int>? PopulationCostProvider { get; set; }
 
+	/// <summary>Placement radius of each registered definition key, matched against a place id as a substring.</summary>
 	public IReadOnlyList<(string DefinitionKey, float Radius)> PlacementRadiusRules => _placementRadiusRules;
+	/// <summary>Building keys that accept a resource delivery.</summary>
 	public IReadOnlyList<string> ResourceDropoffBuildingKeys => _resourceDropoffBuildingKeys;
+	/// <summary>Unit keys the map registered as resource workers.</summary>
 	public IReadOnlyList<string> ResourceWorkerUnitKeys => _resourceWorkerUnitKeys;
+	/// <summary>Building ids that count as a player's primary building.</summary>
 	public IReadOnlyList<string> PrimaryBuildingIds => _primaryBuildingIds;
+	/// <summary>Resource type each resource node definition yields.</summary>
 	public IReadOnlyDictionary<string, string> ResourceNodeTypes => _resourceTypeByNodeId;
 
 	/// <summary>
@@ -72,6 +77,7 @@ public class MapRulesCatalog
 	/// <summary>Whether the match draws the overhead badge a script gives a unit, which sits left of the bars. It is off by default.</summary>
 	public bool UnitLevelBadgeEnabled => _unitLevelBadgeEnabled;
 
+	/// <summary>Turns on the timer that pays players, which a map asks for when it wants income without workers.</summary>
 	public void EnablePassiveResourceIncome()
 	{
 		_passiveResourceIncomeEnabled = true;
@@ -126,12 +132,18 @@ public class MapRulesCatalog
 		_unitLevelBadgeEnabled = levelBadge;
 	}
 
+	/// <summary>States the space a definition takes when it is placed, so a building can be checked for overlap.</summary>
+	/// <param name="definitionKey">The part of a place id the rule matches, compared as a substring.</param>
+	/// <param name="radius">The placement radius of that definition.</param>
 	public void RegisterPlacementRadius(string definitionKey, float radius)
 	{
 		ArgumentException.ThrowIfNullOrEmpty(definitionKey);
 		_placementRadiusRules.Add((definitionKey, radius));
 	}
 
+	/// <summary>Answers the placement radius of a place, falling back to the default when no rule matches it.</summary>
+	/// <param name="placeId">The place being placed.</param>
+	/// <param name="scale">Scale of the prop, which multiplies the radius.</param>
 	public float GetPlacementRadius(string placeId, float scale)
 	{
 		if (string.IsNullOrEmpty(placeId)) return DefaultPlacementRadius * scale;
@@ -143,12 +155,16 @@ public class MapRulesCatalog
 		return DefaultPlacementRadius * scale;
 	}
 
+	/// <summary>Registers a building a worker may deliver a load to.</summary>
+	/// <param name="definitionKey">The part of a building id the rule matches.</param>
 	public void RegisterResourceDropoffBuilding(string definitionKey)
 	{
 		ArgumentException.ThrowIfNullOrEmpty(definitionKey);
 		_resourceDropoffBuildingKeys.Add(definitionKey);
 	}
 
+	/// <summary>Registers a unit template the map allows to gather.</summary>
+	/// <param name="unitKey">The part of a unit id the rule matches.</param>
 	public void RegisterResourceWorkerUnit(string unitKey)
 	{
 		ArgumentException.ThrowIfNullOrEmpty(unitKey);
@@ -174,6 +190,12 @@ public class MapRulesCatalog
 		return false;
 	}
 
+	/// <summary>
+	///     Answers whether a building takes a delivery: it either matches a registered key or trains a unit the map
+	///     registered as a resource worker.
+	/// </summary>
+	/// <param name="definitionId">The template id of the building to ask about.</param>
+	/// <returns>True when a worker may hand in a load there.</returns>
 	public bool IsResourceDropoffBuilding(string definitionId)
 	{
 		if (string.IsNullOrEmpty(definitionId)) return false;
@@ -197,12 +219,17 @@ public class MapRulesCatalog
 		return false;
 	}
 
+	/// <summary>Registers a building as the one that must survive for a player to stay in the match.</summary>
+	/// <param name="definitionId">The template id of the primary building.</param>
 	public void RegisterPrimaryBuilding(string definitionId)
 	{
 		ArgumentException.ThrowIfNullOrEmpty(definitionId);
 		_primaryBuildingIds.Add(definitionId);
 	}
 
+	/// <summary>Answers whether a building id is one the map registered as a player's primary building.</summary>
+	/// <param name="definitionId">The template id of the building to ask about.</param>
+	/// <returns>True when losing it counts as losing the player's base.</returns>
 	public bool IsPrimaryBuilding(string definitionId)
 	{
 		if (string.IsNullOrEmpty(definitionId)) return false;
@@ -215,6 +242,9 @@ public class MapRulesCatalog
 		return false;
 	}
 
+	/// <summary>States which resource a node definition yields, which a gather order reads before it starts.</summary>
+	/// <param name="nodeDefinitionId">The template id of the resource node.</param>
+	/// <param name="resourceType">The resource the node yields.</param>
 	public void RegisterResourceNodeType(string nodeDefinitionId, string resourceType)
 	{
 		ArgumentException.ThrowIfNullOrEmpty(nodeDefinitionId);
@@ -222,6 +252,8 @@ public class MapRulesCatalog
 		_resourceTypeByNodeId[nodeDefinitionId] = resourceType;
 	}
 
+	/// <summary>Answers which resource a node yields, or null when the map never stated it.</summary>
+	/// <param name="nodeDefinitionId">The template id of the resource node.</param>
 	public string? GetResourceTypeForNode(string nodeDefinitionId)
 	{
 		return _resourceTypeByNodeId.TryGetValue(nodeDefinitionId, out string? resourceType) ? resourceType : null;

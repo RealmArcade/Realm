@@ -40,10 +40,6 @@ public partial class GameHost
 		session.ServerLost += ReportAuthorityLost;
 		session.ChatReceived += ApplyChatLine;
 
-		// The seat and the obstacle volumes are sent the moment the authority seats this connection, which is before
-		// this screen exists, so the newest of each is applied here rather than waiting for a copy that is never sent.
-		// A connection seated with its volumes still on the way holds its first bake until they arrive, because the
-		// mesh this screen paths through has to be the one the authority built.
 		if (session.LocalPlayerSlot >= 0)
 		{
 			ApplyRosterAssignment(new PeerRosterAssignment
@@ -111,8 +107,6 @@ public partial class GameHost
 		RefusedCommandCount++;
 		ClearPreviewRoute(outcome.CommandId);
 
-		// Taking the route back was the only sign a refused order gave. A player who placed something and watched nothing
-		// happen had no way to tell a refusal from a click the match never heard.
 		if (string.IsNullOrEmpty(outcome.RejectionReason)) return;
 
 		GameContext.InGameHud?.ShowFeedbackWarning(TranslationServer.Translate(outcome.RejectionReason));

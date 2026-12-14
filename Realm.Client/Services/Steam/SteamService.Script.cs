@@ -7,19 +7,10 @@ using Steamworks;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The half of Steam a map script may use: achievements, stats and the cloud files a map saves into. Every call is a
-///     no-op while Steamworks is not running, so a map that uses these members on a screen without Steam behaves as if it
-///     had asked for nothing.
-/// </summary>
 public partial class SteamService
 {
 	private bool _achievementStoreRequested;
 
-	/// <summary>
-	///     Whether Steam's cloud storage is usable on this screen, which is what decides if a map's saves can be read from
-	///     and written to it at all.
-	/// </summary>
 	public bool IsCloudAvailable
 	{
 		get
@@ -38,11 +29,6 @@ public partial class SteamService
 		}
 	}
 
-	/// <summary>
-	///     Unlocks Steam's achievement of that name for this player.
-	/// </summary>
-	/// <param name="achievementName">The name Steam knows the achievement by, already namespaced for the map it came from.</param>
-	/// <returns>True when Steam was asked to unlock it.</returns>
 	public bool UnlockAchievement(string achievementName)
 	{
 		if (!_initialized || string.IsNullOrEmpty(achievementName)) return false;
@@ -65,13 +51,6 @@ public partial class SteamService
 		}
 	}
 
-	/// <summary>
-	///     Shows this player how far they are toward an achievement Steam tracks as progress.
-	/// </summary>
-	/// <param name="achievementName">The name Steam knows the achievement by.</param>
-	/// <param name="progress">How much is done, in the units the application's Steamworks configuration counts in.</param>
-	/// <param name="maxProgress">The amount that completes it.</param>
-	/// <returns>True when Steam was asked to show it.</returns>
 	public bool IndicateAchievementProgress(string achievementName, int progress, int maxProgress)
 	{
 		if (!_initialized || string.IsNullOrEmpty(achievementName) || maxProgress <= 0) return false;
@@ -91,12 +70,6 @@ public partial class SteamService
 		}
 	}
 
-	/// <summary>
-	///     Stores an integer stat for this player.
-	/// </summary>
-	/// <param name="statName">The name Steam knows the stat by, already namespaced for the map it came from.</param>
-	/// <param name="value">The value to store.</param>
-	/// <returns>True when Steam accepted the value.</returns>
 	public bool SetStatInt(string statName, int value)
 	{
 		if (!_initialized || string.IsNullOrEmpty(statName)) return false;
@@ -119,13 +92,6 @@ public partial class SteamService
 		}
 	}
 
-	/// <summary>
-	///     Adds to the integer stat this player already holds and stores the result, which keeps a running count without the
-	///     caller having to know the value it had.
-	/// </summary>
-	/// <param name="statName">The name Steam knows the stat by.</param>
-	/// <param name="delta">The amount to add, which may be negative.</param>
-	/// <returns>True when Steam accepted the new value.</returns>
 	public bool AddStatInt(string statName, int delta)
 	{
 		if (!_initialized || string.IsNullOrEmpty(statName) || delta == 0) return false;
@@ -147,12 +113,6 @@ public partial class SteamService
 		}
 	}
 
-	/// <summary>
-	///     Stores a floating point stat for this player.
-	/// </summary>
-	/// <param name="statName">The name Steam knows the stat by.</param>
-	/// <param name="value">The value to store.</param>
-	/// <returns>True when Steam accepted the value.</returns>
 	public bool SetStatFloat(string statName, float value)
 	{
 		if (!_initialized || string.IsNullOrEmpty(statName) || !float.IsFinite(value)) return false;
@@ -175,11 +135,6 @@ public partial class SteamService
 		}
 	}
 
-	/// <summary>
-	///     Reads every cloud file this map keeps for this player.
-	/// </summary>
-	/// <param name="mapSlug">The map whose folder inside the cloud is read.</param>
-	/// <returns>The files found, and whether cloud storage could be read at all.</returns>
 	public (bool Available, List<(string Name, string Content)> Files) ReadCloudFiles(string mapSlug)
 	{
 		var files = new List<(string Name, string Content)>();
@@ -214,13 +169,6 @@ public partial class SteamService
 		}
 	}
 
-	/// <summary>
-	///     Writes one cloud file this map keeps for this player.
-	/// </summary>
-	/// <param name="mapSlug">The map whose folder inside the cloud is written to.</param>
-	/// <param name="fileName">The file's name, which is a plain name with no folder in it.</param>
-	/// <param name="content">The file's content.</param>
-	/// <returns>True when Steam accepted the write.</returns>
 	public bool WriteCloudFile(string mapSlug, string fileName, string content)
 	{
 		if (!_initialized || string.IsNullOrEmpty(fileName) || content == null) return false;
@@ -237,12 +185,6 @@ public partial class SteamService
 		}
 	}
 
-	/// <summary>
-	///     Deletes one cloud file this map keeps for this player.
-	/// </summary>
-	/// <param name="mapSlug">The map whose folder inside the cloud is written to.</param>
-	/// <param name="fileName">The file's name, which is a plain name with no folder in it.</param>
-	/// <returns>True when Steam accepted the delete, which a file that was not there also counts as.</returns>
 	public bool DeleteCloudFile(string mapSlug, string fileName)
 	{
 		if (!_initialized || string.IsNullOrEmpty(fileName)) return false;
@@ -261,13 +203,6 @@ public partial class SteamService
 		}
 	}
 
-	/// <summary>
-	///     Asks Steam to upload the achievements and stats changed since the last store.
-	/// </summary>
-	/// <remarks>
-	///     Steam batches these itself, but a match can end without another change to trigger a store, so everything that
-	///     changes one asks for a store. The flag keeps a burst of unlocks inside one tick from queueing a store each.
-	/// </remarks>
 	private void RequestAchievementStore()
 	{
 		if (_achievementStoreRequested) return;

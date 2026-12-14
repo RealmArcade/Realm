@@ -12,22 +12,12 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Realm.WasmBindgen;
 
-/// <summary>
-///     Keeps the map-script import surface additive. A compiled map links against the host imports this build exposes, and
-///     an import that disappears or changes signature cannot be repaired at runtime: only a recompile fixes the map, and
-///     only its author can recompile it. So the surface this build generates is compared with a committed baseline, and a
-///     removal or a retype fails the build unless the engine generation was bumped in the same change - a deliberate,
-///     visible edit rather than a build that quietly breaks every map already in the Workshop.
-/// </summary>
 public static partial class MapApiSurfaceGuard
 {
-	/// <summary>The committed baseline the generated surface is compared with, at the repository root.</summary>
 	public const string BaselineFileName = "MapApiSurface.baseline.json";
 
-	/// <summary>The MSBuild property that writes a new baseline instead of verifying one.</summary>
 	public const string BaselineOutputProperty = "RealmMapApiSurfaceBaselineOut";
 
-	/// <summary>The command that regenerates the baseline, which is the one the guard tells an author to run.</summary>
 	public const string RegenerationCommand = "pwsh scripts/generate-map-api-surface.ps1";
 
 	private static readonly DiagnosticDescriptor RemovalDescriptor = new(
@@ -46,13 +36,6 @@ public static partial class MapApiSurfaceGuard
 		DiagnosticSeverity.Info,
 		true);
 
-	/// <summary>
-	///     Verifies, or writes, the baseline for the surface this build generated.
-	/// </summary>
-	/// <param name="context">The generator context that reports the result.</param>
-	/// <param name="repositoryRoot">The repository root, or empty when the generator could not find it.</param>
-	/// <param name="witContent">The generated WIT document, which is the import surface itself.</param>
-	/// <param name="options">The build's analyzer options, which carry the regeneration property.</param>
 	public static void Enforce(SourceProductionContext context, string repositoryRoot, string witContent, AnalyzerConfigOptionsProvider options)
 	{
 		if (string.IsNullOrEmpty(repositoryRoot) || string.IsNullOrEmpty(witContent)) return;
@@ -129,12 +112,6 @@ public static partial class MapApiSurfaceGuard
 			$"The map-script import surface lost {change}, which engine generation {currentGeneration.ToString(CultureInfo.InvariantCulture)} allows. Run '{RegenerationCommand}' to record the new surface in {BaselineFileName}."));
 	}
 
-	/// <summary>
-	///     Reads the imports a generated WIT document states, keyed by name. Manual entries are parsed the same way, because
-	///     they are imports the host still has to satisfy.
-	/// </summary>
-	/// <param name="witContent">The generated WIT document.</param>
-	/// <returns>Each import name with its stated signature.</returns>
 	public static Dictionary<string, string> ParseImports(string witContent)
 	{
 		var imports = new Dictionary<string, string>(StringComparer.Ordinal);

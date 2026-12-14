@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>reducing a generated lod set back to the master tier that carries it.</summary>
 public static unsafe partial class GlbLodGenerator
 	{
 	private const string BaseTierNameSuffix = "_LOD0";

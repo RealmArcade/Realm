@@ -92,8 +92,6 @@ public class ServerSavedData : IDisposable
 
 		_pendingByPath[targetFile] = new PendingWrite(mapName, fileName, content);
 
-		// A path already queued is not queued twice: the write that is already waiting reads whatever the latest
-		// content is, so a script that saves the same file every tick still costs one write per drain.
 		if (!_queuedPaths.TryAdd(targetFile, 0)) return;
 
 		if (_pendingPaths.TryAdd(targetFile)) return;

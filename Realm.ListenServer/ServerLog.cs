@@ -4,12 +4,6 @@ using System.Text;
 
 namespace Realm.ListenServer;
 
-/// <summary>
-///     The authority's own log. Writing a line is a queue insertion, so a tick that has something to report - a dropped
-///     order, a peer that stopped answering - cannot be held for the disk, and the formatting and the write happen on a
-///     writer thread. The queue is bounded and a line that arrives when it is full is counted and dropped rather than
-///     waiting for room, because a stalled tick is worse than a missing log line.
-/// </summary>
 public class ServerLog : IDisposable
 {
 	private const int MaximumPendingLines = 4096;
@@ -58,8 +52,6 @@ public class ServerLog : IDisposable
 			}
 			catch (IOException)
 			{
-				// The log is the reporter, not the thing being reported: a full or removed disk stops the lines, not
-				// the match, and the count of what was dropped stays readable in the queue.
 				Interlocked.Increment(ref _droppedLineCount);
 			}
 		}

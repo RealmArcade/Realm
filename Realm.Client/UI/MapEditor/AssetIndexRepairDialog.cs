@@ -4,11 +4,6 @@ using Realm.Client.Services;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// The blocking overlay shown while the asset index is rebuilt from the CAS manifests. It owns the dimmer,
-/// the card and the progress controls, and the two states the rebuild ends in, so the editor only has to
-/// start the work and dismiss it.
-/// </summary>
 public partial class AssetIndexRepairDialog : Control
 {
 	public ProgressBar Progress { get; private set; } = null!;
@@ -16,9 +11,6 @@ public partial class AssetIndexRepairDialog : Control
 
 	public AssetIndexRepairDialog() { }
 
-	/// <summary>
-	/// Builds the overlay. Call before adding it to the tree; the controls exist immediately.
-	/// </summary>
 	public void Initialize()
 	{
 		Name = "AssetIndexRepairOverlay";
@@ -72,10 +64,6 @@ public partial class AssetIndexRepairDialog : Control
 		vbox.AddChild(StatusLabel);
 	}
 
-	/// <summary>
-	/// Reports rebuild progress from whichever thread the rebuild runs on, hopping back to the main thread
-	/// before touching either control.
-	/// </summary>
 	public Progress<AssetIndexProgressUpdate> CreateProgressReporter()
 	{
 		return new Progress<AssetIndexProgressUpdate>(update =>
@@ -95,7 +83,6 @@ public partial class AssetIndexRepairDialog : Control
 		});
 	}
 
-	/// <summary>Shows the finished state the overlay stays on briefly before it is dismissed.</summary>
 	public void ShowCompleted()
 	{
 		if (GodotObject.IsInstanceValid(Progress))

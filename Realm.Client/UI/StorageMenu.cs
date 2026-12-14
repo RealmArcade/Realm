@@ -69,8 +69,6 @@ public partial class StorageMenu : Control
 		GameContext.UserInterface?.TransitionTo(GameScreen.MapEditorHUD);
 	}
 
-	// Both are selected from the storage list and neither had a catch: a fault in one was unobserved, and the second
-	// leaves the update button disabled, because it disables it before awaiting the download.
 	private async void CheckForServerUpdatesAsync(DownloadedMapInfo map)
 	{
 		try
@@ -156,7 +154,6 @@ public partial class StorageMenu : Control
 		});
 	}
 
-	/// <summary>The header strip: a fill ruled along its bottom edge only, so it reads as sitting above the list.</summary>
 	private static StyleBoxFlat CreateHeaderPanelStyle()
 	{
 		var style = UIStyle.CreateCardPlate(new Color(0.06f, 0.07f, 0.09f, 0.95f), UIStyle.ColorBronze, 0, 0, 25, 25, 12, 12);

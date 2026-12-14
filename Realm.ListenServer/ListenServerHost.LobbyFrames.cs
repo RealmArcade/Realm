@@ -14,14 +14,10 @@ using Realm.Shared.Simulation;
 
 namespace Realm.ListenServer;
 
-/// <summary>frames that arrive while the lobby, not a match, is running.</summary>
 public partial class ListenServerHost
 	{
 	public void OnFrameReceived(int peerId, NetworkFrameKind kind, ReadOnlySpan<byte> payload)
 	{
-		// A session is either a lobby or a match, and a peer's role decides which traffic it may reach. While the lobby
-		// owns the session there is no world to order or acknowledge, so match frames are refused rather than queued for
-		// a match that does not exist yet.
 		if (_lobby != null && _simulation == null)
 		{
 			HandleLobbyFrame(peerId, kind, payload);
@@ -31,8 +27,6 @@ public partial class ListenServerHost
 		ServerSimulation? simulation = _simulation;
 		if (simulation == null) return;
 
-		// A seat is not a match peer yet, whatever frame it sends: nothing it could say to a running match is accepted
-		// here, so the connection that said it is the thing that ends.
 		if (!_seatedPeers.ContainsKey(peerId))
 		{
 			if (kind != NetworkFrameKind.ClientHello)
@@ -64,9 +58,6 @@ public partial class ListenServerHost
 				HandleDescriptionRepeatRequest(peerId);
 				break;
 			case NetworkFrameKind.LatencyProbe:
-				// The echo travels the same stream the probe did. Answering it reliably would time the probe's loss and
-				// the retransmission that recovered it rather than the path, and that figure is what every screen sizes
-				// its presentation buffer from.
 				_transport.Send(peerId, NetworkFrameKind.LatencyProbeEcho, payload.ToArray(), FrameDelivery.UnreliableOrdered);
 				break;
 			case NetworkFrameKind.PauseRequest:
@@ -106,8 +97,6 @@ public partial class ListenServerHost
 			return;
 		}
 
-		// The join code is the one thing a member standing in the room without a seat may say, because presenting it is what
-		// gives that member its seat. Every other frame still needs a seat behind it.
 		if (kind == NetworkFrameKind.LobbyCommand && !lobby.TryGetSeat(peerId, out _))
 		{
 			if (!TryReadLobbyCommand(peerId, payload, out LobbyCommand waiting)) return;
@@ -145,19 +134,12 @@ public partial class ListenServerHost
 				break;
 
 			case NetworkFrameKind.SteamCloudUpload:
-				// The map script ran in a match, so an upload still on its way when the match ended arrives at a lobby that has
-				// nothing to hand it to. It is dropped rather than treated as a frame a lobby member may not send.
 				break;
 
 			case NetworkFrameKind.PlaytestVote:
-				// A vote belongs to a match that is being played, and this session has no match yet. It is dropped rather than
-				// treated as a frame a lobby member may not send, because a screen sending one has not done anything wrong.
 				break;
 
 			case NetworkFrameKind.LatencyProbe:
-				// The echo travels the same stream the probe did. Answering it reliably would time the probe's loss and
-				// the retransmission that recovered it rather than the path, and that figure is what every screen sizes
-				// its presentation buffer from.
 				_transport.Send(peerId, NetworkFrameKind.LatencyProbeEcho, payload.ToArray(), FrameDelivery.UnreliableOrdered);
 				break;
 
@@ -179,11 +161,6 @@ public partial class ListenServerHost
 		}
 	}
 
-	/// <summary>Reads one lobby command out of a frame, refusing the connection when the bytes cannot be read.</summary>
-	/// <param name="peerId">The connection the frame arrived on.</param>
-	/// <param name="payload">The serialized <see cref="LobbyCommand" />.</param>
-	/// <param name="command">The command, when it could be read.</param>
-	/// <returns>Whether a command was read.</returns>
 	private bool TryReadLobbyCommand(int peerId, ReadOnlySpan<byte> payload, out LobbyCommand command)
 	{
 		try
@@ -273,8 +250,6 @@ public partial class ListenServerHost
 			return;
 		}
 
-		// One request may be answered with several pieces of the same bundle, which is what lets a joiner keep the line busy
-		// instead of waiting a round trip for every message.
 		List<MapTransferReply> replies = _mapShares?.Handle(peerId, request) ?? new List<MapTransferReply>
 		{
 			new()
@@ -292,12 +267,6 @@ public partial class ListenServerHost
 		}
 	}
 
-	/// <summary>
-	///     Takes the cloud files one screen uploaded for the map, which answers a request the map script made through the
-	///     Steam surface of <c>IGameAPI</c>.
-	/// </summary>
-	/// <param name="peerId">The connection that answered.</param>
-	/// <param name="payload">The serialized <see cref="SteamCloudUpload" />.</param>
 	private void HandleSteamCloudUpload(int peerId, ReadOnlySpan<byte> payload)
 	{
 		ServerSimulation? simulation = _simulation;

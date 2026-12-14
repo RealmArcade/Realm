@@ -3,10 +3,6 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-/// The HUD nodes the theme touches. Values rather than accessors: the pass runs once from _Ready, after every reference
-/// has been resolved, so there is nothing to look up late.
-/// </summary>
 public sealed record HudThemeNodes(
 	Control Owner,
 	Control ResourceContainer,
@@ -26,16 +22,11 @@ public sealed record HudThemeNodes(
 	Control? MinimapArea,
 	Control? CameraIndicator);
 
-/// <summary>
-/// The in-match HUD's look: the painted plates over the resource bar and console, the transparent panel styleboxes that let
-/// that artwork through, the resource icons and readouts, and the minimap overlay that draws camera and ping markers.
-/// </summary>
 public sealed class InGameHudTheme
 {
 	private static Shader? _panelTopShader;
 	private static Shader? _panelBottomShader;
 
-	/// <summary>The minimap overlay this pass created, for the redraw requests the minimap controller makes.</summary>
 	public MinimapOverlay? MinimapOverlay { get; private set; }
 
 	public void Apply(HudThemeNodes nodes)
@@ -49,10 +40,6 @@ public sealed class InGameHudTheme
 		ApplyMinimapOverlay(nodes);
 	}
 
-	/// <summary>
-	/// The resource bar's artwork is drawn by a shader so it can stretch the painted panel without distorting its border,
-	/// which is why the texture and the material are both set here.
-	/// </summary>
 	private static void ApplyResourcePlate(HudThemeNodes nodes)
 	{
 		if (nodes.ResourceBackground == null) return;
@@ -78,11 +65,6 @@ public sealed class InGameHudTheme
 		nodes.ConsoleBackground.Material = consoleMaterial;
 	}
 
-	/// <summary>
-	/// The portraits, minimap and command slots all sit on painted slots, so their own panels are emptied and the artwork
-	/// behind them shows through. The portrait gets an opaque backing because it is the only slot with nothing painted
-	/// behind it.
-	/// </summary>
 	private static void ApplyFrameStyles(HudThemeNodes nodes)
 	{
 		UIStyle.ClearPanelBackground(nodes.BottomConsole);
@@ -163,18 +145,12 @@ public sealed class InGameHudTheme
 			label.VerticalAlignment = VerticalAlignment.Center;
 		}
 
-		// Gold is the one readout the player watches most, so it keeps the brighter colour.
 		nodes.GoldLabel?.AddThemeColorOverride("font_color", UIStyle.ColorGold);
 
 		nodes.Owner.GetNode<Label>("BottomConsole/HBox/PortraitFrame/VBox/UnitName")
 			.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
 	}
 
-	/// <summary>
-	/// The minimap overlay draws the camera window and pings over the minimap art. It is added last and told to ignore the
-	/// mouse so the minimap's own input still works, and the camera indicator is moved to the top of the stack so it is not
-	/// hidden by the overlay.
-	/// </summary>
 	private void ApplyMinimapOverlay(HudThemeNodes nodes)
 	{
 		if (nodes.MinimapArea is not { } minimapArea) return;
@@ -199,10 +175,6 @@ public sealed class InGameHudTheme
 		}
 	}
 
-	/// <summary>
-	/// Tells the resource plate's shader how big it ended up, so the painted border follows the plate instead of assuming
-	/// the size it was authored at. The fallbacks are the artwork's own dimensions.
-	/// </summary>
 	public static void ResizeResourcePlate(TextureRect? background, Control? container)
 	{
 		if (background?.Material is not ShaderMaterial topMat) return;

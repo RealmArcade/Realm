@@ -12,6 +12,15 @@ namespace Realm.Ecs.Services;
 /// </summary>
 public static class AttributeStatCalculator
 {
+	/// <summary>
+	/// Turns the six core attributes and a unit's base stats into the combat numbers the rest of the simulation reads,
+	/// folding each attribute into the stat curve the tuning defines instead of adding flat bonuses.
+	/// </summary>
+	/// <param name="attr">The attributes the unit carries, on top of its base stats.</param>
+	/// <param name="baseStats">The stats the unit's definition states before attributes apply.</param>
+	/// <param name="additionalAttackSpeedModifiers">Attack speed the caller adds on top, from an aura or a buff.</param>
+	/// <param name="tuning">The tuning that states the curves, or null for the default tuning.</param>
+	/// <returns>The derived numbers, clamped to the tuning's limits.</returns>
 	public static DerivedCombatStats CalculateDerivedStats(in UnitAttributes attr, in UnitBaseStats baseStats, float additionalAttackSpeedModifiers = 0f, CombatTuning? tuning = null)
 	{
 		CombatTuning t = tuning ?? CombatTuning.Default;
@@ -103,6 +112,15 @@ public static class AttributeStatCalculator
 		);
 	}
 
+	/// <summary>
+	/// Recalculates a unit's numbers and writes them back into the components it carries, so a health, mana, attack or
+	/// movement change reaches the unit's own data in the same call.
+	/// </summary>
+	/// <param name="world">The world the unit lives in.</param>
+	/// <param name="entity">The unit to recalculate.</param>
+	/// <param name="additionalAttackSpeedModifiers">Attack speed the caller adds on top, from an aura or a buff.</param>
+	/// <param name="tuning">The tuning that states the curves, or null for the world's active tuning.</param>
+	/// <returns>The derived numbers that were written, or the default when the entity is not alive.</returns>
 	public static DerivedCombatStats RecalculateEntityStats(EcsWorld world, Entity entity, float additionalAttackSpeedModifiers = 0f, CombatTuning? tuning = null)
 	{
 		if (!world.IsAlive(entity))
@@ -162,13 +180,25 @@ public static class AttributeStatCalculator
 	/// </summary>
 	private struct StatAccumulator
 	{
+		/// <summary>The flat bonus that applies before any percentage.</summary>
 		public float Flat;
+
+		/// <summary>The additive percentage bonus, where 0.1 states ten percent.</summary>
 		public float PctAdd;
+
+		/// <summary>The product of the multiplicative percentage bonuses, which starts at one.</summary>
 		public float PctMult;
+
+		/// <summary>The bonus a custom formula added, which applies last.</summary>
 		public float Formula;
 
+		/// <summary>Creates an accumulator that changes nothing, so a stat with no modifier keeps its value.</summary>
+		/// <returns>The empty accumulator.</returns>
 		public static StatAccumulator New() => new StatAccumulator { PctMult = 1f };
 
+		/// <summary>Applies the accumulated bonuses to a base value in the order the engine states them.</summary>
+		/// <param name="baseValue">The value before any bonus applies.</param>
+		/// <returns>The value after every bonus.</returns>
 		public readonly float Combine(float baseValue) => (baseValue + Flat) * (1f + PctAdd) * PctMult + Formula;
 	}
 
@@ -463,8 +493,6 @@ public static class AttributeStatCalculator
 			return;
 		}
 
-		// The snapshot is the single read path for scripts and UI: attributes and every derived
-		// stat land here once per recalculation, never re-combined on read.
 		ref var stats = ref world.Get<Stats>(entity);
 		stats.Set(new StatId(AttributeType.Strength), attributes.Strength);
 		stats.Set(new StatId(AttributeType.Agility), attributes.Agility);

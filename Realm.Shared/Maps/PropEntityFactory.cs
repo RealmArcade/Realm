@@ -58,15 +58,6 @@ public static class PropEntityFactory
 		}
 	}
 
-	/// <summary>
-	///     Gives a gatherable node the body combat reads: its capacity is its health, its template's resistances decide how
-	///     much of a worker's hit it keeps, and each point that lands is one piece of the item the template names.
-	/// </summary>
-	/// <param name="world">The world the node belongs to.</param>
-	/// <param name="entity">The node entity to give its capacity and resistances.</param>
-	/// <param name="metadata">The resource template the node is an instance of.</param>
-	/// <param name="requestedAmount">The capacity the node is asked to hold, or zero to use the template's authored capacity at its level.</param>
-	/// <param name="level">The level this node stands at, or zero to stand at the level its template states.</param>
 	public static void AddHarvestableNode(EcsWorld world, Entity entity, ResourceMetadata metadata, float requestedAmount, int level = 0)
 	{
 		int nodeLevel = Math.Max(1, level > 0 ? level : metadata.Level);

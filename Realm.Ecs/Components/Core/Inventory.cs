@@ -10,10 +10,20 @@ namespace Realm.Ecs.Components.Core;
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct Inventory
 {
+	/// <summary>How many entries of <see cref="Slots" /> hold an item; the entries after it are empty.</summary>
 	public int Count;
+
+	/// <summary>The item ids and charge counts, in the order the items were picked up.</summary>
 	public InventorySlotArray Slots;
+
+	/// <summary>
+	///     The number of slots this unit unlocked for itself, or zero to use every slot the match grants. A unit that grows
+	///     its own storage states it here rather than changing the match's rule.
+	/// </summary>
 	public int UnlockedSlots;
 
+	/// <summary>Fills the inventory from a set of items and counts, as a saved unit or a spawned unit states them.</summary>
+	/// <param name="items">The items to carry, or null for an empty inventory.</param>
 	public Inventory(IReadOnlyDictionary<string, int>? items)
 	{
 		this = default;
@@ -25,6 +35,9 @@ public struct Inventory
 		}
 	}
 
+	/// <summary>Reads the item id held in one slot.</summary>
+	/// <param name="index">The slot to read, counted from zero in pickup order.</param>
+	/// <returns>The item definition id, or null when the slot holds nothing.</returns>
 	public string? GetItemId(int index)
 	{
 		if (index < 0 || index >= Count) return null;
@@ -32,11 +45,17 @@ public struct Inventory
 		return StringRegistry.Get(Slots[index].ItemStringId);
 	}
 
+	/// <summary>Reads how many charges are left of the item in one slot.</summary>
+	/// <param name="index">The slot to read, counted from zero in pickup order.</param>
+	/// <returns>The charge count, or zero when the slot holds nothing.</returns>
 	public int GetCharges(int index)
 	{
 		return index < 0 || index >= Count ? 0 : Slots[index].Count;
 	}
 
+	/// <summary>Counts every piece of one item the inventory carries, across all the slots that hold it.</summary>
+	/// <param name="itemId">The item definition id, matched without regard to case.</param>
+	/// <returns>The number of pieces carried, or zero when the item is missing.</returns>
 	public int GetItemCount(string? itemId)
 	{
 		if (string.IsNullOrEmpty(itemId)) return 0;
@@ -53,6 +72,9 @@ public struct Inventory
 		return total;
 	}
 
+	/// <summary>Answers whether the inventory carries at least one piece of an item.</summary>
+	/// <param name="itemId">The item definition id, matched without regard to case.</param>
+	/// <returns>True when at least one piece is carried.</returns>
 	public bool HasItem(string? itemId)
 	{
 		return GetItemCount(itemId) > 0;
@@ -99,6 +121,13 @@ public struct Inventory
 		return Math.Min(matchLimit, Math.Clamp(UnlockedSlots, 0, InventorySlotArray.Capacity));
 	}
 
+	/// <summary>
+	///     Sets how many pieces of one item the inventory carries, adding a slot for it or removing every slot that holds
+	///     it. Counts above the storage this inventory owns are kept in the last slot rather than refused, because the
+	///     caller is stating a fact about the unit rather than asking to pick something up.
+	/// </summary>
+	/// <param name="itemId">The item definition id.</param>
+	/// <param name="count">The number of pieces to hold; zero or less removes the item.</param>
 	public void SetItemCount(string? itemId, int count)
 	{
 		if (string.IsNullOrEmpty(itemId)) return;
@@ -133,6 +162,10 @@ public struct Inventory
 		}
 	}
 
+	/// <summary>Picks an item up with no stack limit, filling the storage this inventory owns.</summary>
+	/// <param name="itemId">The item definition id.</param>
+	/// <param name="count">The number of pieces to add.</param>
+	/// <returns>True when every requested piece fit.</returns>
 	public bool AddItem(string? itemId, int count = 1)
 	{
 		return AddItem(itemId, count, int.MaxValue, InventorySlotArray.Capacity);
@@ -193,6 +226,10 @@ public struct Inventory
 		return remaining == 0;
 	}
 
+	/// <summary>Removes pieces of one item, taking them from the last slot that holds it so the newest stack shrinks first.</summary>
+	/// <param name="itemId">The item definition id, matched without regard to case.</param>
+	/// <param name="count">The number of pieces to remove.</param>
+	/// <returns>True when at least one piece was removed; a request for more than is carried removes what there is.</returns>
 	public bool RemoveItem(string? itemId, int count = 1)
 	{
 		if (string.IsNullOrEmpty(itemId)) return false;
@@ -216,6 +253,8 @@ public struct Inventory
 		return removedAny;
 	}
 
+	/// <summary>Drops one slot and moves the slots after it down, so the pickup order stays unbroken.</summary>
+	/// <param name="index">The slot to drop, counted from zero in pickup order.</param>
 	public void RemoveAt(int index)
 	{
 		if (index < 0 || index >= Count) return;
@@ -229,12 +268,15 @@ public struct Inventory
 		Slots[Count] = default;
 	}
 
+	/// <summary>Drops every item the inventory carries, leaving its unlocked slot count alone.</summary>
 	public void Clear()
 	{
 		Count = 0;
 		Slots = default;
 	}
 
+	/// <summary>Copies the carried item ids into a list, for a caller that needs to read them after the component changed.</summary>
+	/// <returns>The item ids in pickup order, holding one entry per slot rather than one per piece.</returns>
 	public List<string> ToList()
 	{
 		var itemIds = new List<string>(Count);

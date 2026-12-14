@@ -17,7 +17,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Shared.Simulation;
 
-/// <summary>the group movement context every order shares.</summary>
 public partial class CommandAuthorityService
 	{
 	private GroupMovementContext CreateMovementContext(int peerId, NetworkCommand cmd)
@@ -79,10 +78,6 @@ public partial class CommandAuthorityService
 		}
 	}
 
-	/// <summary>
-	///     Answers whether this entity is one the map script drives, which is a unit its owner may select and inspect but
-	///     may not order.
-	/// </summary>
 	private bool RejectsPlayerOrder(Entity entity, int serverId, List<int> rejectedServerEntityIds, ref string rejectionReason)
 	{
 		if (!_context.World.Has<PlayerOrdersLocked>(entity)) return false;

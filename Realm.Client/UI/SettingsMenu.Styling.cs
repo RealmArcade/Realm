@@ -1,6 +1,3 @@
-﻿// The theme pass. Every group of widgets the menu owns is styled the same way - background, containers,
-// titles, labels, separators, checkboxes - and the passes are grouped here so a style change is made in
-// one file instead of interleaved with the wiring that follows.
 
 using System;
 using System.Collections.Generic;

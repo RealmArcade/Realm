@@ -16,6 +16,11 @@ using Realm.Ecs.Services;
 
 namespace Realm.Ecs.Services
 {
+	/// <summary>
+	///     Resolves every attack in a match: it acquires targets, applies damage through resistance and mitigation, runs
+	///     splash, healing and alerts, and asks the presentation layer to draw what it decided. The service reads and
+	///     writes the world directly and keeps its own scratch buffers, so a tick allocates nothing.
+	/// </summary>
 	public partial class CombatAndDamageService
 	{
 		private readonly SimulationContext _context;
@@ -23,14 +28,11 @@ namespace Realm.Ecs.Services
 		/// <summary>Answers whether the match is running with cooldowns switched off, which a cheat sets and a server does not.</summary>
 		public Func<bool>? UnlimitedPowerProvider { get; set; }
 
-		// The map's tuning replaces this on load; reading it through the context means an attack and
-		// an ability in the same match can never resolve through two different matrices.
+		/// <summary>The tuning the match is running under, resolved per call so a map can change it between ticks.</summary>
 		public CombatConfig Config => _context.ActiveCombatConfig;
 
 		private const float UnderAttackAlertCooldown = 8f;
 
-		// Vertical terrain delta counts toward range so units at the foot of a cliff are not
-		// "in range" of a tower on the summit (combat is 3D, not a top-down projection).
 		private static float Distance(Vector3 a, Vector3 b)
 		{
 			return (a - b).Length();
@@ -63,13 +65,20 @@ namespace Realm.Ecs.Services
 		/// </summary>
 		public readonly struct TargetCandidateSnapshot
 		{
+			/// <summary>The enemy entity this snapshot describes.</summary>
 			public readonly Entity Entity;
+			/// <summary>Where the enemy stood when the scan captured it.</summary>
 			public readonly Vector3 Position;
+			/// <summary>Seat the enemy belongs to, so an ally is skipped without reading its owner again.</summary>
 			public readonly int PlayerIndex;
+			/// <summary>Whether the enemy flies, which decides whether an attacker that cannot hit air skips it.</summary>
 			public readonly bool IsFlying;
+			/// <summary>Authored collision radius of the enemy, used to measure edge-to-edge distance.</summary>
 			public readonly float TargetCollisionRadius;
+			/// <summary>Contact radius the enemy is treated as having, which a melee attacker closes to.</summary>
 			public readonly float UnitContactRadius;
 
+			/// <summary>Captures one enemy for the rest of the scan, so no field of it is read from the world again.</summary>
 			public TargetCandidateSnapshot(Entity entity, Vector3 position, int playerIndex, bool isFlying, float targetCollisionRadius, float unitContactRadius)
 			{
 				Entity = entity;
@@ -87,17 +96,29 @@ namespace Realm.Ecs.Services
 		/// </summary>
 		public struct AttackerSnapshot
 		{
+			/// <summary>The attacking entity.</summary>
 			public Entity Entity;
+			/// <summary>Where the attacker stood when the scan captured it.</summary>
 			public Vector3 Position;
+			/// <summary>Furthest distance the attacker may strike at.</summary>
 			public float AttackRange;
+			/// <summary>Seat the attacker fights for, so its allies are skipped.</summary>
 			public int PlayerIndex;
+			/// <summary>Whether the attacker flies.</summary>
 			public bool IsFlying;
+			/// <summary>Whether the attacker may strike a flying target at all.</summary>
 			public bool CanTargetAir;
+			/// <summary>Whether the attacker fights on foot at contact distance, which decides how it closes in.</summary>
 			public bool IsGroundMelee;
+			/// <summary>Squared distance to scan for enemies, already enlarged by the attacker's reach.</summary>
 			public float ScanMaxDistSq;
+			/// <summary>Authored collision radius of the attacker.</summary>
 			public float TargetCollisionRadius;
+			/// <summary>Contact radius of the attacker, which a melee fight closes to.</summary>
 			public float UnitContactRadius;
+			/// <summary>Navmesh query flags the attacker may path over when it judges reachability.</summary>
 			public int IncludeFlags;
+			/// <summary>The target the attacker already had, so it is kept instead of replaced by a nearer enemy.</summary>
 			public Entity SelectedTarget;
 		}
 
@@ -107,11 +128,17 @@ namespace Realm.Ecs.Services
 		/// </summary>
 		private struct LocalScanCandidate
 		{
+			/// <summary>The enemy the scan found.</summary>
 			public Entity Enemy;
+			/// <summary>Where the enemy stood when the scan found it.</summary>
 			public Vector3 Position;
+			/// <summary>Authored collision radius of the enemy.</summary>
 			public float TargetCollisionRadius;
+			/// <summary>Contact radius the enemy is treated as having.</summary>
 			public float UnitContactRadius;
+			/// <summary>Whether the enemy flies.</summary>
 			public bool IsFlying;
+			/// <summary>Squared distance to the attacker that scanned it.</summary>
 			public float DistSq;
 		}
 
@@ -173,9 +200,6 @@ namespace Realm.Ecs.Services
 
 		private const float AbandonedTargetCooldownSeconds = 5.0f;
 
-		// An attack with range at or below this threshold is treated as melee: it needs to
-		// close the contact distance the movement separation enforces, and melee vertical
-		// reach caps how high above the attacker (or below) a target must be to be hittable.
 		private const float MeleeRangeThreshold = 3.0f;
 
 		private const float DefaultMeleeVerticalReach = 1.5f;
@@ -184,9 +208,6 @@ namespace Realm.Ecs.Services
 
 		private const float VerticalReachTolerance = 1.0f;
 
-		// Chase destinations are only rewritten when the target moved more than this, so the
-		// whole navmesh path is not re-planned on every combat frame (which made chasers
-		// jitter and wander off the flat path).
 		private const float ChaseRetargetDistance = 1.0f;
 
 		private readonly Dictionary<Entity, float> _chaseStuckTime = new();
@@ -195,13 +216,6 @@ namespace Realm.Ecs.Services
 
 		private readonly Dictionary<Entity, (Entity Target, float Remaining)> _abandonedTargetCooldown = new();
 
-		// Route reachability is cached per (attacker, target) pair so the real navmesh route is
-		// NOT recomputed every combat tick. The cache is invalidated when geometry changes: the
-		// attacker moved a meaningful amount toward/away from the target, the target moved, or
-		// the navmesh was rebuilt. Reachable verdicts expire after RouteCacheMaxAge so chasers
-		// re-evaluate as the battlefield shifts. Unreachable verdicts use a longer but still
-		// bounded lifetime: a wrong negative would otherwise stick forever, because an attacker
-		// that cannot reach its target also never moves far enough to invalidate the entry.
 		private const float RouteCacheAttackerMoveLimit = 8.0f;
 
 		private const float RouteCacheTargetMoveLimit = 4.0f;
@@ -214,9 +228,6 @@ namespace Realm.Ecs.Services
 
 		private readonly Dictionary<(Entity Attacker, Entity Target), RouteReachabilityEntry> _routeReachabilityCache = new();
 
-		// Acquisition considers the few closest enemies, not just the single closest one.
-		// The closest candidate can be unreachable (a flyer at altitude, a unit on a plateau) and
-		// must not block the unit from engaging the next-reachable enemy standing behind it.
 		private const int MaxAcquisitionCandidates = 4;
 
 		private readonly QueryDescription _enemyQuery = QueryCache.AllPositionAndOwnerNoneDeadQuery;
@@ -289,18 +300,28 @@ namespace Realm.Ecs.Services
 
 		private readonly Action<int> _evaluateAttackerFallbackDelegate;
 
+		/// <summary>Asks the presentation layer to draw an arrow from the first point to the second.</summary>
 		public Action<Vector3, Vector3>? OnArrowProjectileRequested;
 
+		/// <summary>
+			///     Asks the presentation layer to launch a projectile for one attack: the two points, the weapon id, the target,
+			///     the owning seat, the shooter and whether the shot can be dodged.
+			/// </summary>
 		public Action<Vector3, Vector3, string?, Entity, int, Entity, bool>? OnWeaponProjectileRequested;
 
+		/// <summary>Answers how a weapon's shot ends, from the weapon id, which decides whether the projectile homes.</summary>
 		public Func<string, int>? WeaponDefeatModeProvider;
 
+		/// <summary>Answers the weapon ids a unit definition carries, so an attack knows which weapon it fires.</summary>
 		public Func<string, string[]?>? UnitWeaponsProvider;
 
+		/// <summary>Asks the presentation layer to flash a unit that just took damage.</summary>
 		public Action<Entity>? OnDamageFlashRequested;
 
+		/// <summary>Asks the presentation layer to draw a heal effect from the healer to the healed unit.</summary>
 		public Action<Vector3, Vector3>? OnHealEffectRequested;
 
+		/// <summary>Asks the presentation layer to flash a unit that was healed.</summary>
 		public Action<Entity>? OnHealFlashRequested;
 
 		/// <summary>
@@ -316,14 +337,26 @@ namespace Realm.Ecs.Services
 		/// </summary>
 		public Func<Entity, Entity, float>? DamageEffectivenessProvider;
 
+		/// <summary>Raised with the healer, the healed unit and the amount, so a map script can react to a heal.</summary>
 		public Action<Entity, Entity, float>? OnUnitHealedCallback;
 
+		/// <summary>Raised with the attacker and its target when a hit lands, which a map script turns into a trigger.</summary>
 		public Action<Entity, Entity>? OnUnitAttackedCallback;
 
+		/// <summary>Asks for the alert a seat sees when one of its units is attacked: the seat and the unit id.</summary>
 		public Action<int, string>? OnUnderAttackAlertRequested;
 
+		/// <summary>
+			///     Asks for a unit to be killed, after the world already marked it dead, so the owner can run whatever a kill
+			///     means outside the world: score, drops and cleanup.
+			/// </summary>
 		public Action<Entity>? OnKillUnitRequested;
 
+		/// <summary>
+			///     Creates the service and binds its query and candidate callbacks once, so the tick reuses the same delegates
+			///     instead of allocating closures.
+			/// </summary>
+		/// <param name="context">The simulation the service acts in.</param>
 		public CombatAndDamageService(SimulationContext context)
 		{
 			_context = context;

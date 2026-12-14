@@ -265,13 +265,6 @@ public class RegistryService
 		DirtyAbilityStates.Clear();
 	}
 
-	/// <summary>
-	///     Drops the exceptions of the abilities a unit no longer lists, and keeps the rest. The table is keyed by ability
-	///     identifier rather than by the slot a description addressed it by, so a list that was re-registered - the same
-	///     abilities, numbered again - cannot misplace a single one of them, and throwing the unit's exceptions away for
-	///     that left the grid offering every ability the map withheld: the match records an exception as told once, so
-	///     nothing states a dropped one again until the next description of everything.
-	/// </summary>
 	public void PruneAbilityStatesForUnit(UnitId unit, ICollection<string> listedAbilityIds)
 	{
 		if (!unit.IsValid) return;
@@ -562,7 +555,6 @@ public class RegistryService
 
 		string cleanId = Path.GetFileNameWithoutExtension(unitTypeId);
 
-		// The name a map wrote is map text, so it is read in the player's own language wherever the HUD shows it.
 		if (Placeables.Find(unitTypeId)?.Name is { Length: > 0 } name) return MapText.TranslateName(name);
 		if (Placeables.Find(cleanId)?.Name is { Length: > 0 } cleanName) return MapText.TranslateName(cleanName);
 
@@ -642,7 +634,6 @@ public class RegistryService
 		def.GridX = x;
 		def.GridY = y;
 
-		// A card's hotkey is the key of the slot it is drawn in, so a card that moves has to be rebuilt to keep it.
 		AbilityStateRevision++;
 	}
 

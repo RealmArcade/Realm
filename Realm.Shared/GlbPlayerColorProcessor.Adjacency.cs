@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>the smooth adjacency the surface pass walks.</summary>
 public static partial class GlbPlayerColorProcessor
 	{
 	private static void BuildSmoothAdjacency(

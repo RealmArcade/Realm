@@ -11,18 +11,8 @@ public readonly record struct LocalAuthorityReply(bool Started, string Failure, 
 	public static LocalAuthorityReply Failed(string failure, string logPath) => new(false, failure, 0, string.Empty, string.Empty, logPath, logPath.Length == 0 ? string.Empty : ServerConsoleCapture.ResolvePath(logPath));
 }
 
-/// <summary>
-///     The authority this screen owns. It is brought up once, while the game is starting, and stays up for the whole
-///     session: every match this screen hosts is put on it, and leaving a match or joining somebody else's lobby pauses it
-///     rather than ending the process that holds it.
-/// </summary>
 public class LocalAuthority : IDisposable
 {
-	/// <summary>
-	///     The file this screen's authority writes, named after the screen's own process. A screen is one process, and
-	///     two screens of the same user share the log folder, so a fixed name made the second screen's console capture
-	///     collide with the first screen's resident authority and fail the whole match start.
-	/// </summary>
 	public static string LogFileName { get; } = $"local_authority.listen_server.{Environment.ProcessId}.log";
 
 	private readonly SemaphoreSlim _launchGate = new(1, 1);
@@ -43,10 +33,6 @@ public class LocalAuthority : IDisposable
 
 	private ResidentAuthority? Resident => Volatile.Read(ref _resident);
 
-	/// <summary>
-	///     Names where the authority's own log belongs and the target it is started from. A screen configures it once, from
-	///     its main thread, and then asks for it to come up while it is still in its menus.
-	/// </summary>
 	public void Configure(ServerLaunchTarget target, string logDirectory, string dataFolderPath)
 	{
 		_target = target;
@@ -78,15 +64,9 @@ public class LocalAuthority : IDisposable
 				previous.Dispose();
 			}
 
-			// The authority is a process of its own, and Steamworks looks for the application id in the folder that process
-			// starts from, which is the authority's own and holds no app id file. It is handed the id Steam already gave
-			// this screen instead, so one development file in the screen's folder serves both processes.
 			uint steamAppId = GameContext.Steam.AppId;
 			if (steamAppId == 0)
 			{
-				// The process launched now is the one the whole session keeps, so an id that was not known yet cannot be
-				// added later and every host request would be refused for want of an identity. Saying it here puts the
-				// reason in the screen's log instead of only in the answer to the first lobby that tried to host.
 				GameLog.LogToConsole("[LocalAuthority] this screen has no Steam application yet, so the authority it is starting will not be able to host a networked match");
 			}
 
@@ -111,10 +91,6 @@ public class LocalAuthority : IDisposable
 		}
 	}
 
-	/// <summary>
-	///     Puts a match on the authority. Whatever it was holding is given up first, because one authority holds one match
-	///     and a held match is still sitting on the port the next one may ask for.
-	/// </summary>
 	public async Task<LocalAuthorityReply> StartMatchAsync(ServerControlCommand command)
 	{
 		string logPath = LogPath;
@@ -133,11 +109,6 @@ public class LocalAuthority : IDisposable
 		return new LocalAuthorityReply(true, string.Empty, reply.Port, reply.MapHash, reply.WireTableHash, resident.LogPath, resident.ConsoleLogPath);
 	}
 
-	/// <summary>
-	///     Parks the authority. The match it holds is given up, and with it the socket that match was listening on, so a
-	///     screen that leaves a hosted lobby can reach somebody else's on the port it hosted with. The process stays up,
-	///     which is the whole point of it: nothing is started or stopped between sessions.
-	/// </summary>
 	public void Pause()
 	{
 		ResidentAuthority? resident = Resident;
@@ -146,11 +117,6 @@ public class LocalAuthority : IDisposable
 		_ = resident.SendAsync(new ServerControlCommand { Kind = ServerControlKind.Pause });
 	}
 
-	/// <summary>
-	///     Parks the authority and waits for it to answer. The authority writes its reports as the match ends, so a caller
-	///     that is about to exit has to wait for that answer rather than ask and leave: a process that exits first takes
-	///     its own reports with it.
-	/// </summary>
 	public async Task<bool> PauseAsync()
 	{
 		ResidentAuthority? resident = Resident;

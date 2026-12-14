@@ -3,13 +3,6 @@ using Realm.Ecs.Replication;
 
 namespace Realm.Ecs.Tests
 {
-	/// <summary>
-	///     A screen keeps its own record of the ability states the authority sent, and replays it whenever a unit it holds is
-	///     built after those states arrived. One ability therefore has to be one entry in that record: a statement can
-	///     address the ability by slot or by name, and an entry left behind by the other addressing is a second state for it,
-	///     which the replay applies over the newer one. That is how a map took an ability away, showed it again, and left it
-	///     hidden on the screen of the player who owned the unit.
-	/// </summary>
 	[TestFixture]
 	public class ReplicatedStateMirrorAbilityTests
 	{

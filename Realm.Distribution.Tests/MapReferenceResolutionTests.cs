@@ -8,10 +8,6 @@ using Realm.Shared.Services;
 
 namespace Realm.Distribution.Tests;
 
-/// <summary>
-///     Covers a reference being re-imported into the referencing map on every save: the metadata merge, the single map
-///     each other file is kept from, and the read-only mark that keeps a copied file from being edited.
-/// </summary>
 [TestFixture]
 [NonParallelizable]
 public class MapReferenceResolutionTests

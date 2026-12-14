@@ -9,10 +9,34 @@ using Realm.Ecs.Services;
 
 namespace Realm.Ecs;
 
+/// <summary>A callback over one entity, stored once so a query runs without allocating a delegate per call.</summary>
+/// <param name="entity">The entity the query matched.</param>
 public delegate void EntityCallback(Entity entity);
+
+/// <summary>A callback over one entity together with one of its components, passed by reference so it is written in place.</summary>
+/// <param name="entity">The entity the query matched.</param>
+/// <param name="c1">The first component the query asked for.</param>
 public delegate void EntityCallback<T1>(Entity entity, ref T1 c1);
+
+/// <summary>A callback over one entity together with two of its components, passed by reference so they are written in place.</summary>
+/// <param name="entity">The entity the query matched.</param>
+/// <param name="c1">The first component the query asked for.</param>
+/// <param name="c2">The second component the query asked for.</param>
 public delegate void EntityCallback<T1, T2>(Entity entity, ref T1 c1, ref T2 c2);
+
+/// <summary>A callback over one entity together with three of its components, passed by reference so they are written in place.</summary>
+/// <param name="entity">The entity the query matched.</param>
+/// <param name="c1">The first component the query asked for.</param>
+/// <param name="c2">The second component the query asked for.</param>
+/// <param name="c3">The third component the query asked for.</param>
 public delegate void EntityCallback<T1, T2, T3>(Entity entity, ref T1 c1, ref T2 c2, ref T3 c3);
+
+/// <summary>A callback over one entity together with four of its components, passed by reference so they are written in place.</summary>
+/// <param name="entity">The entity the query matched.</param>
+/// <param name="c1">The first component the query asked for.</param>
+/// <param name="c2">The second component the query asked for.</param>
+/// <param name="c3">The third component the query asked for.</param>
+/// <param name="c4">The fourth component the query asked for.</param>
 public delegate void EntityCallback<T1, T2, T3, T4>(Entity entity, ref T1 c1, ref T2 c2, ref T3 c3, ref T4 c4);
 
 /// <summary>
@@ -49,11 +73,22 @@ public partial class EcsWorld : IDisposable
 	private readonly object _componentBufferCreationLock = new object();
 	private int _activeWorkerLeases;
 
+	/// <summary>How many entities are alive now.</summary>
 	public int Count => _count;
 
+	/// <summary>The per-entity flag that marks a slot as holding a live entity, which the world writes as it creates and destroys.</summary>
 	public ComponentBuffer<byte> AliveBuffer => _alive;
+
+	/// <summary>The component mask of every entity, which a query tests instead of asking for each component.</summary>
 	public ComponentBuffer<ComponentMask> EntityMasksBuffer => _entityMasks;
+
+	/// <summary>The bit of every live entity, so a query walks set bits rather than every slot up to the count.</summary>
 	public ulong[] ActiveEntityBitset => _activeEntityBitset;
+
+	/// <summary>
+	///     The same live-entity bitset in shared memory, so a process on the other side of the boundary can read which entities
+	///     are alive without a copy. It is null while the world owns no shared region.
+	/// </summary>
 	public unsafe ulong* ExternalActiveEntityBitset => _externalActiveEntityBitset;
 
 	/// <summary>
@@ -85,11 +120,16 @@ public partial class EcsWorld : IDisposable
 	/// </summary>
 	public static void SetAmbient(EcsWorld? world) => Volatile.Write(ref _ambientWorld, world);
 
+	/// <summary>Creates a world and makes it the ambient one, which component handles resolve their storage through.</summary>
 	public EcsWorld()
 	{
 		Volatile.Write(ref _ambientWorld, this);
 	}
 
+	/// <summary>
+	///     Clears every entity and every payload handle, so the stores the world owns hold nothing afterwards. The world stops
+	///     being ambient when it is the ambient one.
+	/// </summary>
 	public void Dispose()
 	{
 		for (int index = 0; index < MAX_ENTITIES; index++)
@@ -116,6 +156,11 @@ public partial class EcsWorld : IDisposable
 		}
 	}
 
+	/// <summary>
+	///     Creates an entity from the free list, or from the next unused identifier when the list is empty. It throws once
+	///     <see cref="MAX_ENTITIES" /> is reached rather than growing past the fixed size the component arrays are built for.
+	/// </summary>
+	/// <returns>The new entity, which carries no components yet.</returns>
 	public Entity Create()
 	{
 		AssertNotForkedIntoWorkers("Entity creation");
@@ -150,6 +195,11 @@ public partial class EcsWorld : IDisposable
 		return new Entity(id);
 	}
 
+	/// <summary>
+	///     Destroys an entity: every component loses its value, its cleanup handler releases the payloads it held, and its
+	///     identifier returns to the free list. A handle that is already dead does nothing.
+	/// </summary>
+	/// <param name="entity">The entity to destroy.</param>
 	public void Destroy(Entity entity)
 	{
 		AssertNotForkedIntoWorkers("Entity destruction");
@@ -176,6 +226,9 @@ public partial class EcsWorld : IDisposable
 		_count--;
 	}
 
+	/// <summary>Reports whether a handle still points at a live entity.</summary>
+	/// <param name="entity">The handle to test.</param>
+	/// <returns>Whether the handle refers to a live entity.</returns>
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	public bool IsAlive(Entity entity)
 	{

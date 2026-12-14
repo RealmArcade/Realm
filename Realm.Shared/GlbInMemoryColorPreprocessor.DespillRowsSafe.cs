@@ -7,7 +7,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>the managed despill, its mask row and the per pixel decision.</summary>
 public static partial class GlbInMemoryColorPreprocessor
 	{
 	private static void ApplyAnalyticalChromaDespillSafe(SKBitmap workAlbedo, SKBitmap workOrm, Vector2 keyUnitVector, bool sameDimensions)

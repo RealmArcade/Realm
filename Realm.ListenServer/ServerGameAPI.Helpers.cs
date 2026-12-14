@@ -57,9 +57,6 @@ public partial class ServerGameAPI
 
 	private float ReadPlayerResource(int playerIndex, PlayerResourceKind kind)
 	{
-		// The stockpile component is the authoritative value: engine income, gathering, unit costs and cheats all
-		// change it directly, so reading the mirrored script slot would hand the map a stale amount and let an
-		// adjust relative to that stale amount overwrite the real stockpile.
 		Entity playerEntity = _context.GetPlayerEntity(playerIndex);
 		if (playerEntity != Entity.Null && _context.World.IsAlive(playerEntity) && _context.World.Has<PlayerResources>(playerEntity))
 		{
@@ -83,11 +80,6 @@ public partial class ServerGameAPI
 		};
 	}
 
-	/// <summary>
-	///     Adds a fractional amount to a stockpile. A stockpile holds whole units, so the part of an adjustment that does not
-	///     fill one is kept for the next adjustment: an income paid per minute through a tick's fraction of a second never
-	///     reaches the player otherwise, because every payout on its own is smaller than a single unit.
-	/// </summary>
 	private void AdjustPlayerResource(int playerIndex, PlayerResourceKind kind, float delta)
 	{
 		if (playerIndex < 0 || playerIndex >= _resourceRemainders.GetLength(0)) return;
@@ -106,9 +98,6 @@ public partial class ServerGameAPI
 		WritePlayerResource(playerIndex, kind, whole);
 	}
 
-	/// <summary>
-	///     Drops the fractional part an adjustment left behind, which an absolute write supersedes.
-	/// </summary>
 	private void ClearResourceRemainder(int playerIndex, PlayerResourceKind kind)
 	{
 		if (playerIndex < 0 || playerIndex >= _resourceRemainders.GetLength(0)) return;

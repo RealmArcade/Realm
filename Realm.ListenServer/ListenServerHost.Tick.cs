@@ -14,15 +14,12 @@ using Realm.Shared.Simulation;
 
 namespace Realm.ListenServer;
 
-/// <summary>the per-tick and shutdown paths.</summary>
 public partial class ListenServerHost
 	{
 	public void Tick(double nowSeconds)
 	{
 		if (!IsRunning) return;
 
-		// A transport that only progresses while it is polled delivers nothing otherwise, and Steam's sockets are one. It
-		// runs on this thread, before any frame is read, and never blocks.
 		_transport.Poll();
 
 		double lobbyDelta = _lastTickSeconds <= 0 ? 0 : Math.Max(0, nowSeconds - _lastTickSeconds);
@@ -32,25 +29,17 @@ public partial class ListenServerHost
 
 		PrepareLobbyWorldIfDue();
 
-		// A lobby whose script is already running keeps its roster current while the players are still choosing seats. Once
-		// the match exists the same script is the match's, so the lobby stops ticking it.
 		if (_simulation == null) _lobbyScript?.Tick((float)lobbyDelta);
 
 		ServerSimulation? simulation = _simulation;
 		if (simulation == null) return;
 
-		// Whether the match is held or running, what it is doing about pausing is restated every second. A hold needs it
-		// because a match that says nothing at all for longer than a peer's liveness window is indistinguishable from one
-		// that has gone away, and a running match needs it for the opposite reason: a screen that missed the frame which
-		// lifted a pause would otherwise keep drawing a world that never moves again, with nothing left to correct it.
 		if (nowSeconds >= _nextPauseHeartbeatSeconds)
 		{
 			_nextPauseHeartbeatSeconds = nowSeconds + PauseHeartbeatSeconds;
 			BroadcastPauseState();
 		}
 
-		// A paused match holds its world where it is: nothing is stepped and nothing is published, so every screen keeps
-		// the world it was last told about instead of watching it drift while nobody can act in it.
 		if (_paused)
 		{
 			if (_resumeCountdownRemaining > 0)
@@ -81,9 +70,6 @@ public partial class ListenServerHost
 		{
 			long tickStarted = LagProbe.IsEnabled ? LagProbe.Timestamp() : 0L;
 
-			// The interval is taken before this tick does anything. Read after the work instead it reported the period
-			// plus a whole tick of that work - forty-two milliseconds for a match stepping every thirty-three - which
-			// made a room publishing at its full cadence look like one running a quarter slow.
 			if (tickStarted != 0L)
 			{
 				if (_previousStepTimestamp != 0L) LagProbe.Add(LagStage.AuthorityTickIntervalMilliseconds, LagProbe.ElapsedMilliseconds(_previousStepTimestamp));
@@ -103,9 +89,6 @@ public partial class ListenServerHost
 				LagProbe.Count(LagEvent.AuthorityTicks);
 				LagProbe.Add(LagStage.AuthorityTickWorkMilliseconds, LagProbe.ElapsedMilliseconds(tickStarted));
 
-				// What this step paid to the collector and what it allocated, so a tick that cost sixty milliseconds can be
-				// told apart from a tick that was stopped for sixty: one is work this process chose to do, the other is the
-				// process not being on a core, and only the second one is invisible in every stage measured inside the step.
 				TimeSpan gcPaused = GC.GetTotalPauseDuration();
 				if (_previousGcPauseTicks > 0) LagProbe.Add(LagStage.AuthorityGcPausePerTickMilliseconds, (gcPaused - _previousGcPause).TotalMilliseconds);
 				_previousGcPause = gcPaused;
@@ -134,20 +117,12 @@ public partial class ListenServerHost
 
 	private const double PauseHeartbeatSeconds = 1.0;
 
-	/// <summary>How long a player must wait between the pauses it asks for.</summary>
 	private const int PauseCooldownSeconds = 60;
 
-	/// <summary>How many times one player may pause a match before it has to carry on without it.</summary>
 	private const int PausesPerPlayerPerMatch = 3;
 
-	/// <summary>
-	///     True when this match belongs to the one screen playing it: a single-player game or a playtest started from the
-	///     map editor. Such a match is reachable on the loopback address only and seats the one player it was started for,
-	///     so a pause holds nobody else up and is not metered.
-	/// </summary>
 	private bool IsSinglePlayerMatch => _arguments.Cheats;
 
-	/// <summary>How long everyone is warned for before a paused match resumes.</summary>
 	private const int ResumeCountdownSeconds = 5;
 
 	private readonly int[] _pausesRemainingPerPlayerSlot = new int[EcsWorld.MAX_PLAYERS];

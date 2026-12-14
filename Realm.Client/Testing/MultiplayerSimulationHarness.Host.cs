@@ -93,8 +93,6 @@ public partial class MultiplayerSimulationHarness : Node
 			await ToSignal(GetTree().CreateTimer(_drainMilliseconds / 1000f), SceneTreeTimer.SignalName.Timeout);
 		}
 
-		// The authority writes what it measured as the match ends, so it has to be parked before this process exits: a
-		// child authority that is killed with its parent takes the tick and publish numbers of the whole run with it.
 		await PauseAuthorityAndWaitForItsReportAsync();
 		CopyAuthorityLogIntoRunArtifacts();
 
@@ -183,11 +181,6 @@ public partial class MultiplayerSimulationHarness : Node
 		}
 	}
 
-	/// <summary>
-	///     Copies the authority's own log into the run's artifacts. The authority comes up with the screen and is only
-	///     paused when a match ends, so it writes to the log folder the screen named at startup rather than to the one this
-	///     match was given, and the verifier counts the repairs it logged out of the run's own directory.
-	/// </summary>
 	private void CopyAuthorityLogIntoRunArtifacts()
 	{
 		string logPath = _session?.LogPath ?? string.Empty;

@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>reading single floats, tex coords and component sizes.</summary>
 public static unsafe partial class GlbLodGenerator
 	{
 	private static float ReadSingle(byte[] binBytes, int offset)

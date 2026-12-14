@@ -1,5 +1,3 @@
-﻿// Scene construction: the source dropdown, the import-kind selector, the search box, the candidate
-// list and the action footer, plus the two helpers that mint a kind item and a button.
 
 using System;
 using System.Collections.Generic;

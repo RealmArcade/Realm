@@ -1,6 +1,5 @@
 namespace Realm.Client.Services;
 
-/// <summary>What a clipboard entry places. Editor state only: never written to a file.</summary>
 public enum CopiedObjectKind
 {
 	None,

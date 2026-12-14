@@ -6,6 +6,7 @@ namespace Realm.Ecs.Services;
 /// </summary>
 public struct DamageResult
 {
+	/// <summary>Damage the attack produced before resistance, mitigation and the floor.</summary>
 	public float RawDamage;
 
 	/// <summary>Resistance points actually applied, after penetration. Zero for pure damage.</summary>
@@ -20,8 +21,10 @@ public struct DamageResult
 	/// <summary>Damage actually applied.</summary>
 	public float FinalDamage;
 
+	/// <summary>Backing byte of <see cref="IsCritical" />, so the struct stays blittable.</summary>
 	public byte IsCriticalByte;
 
+	/// <summary>Whether the hit rolled a critical, which a caller reports to the player.</summary>
 	public bool IsCritical
 	{
 		get => IsCriticalByte != 0;

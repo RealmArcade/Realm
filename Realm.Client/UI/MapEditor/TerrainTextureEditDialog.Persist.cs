@@ -1,5 +1,3 @@
-﻿// Writing the dialog back out. The apply path diffs against the snapshot taken on open, records an
-// undo action, and saves both the result JSON and the metadata entry under the texture's new id.
 
 using System;
 using System.Collections.Generic;

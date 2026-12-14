@@ -201,16 +201,8 @@ public partial class MultiplayerSimulationHarness : Node
 		return true;
 	}
 
-	/// <summary>
-	///     Names this process's probe report after its seat, because every screen of a room is handed the same metrics
-	///     directory: eleven reports written as 'client' would leave one, and the ten outcomes nobody read are the ten that
-	///     were worst.
-	/// </summary>
 	private string ResolveProbeRole(bool isHost)
 	{
-		// The host screen is not the authority: it renders the replicated world like every other screen, and the authority
-		// writes its own 'authority' report from the process that actually simulates. Naming the host screen 'authority'
-		// made whichever report was written last win, which is how a room filled with client numbers under a server title.
 		if (isHost) return "hostscreen";
 		return _peerIndex <= 1 ? "client" : $"client{_peerIndex}";
 	}

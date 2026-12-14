@@ -109,12 +109,6 @@ namespace Realm.Ecs.Tests
 			);
 		}
 
-		/// <summary>
-		///     Builds a wall of prop bodies across the road with one opening at the origin, the way a map author leaves a
-		///     gap between two tree lines. The opening's half-width decides whether the bake keeps a walkable sliver there:
-		///     a gap of roughly nine world units between prop centres bakes walkable, while the four-and-a-half-unit
-		///     opening map authors used to leave is sealed by the hardened bake.
-		/// </summary>
 		private int SpawnSqueezeWall(float gapHalfWidth)
 		{
 			int obstacles = 0;
@@ -270,9 +264,6 @@ namespace Realm.Ecs.Tests
 			float quadSize = 2.0f;
 			InitializeTerrain(width, depth, quadSize);
 
-			// The bake refuses terrain steeper than AgentMaxSlope (55 degrees), which is a gradient of 1.43 per world
-			// unit; three units of height per two-unit cell is 56.3 degrees, so this cone is terrain a ground unit has to
-			// walk around rather than over.
 			const float slopePerCell = 3.0f;
 			const float coneRadiusCells = 3.0f;
 			const float peakHeight = 9.0f;
@@ -464,8 +455,6 @@ namespace Realm.Ecs.Tests
 		{
 			InitializeTerrain(128, 128, 0.5f);
 
-			// 4.5 is the narrowest opening the hardened bake still leaves walkable: each prop is padded by the agent
-			// radius and the mesh erodes by it again, so the sliver at the origin is only about 0.7 wide.
 			int obstacles = SpawnSqueezeWall(4.5f);
 			BakeAndAssert(obstacles);
 
@@ -529,9 +518,6 @@ namespace Realm.Ecs.Tests
 		{
 			InitializeTerrain(128, 128, 0.5f);
 
-			// A 4.6-unit opening between prop centres is what the hardened bake seals: it pads each prop by the agent
-			// radius before the mesh erodes by it again, so the wall has no walkable crossways and a unit has to be
-			// refused rather than squeeze through it.
 			int obstacles = SpawnSqueezeWall(2.3f);
 			BakeAndAssert(obstacles);
 

@@ -1,5 +1,3 @@
-﻿// The minimap's per-frame and toggle surface: the shroud timer the frame loop pumps, the redraw and
-// terrain/colour-scheme toggles, and the camera-centring helpers the minimap and the portrait share.
 
 using System;
 using System.Collections.Generic;
@@ -46,10 +44,6 @@ public partial class InGameHUD
 
 	private const int FeedbackWarningOutlineSize = 6;
 
-	/// <summary>
-	///     The colour a refused action is stated in: the one red the player already meets in a warning dialog, so a hint about
-	///     something that did not happen reads the same wherever it appears.
-	/// </summary>
 	private static readonly Color FeedbackWarningColor = new(1.0f, 0.25f, 0.2f);
 
 	private static readonly Color FeedbackWarningOutlineColor = new(0.0f, 0.0f, 0.0f, 0.85f);
@@ -66,12 +60,6 @@ public partial class InGameHUD
 		ShowFeedbackMessage(text, color, isWarning: false, MapMessageHoldSeconds);
 	}
 
-	/// <summary>
-	///     States why something the player just asked for did not happen - an unaffordable price, a full queue, an order the
-	///     match refused. It is drawn in the warning red with an outline that keeps it readable over any battlefield, and the
-	///     warning sound carries it to a player whose eyes are on the fight rather than on the middle of the screen: a hint
-	///     about a click that did nothing is worth nothing if it can be missed.
-	/// </summary>
 	public void ShowFeedbackWarning(string text)
 	{
 		ShowFeedbackMessage(text, FeedbackWarningColor, isWarning: true);
@@ -80,8 +68,6 @@ public partial class InGameHUD
 
 	private void ShowFeedbackMessage(string text, Color color, bool isWarning, float holdSeconds = FeedbackHoldSeconds)
 	{
-		// One message is on screen at a time, so the fade the previous one is running is ended first. A player who presses an
-		// unaffordable button twice was otherwise told the second time by a message already on its way out.
 		_feedbackTween?.Kill();
 		_feedbackTween = null;
 
@@ -90,8 +76,6 @@ public partial class InGameHUD
 		_feedbackLabel.AddThemeConstantOverride("outline_size", isWarning ? FeedbackWarningOutlineSize : 0);
 		_feedbackLabel.AddThemeColorOverride("font_outline_color", FeedbackWarningOutlineColor);
 
-		// The colour is stated once, by the font. Tinting the whole label with it as well drew a red message in squared red,
-		// which is darker than the colour asked for and hides the outline that keeps it legible.
 		_feedbackLabel.Modulate = Colors.White;
 
 		_feedbackTween = CreateTween();

@@ -163,12 +163,6 @@ public static partial class MultiplayerEcsSyncTestSupport
 
 	private const int DeltaDivergenceRecordAllowance = 15;
 
-	/// <summary>
-	///     How long a unit the host has described may be absent from the client's own state before the absence is a
-	///     divergence. A description names the units the peer is being told about; the client builds them over the ticks that
-	///     follow, spending a few milliseconds of each on the first of a kind, because building a whole board at once froze a
-	///     tick for close to a second. At a record per physics tick this covers a board of dozens of units built one per tick.
-	/// </summary>
 	private const int MembershipRecordAllowanceSequences = 90;
 
 	private static int ResolveDeltaDivergenceRecordAllowance(MultiplayerEcsRunSettings settings)
@@ -176,11 +170,6 @@ public static partial class MultiplayerEcsSyncTestSupport
 			? 2 * DeltaDivergenceRecordAllowance + 1
 			: DeltaDivergenceRecordAllowance + 1;
 
-	/// <summary>
-	///     Reports each run of consecutive records a quantity stayed wrong for, and only counts a run the allowance does not
-	///     cover: a value that heals inside the window it is stated in is what the protocol promises, while one that outlives
-	///     it is a divergence.
-	/// </summary>
 	private static void ReportDivergenceStreaks(MultiplayerEcsSyncReport report, List<(int EntityId, string Field, int Sequence, string Message)> divergences, int allowance, string quantityDescription, string allowanceDescription)
 	{
 		if (divergences.Count == 0) return;
@@ -257,9 +246,6 @@ public static partial class MultiplayerEcsSyncTestSupport
 					continue;
 				}
 
-				// A described unit is not instantly a unit the client holds: it is built by the ticks that follow, and a
-				// baseline names a whole board at once. The absence is therefore measured as a streak against the spawn
-				// window rather than taken as a divergence the moment it is seen, so only a unit that never arrives counts.
 				membershipDivergences.Add((hostUnit.EntityId, "membership", hostRecord.Sequence, $"seq {hostRecord.Sequence}: client is missing live entity {hostUnit.EntityId} (owner slot {hostUnit.OwnerPlayerIndex}) that the host sent to it."));
 				continue;
 			}

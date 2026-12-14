@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>updating the texture nodes and the extension lists that point at them.</summary>
 public static partial class GlbManifestUtils
 	{
 	private static void UpdateTextureNodes(JsonArray textures)

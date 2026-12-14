@@ -10,10 +10,6 @@ using Realm.Ecs.Components.Tags;
 
 namespace Realm.Simulation.Tests;
 
-/// <summary>
-///     Holds the identifiers a map script reads through shared memory to the identifiers the canonical registry assigns,
-///     which is the contract a tag read depends on.
-/// </summary>
 [TestFixture]
 public class SharedComponentIdContractTests
 {

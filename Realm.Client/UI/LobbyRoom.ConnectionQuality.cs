@@ -71,12 +71,6 @@ public partial class LobbyRoom
 		return -1f;
 	}
 
-	/// <summary>
-	///     Reads the worst of a seat's three link measurements as one colour, so a single glyph can say what the numbers on
-	///     the row used to spell out. A seat whose measurements have not arrived yet reads neutral rather than healthy.
-	/// </summary>
-	/// <param name="player">The seat whose link is read.</param>
-	/// <returns>The colour the seat's link glyph is drawn in.</returns>
 	private Color GetLinkQualityColor(PlayerInfo player)
 	{
 		bool measured = false;

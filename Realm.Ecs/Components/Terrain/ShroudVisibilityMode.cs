@@ -5,7 +5,12 @@ namespace Realm.Ecs.Components.Terrain;
 /// </summary>
 public enum ShroudVisibilityMode : byte
 {
+	/// <summary>Every player sees the whole map, so the shroud is never drawn.</summary>
 	None = 0,
+
+	/// <summary>A player keeps every place it has explored and only loses sight of what it no longer watches.</summary>
 	Partial = 1,
+
+	/// <summary>A player keeps only the ground its units watch now, so explored ground fades to hidden again.</summary>
 	Full = 2
 }

@@ -5,15 +5,8 @@ using System.Collections.Generic;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-///     Weather as the match shows it: the fog density a forecast implies, the visuals the environment applies, and the
-///     line the player is told about it. The environment service owns the weather itself; this is the part that has to
-///     explain it.
-/// </summary>
 public static class WeatherPresenter
 {
-	// The line is a factory rather than a stored string because the localization catalog is built from literals: the
-	// forecast is translated when it is announced, in whichever language the player is on at the time.
 	private sealed record Forecast(float FogDensity, Func<string> Feedback, Color Tint);
 
 	private static readonly Dictionary<string, Forecast> Forecasts = new(StringComparer.OrdinalIgnoreCase)
@@ -27,10 +20,6 @@ public static class WeatherPresenter
 	private static Forecast For(string weather) =>
 		weather != null && Forecasts.TryGetValue(weather, out Forecast? forecast) ? forecast : Forecasts["clear"];
 
-	/// <summary>
-	///     Sets the weather and everything that follows from it: the fog density the forecast implies, the environment
-	///     visuals, and the player's notice.
-	/// </summary>
 	public static void Sync(string weather, Action<string, Color> feedback)
 	{
 		if (GameContext.Host != null)
@@ -44,10 +33,6 @@ public static class WeatherPresenter
 		ApplyEffects(weather, feedback);
 	}
 
-	/// <summary>
-	///     The half of a weather sync a client can do for itself: the visuals and the notice, without claiming to change
-	///     the forecast.
-	/// </summary>
 	public static void ApplyEffects(string weather, Action<string, Color> feedback)
 	{
 		if (GameContext.Host != null)
@@ -55,15 +40,10 @@ public static class WeatherPresenter
 			GameContext.EnvironmentService.ApplyWeatherVisuals(weather);
 		}
 
-		// An unrecognised forecast has nothing to announce, which is why this is a lookup and not a fallback to clear.
 		if (weather == null || !Forecasts.TryGetValue(weather, out Forecast? forecast)) return;
 		feedback(forecast.Feedback(), forecast.Tint);
 	}
 
-	/// <summary>
-	///     The weather the loaded map declares. Reading it means reloading the map's metadata, because the forecast is a
-	///     property of the map rather than of the session that loaded it.
-	/// </summary>
 	public static string ResolveCurrent()
 	{
 		if (GameContext.Host == null) return "clear";

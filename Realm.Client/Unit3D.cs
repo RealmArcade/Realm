@@ -153,11 +153,6 @@ public partial class Unit3D : Node3D
 
 	private bool _isConstructionBlocked = false;
 
-	/// <summary>
-	///     Reports whether the site this node draws is a building it cannot be raised into yet, which is answered by
-	///     colouring its silhouette red instead of the dark fill a ruined or dormant building wears.
-	/// </summary>
-	/// <param name="blocked">Whether the site is held short of completion.</param>
 	public void SetConstructionBlocked(bool blocked)
 	{
 		if (_isConstructionBlocked == blocked) return;

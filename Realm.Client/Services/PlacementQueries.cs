@@ -9,11 +9,6 @@ using Realm.Ecs.Components.Meta;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Whether a spot on the map can hold a building: the terrain's buildable flag first, then the bodies
-///     already standing there within the combined collision radii, and the ring search that finds the
-///     nearest free spot when the exact position is taken.
-/// </summary>
 public static class PlacementQueries
 {
 	private static EcsWorld World => GameContext.World

@@ -5,53 +5,20 @@ using System.Text.Json.Serialization;
 
 namespace Realm.Shared.Distribution;
 
-/// <summary>
-///     One map whose content a parent map takes into itself on every save.
-/// </summary>
 public class MapReference
 {
 	public string MapName { get; set; } = string.Empty;
 	public string Version { get; set; } = "1.0.0";
 
-	/// <summary>
-	///     The blake3 of the referenced map's own <c>manifest.json</c>, which is what identifies the exact package the
-	///     reference was written against inside the content-addressable store.
-	/// </summary>
 	public string ManifestBlake3 { get; set; } = string.Empty;
 
-	/// <summary>
-	///     The SteamID64 the referenced package credits, or zero when it credits nobody. It is recorded when the reference is
-	///     written and travels with the package, so a composed map can name the author whose units, art and scripts it carries
-	///     without the referenced map being installed on the machine reading the credits.
-	/// </summary>
 	public ulong SourceAuthorSteamId { get; set; }
 
-	/// <summary>
-	///     The Workshop item the referenced map was published as, or zero when it was never published. It is a link in the
-	///     credits, never a dependency to resolve: composition copies the content into the referencing map.
-	/// </summary>
 	public ulong SourceWorkshopId { get; set; }
 
-	/// <summary>
-	///     A folder on this machine holding the referenced map while it is still being authored. It is searched before the
-	///     store, so a reference follows the map an author is editing rather than the last copy published from it.
-	/// </summary>
 	public string FolderPath { get; set; } = string.Empty;
 }
 
-/// <summary>
-///     The maps a map folder takes content from, kept beside that map as <c>references.json</c>.
-/// </summary>
-/// <remarks>
-///     A reference is not a package format: the referencing map stays a normal, editable map that happens to gain the
-///     referenced maps' files every time it is saved. Because the save writes those files into the map folder itself,
-///     everything downstream - testing, exporting, publishing, downloading, playing - reads one ordinary map and never
-///     has to resolve anything.
-///     <para />
-///     <c>metadata.json</c> is always merged deeply: objects merge key by key, a scalar takes the last contributor's value,
-///     and arrays are combined. Every other file is taken whole from exactly one map, decided by
-///     <see cref="ConflictPriorities" />, because merging two binaries or two <c>.cs</c> files has no defined meaning.
-/// </remarks>
 public class MapReferences
 {
 	public const string FileName = "references.json";
@@ -71,23 +38,12 @@ public class MapReferences
 
 	public List<MapReference> References { get; set; } = new();
 
-	/// <summary>
-	///     States, for one file both the parent and a referenced map carry, which of them the saved map keeps. A path the
-	///     file is missing from is decided by the default rule: the parent keeps it, and when the parent does not carry the
-	///     file either, the single referenced map that does. A <c>null</c> value states the parent explicitly and is the same
-	///     as removing the entry.
-	/// </summary>
 	[JsonIgnore(Condition = JsonIgnoreCondition.Never)]
 	public Dictionary<string, string?> ConflictPriorities { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
 	[JsonIgnore]
 	public bool IsEmpty => References == null || References.Count == 0;
 
-	/// <summary>
-	///     Reads the references a map folder keeps.
-	/// </summary>
-	/// <param name="mapFolder">The map folder, which may keep no references at all.</param>
-	/// <returns>The references, or null when the folder keeps none or keeps one that cannot be read.</returns>
 	public static MapReferences? Load(string mapFolder)
 	{
 		if (string.IsNullOrWhiteSpace(mapFolder))
@@ -134,13 +90,6 @@ public class MapReferences
 		return JsonSerializer.Serialize(this, JsonOptions);
 	}
 
-	/// <summary>
-	///     Serializes the references the way a package ships them: every other field is kept, but the helper folder a
-	///     reference names is cleared, because that folder only exists on the machine the map is being authored on. A map
-	///     downloaded from a package resolves its references from the content-addressable store by the pinned manifest hash
-	///     instead, and the author who imports it points a reference at a folder of their own.
-	/// </summary>
-	/// <returns>The references as they travel inside a package.</returns>
 	public string ToDistributionJson()
 	{
 		var portable = new MapReferences
@@ -270,13 +219,6 @@ public class MapReferences
 		return (true, string.Empty);
 	}
 
-	/// <summary>
-	///     Answers which map keeps one file. <paramref name="mapName" /> is the referenced map the file is taken from, or
-	///     null when the parent keeps it.
-	/// </summary>
-	/// <param name="relativePath">The file's path inside the map folder.</param>
-	/// <param name="mapName">The referenced map that keeps the file, or null for the parent.</param>
-	/// <returns>True when the file has a priority of its own.</returns>
 	public bool TryGetConflictPriority(string relativePath, out string? mapName)
 	{
 		mapName = null;

@@ -85,7 +85,6 @@ public partial class MapDetails : Control
 
 	private MapData _mapData = null!;
 
-	/// <summary>The invite the map itself states, read from its metadata when the details are shown.</summary>
 	private string _statedDiscordInvite = string.Empty;
 	private int _carouselIndex = 0;
 	private bool _isDownloading = false;
@@ -251,17 +250,8 @@ public partial class MapDetails : Control
 		UpdateVersionDisplay();
 	}
 
-	/// <summary>
-	///     Adds the links Steam owns: the author's own profile, the Workshop page of the map, which is where its description,
-	///     screenshots, comments and report button live, and the author's other work for this game. Each opens inside the
-	///     Steam overlay when the player has it on and in the system browser otherwise. Nothing about any of them is stored by
-	///     the game.
-	/// </summary>
 	private void SetupSteamLinks()
 	{
-		// The creator is a Steam account, so the row is the account's own face and name rather than a name the map typed.
-		// Nothing here is stored: an avatar or a persona is read from Steam each session, and a private profile simply
-		// draws no picture.
 		_creatorAvatar = new TextureRect();
 		_creatorAvatar.Name = "CreatorAvatar_TextureRect";
 		_creatorAvatar.CustomMinimumSize = new Vector2(48, 48);
@@ -315,12 +305,6 @@ public partial class MapDetails : Control
 		};
 	}
 
-	/// <summary>
-	///     The creator's other items for this game, drawn as a strip of their titles. The query names the running AppID, so
-	///     an item the creator published for another game can never appear here, and an empty answer is a normal state: the
-	///     author simply has nothing else published.
-	/// </summary>
-	/// <param name="creatorSteamId">The SteamID64 the item states as its owner.</param>
 	private async void LoadOtherMapsByCreator(ulong creatorSteamId)
 	{
 		foreach (Node child in _otherMapsStrip.GetChildren()) child.QueueFree();
@@ -406,8 +390,6 @@ public partial class MapDetails : Control
 			_attributionPopover.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 		}
 
-		// The credits name the creators whose work the map carries, which is the reason the panel exists: a source map with a
-		// known author is shown with that author, and composition counts the same as an imported file.
 		string? mapDirectory = GameHost.ResolveMapDirectory(_mapData?.Title, _mapData?.Version);
 		IReadOnlyList<MapCreditEntry> credits = mapDirectory != null
 			? GameContext.MapAttributionService.CollectCredits(mapDirectory)
@@ -419,13 +401,6 @@ public partial class MapDetails : Control
 		_attributionPopover.ShowFor(_attributionButton, sourceMapNames);
 	}
 
-	/// <summary>
-	///     States one credit as the creator the package names, so the attribution panel answers who made the work rather than
-	///     only which map it came from. A source that names nobody is shown as an unknown source, which is a normal state and
-	///     not a damaged record.
-	/// </summary>
-	/// <param name="credit">The source and what the package says about it.</param>
-	/// <returns>The line the panel shows for that source.</returns>
 	private static string DescribeCredit(MapCreditEntry credit)
 	{
 		string authorName = credit.AuthorSteamId != 0
@@ -484,8 +459,6 @@ public partial class MapDetails : Control
 		_otherMapsButton.Visible = _mapData.CreatorSteamId != 0 && SteamWorkshopService.IsAvailable;
 		_discordButton.Visible = DiscordInvite.IsValid(_statedDiscordInvite);
 
-		// A creator's face and their other work are Steam's, and Steam can be absent: without it the row keeps the name the
-		// map states and hides the actions that would need an account.
 		Texture2D? creatorAvatar = _mapData.CreatorSteamId != 0 ? GameContext.Steam.GetAvatar(_mapData.CreatorSteamId) : null;
 		_creatorAvatar.Texture = creatorAvatar;
 		_creatorAvatar.Visible = creatorAvatar != null;
@@ -651,12 +624,6 @@ public partial class MapDetails : Control
 		}
 	}
 
-	/// <summary>
-	///     The Workshop item a library entry came from. The library's id is the item id as text, because every screen that
-	///     hands a map around does so as a string.
-	/// </summary>
-	/// <param name="map">The map the details screen is showing.</param>
-	/// <returns>The item id, or zero when the entry did not come from the Workshop.</returns>
 	private static ulong PublishedFileIdOf(MapData map)
 	{
 		return ulong.TryParse(map.MapId, out ulong publishedFileId) ? publishedFileId : 0;

@@ -211,9 +211,6 @@ void vertex() {
 	float phase = shore_phase(v_world_pos.xz, UV.x);
 	shore_packet = smoothstep(0.30, 0.74, coastal_noise(v_world_pos.xz * 0.094 + vec2(0.055, -0.032) * TIME * wave_speed));
 	float rebound = cos(phase - UV.x * breaker_return_distance - breaker_return_offset);
-	// Walls take the same displacement as the surface, so the top edge of a waterfall face rises and falls with the
-	// water above it and its bottom edge with the water below it. That is what keeps both seams welded in either
-	// direction: a face that stood still either parted from a raised surface or poked out of a lowered one.
 	float surface_height = wave_strength * ((use_surface_pattern && water_quality >= 1) ? 2.0 : 1.0) * swell + sqrt(max(wave_strength, 0.0)) * reach * shore_packet * (2.4 * breaker_height(phase) - 0.48 + 0.49 * rebound);
 	VERTEX.y += surface_height;
 	v_world_pos.y += surface_height;
@@ -222,9 +219,6 @@ void vertex() {
 void fragment() {
 	float flat_factor = smoothstep(0.4, 0.8, abs(v_world_normal.y));
 	float waterfall_factor = 1.0 - flat_factor;
-	// Preset gate. The pattern, the caustics and the refraction are the three parts of this shader whose cost
-	// scales with pixels rather than with mesh detail, so the low presets drop them; the colour ramp, the shore
-	// foam and the wave normals still apply at every level, which is what keeps water reading as water.
 	bool use_pattern = use_surface_pattern && water_quality >= 1;
 	float refraction_amount = water_quality >= 2 ? refraction_strength : 0.0;
 
@@ -281,9 +275,6 @@ void fragment() {
 	vec3 surface_bitangent = cross(surface_tangent, surface_normal);
 	vec2 swell_slope = wave_strength * ((use_surface_pattern && water_quality >= 1) ? 2.0 : 1.0) * (vec2(0.24, 0.17) * cos(dot(v_world_pos.xz, vec2(0.24, 0.17)) + TIME * wave_speed)
 	                  + vec2(-0.14, 0.31) * 0.55 * cos(dot(v_world_pos.xz, vec2(-0.14, 0.31)) + TIME * wave_speed * 1.27));
-	// The mesh builder bakes the shore gradient into UV2 per vertex. Reading it back out of dFdx(UV.x) here
-	// made it constant across each triangle, so the foam wash and the breaker slope stepped at every quad
-	// diagonal and the triangles showed whenever the light, the foam and the wave amplitude lined up.
 	vec2 shore_gradient = UV2;
 	vec2 shore_direction = shore_gradient / max(1.0, length(shore_gradient));
 	float reach = step(0.001, foam_depth) * (1.0 - smoothstep(0.0, max(0.01, shore_foam_reach), UV.x));
@@ -326,9 +317,6 @@ void fragment() {
 		               * (0.87 * impact + 0.26 * residue * (1.0 - breaking));
 	}
 
-	// The wide sweep above reads as surf on its own, but it is gated by the shore packets and only fires while a
-	// wave is breaking, so the water lost the solid white line it used to hold where it meets the land. This keeps
-	// that contact band as well, on the water's own depth rather than on the wave, so both effects show together.
 	float contact_band = (1.0 - smoothstep(0.0, max(0.001, foam_depth), water_depth)) * shore_fade * flat_factor;
 	float contact_pulse = sin(water_depth * 18.0 - TIME * wave_speed * 3.5 + wave_height_sample * 2.0) * 0.5 + 0.5;
 	float border_foam = smoothstep(0.35, 0.85, contact_band * 0.7 + contact_pulse * contact_band * 0.3);
@@ -357,11 +345,6 @@ void fragment() {
 	}
 	base_liquid_rgb += water_col.rgb * caustic_val;
 
-	// The surface pattern supplies structure, not a palette. The texture is read as brightness and mapped across
-	// the profile's own shallow and deep colours, so water, lava, acid, poison and geothermal springs each get the
-	// swell and ripple in their own colours instead of being turned blue by an ocean-coloured texture. It is laid
-	// down before the detail layer, so a profile that carries a detail texture keeps it over the pattern, and it
-	// does not touch the profile's alpha, so a liquid authored to be seen through stays that way.
 	if (use_pattern && flat_factor > 0.0) {
 		vec2 surface_uv = ripple_position * 0.039;
 		vec2 drift = flow_vec * TIME * wave_speed * 0.018;
@@ -369,8 +352,6 @@ void fragment() {
 		vec2 cross_uv = mat2(vec2(0.80, 0.60), vec2(-0.60, 0.80)) * surface_uv * 1.37;
 		vec3 ripple_sample = texture(surface_pattern, cross_uv - drift * 0.64).rgb;
 		float painted_luma = dot(mix(swell_sample, ripple_sample, 0.31), vec3(0.299, 0.587, 0.114));
-		// A high mip is the texture's own average, so the pattern is split around its midpoint instead of around a
-		// hard-coded brightness: the same code reads a dark lava crust and a pale sea equally well.
 		float painted_midpoint = max(dot(textureLod(surface_pattern, vec2(0.5), 8.0).rgb, vec3(0.299, 0.587, 0.114)), 0.02);
 		float painted_split = clamp(painted_luma / painted_midpoint * 0.5, 0.0, 1.0) * mix(1.0, 0.45, depth_factor);
 		vec3 painted_color = mix(deep_color.rgb, shallow_color.rgb, painted_split);
@@ -415,13 +396,8 @@ void fragment() {
 	ALPHA = final_alpha;
 	EMISSION = emissive_out;
 
-	// Roughness is how wide the sun's glint spreads, so it is the profile's to set. The surface pattern varies it a
-	// little around that value so the sheen is not perfectly uniform; foam and unexplored shroud stay rough whatever
-	// the profile says.
 	float water_roughness = use_pattern ? surface_roughness * mix(0.67, 1.0, 0.5 + 0.5 * w2) : surface_roughness;
 	ROUGHNESS = mix(mix(water_roughness, 0.66, final_foam_mask), 0.8, shroud_explored_mask);
 	METALLIC = 0.0;
-	// A falling face is read as a face rather than a mirror, so it never reflects harder than 0.30; the profile's own
-	// value caps it below that, which keeps a dull liquid's waterfall as dull as its pool.
 	SPECULAR = mix(specular_strength, min(specular_strength, 0.30), waterfall_factor) * shroud_light;
 }

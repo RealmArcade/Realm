@@ -8,11 +8,6 @@ using Realm.Client.Core;
 
 namespace Realm.Client.Services.MapHistory;
 
-/// <summary>
-///     Reading the history storage folder from outside: one entry per stored map (plus the ones recovered
-///     from the damaged folder), their byte sizes and version counts, and removing a store once every
-///     window that has it open has let go.
-/// </summary>
 public static class HistoryStoreDirectory
 {
 	public static IReadOnlyList<MapHistoryStoreInfo> ReadStoresOnDisk()

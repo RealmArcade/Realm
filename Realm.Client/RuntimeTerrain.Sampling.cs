@@ -63,10 +63,6 @@ public partial class RuntimeTerrain
 		SampleHeightAndNormal(Cells, QuadSize, worldX, worldZ, out height, out normal);
 	}
 
-	/// <summary>
-	///     Samples the terrain surface from the cells themselves. It takes the data rather than this node so a worker that
-	///     is only allowed to read managed state can place a unit on the ground without reaching a scene node at all.
-	/// </summary>
 	public static void SampleHeightAndNormal(TerrainCell[,]? cells, float quadSize, float worldX, float worldZ, out float height, out Vector3 normal)
 	{
 		if (cells == null)

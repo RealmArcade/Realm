@@ -282,8 +282,6 @@ public class AudioService
 		string candRaud = Path.ChangeExtension(fullPath, ".raud");
 		if (File.Exists(candRaud)) return candRaud;
 
-		// The folder the metadata's assets are drawn from. Audio the map's author imported sits there, and the editors
-		// that name those sounds store the file name alone, so a bare name has to find it too.
 		fullPath = Path.Combine(wsPath, "Assets", "audio", "sfx", soundPath);
 
 		if (File.Exists(fullPath)) return fullPath;
@@ -591,11 +589,6 @@ public class AudioService
 		PlaySound3D(soundKey, position, volumeDb, 0.08f, AudioPlaybackChannel.Voice, tier, PositionalAudioProfile.VoiceMaxDistance);
 	}
 
-	/// <summary>
-	///     Plays the unit's sound for the event, unless the same unit already answered that event within the interval.
-	///     A selection that repeats - a double click, a boxing drag, a control group - lands within the interval and stays
-	///     quiet, while naming a different unit or waiting out the interval plays as usual.
-	/// </summary>
 	public void PlayUnitSoundThrottled(string unitId, UnitSoundEvent eventType, Vector3 position, float minIntervalSeconds, float volumeDb = 0f, AudioPriorityTier tier = AudioPriorityTier.General)
 	{
 		if (string.IsNullOrEmpty(unitId)) return;

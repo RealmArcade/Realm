@@ -4,56 +4,24 @@ using Steamworks;
 
 namespace Realm.Client.Services;
 
-/// <summary>One player's lifetime record, as Steam holds it.</summary>
-/// <param name="MatchesPlayed">Every counted multiplayer match this player has finished or left.</param>
-/// <param name="MatchesWon">The matches of those this player won.</param>
-/// <param name="MatchesLost">The matches of those this player did not win.</param>
 public readonly record struct SteamLifetimeRecord(int MatchesPlayed, int MatchesWon, int MatchesLost);
 
-/// <summary>One row of a Steam leaderboard.</summary>
-/// <param name="SteamId">The Steam identity the row belongs to.</param>
-/// <param name="Rank">The row's position on the board, from one.</param>
-/// <param name="Score">The score the row holds.</param>
-/// <param name="IsLocalPlayer">Whether this row is the player reading the board.</param>
 public readonly record struct SteamLeaderboardRow(ulong SteamId, int Rank, int Score, bool IsLocalPlayer);
 
-/// <summary>What Steam answered for one leaderboard query.</summary>
-/// <param name="Rows">The rows, best first.</param>
-/// <param name="LocalPlayerRank">The reader's own rank, or zero when Steam did not place them on this view.</param>
-/// <param name="FriendsOnly">Whether the rows are the reader's friends rather than everybody.</param>
 public readonly record struct SteamLeaderboardPage(SteamLeaderboardRow[] Rows, int LocalPlayerRank, bool FriendsOnly);
 
-/// <summary>
-///     The game's own Steam stats and leaderboards: lifetime totals every player keeps, written by their own client
-///     after a counted match. This is deliberately small and fixed - Steam stats are player-facing counters, not a
-///     database - and it is namespaced apart from the stats a map script writes, so a map can never overwrite a lifetime
-///     total and a base-game counter can never collide with one a map defines. Steam reports these numbers from the
-///     client, so they are a record rather than proof; nothing here is treated as anti-cheat data or as a ranking.
-/// </summary>
 public partial class SteamService
 {
-	/// <summary>
-	///     The prefix every base-game stat and leaderboard is named with. It is stated here once and is distinct from
-	///     <see cref="SteamScriptNames.ForMap"/>, which is what a map script's own stats and achievements live under.
-	/// </summary>
 	public const string GameStatPrefix = "realm_";
 
-	/// <summary>Every counted multiplayer match this player finished or left early.</summary>
 	public const string MatchesPlayedStat = GameStatPrefix + "matches_played";
 
-	/// <summary>The counted matches this player won.</summary>
 	public const string MatchesWonStat = GameStatPrefix + "matches_won";
 
-	/// <summary>The counted matches this player did not win.</summary>
 	public const string MatchesLostStat = GameStatPrefix + "matches_lost";
 
-	/// <summary>
-	///     The one global board this game keeps: lifetime wins. It is fixed rather than one board per map, because the
-	///     Workshop's map count is unbounded and Steam states no cap a per-map board could be measured against.
-	/// </summary>
 	public const string WinsLeaderboardName = GameStatPrefix + "lifetime_wins";
 
-	/// <summary>How many rows a leaderboard view asks Steam for.</summary>
 	private const int MaximumLeaderboardRows = 25;
 
 	private SteamAPICall_t _winsLeaderboardCall;
@@ -82,22 +50,12 @@ public partial class SteamService
 
 	private readonly SteamLeaderboardRow[] _downloadedRows = new SteamLeaderboardRow[MaximumLeaderboardRows];
 
-	/// <summary>
-	///     Whether this player's own record can be read right now. It is false without Steam, and false until Steam has
-	///     answered the current-stats request this process makes when it starts, so a screen can say the numbers are not
-	///     available instead of drawing zeroes that look like a fresh record.
-	/// </summary>
 	public bool IsLifetimeRecordAvailable => _initialized && _lifetimeRecordLoaded;
 
 	private bool _lifetimeRecordLoaded;
 
-	/// <summary>Whether the player asked Steam for their current stats and Steam answered.</summary>
 	private bool _lifetimeRecordAnswered;
 
-	/// <summary>
-	///     Asks Steam for this player's stored stats, which a session has to do before it may read or add to them. It is
-	///     called once when Steamworks starts and is harmless to call again.
-	/// </summary>
 	private void RequestLifetimeStats()
 	{
 		if (!_initialized || _lifetimeRecordAnswered) return;
@@ -120,12 +78,6 @@ public partial class SteamService
 		}
 	}
 
-	/// <summary>
-	///     Adds one finished match to this player's lifetime record and stores it. Only a counted multiplayer match is
-	///     recorded, and only by the client that played it, because Steam stats belong to the user who is signed in.
-	/// </summary>
-	/// <param name="victory">Whether this player won the match.</param>
-	/// <returns>Whether Steam accepted the change, so the caller can say it was not stored.</returns>
 	public bool RecordMatchResult(bool victory)
 	{
 		if (!_initialized) return false;
@@ -163,9 +115,6 @@ public partial class SteamService
 		}
 	}
 
-	/// <summary>Reads this player's lifetime record as Steam holds it.</summary>
-	/// <param name="record">The totals, or zeroes when they cannot be read.</param>
-	/// <returns>Whether the totals are known, rather than being zeroes standing in for an unknown.</returns>
 	public bool TryReadLifetimeRecord(out SteamLifetimeRecord record)
 	{
 		record = default;
@@ -190,12 +139,6 @@ public partial class SteamService
 		}
 	}
 
-	/// <summary>
-	///     The Steam persona name of one identity, which is how a leaderboard row is named. It is empty when Steam has no name
-	///     for that identity yet, so a screen can fall back to stating the identity itself rather than drawing a blank row.
-	/// </summary>
-	/// <param name="steamId">The Steam identity to name.</param>
-	/// <returns>The persona name, or an empty string when Steam has none to give.</returns>
 	public string GetPersonaName(ulong steamId)
 	{
 		if (!_initialized || steamId == 0) return string.Empty;
@@ -211,10 +154,6 @@ public partial class SteamService
 		}
 	}
 
-	/// <summary>
-	///     Opens this player's own Steam profile in the overlay, which is where their Steam-level record lives. Without
-	///     Steam, or with the overlay disabled, it does nothing: there is no second profile page to fall back to.
-	/// </summary>
 	public void OpenOwnSteamProfile()
 	{
 		if (!_initialized) return;
@@ -229,13 +168,6 @@ public partial class SteamService
 		}
 	}
 
-	/// <summary>
-	///     Reads the lifetime-wins board, best first. Steam answers asynchronously, so the reply arrives on a later frame
-	///     through the callback pump; a second request made before the first answers replaces it, because a player who
-	///     changed the filter does not want the older view drawn.
-	/// </summary>
-	/// <param name="friendsOnly">Whether to read the reader's friends instead of everybody.</param>
-	/// <param name="onLoaded">Receives the page, or <c>null</c> when Steam could not answer.</param>
 	public void RequestWinsLeaderboard(bool friendsOnly, Action<SteamLeaderboardPage?> onLoaded)
 	{
 		if (!_initialized)
@@ -348,11 +280,6 @@ public partial class SteamService
 		reply?.Invoke(page);
 	}
 
-	/// <summary>
-	///     Sends this player's lifetime wins to the board, once per ending match. A failure is logged and dropped: the
-	///     board is a view of the totals, so it catches up the next time a match is recorded rather than being queued.
-	/// </summary>
-	/// <param name="wins">The lifetime wins the player now holds.</param>
 	private void RequestWinsLeaderboardUpload(int wins)
 	{
 		if (_leaderboardUploadRequested || !_winsLeaderboardFound) return;

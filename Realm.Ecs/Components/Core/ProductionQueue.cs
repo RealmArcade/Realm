@@ -10,11 +10,16 @@ namespace Realm.Ecs.Components.Core;
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct ProductionQueue
 {
+	/// <summary>Handle of the payload that holds the queued unit ids, kept outside the component arrays.</summary>
 	public int Handle;
+	/// <summary>How many units are waiting in the queue.</summary>
 	public int Count;
+	/// <summary>Seconds spent on the unit in production now.</summary>
 	public float CurrentProgress;
+	/// <summary>Seconds the unit in production takes in total.</summary>
 	public float BuildTime;
 
+	/// <summary>Creates an empty queue with the default build time of a first unit.</summary>
 	public ProductionQueue()
 	{
 		Handle = 0;
@@ -23,6 +28,8 @@ public struct ProductionQueue
 		BuildTime = 10f;
 	}
 
+	/// <summary>Reads the unit id waiting at one position, or null when the position is empty.</summary>
+	/// <param name="index">The position in the queue, counted from zero at the front.</param>
 	public string? Get(int index)
 	{
 		if (index < 0 || index >= Count) return null;
@@ -31,6 +38,9 @@ public struct ProductionQueue
 		return textId == 0 ? null : StringRegistry.Get(textId);
 	}
 
+	/// <summary>Adds a unit id to the back of the queue.</summary>
+	/// <param name="unitId">The authored unit id to produce.</param>
+	/// <returns>Whether the id was added, which fails for an empty id.</returns>
 	public bool Enqueue(string? unitId)
 	{
 		int textId = StringRegistry.GetOrAdd(unitId);
@@ -43,6 +53,12 @@ public struct ProductionQueue
 		return true;
 	}
 
+	/// <summary>
+	///     Removes the unit at one position, which a player does to cancel an order. The queue keeps its order, so the units
+	///     behind the removed one move up by one place.
+	/// </summary>
+	/// <param name="index">The position to remove, counted from zero at the front.</param>
+	/// <returns>The id of the removed unit, or null when the position was empty.</returns>
 	public string? RemoveAt(int index)
 	{
 		if (index < 0 || index >= Count) return null;
@@ -60,12 +76,15 @@ public struct ProductionQueue
 		return removedTextId == 0 ? null : StringRegistry.Get(removedTextId);
 	}
 
+	/// <summary>Empties the queue and releases its payload handle.</summary>
 	public void Clear()
 	{
 		Handle = 0;
 		Count = 0;
 	}
 
+	/// <summary>Replaces the whole queue with a list, which a load or a copy does.</summary>
+	/// <param name="unitIds">The unit ids in queue order, or null to clear the queue.</param>
 	public void Replace(IReadOnlyList<string>? unitIds)
 	{
 		if (unitIds == null || unitIds.Count == 0)
@@ -83,6 +102,7 @@ public struct ProductionQueue
 		ApplyTextIds(textIds);
 	}
 
+	/// <summary>Appends the queued unit ids to a list, in queue order.</summary>
 	public void CopyTo(List<string> destination)
 	{
 		for (int index = 0; index < Count; index++)
@@ -92,6 +112,7 @@ public struct ProductionQueue
 		}
 	}
 
+	/// <summary>Copies the queue into a new array, which allocates and is meant for saving rather than for ticks.</summary>
 	public string[] ToArray()
 	{
 		var unitIds = new string[Count];

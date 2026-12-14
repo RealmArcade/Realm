@@ -1,5 +1,3 @@
-﻿// Scene construction: identity, icon, visual-effect and sound rows, the cast-test toolbar and the 3D
-// preview viewport.
 
 using System;
 using System.IO;

@@ -12,13 +12,21 @@ using Realm.Ecs.AI.Genres.Common;
 
 namespace Realm.Ecs.AI.Genres;
 
+/// <summary>
+///     The standard real-time-strategy rule set a bot plays by. It reads friendly and enemy positions, gold and cooldowns,
+///     and offers attacks, retreats, training, casts and expansions as affordances.
+/// </summary>
 public class StandardRtsGenreProvider : IAiGenreProvider
 {
+	/// <summary>How many features each standard RTS affordance carries, which is the length of a weight array.</summary>
 	public const int StandardFeatureCount = 8;
+	/// <summary>The name the genre registry and saved profiles use for this genre.</summary>
 	public string GenreName => "rts";
 
+	/// <summary>How many features an affordance of this genre carries.</summary>
 	public int FeatureCount => StandardFeatureCount;
 
+	/// <summary>The feature names in the order a weight array indexes them, so a saved profile stays readable.</summary>
 	public IReadOnlyList<string> FeatureNames { get; } = new string[]
 	{
 		"CostToBank",
@@ -47,21 +55,26 @@ public class StandardRtsGenreProvider : IAiGenreProvider
 	private readonly QueryDescription _allPositionQuery = new QueryDescription().WithAll<Position>().WithNone<Dead>();
 	private readonly QueryDescription _playerResourcesQuery = new QueryDescription().WithAll<PlayerResources>();
 
+	/// <summary>The weight this genre gives each feature before a profile overrides it.</summary>
+	/// <returns>One weight per feature of this genre.</returns>
 	public float[] GetDefaultWeights()
 	{
 		return new float[StandardFeatureCount]
 		{
-			-0.5f, // Cost
-			0.8f, // Target Threat
-			0.2f, // Range
-			0.5f, // Health Ratio
-			0.7f, // Tempo
-			0.9f, // Cooldown
-			0.4f, // Retreat Urgency
-			0.6f // Synergy
+			-0.5f,
+			0.8f,
+			0.2f,
+			0.5f,
+			0.7f,
+			0.9f,
+			0.4f,
+			0.6f
 		};
 	}
 
+	/// <summary>The profile this genre starts a map with when the map states no weights of its own.</summary>
+	/// <param name="mapName">The map the profile belongs to, which keeps saved profiles apart.</param>
+	/// <returns>A profile holding the genre's default weights.</returns>
 	public BotProfile CreateDefaultProfile(string mapName)
 	{
 		return new BotProfile
@@ -72,6 +85,8 @@ public class StandardRtsGenreProvider : IAiGenreProvider
 		};
 	}
 
+	/// <summary>Takes the retreat health, kiting, aggression and expansion values the map declared as parameters.</summary>
+	/// <param name="parameters">The map's parameter table, keyed by name.</param>
 	public void ConfigureFromParameters(IReadOnlyDictionary<string, string> parameters)
 	{
 		UpdateFloatParam(parameters, "RetreatHealthPercent", ref _retreatHealthPercent, 0.05f, 0.95f);
@@ -123,6 +138,14 @@ public class StandardRtsGenreProvider : IAiGenreProvider
 		return Math.Clamp(hp.Current / Math.Max(1.0f, hp.Max), 0f, 1f);
 	}
 
+	/// <summary>
+	///     Offers the attacks, retreats, training, casts and expansions the current board makes possible, one pass over the
+	///     positions gathering the friendly and enemy centres first.
+	/// </summary>
+	/// <param name="world">The world the bot decides for.</param>
+	/// <param name="playerIndex">The player the bot acts as.</param>
+	/// <param name="destinationList">The list the affordances are written to; it is cleared first.</param>
+	/// <param name="customContext">A context the caller passes through, unused by this genre.</param>
 	public void ScanAffordances(EcsWorld world, int playerIndex, List<GenericAffordance> destinationList, object? customContext = null)
 	{
 		destinationList.Clear();
@@ -285,6 +308,14 @@ public class StandardRtsGenreProvider : IAiGenreProvider
 		}
 	}
 
+	/// <summary>
+	///     Carries out the chosen affordance as an attack, a move, a train or a cast, and hands anything else to the map,
+	///     which owns what an interaction or a transaction changes.
+	/// </summary>
+	/// <param name="world">The world the action is taken in.</param>
+	/// <param name="playerIndex">The player that acts.</param>
+	/// <param name="aff">The affordance the policy chose.</param>
+	/// <param name="customActionCallback">The map's callback for the intents this genre does not carry out itself.</param>
 	public void ExecuteAction(EcsWorld world, int playerIndex, in GenericAffordance aff, Action<int, string, Vector3, string, string>? customActionCallback = null)
 	{
 		if (aff.Intent == CommandIntent.Interact || aff.Intent == CommandIntent.Transact)

@@ -25,8 +25,6 @@ public partial class ServerGameAPI
 
 	private static readonly QueryDescription ResourceNodeEntitiesQuery = new QueryDescription().WithAll<ResourceNode>().WithNone<Dead>();
 
-	// The units that could be doing something: a unit without MoveTo, AttackMove, AttackTarget or a gathering trip is
-	// idle, which is how the engine's own idle selection reads a unit.
 	private static readonly QueryDescription IdleUnitsQuery = new QueryDescription().WithAll<Owner, UnitOwnerPlayer, Movable>().WithNone<Dead, Building>();
 
 	private readonly ResourceNodeId[][] _resourceNodeRing = CreateResourceNodeRing();
@@ -41,12 +39,6 @@ public partial class ServerGameAPI
 	private Vector3 _radiusCenter;
 	private float _radiusSquared;
 
-	// A query answers with a span the caller keeps for as long as it walks it, and a script is free to ask for units
-	// again from inside that walk - a strike that damages a unit makes the target ask what stands near it, which is how
-	// the single scratch buffer used to be overwritten and leave the outer walk reading a count from a shorter list.
-	// The most recent answers therefore live in a ring of buffers, so an answer nested inside a walk leaves the walk
-	// underneath it alone. A caller that dives more than this many questions deep before letting go of any answer falls
-	// back to the last slot, which is the behaviour a single buffer always had.
 	private const int QueryRingSlots = 8;
 
 	private readonly UnitId[][] _ownedUnitsRing = CreateOwnedUnitsRing();
@@ -375,11 +367,6 @@ public partial class ServerGameAPI
 		WarnIfCooldownsExceedReplication(entity, abilityId);
 	}
 
-	/// <summary>
-	///     Only a fixed number of cooldown slots travel to clients, so a script that parks more timers than that on one
-	///     unit loses the tail and the command cards for those entries show no indicator at all. Say so once per unit
-	///     rather than letting the missing indicator look like a rendering fault.
-	/// </summary>
 	private void WarnIfCooldownsExceedReplication(Entity entity, string abilityId)
 	{
 		if (!_context.World.TryGet<Cooldowns>(entity, out Cooldowns cooldowns)) return;
@@ -529,7 +516,6 @@ public partial class ServerGameAPI
 		ref ResourceNode resourceNode = ref _context.World.Get<ResourceNode>(entity);
 		resourceNode.Amount = amount;
 
-		// A gatherable node's capacity is its health, so a script that states the capacity states the body too.
 		if (_context.World.Has<Health>(entity))
 		{
 			ref Health health = ref _context.World.Get<Health>(entity);

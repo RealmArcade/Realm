@@ -20,15 +20,10 @@ public partial class ClientNetworkChannel : Node
 
 	private readonly SimulatedLink _simulatedLink = SimulatedLink.FromEnvironment();
 
-	/// <summary>
-	///     The Steam connection this screen uses when it joins somebody else's match. It is null for the host's own seat,
-	///     which keeps the loopback socket it has always had.
-	/// </summary>
 	private SteamClientLink? _steamLink;
 
 	public SimulatedLink SimulatedLink => _simulatedLink;
 
-	/// <summary>Whether the running connection is Steam's rather than the loopback socket.</summary>
 	public bool IsSteamConnection => _steamLink != null;
 
 	public new bool IsConnected => _steamLink != null
@@ -52,13 +47,6 @@ public partial class ClientNetworkChannel : Node
 		CloseSteamLink("this screen is closing");
 	}
 
-	/// <summary>
-	///     Joins a host over Steam. The host is a SteamID and nothing else: there is no address, port or punch ticket in the
-	///     join path, and Steam chooses whether the traffic goes direct or through its relay.
-	/// </summary>
-	/// <param name="hostSteamId">The SteamID64 of the host's authority, as the Steam lobby states it.</param>
-	/// <param name="failure">Why the connection could not be started.</param>
-	/// <returns>Whether Steam accepted the attempt.</returns>
 	public bool TryConnectToSteamHost(ulong hostSteamId, out string failure)
 	{
 		CloseSteamLink("a new join replaced it");
@@ -86,10 +74,6 @@ public partial class ClientNetworkChannel : Node
 		return true;
 	}
 
-	/// <summary>
-	///     Gives up the Steam connection this screen holds, if any, and states why once.
-	/// </summary>
-	/// <param name="reason">A player-readable reason the connection is over.</param>
 	public void CloseSteamLink(string reason)
 	{
 		SteamClientLink? link = _steamLink;
@@ -103,11 +87,6 @@ public partial class ClientNetworkChannel : Node
 
 	private void OnMultiplayerServerDisconnected() => ServerDisconnected?.Invoke();
 
-	/// <summary>
-	///     Hands on the frames a simulated link has finished with. Every frame travels through the queue even when the link
-	///     is off, which costs one branch and keeps the two paths identical: what a harness measures is then the same code
-	///     a screen runs, with a delay and a drop rate in front of it.
-	/// </summary>
 	public override void _Process(double delta)
 	{
 		_steamLink?.Poll();
@@ -177,11 +156,6 @@ public partial class ClientNetworkChannel : Node
 		return true;
 	}
 
-	/// <summary>
-	///     Lets the authority of a debug match stay silent for as long as a person stands at a breakpoint. The timeout is
-	///     ENet's own, so it has to be widened before the silence starts: the authority is stopped when the breakpoint is
-	///     hit and cannot answer, and a peer that times out there is a match that can never be resumed.
-	/// </summary>
 	public bool AllowLongAuthoritySilence()
 	{
 		ENetMultiplayerPeer? peer = Multiplayer.MultiplayerPeer as ENetMultiplayerPeer;
@@ -229,11 +203,6 @@ public partial class ClientNetworkChannel : Node
 		RpcId(AuthorityPeerId, unreliable ? nameof(FrameUnreliable) : nameof(Frame), (int)kind, payload);
 	}
 
-	/// <summary>
-	///     Sends a frame the next one of its kind supersedes, over the stream that would rather be current than complete.
-	///     An answer that names where this screen has got to and a probe that times the path are both worth nothing once
-	///     they are late, so neither belongs behind a retransmission.
-	/// </summary>
 	public void SendUnreliable(NetworkFrameKind kind, byte[] payload)
 	{
 		if (!IsConnected) return;
@@ -248,12 +217,6 @@ public partial class ClientNetworkChannel : Node
 		SendNow(kind, payload, true);
 	}
 
-	/// <summary>
-	///     The link quality of the connection this screen is using. A Steam connection answers from Steam's own real-time
-	///     status, so the lobby shows the same kind of numbers it always has.
-	/// </summary>
-	/// <param name="statistics">What the transport measured.</param>
-	/// <returns>Whether the running transport had a reading.</returns>
 	public bool TryReadLinkStatistics(out PeerLinkStatistics statistics)
 	{
 		statistics = default;

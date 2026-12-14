@@ -11,12 +11,6 @@ using Environment = System.Environment;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Edits an installed editor tree in place: the settings that turn off workspace trust, the activation event the
-///     opencui extension needs, the ohzi patch, the proposed-API allow list, and the cache entries for extensions the
-///     Realm editor replaces. Every member takes the directory it should touch, so nothing here knows how the install was
-///     located.
-/// </summary>
 public static class VSCodeInstallPatcher
 {
 	public static void EnsureVSCodiumSettings(string serverDataDir, string workspacePath)

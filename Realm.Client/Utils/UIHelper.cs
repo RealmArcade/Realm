@@ -20,10 +20,6 @@ public static class UIHelper
 
 	private static readonly Regex BbCodeTagRegex = new(@"\[/?[^\]]*\]", RegexOptions.Compiled);
 
-	/// <summary>
-	///     Drops BBCode tags from text bound for a plain control. Template names may carry colour markup, and the
-	///     plain labels (feedback toasts, chat lines) would otherwise show the tags themselves.
-	/// </summary>
 	public static string StripBbCode(string? text)
 	{
 		return string.IsNullOrEmpty(text) ? string.Empty : BbCodeTagRegex.Replace(text, string.Empty);
@@ -49,10 +45,6 @@ public static class UIHelper
 		btn.MouseEntered += () => GameContext.UserInterface?.PlayHoverSound();
 	}
 
-	/// <summary>
-	///     Builds the first line of a command card tooltip: the template name followed by its resource costs, each
-	///     resource drawn with its own icon instead of a written resource name.
-	/// </summary>
 	public static string BuildHeader(string? name, float gold, float wood, float stone, float mana = 0f, int pop = 0)
 	{
 		var builder = new StringBuilder(64);
@@ -74,23 +66,8 @@ public static class UIHelper
 		return builder.ToString();
 	}
 
-	/// <summary>
-	///     Puts an ability's template name and costs above its description, keeping any resolved tooltip tokens in the
-	///     description untouched.
-	/// </summary>
-	/// <param name="manaCost">
-	///     The cost the casting unit actually pays, which a map script can override per unit; the header falls back to
-	///     the template's own cost when it is not supplied.
-	/// </param>
-	/// <param name="disabled">
-	///     Whether the map script has currently disabled this ability for the casting unit, which tags the header so the
-	///     reason a card cannot be pressed is visible in its tooltip.
-	/// </param>
 	public static string PrependAbilityHeader(string? abilityId, AbilityDefinition? definition, string? body, float manaCost = -1f, bool disabled = false)
 	{
-		// Only an ability the map actually names gets a header. The command card also shows engine commands such as
-		// the Build menu under a reserved id, and those keep the tooltip the card item was built with. The name is map
-		// text, so it is read in the player's own language; any BBCode it carries survives the lookup.
 		string name = MapText.TranslateName(definition?.DisplayName);
 		if (string.IsNullOrWhiteSpace(name)) return body ?? string.Empty;
 

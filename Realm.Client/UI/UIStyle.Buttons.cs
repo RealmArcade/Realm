@@ -1,4 +1,3 @@
-// Extracted from UIStyle.cs (task 7 role split).
 using System;
 using System.Collections.Generic;
 using Godot;
@@ -39,10 +38,6 @@ public static partial class UIStyle
 		button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
 	}
 
-	/// <summary>
-	/// The full set for an in-game button, focus ring included. Every HUD button cleared its ring by hand after calling
-	/// this, which is what <see cref="ApplyButtonStyleBoxesClearingFocus"/> already does for the plain button.
-	/// </summary>
 	public static void ApplyHudButtonStyleboxes(Control button)
 	{
 		button.AddThemeStyleboxOverride("normal", CreateHUDButtonStyle(false, false));
@@ -51,11 +46,6 @@ public static partial class UIStyle
 		button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
 	}
 
-	/// <summary>
-	/// The four-state set every button in the game is dressed with, for the callers that build their plates from a
-	/// factory of their own rather than from one of the appliers above. The focus ring is always cleared, because
-	/// these buttons are clicked with the mouse and a ring left behind reads as a second selection.
-	/// </summary>
 	public static void ApplyStyleBoxStates(Control button, StyleBox normal, StyleBox hover, StyleBox pressed)
 	{
 		button.AddThemeStyleboxOverride("normal", normal);
@@ -290,10 +280,6 @@ public static partial class UIStyle
 			return closeBtn;
 		}
 
-	/// <summary>
-	/// The small ✕ that dismisses an artwork overlay, such as the hotkey reference: no plate of its own, a translucent
-	/// blue wash on hover and a stronger one while held.
-	/// </summary>
 	public static Button CreateOverlayCloseButton()
 	{
 		var btnClose = new Button();
@@ -485,10 +471,6 @@ public static partial class UIStyle
 		return btnWebAi;
 	}
 
-	/// <summary>
-	/// A button that draws no plate in any state because its artwork does the talking, such as a carousel arrow drawn as
-	/// a texture child.
-	/// </summary>
 	public static void ApplyPlainButtonStates(Button button)
 	{
 		button.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
@@ -497,10 +479,6 @@ public static partial class UIStyle
 		button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
 	}
 
-	/// <summary>
-	/// A button plate that sets only the fill, the border and the rounding. Its content inset is left to the border
-	/// width, which is the default every small square button relies on.
-	/// </summary>
 	public static StyleBoxFlat CreateButtonPlate(Color bgColor, Color borderColor, int cornerRadius = 4, int borderWidth = 1)
 	{
 		var style = new StyleBoxFlat();
@@ -511,7 +489,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>The light stone button the settings menu dresses its option rows with.</summary>
 	public static void ApplyLightButton(Button button)
 	{
 		button.AddThemeStyleboxOverride("normal", CreateLightButtonNormal());
@@ -520,7 +497,6 @@ public static partial class UIStyle
 		button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
 	}
 
-	/// <summary>The flat text button the discovery and lobby screens use for secondary actions.</summary>
 	public static void ApplyFlatButton(Button button)
 	{
 		button.AddThemeStyleboxOverride("normal", CreateFlatButtonStyle(false, false));

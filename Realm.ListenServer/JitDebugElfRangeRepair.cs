@@ -5,22 +5,12 @@ using System.Text;
 
 namespace Realm.ListenServer;
 
-/// <summary>
-///     Repairs the DWARF range and location gaps a JIT ELF leaves around map-script functions, so a debugger can resolve
-///     line-table addresses and inspect local variables that fall between the function's first range entry and its next
-///     recorded range.
-/// </summary>
 public static class JitDebugElfRangeRepair
 {
 	private const int ElfHeaderMinimumSize = 64;
 	private const int SectionHeaderSize = 64;
 	private const int SymbolEntrySize = 24;
 
-	/// <summary>
-	///     Extends map-script function range entries and matching location-list entries to the next range start.
-	/// </summary>
-	/// <param name="elfBytes">The JIT ELF bytes, modified in place when a gap is found.</param>
-	/// <returns>The number of range or location entries that were repaired.</returns>
 	public static int Repair(Span<byte> elfBytes)
 	{
 		if (elfBytes.Length < ElfHeaderMinimumSize) return 0;

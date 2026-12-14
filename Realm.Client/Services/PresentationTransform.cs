@@ -13,11 +13,6 @@ using Vector3 = System.Numerics.Vector3;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Where to draw a unit this frame: the interpolation between its previous and current position and
-///     facing, and the presentation pass that samples the snapshot timeline for a replicated unit and writes
-///     the result back as the unit's position.
-/// </summary>
 public sealed class PresentationTransform
 {
 	private const float StationaryVelocitySquared = 0.01f;
@@ -52,25 +47,12 @@ public sealed class PresentationTransform
 		return (pos, rotY);
 	}
 
-	/// <summary>
-	///     The one thing that writes <see cref="Position" /> for a replicated unit, from the description sampled where the
-	///     match clock is being rendered rather than where the authority has got to. A unit is drawn between the two
-	///     descriptions either side of the cursor, so it neither trails a smoothed target nor has to be caught up.
-	/// </summary>
 	public void PresentationQueryAction(Entity entity, ref LatestDescription target)
 	{
 		if (!SimulationService.World.Has<Position>(entity)) return;
 
 		if (MultiplayerSyncDiagnostics.IsRecording) MultiplayerSyncDiagnostics.RecordPresentationStep(entity.Id, GameContext.NetworkService?.LastAppliedSnapshotSequenceForDiagnostics ?? -1);
 
-		// Only a unit this screen ordered to move is drawn ahead of its newest description, and the step is bounded to one
-		// interval and 0.75 m along the direction it was already moving. Everything else is drawn strictly between
-		// descriptions this screen holds. Drawing another player's unit ahead of its description would invent motion this
-		// screen was never told about, so the step masks one interval of the delay for the local player's own orders only.
-		// What this frame reads is the order this screen believes it holds, which a unit it has just ordered holds from the
-		// moment the order went out; the answer the match gave to that order is stamped where the description carrying it is
-		// applied, so the lead a completed order leaves behind is released when the completion is drawn rather than when
-		// some later frame happened to notice it.
 		int localPlayerIndex = GameContext.Host?.LocalPlayerIndex ?? -1;
 		bool localOrderBelievedHeld = SimulationService.World.Has<MoveTo>(entity)
 		                              && SimulationService.World.Has<UnitOwnerPlayer>(entity)

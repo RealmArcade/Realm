@@ -1,6 +1,3 @@
-﻿// The editor-extension and direct-import entry points: write a metadata JSON asset, convert a raw PNG
-// straight to .rtex with a swatch name, run the model optimizer on a GLB, and import a GLB that an
-// external editor handed over. These are called from outside the HUD, so they have no widget state.
 
 using System;
 using System.Collections.Generic;

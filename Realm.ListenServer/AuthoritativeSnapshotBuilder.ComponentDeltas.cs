@@ -12,7 +12,6 @@ using Realm.Shared.Network;
 
 namespace Realm.ListenServer;
 
-/// <summary>component and unit component deltas, and their removals.</summary>
 public partial class AuthoritativeSnapshotBuilder
 	{
 	private void AppendComponentDeltas(SnapshotPeerState state, WorldSnapshot snapshot, int sequence, bool isBaseline)
@@ -44,12 +43,6 @@ public partial class AuthoritativeSnapshotBuilder
 		}
 	}
 
-	/// <summary>
-	///     Says again, for a few sequences, that a component this peer was told it had is gone. A description that did not
-	///     arrive costs whatever it stated, and a removal is the one statement no later description repeats: a peer that
-	///     missed it keeps a component the authority dropped, and a baseline does not clear what it leaves out. Stating it
-	///     again costs one empty delta per removed component per sequence, and stops once the window has passed.
-	/// </summary>
 	private void RestatePendingRemovals(SnapshotPeerState state, WorldSnapshot snapshot, int sequence)
 	{
 		for (int index = state.PendingRemovals.Count - 1; index >= 0; index--)
@@ -74,10 +67,6 @@ public partial class AuthoritativeSnapshotBuilder
 		}
 	}
 
-	/// <summary>
-	///     Forgets that a component was removed once it is being described again, because the value this description states
-	///     is newer than the removal it supersedes.
-	/// </summary>
 	private static void ForgetPendingRemoval(SnapshotPeerState state, byte scope, int key, int componentTypeId)
 	{
 		for (int index = state.PendingRemovals.Count - 1; index >= 0; index--)
@@ -151,9 +140,6 @@ public partial class AuthoritativeSnapshotBuilder
 			_descriptions.SetComponentPayload(tick, entity.Id, codecIndex, payload);
 		}
 
-		// The buffer this peer was last told about the component in is written into again rather than replaced. It holds what
-		// this description sends and it is what the next description compares against, so a baseline - which states every
-		// unit and every component - allocates nothing for a peer that has already been described once.
 		byte[]? previous = held.SentPayloads[codecIndex];
 		bool reusable = previous != null && previous.Length == codec.SizeInBytes;
 		if (!isBaseline && reusable && previous!.AsSpan().SequenceEqual(payload)) return true;

@@ -6,17 +6,41 @@ using System.Text.Json;
 
 namespace Realm.Ecs.AI.Simulation;
 
+/// <summary>
+///     What one seat did in a simulated match: what it spent, what it drafted and how much damage it dealt. A balance
+///     run reads these numbers per seat, so every quantity a run is meant to judge is recorded here rather than guessed
+///     from the final score.
+/// </summary>
 public class MatchSeatOutcome
 {
+	/// <summary>The seat number this report belongs to, counted from zero like the lobby's player slots.</summary>
 	public int Seat { get; set; }
+
+	/// <summary>Every resource the seat spent on units, upgrades and buildings over the match.</summary>
 	public float GoldSpent { get; set; }
+
+	/// <summary>The damage the seat's units and abilities dealt to other seats, before any resistance is applied.</summary>
 	public float DamageDealt { get; set; }
+
+	/// <summary>How many units the seat took while drafting.</summary>
 	public int UnitsDrafted { get; set; }
+
+	/// <summary>How many heroes the seat picked, which a map that has no heroes leaves at zero.</summary>
 	public int HeroesPicked { get; set; }
+
+	/// <summary>How many upgrades the seat bought.</summary>
 	public int UpgradesBought { get; set; }
+
+	/// <summary>The identifier of the first hero the seat picked, or empty when it picked none.</summary>
 	public string FirstDraftHeroId { get; set; } = string.Empty;
+
+	/// <summary>The X of the board tile the seat drafted its first hero on, in tile coordinates rather than world units.</summary>
 	public float FirstDraftTileX { get; set; }
+
+	/// <summary>The Z of the board tile the seat drafted its first hero on, in tile coordinates rather than world units.</summary>
 	public float FirstDraftTileZ { get; set; }
+
+	/// <summary>Every hero the seat picked, in the order it picked them.</summary>
 	public List<string> HeroPickIds { get; set; } = new();
 
 	/// <summary>
@@ -27,17 +51,41 @@ public class MatchSeatOutcome
 	public List<string> MapChoices { get; set; } = new();
 }
 
+/// <summary>
+///     The result of one simulated match, written as a single JSON line so a run of many matches is a file of lines that
+///     a reader can stream and compare without loading all of them.
+/// </summary>
 public class MatchOutcome
 {
+	/// <summary>The map the match was played on, so a report stays readable once it is folded into a larger run.</summary>
 	public string MapName { get; set; } = string.Empty;
+
+	/// <summary>The seed the match ran with, which is what makes a surprising result worth running again.</summary>
 	public int Seed { get; set; }
+
+	/// <summary>The longest the match was allowed to run, in simulation seconds.</summary>
 	public float MaxSeconds { get; set; }
+
+	/// <summary>Whether the match reached an end condition rather than being stopped when its time ran out.</summary>
 	public bool Completed { get; set; }
+
+	/// <summary>Why the match ended, as the map stated it, or empty when it never reached an end condition.</summary>
 	public string EndReason { get; set; } = string.Empty;
+
+	/// <summary>The seat that won, or minus one when the match ended without a winner.</summary>
 	public int WinnerSeat { get; set; } = -1;
+
+	/// <summary>How long the match ran before it ended, in simulation seconds.</summary>
 	public float DurationSeconds { get; set; }
+
+	/// <summary>One report per seat, in seat order.</summary>
 	public MatchSeatOutcome[] PerSeat { get; set; } = Array.Empty<MatchSeatOutcome>();
 
+	/// <summary>
+	///     Renders this outcome as one JSON line: the match fields first, then an array of the per-seat reports. Values that
+	///     are not finite are written as zero, because JSON has no way to state an infinity and a reader would refuse it.
+	/// </summary>
+	/// <returns>One line holding this outcome as JSON, with no line break at the end.</returns>
 	public string ToJsonLine()
 	{
 		ArrayBufferWriter<byte> buffer = new(512);
@@ -82,5 +130,8 @@ public class MatchOutcome
 		return Encoding.UTF8.GetString(buffer.WrittenSpan);
 	}
 
+	/// <summary>Keeps a value JSON can state, replacing anything that is not finite with zero.</summary>
+	/// <param name="value">The value as the simulation computed it.</param>
+	/// <returns>The value itself when it is finite, otherwise zero.</returns>
 	private static float Sanitize(float value) => float.IsFinite(value) ? value : 0f;
 }

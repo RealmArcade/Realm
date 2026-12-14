@@ -6,7 +6,6 @@ namespace Realm.Client.UI.InGame;
 
 public readonly record struct CarriedConsumableInfo(string DefinitionId, string SlotGroup);
 
-/// <summary>One filled inventory slot: the item it holds and how many pieces of it that slot carries.</summary>
 public readonly record struct CarriedItemInfo(string ItemId, int Count);
 
 public class SelectedUnitInfo

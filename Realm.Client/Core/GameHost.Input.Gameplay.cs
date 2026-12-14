@@ -308,9 +308,6 @@ public partial class GameHost
 
 			if (!anyFriendlySelected) goto SkipRightClick;
 
-			// A producer like the builder avatar sets its rally point wherever it is sent, so the ground item under the
-			// pointer is looked for first: an item lying at the feet of the unit being ordered is what the click meant,
-			// and setting a rally point instead would leave that item standing there.
 			bool produceUnits = SelectedUnits.Count == 1 && GameContext.PerspectiveFilter.CanControl(SelectedUnits[0].Player) && CanProduceUnits(SelectedUnits[0]);
 			if (produceUnits)
 			{
@@ -351,9 +348,6 @@ public partial class GameHost
 					bool shiftHeld = Input.IsKeyPressed(Key.Shift);
 					bool isClickedEnemy = clickedUnit != null && GameContext.PerspectiveFilter.IsHostileToObserved(clickedUnit.Player);
 
-					// A drop lies on the ground in front of whatever stands behind it, so the item the pointer named is
-					// taken before the unit or node the ray reached afterwards: a click on a coin at a soldier's feet
-					// means the coin, and the pointer does not have to find a sliver of ground neither of them covers.
 					if (clickedLoot != null && clickedLoot.Visible)
 					{
 						IssuePickupCommand(clickedLoot, shiftHeld);
@@ -456,9 +450,6 @@ public partial class GameHost
 						var hit = RaycastFromMouse(mouseBtn.Position);
 						if (hit != null && hit.ContainsKey("position"))
 						{
-							// The unit or building under the cursor travels with the order, so a map that acts on the
-							// entity the player pointed at never has to search for whichever one is closest to the ground
-							// the ray happened to hit behind it.
 							int targetEntityId = 0;
 							if (hit.ContainsKey("collider"))
 							{
@@ -489,8 +480,6 @@ public partial class GameHost
 							}
 							else
 							{
-								// The unit behind the pointer is sent while the ground is not: a click on a unit reads as
-								// "hand this over", and the authority only has to stand the giver at the recipient.
 								var recipientPosition = recipient.GlobalPosition;
 								hitPos = new Vector3(recipientPosition.X, GetTerrainHeightAt(new Vector3(recipientPosition.X, hitPos.Y, recipientPosition.Z)), recipientPosition.Z);
 							}

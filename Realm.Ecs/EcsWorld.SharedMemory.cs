@@ -1,4 +1,3 @@
-// Extracted from EcsWorld.cs (task 6 decomposition).
 using System;
 using System.Buffers.Binary;
 using System.Numerics;
@@ -10,6 +9,7 @@ using Realm.Ecs.Services;
 
 namespace Realm.Ecs;
 
+/// <inheritdoc/>
 public partial class EcsWorld
 {
 	/// <summary>
@@ -19,8 +19,10 @@ public partial class EcsWorld
 	/// </summary>
 	public void EnterWorkerLease() => Interlocked.Increment(ref _activeWorkerLeases);
 
+	/// <summary>Ends the parallel read a worker lease started, which re-allows structural writes.</summary>
 	public void ExitWorkerLease() => Interlocked.Decrement(ref _activeWorkerLeases);
 
+	/// <summary>True while any thread holds a worker lease, in which case the world may only be read.</summary>
 	public bool IsForkedIntoWorkers => Volatile.Read(ref _activeWorkerLeases) != 0;
 
 	[Conditional("DEBUG")]
@@ -31,16 +33,29 @@ public partial class EcsWorld
 			operation + " mutated the world while parallel workers held it; structural changes belong to the owner thread between fork and join");
 	}
 
+	/// <summary>Points the alive flags at memory the caller owns, such as the shared WASM heap.</summary>
+	/// <param name="pointer">The start of that memory.</param>
+	/// <param name="lengthInBytes">How many bytes the caller guarantees there.</param>
 	public void BindExternalAliveMemory(IntPtr pointer, int lengthInBytes)
 	{
 		_alive.BindExternalMemory(pointer, lengthInBytes);
 	}
 
+	/// <summary>Points the entity component masks at memory the caller owns.</summary>
+	/// <param name="pointer">The start of that memory.</param>
+	/// <param name="lengthInBytes">How many bytes the caller guarantees there.</param>
 	public void BindExternalEntityMasksMemory(IntPtr pointer, int lengthInBytes)
 	{
 		_entityMasks.BindExternalMemory(pointer, lengthInBytes);
 	}
 
+	/// <summary>
+	///     Maps every component array and the entity bookkeeping onto one shared block, which is how a map script reads and
+	///     writes game state without crossing the host boundary. The component offsets and strides are written into the
+	///     block as well, so the guest finds each array without asking the host.
+	/// </summary>
+	/// <param name="basePtr">Start of the shared block.</param>
+	/// <param name="guestBaseOffset">Address the guest sees the block at, or zero to use the block's own address.</param>
 	public unsafe void BindSharedMemory(IntPtr basePtr, int guestBaseOffset = 0)
 	{
 		if (basePtr == IntPtr.Zero) return;
@@ -91,6 +106,8 @@ public partial class EcsWorld
 		BindExternalComponentMemory<PlayerDamageEffectiveness>(basePtr + effectivenessOffset, (MAX_PLAYERS + 1) * sizeof(PlayerDamageEffectiveness), MAX_PLAYERS + 1);
 	}
 
+	/// <summary>The alive flag of every entity, as a span over the arrays the world writes.</summary>
 	public Span<byte> GetAliveSpan() => _alive.AsSpan();
+	/// <summary>The component mask of every entity, as a span over the arrays the world writes.</summary>
 	public Span<ComponentMask> GetEntityMasksSpan() => _entityMasks.AsSpan();
 }

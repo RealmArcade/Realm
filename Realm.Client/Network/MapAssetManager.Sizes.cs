@@ -67,10 +67,6 @@ public static partial class MapAssetManager
 		return total;
 	}
 
-	/// <summary>
-	///     The size of one file a manifest lists. A map the host holds on disk is served from that folder, so its files are
-	///     measured where they are; only a file the folder no longer has is measured out of the content archive.
-	/// </summary>
 	private static long GetManifestFileSize(string? mapDirectory, string relativePath, string hash)
 	{
 		if (!string.IsNullOrEmpty(mapDirectory))

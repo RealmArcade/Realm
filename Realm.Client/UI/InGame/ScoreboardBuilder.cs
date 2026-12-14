@@ -3,10 +3,6 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-/// The scoreboard's nodes. The leaderboard and summary sections arrive later as rows, so the panel is built once with
-/// three empty containers and those two stay hidden until a board is registered.
-/// </summary>
 public sealed record ScoreboardNodes(
 	PanelContainer Panel,
 	Label TitleLabel,
@@ -16,10 +12,6 @@ public sealed record ScoreboardNodes(
 	VBoxContainer LeaderboardContent,
 	VBoxContainer SummaryContent);
 
-/// <summary>
-/// Builds the in-match scoreboard plate: the title row with its collapse button, and the three content stacks that the
-/// leaderboard, group selectors and summary table fill in.
-/// </summary>
 public static class ScoreboardBuilder
 {
 	public static ScoreboardNodes Create(Control parent)
@@ -41,7 +33,6 @@ public static class ScoreboardBuilder
 		header.AddThemeConstantOverride("separation", 6);
 		vbox.AddChild(header);
 
-		// Keeps the title centred under the plate rather than under the collapse button.
 		var headerInset = new Control();
 		headerInset.Name = "ScoreboardHeaderInset";
 		headerInset.CustomMinimumSize = new Vector2(26, 0);

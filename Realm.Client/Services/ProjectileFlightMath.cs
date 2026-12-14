@@ -4,11 +4,6 @@ using Realm.Shared.Metadata;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The curves a projectile flies by: speed over its flight, the arc it rises through, the spiral, zigzag and orbit
-///     sway added on top, and the ease that shapes the parametric ones. They are rules about a weapon, not about a
-///     node, so they take the metadata and plain vectors and can be checked without a scene.
-/// </summary>
 public static class ProjectileFlightMath
 {
 	public static float Speed(float baseSpeed, float elapsedTime, float totalDuration, ProjectileSpeedCurve speedCurve, float acceleration)
@@ -58,10 +53,6 @@ public static class ProjectileFlightMath
 		};
 	}
 
-	/// <summary>
-	///     How far a projectile rises above its straight path at <paramref name="rawT" />: one hump, or one hump per
-	///     bounce with each later bounce lower than the last.
-	/// </summary>
 	public static float ArcHeight(float rawT, float arcHeight, int maxBounces)
 	{
 		if (maxBounces > 0)
@@ -82,10 +73,6 @@ public static class ProjectileFlightMath
 		return 0.0f;
 	}
 
-	/// <summary>
-	///     Everything that moves a projectile off its straight path: the arc, then the spiral, zigzag and — for the
-	///     swarm-orbit trajectory only — the orbit sway, all measured in the projectile's own right/up basis.
-	/// </summary>
 	public static Vector3 CurveOffset(WeaponMetadata weapon, bool orbits, float elapsedTime, float rawT, Vector3 right, Vector3 up)
 	{
 		Vector3 offset = new(0f, ArcHeight(rawT, weapon.ArcHeight, weapon.MaxBounces), 0f);
@@ -125,7 +112,6 @@ public static class ProjectileFlightMath
 		return 1.0f;
 	}
 
-	/// <summary>The weapon metadata spells these curves as strings; anything unrecognised flies as the default.</summary>
 	public static ProjectileTrajectoryType ParseTrajectoryType(string? raw)
 	{
 		if (string.IsNullOrEmpty(raw)) return ProjectileTrajectoryType.Parabolic;

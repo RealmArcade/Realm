@@ -4,26 +4,10 @@ using Realm.Shared.Network;
 
 namespace Realm.Client.Network;
 
-/// <summary>
-///     Puts a description that travelled as several datagrams back together. The unordered stream delivers them in the
-///     order they were sent, so a group completes as its last piece arrives; a group a piece short is dropped when the
-///     next one needs the space, and the description it belonged to is reported missing by the acknowledgement like any
-///     other that never arrived.
-/// </summary>
-/// <remarks>
-///     A piece of an <em>older</em> description is still put back together, because a repair is exactly that: the screen
-///     held a description behind a hole it named, and the match answers by sending that older run again. Whether a
-///     description that arrives is one the world has already moved past is decided by the apply path, which knows what it
-///     has applied; this only decides whether the pieces form a description at all.
-/// </remarks>
 public class SnapshotReassembler
 {
 	private const int MaximumPendingGroups = 4;
 
-	/// <summary>
-	///     The widest description this screen is built to put back together, stated by the same constant the match splits
-	///     with so the two ends cannot disagree about it.
-	/// </summary>
 	private const int MaximumFragmentsPerGroup = SnapshotFragment.MaximumFragmentsPerDescription;
 
 	private const long StaleGroupMilliseconds = 2000;
@@ -35,9 +19,6 @@ public class SnapshotReassembler
 		for (int index = 0; index < _groups.Length; index++) _groups[index] = new FragmentGroup();
 	}
 
-	/// <summary>
-	///     Hands back the description this payload completes, or the payload itself when it was never split.
-	/// </summary>
 	public bool TryTake(byte[] payload, [NotNullWhen(true)] out byte[]? frame)
 	{
 		frame = null;

@@ -5,17 +5,6 @@ using Steamworks;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-///     What the publish dialog needs to know before the author decides how their map goes out: how many different people
-///     have played it, how many it asks for, whether it has already been promoted, and how a tester's code is checked.
-/// </summary>
-/// <param name="Testers">How many distinct Steam identities have answered for this map.</param>
-/// <param name="Threshold">How many different people this map asks for before it may be published.</param>
-/// <param name="NotReady">How many testers asked for more work, shown to the author alone.</param>
-/// <param name="Greenlit">Whether this map has been played by enough different people to be published at all.</param>
-/// <param name="FirstPublish">Whether this publish creates the item rather than updating one.</param>
-/// <param name="DefaultDestination">Where this publish should go unless the author changes it.</param>
-/// <param name="AddTesterCode">Checks one pasted code and appends it to the ledger, reporting what happened.</param>
 public sealed record PublishAccessModel(
 	int Testers,
 	int Threshold,
@@ -25,19 +14,8 @@ public sealed record PublishAccessModel(
 	MapPublishDialog.PublishDestination DefaultDestination,
 	Func<string, (bool Accepted, string Message)> AddTesterCode);
 
-/// <summary>
-///     The publish modal: where the map goes and who can see it, how far its playtest has come, the field a tester's code
-///     is pasted into, and the progress bar that takes over once the upload starts.
-///     <para>
-///         Nothing is uploaded until enough different people have played the map, so before it qualifies this dialog is the
-///         playtest's scoreboard: it shows the count, accepts tester codes and offers no publication at all. Once the map
-///         qualifies the author chooses the visibility, and that is when the item is created - which is also when the map's
-///         Workshop name is claimed, so an unfinished map never holds a name.
-///     </para>
-/// </summary>
 public partial class MapPublishDialog : Control
 {
-	/// <summary>The destination the author picked, in the order the visibility list offers them.</summary>
 	public enum PublishDestination
 	{
 		Unlisted = 0,
@@ -58,19 +36,14 @@ public partial class MapPublishDialog : Control
 	private PublishAccessModel _access = new(0, 0, 0, false, true, PublishDestination.Public, _ => (false, string.Empty));
 	private VBoxContainer _choiceSection = null!;
 
-	/// <summary>Raised when the author has chosen a destination and asked for the upload to start.</summary>
 	public event Action? PublishRequested;
 
-	/// <summary>Raised when the author gives up instead of publishing.</summary>
 	public event Action? Cancelled;
 
 	public MapPublishDialog() { }
 
-	/// <summary>The destination this publish was asked for.</summary>
 	public PublishDestination Destination => (PublishDestination)Math.Clamp(VisibilitySelect.Selected, 0, 3);
 
-	/// <summary>The Steam visibility this publish is made with.</summary>
-	/// <returns>The visibility the chosen destination means.</returns>
 	public ERemoteStoragePublishedFileVisibility GetSteamVisibility() => Destination switch
 	{
 		PublishDestination.Public => ERemoteStoragePublishedFileVisibility.k_ERemoteStoragePublishedFileVisibilityPublic,
@@ -79,13 +52,6 @@ public partial class MapPublishDialog : Control
 		_ => ERemoteStoragePublishedFileVisibility.k_ERemoteStoragePublishedFileVisibilityUnlisted
 	};
 
-	/// <summary>
-	///     Builds the dialog for one publish attempt. Call before adding it to the tree; the nodes exist immediately, which is
-	///     what lets the publish flow read the controls straight after construction.
-	/// </summary>
-	/// <param name="mapTitle">The map's title.</param>
-	/// <param name="mapVersion">The version being published.</param>
-	/// <param name="access">What the ledger says about this map's playtest, and how a code is checked.</param>
 	public void Initialize(string mapTitle, string mapVersion, PublishAccessModel access)
 	{
 		_access = access;
@@ -119,10 +85,6 @@ public partial class MapPublishDialog : Control
 		BuildActionRow(body);
 	}
 
-	/// <summary>
-	///     Takes the choices away once the upload has started, so a second press cannot start a second publish, and reveals
-	///     the progress bar that reports it.
-	/// </summary>
 	public void BeginUpload()
 	{
 		_choiceSection.Visible = false;
@@ -304,12 +266,6 @@ public partial class MapPublishDialog : Control
 		GameContext.UserInterface?.PlayClickSound();
 	}
 
-	/// <summary>
-	///     Tells the creator, once, what belongs on Steam and what belongs on a community server instead. It links Valve's
-	///     rules rather than quoting a prohibition whose wording it would have to invent, and it offers no support address:
-	///     the answer for a creator who wants to take money for their work is their own Discord, not a Realm inbox.
-	/// </summary>
-	/// <param name="body">The card the guidance is added to.</param>
 	private static void BuildCreatorGuidance(VBoxContainer body)
 	{
 		var guidanceLabel = new Label

@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>reading and cleaning the glb container before lods are built.</summary>
 public static unsafe partial class GlbLodGenerator
 	{
 	private static (bool, byte[], string, int[]) ProcessGlb(byte[] input, float[] ratios, float[] visBegins, float[] visEnds, LodDecimationProfile? decimationProfile, float uvSeamMergeTolerance)

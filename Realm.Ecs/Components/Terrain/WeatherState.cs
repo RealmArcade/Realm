@@ -9,20 +9,30 @@ namespace Realm.Ecs.Components.Terrain;
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct WeatherState
 {
+	/// <summary>The weather the map currently shows.</summary>
 	public WeatherType Type;
+
+	/// <summary>The fog the map authored, which the current weather thickens or thins rather than replaces.</summary>
 	public float BaseFogDensity;
 
+	/// <summary>States the weather and the fog it starts from.</summary>
+	/// <param name="weatherType">The weather to show.</param>
+	/// <param name="baseFogDensity">The fog the map authored.</param>
 	public WeatherState(WeatherType weatherType, float baseFogDensity)
 	{
 		Type = weatherType;
 		BaseFogDensity = baseFogDensity;
 	}
 
+	/// <summary>States the weather by the name a map writes in its metadata, which is read without case or space.</summary>
+	/// <param name="currentWeather">The weather name, such as 'rain', 'snow', 'fog' or 'clear'.</param>
+	/// <param name="baseFogDensity">The fog the map authored.</param>
 	public WeatherState(string currentWeather, float baseFogDensity)
 		: this(ParseWeatherType(currentWeather), baseFogDensity)
 	{
 	}
 
+	/// <summary>The weather as the name a map writes, so a saved map keeps the value it was authored with.</summary>
 	public string CurrentWeather
 	{
 		get => Type switch
