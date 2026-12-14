@@ -303,8 +303,7 @@ public static class MapFileService
 		string location = string.IsNullOrEmpty(exception.Path) ? "" : $" at {exception.Path}";
 		string line = exception.LineNumber is long lineNumber ? $" (line {lineNumber + 1})" : "";
 		return $"{Path.GetFileName(targetPath)} in '{targetPath}' cannot be read by this build{location}{line}: {exception.Message} " +
-			"A map states exactly the members its build defines, so a member this build does not know means the map was authored for another build; " +
-			"open it in the map editor so it is upgraded before it is played.";
+			"Oopen it in the map editor to upgrade its file formats before playing.";
 	}
 
 	public static void WriteAllTextAtomically(string targetPath, string contents)

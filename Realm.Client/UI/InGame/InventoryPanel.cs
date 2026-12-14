@@ -1,4 +1,5 @@
 using Realm.Client.Services;
+using Realm.Client.Utils;
 using System;
 using Godot;
 using Realm.Client.Core;
@@ -10,10 +11,13 @@ namespace Realm.Client.UI.InGame;
 
 public class InventoryPanel
 {
+	private const int InventorySlotCount = 6;
+
 	private struct SlotControls
 	{
 		public Control SlotRoot;
 		public Panel BlackTile;
+		public Label LockLabel;
 		public Button ItemButton;
 		public Label CountLabel;
 		public string? LastItemId;
@@ -32,11 +36,12 @@ public class InventoryPanel
 	}
 
 	private readonly GridContainer _inventoryGrid = null!;
-	private readonly SlotControls[] _slots = new SlotControls[6];
+	private readonly SlotControls[] _slots = new SlotControls[InventorySlotCount];
 
 	private struct SlotStyles
 	{
 		public StyleBoxFlat BlackTile;
+		public StyleBoxFlat LockedTile;
 		public StyleBoxFlat Normal;
 		public StyleBoxFlat Hover;
 		public StyleBoxFlat Pressed;
@@ -44,21 +49,24 @@ public class InventoryPanel
 	}
 
 	private static SlotStyles? s_styles;
+	private SlotStyles _styles;
 
 	private Entity _lastFocusedEntity = Entity.Null;
 	private int _lastFocusIdx = -1;
 	private int _currentFocusIdx = 0;
 	private bool _lastVisible = false;
 	private int _lastItemCount = -1;
-	private readonly ItemSlotData[] _lastItemSlots = new ItemSlotData[6];
-	private readonly ItemSlotData[] _scratchItems = new ItemSlotData[6];
+	private int _lastUsableSlots = -1;
+	private readonly ItemSlotData[] _lastItemSlots = new ItemSlotData[InventorySlotCount];
+	private readonly ItemSlotData[] _scratchItems = new ItemSlotData[InventorySlotCount];
 
 	public InventoryPanel(GridContainer inventoryGrid)
 	{
 		_inventoryGrid = inventoryGrid;
 		if (_inventoryGrid == null) return;
 
-		InitializeSlots(EnsureStyles());
+		_styles = EnsureStyles();
+		InitializeSlots(_styles);
 	}
 
 	private static SlotStyles EnsureStyles()
@@ -70,9 +78,15 @@ public class InventoryPanel
 			new Color(UIStyle.ColorBronze.R, UIStyle.ColorBronze.G, UIStyle.ColorBronze.B, 0.25f),
 			3);
 
+		var lockedTile = UIStyle.CreateButtonPlate(
+			new Color(0.015f, 0.015f, 0.02f, 0.7f),
+			new Color(UIStyle.ColorBronze.R, UIStyle.ColorBronze.G, UIStyle.ColorBronze.B, 0.08f),
+			3);
+
 		var styles = new SlotStyles
 		{
 			BlackTile = blackTile,
+			LockedTile = lockedTile,
 			Normal = UIStyle.CreateHUDButtonStyle(false, false),
 			Hover = UIStyle.CreateHUDButtonStyle(true, false),
 			Pressed = UIStyle.CreateHUDButtonStyle(false, true),
@@ -89,7 +103,7 @@ public class InventoryPanel
 			child.QueueFree();
 		}
 
-		for (int i = 0; i < 6; i++)
+		for (int i = 0; i < InventorySlotCount; i++)
 		{
 			var slotRoot = new Control();
 			slotRoot.Name = $"Slot_{i}";
@@ -137,6 +151,20 @@ public class InventoryPanel
 			btn.AddChild(countLabel);
 
 			slotRoot.AddChild(btn);
+
+			var lockLabel = new Label();
+			lockLabel.Name = "LockedLabel_Label";
+			lockLabel.MouseFilter = Control.MouseFilterEnum.Ignore;
+			lockLabel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+			lockLabel.HorizontalAlignment = HorizontalAlignment.Center;
+			lockLabel.VerticalAlignment = VerticalAlignment.Center;
+			lockLabel.Text = UnicodeIcons.LOCK;
+			lockLabel.Modulate = new Color(1f, 1f, 1f, 0.55f);
+			if (UIStyle.FontAwesome != null) lockLabel.AddThemeFontOverride("font", UIStyle.FontAwesome);
+			lockLabel.AddThemeFontSizeOverride("font_size", 16);
+			lockLabel.Visible = false;
+			slotRoot.AddChild(lockLabel);
+
 			_inventoryGrid.AddChild(slotRoot);
 
 			int slotIndex = i;
@@ -147,6 +175,7 @@ public class InventoryPanel
 			{
 				SlotRoot = slotRoot,
 				BlackTile = blackTile,
+				LockLabel = lockLabel,
 				ItemButton = btn,
 				CountLabel = countLabel,
 				LastItemId = null,
@@ -223,13 +252,14 @@ public class InventoryPanel
 		}
 
 		_currentFocusIdx = focusIdx;
+		int usableSlots = UsableSlotsOf(focusedUnit);
 
 		int currentItemCount = 0;
 		if (focusedUnit.InventoryItems != null)
 		{
 			for (int slotIndex = 0; slotIndex < focusedUnit.InventoryItems.Count; slotIndex++)
 			{
-				if (currentItemCount >= 6) break;
+				if (currentItemCount >= InventorySlotCount) break;
 
 				CarriedItemInfo carried = focusedUnit.InventoryItems[slotIndex];
 				if (carried.Count <= 0) continue;
@@ -248,7 +278,7 @@ public class InventoryPanel
 		{
 			foreach (CarriedConsumableInfo carried in focusedUnit.CarriedConsumables)
 			{
-				if (currentItemCount >= 6) break;
+				if (currentItemCount >= InventorySlotCount) break;
 				if (string.IsNullOrEmpty(carried.DefinitionId)) continue;
 
 				_scratchItems[currentItemCount] = new ItemSlotData { ItemId = carried.DefinitionId, Count = 1, IsCarriedConsumable = true };
@@ -256,7 +286,8 @@ public class InventoryPanel
 			}
 		}
 
-		bool dirty = !_lastVisible || focusedUnit.Entity != _lastFocusedEntity || focusIdx != _lastFocusIdx || currentItemCount != _lastItemCount;
+		bool dirty = !_lastVisible || focusedUnit.Entity != _lastFocusedEntity || focusIdx != _lastFocusIdx
+			|| currentItemCount != _lastItemCount || usableSlots != _lastUsableSlots;
 		if (!dirty)
 		{
 			for (int i = 0; i < currentItemCount; i++)
@@ -278,10 +309,12 @@ public class InventoryPanel
 		_lastFocusedEntity = focusedUnit.Entity;
 		_lastFocusIdx = focusIdx;
 		_lastItemCount = currentItemCount;
+		_lastUsableSlots = usableSlots;
 
-		for (int i = 0; i < 6; i++)
+		for (int i = 0; i < InventorySlotCount; i++)
 		{
 			_slots[i].SlotRoot.Visible = true;
+			bool locked = i >= usableSlots;
 
 			if (i < currentItemCount)
 			{
@@ -295,6 +328,7 @@ public class InventoryPanel
 
 				_slots[i].BlackTile.Visible = false;
 				_slots[i].ItemButton.Visible = true;
+				_slots[i].LockLabel.Visible = false;
 			}
 			else
 			{
@@ -305,9 +339,25 @@ public class InventoryPanel
 				_slots[i].LastIsCarriedConsumable = false;
 
 				_slots[i].BlackTile.Visible = true;
+				_slots[i].BlackTile.AddThemeStyleboxOverride("panel", locked ? _styles.LockedTile : _styles.BlackTile);
 				_slots[i].ItemButton.Visible = false;
+				_slots[i].LockLabel.Visible = locked;
 			}
 		}
+	}
+
+	/// <summary>
+	///     Answers how many of the plate's slots the unit may fill: the resolved count the panel state carries, which
+	///     the match's slot rule and the unit's own unlocked count already narrowed. A unit with no inventory fills
+	///     every slot the plate draws.
+	/// </summary>
+	/// <param name="focusedUnit">The unit whose inventory is being drawn.</param>
+	/// <returns>The number of slots to draw as usable, never above the plate's slot count.</returns>
+	private static int UsableSlotsOf(SelectedUnitInfo focusedUnit)
+	{
+		if (!focusedUnit.HasInventory) return InventorySlotCount;
+
+		return Math.Clamp(focusedUnit.UsableInventorySlots, 0, InventorySlotCount);
 	}
 
 	/// <summary>
@@ -403,8 +453,9 @@ public class InventoryPanel
 		_lastFocusedEntity = Entity.Null;
 		_lastFocusIdx = -1;
 		_lastItemCount = -1;
+		_lastUsableSlots = -1;
 
-		for (int i = 0; i < 6; i++)
+		for (int i = 0; i < InventorySlotCount; i++)
 		{
 			_slots[i].SlotRoot.Visible = false;
 			_slots[i].LastItemId = null;

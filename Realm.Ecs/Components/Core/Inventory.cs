@@ -12,6 +12,7 @@ public struct Inventory
 {
 	public int Count;
 	public InventorySlotArray Slots;
+	public int UnlockedSlots;
 
 	public Inventory(IReadOnlyDictionary<string, int>? items)
 	{
@@ -82,6 +83,20 @@ public struct Inventory
 		}
 
 		return room;
+	}
+
+	/// <summary>
+	///     Answers how many slots this inventory may fill under the stated match rule: its own unlocked count when it
+	///     states one, otherwise every slot the match grants.
+	/// </summary>
+	/// <param name="matchSlotLimit">The number of slots the match grants a unit.</param>
+	/// <returns>The number of slots that may hold an item, never above the storage this inventory owns.</returns>
+	public int UsableSlotLimit(int matchSlotLimit)
+	{
+		int matchLimit = Math.Clamp(matchSlotLimit, 0, InventorySlotArray.Capacity);
+		if (UnlockedSlots <= 0) return matchLimit;
+
+		return Math.Min(matchLimit, Math.Clamp(UnlockedSlots, 0, InventorySlotArray.Capacity));
 	}
 
 	public void SetItemCount(string? itemId, int count)

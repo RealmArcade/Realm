@@ -380,9 +380,9 @@ public partial class GameHost
 		return closest;
 	}
 
-	private const float ResourceNodeClickReach = 3.5f;
+	private const float ResourceNodeClickReach = 20f;
 
-	private const float LootClickReach = 1.5f;
+	private const float LootClickReach = 40f;
 
 	/// <summary>
 	///     Finds the resource node a right-click landed on. A static prop is drawn by a multimesh and has no node of its
@@ -414,15 +414,11 @@ public partial class GameHost
 	}
 
 	/// <summary>
-	///     Sends a gather order for a click that landed on a resource node, which is how a right-click on a mine or a tree
-	///     line reaches the selected workers without a node to hit.
-	/// </summary>
-	/// <param name="worldPosition">The point on the ground the click landed at.</param>
-	/// <param name="isQueued">Whether the order is appended behind the units' current ones.</param>
-	/// <returns>True when the click named a resource node and a selected unit can gather from it.</returns>
-	/// <summary>
 	///     Finds the ground item a click landed on, which is the item the order is about. A drop is small, so the reach
 	///     is tighter than a resource node's: clicking the ground beside a mine should gather, not pick something up.
+	///     The reach is generous rather than tight because a drop is barely wider than the cursor's own hotspot: the
+	///     click is a request to walk over and take the item at whatever distance, so the owner of the item never has
+	///     to thread the pointer through a coin's silhouette.
 	/// </summary>
 	/// <param name="worldPosition">The point on the ground the click landed at.</param>
 	/// <param name="lootItem">The nearest ground item within reach of that point, or nothing.</param>
@@ -499,12 +495,13 @@ public partial class GameHost
 	/// <summary>
 	///     Sends the focused unit to a spot so it can put down the item it was told to drop. The authority owns the walk
 	///     and the handover, so this names the item, the pieces and the spot only: the pieces leave the inventory as one
-	///     ground item at the unit's feet once it arrives.
+	///     ground item at the unit's feet once it arrives, or, when a unit was pointed at, into that unit's inventory.
 	/// </summary>
 	/// <param name="position">The spot the unit walks to before it lets go.</param>
 	/// <param name="itemId">The item the unit carries and should put down.</param>
 	/// <param name="charges">How many pieces of it the clicked slot holds.</param>
-	public void IssueDropItemCommand(Vector3 position, string itemId, int charges)
+	/// <param name="recipient">The unit under the pointer the pieces are handed to, or nothing for the ground.</param>
+	public void IssueDropItemCommand(Vector3 position, string itemId, int charges, Unit3D? recipient = null)
 	{
 		if (GameContext.PerspectiveFilter.IsSpectating) return;
 		if (string.IsNullOrWhiteSpace(itemId)) return;
@@ -518,9 +515,29 @@ public partial class GameHost
 		int serverEntityId = GetServerEntityId(focusedUnit.Entity);
 		if (serverEntityId <= 0) return;
 
+		int recipientEntityId = 0;
+		string itemName = itemId;
+		if (recipient != null)
+		{
+			if (recipient.Entity == focusedUnit.Entity)
+			{
+				GameContext.InGameHud?.ShowFeedbackText(TranslationServer.Translate("A unit cannot hand an item to itself, click the ground to put it down"), new Color(0.9f, 0.4f, 0.1f));
+				return;
+			}
+
+			recipientEntityId = GetServerEntityId(recipient.Entity);
+		}
+
 		var targetIds = new List<int> { serverEntityId };
 		SpawnTargetIndicator(position, new Color(0.85f, 0.75f, 0.25f));
-		SubmitOrderCommand("drop_item", targetIds, position, 0, DropItemArgument.Compose(itemId, charges));
+		SubmitOrderCommand("drop_item", targetIds, position, 0, DropItemArgument.Compose(itemId, charges, recipientEntityId));
+
+		if (recipient != null && GameContext.InGameHud != null)
+		{
+			if (ItemRegistry.TryGetValue(itemId, out var itemMeta) && !string.IsNullOrEmpty(itemMeta.Name)) itemName = MapText.TranslateName(itemMeta.Name);
+			string recipientName = MapText.TranslateName(UnitRegistry.TryGetValue(recipient.UnitId, out var unitMeta) && !string.IsNullOrEmpty(unitMeta.Name) ? unitMeta.Name : recipient.UnitId);
+			GameContext.InGameHud.ShowFeedbackText(string.Format(TranslationServer.Translate("Handing {0} to {1}"), itemName, recipientName), new Color(0.85f, 0.75f, 0.25f));
+		}
 	}
 
 	public bool TryIssueGatherCommandAt(Vector3 worldPosition, bool isQueued = false)

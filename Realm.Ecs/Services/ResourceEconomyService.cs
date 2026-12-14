@@ -354,7 +354,7 @@ public class ResourceEconomyService
 
 		string itemId = harvestable.ItemId;
 		int maxStacks = MaxStacksOf(itemId);
-		int slotLimit = _context.MapRules.InventorySlotLimit;
+		int slotLimit = _context.World.Get<Inventory>(entity).UsableSlotLimit(_context.MapRules.InventorySlotLimit);
 
 		var newState = gather;
 		newState.ItemStringId = harvestable.ItemStringId;

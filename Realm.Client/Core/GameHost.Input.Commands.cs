@@ -54,8 +54,9 @@ public partial class GameHost
 	}
 
 	/// <summary>
-	///     Starts a drop: the next left-click on the ground sends the focused unit there to put the named item down.
-	///     Only the item and the spot travel, because the authority owns both the walk and the handover.
+	///     Starts a drop: the next left-click sends the focused unit to put the named item down. A click on the ground
+	///     lays it there; a click on a unit hands it into that unit's inventory. The item, the pieces, the spot and the
+	///     unit under the pointer travel, because the authority owns both the walk and the handover.
 	/// </summary>
 	/// <param name="itemId">The item the focused unit carries and should put down.</param>
 	/// <param name="charges">How many pieces of it the slot holds, which is what leaves the inventory.</param>
@@ -85,7 +86,7 @@ public partial class GameHost
 		if (ItemRegistry.TryGetValue(itemId, out var itemMeta) && !string.IsNullOrEmpty(itemMeta.Name)) itemName = MapText.TranslateName(itemMeta.Name);
 
 		Hud.ShowFeedbackText(
-			string.Format(TranslationServer.Translate("Dropping {0}: click the ground to put it down"), itemName),
+			string.Format(TranslationServer.Translate("Dropping {0}: click the ground to put it down, or a unit to hand it over"), itemName),
 			new Color(0.85f, 0.75f, 0.25f));
 	}
 

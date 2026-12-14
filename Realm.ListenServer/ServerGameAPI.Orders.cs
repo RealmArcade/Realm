@@ -29,17 +29,43 @@ public partial class ServerGameAPI
 	// idle, which is how the engine's own idle selection reads a unit.
 	private static readonly QueryDescription IdleUnitsQuery = new QueryDescription().WithAll<Owner, UnitOwnerPlayer, Movable>().WithNone<Dead, Building>();
 
-	private readonly UnitId[] _ownedUnitsBuffer = new UnitId[OwnedUnitsBufferCapacity];
-	private readonly ResourceNodeId[] _resourceNodeBuffer = new ResourceNodeId[OwnedUnitsBufferCapacity];
+	private readonly ResourceNodeId[][] _resourceNodeRing = CreateResourceNodeRing();
 	private readonly EntityCallback<Owner, UnitOwnerPlayer> _collectOwnedUnits;
 	private readonly EntityCallback<Owner, UnitOwnerPlayer> _collectIdleUnits;
 	private readonly EntityCallback<ResourceNode> _collectResourceNodes;
 	private const int AnyPlayer = -1;
 
 	private int _collectedCount;
+	private int _collectingSlot;
 	private int _requestedPlayerIndex = AnyPlayer;
 	private Vector3 _radiusCenter;
 	private float _radiusSquared;
+
+	// A query answers with a span the caller keeps for as long as it walks it, and a script is free to ask for units
+	// again from inside that walk - a strike that damages a unit makes the target ask what stands near it, which is how
+	// the single scratch buffer used to be overwritten and leave the outer walk reading a count from a shorter list.
+	// The most recent answers therefore live in a ring of buffers, so an answer nested inside a walk leaves the walk
+	// underneath it alone. A caller that dives more than this many questions deep before letting go of any answer falls
+	// back to the last slot, which is the behaviour a single buffer always had.
+	private const int QueryRingSlots = 8;
+
+	private readonly UnitId[][] _ownedUnitsRing = CreateOwnedUnitsRing();
+	private readonly int[] _collectedCounts = new int[QueryRingSlots];
+	private int _queryRingSlot;
+
+	private static UnitId[][] CreateOwnedUnitsRing()
+	{
+		var ring = new UnitId[QueryRingSlots][];
+		for (int slot = 0; slot < ring.Length; slot++) ring[slot] = new UnitId[OwnedUnitsBufferCapacity];
+		return ring;
+	}
+
+	private static ResourceNodeId[][] CreateResourceNodeRing()
+	{
+		var ring = new ResourceNodeId[QueryRingSlots][];
+		for (int slot = 0; slot < ring.Length; slot++) ring[slot] = new ResourceNodeId[OwnedUnitsBufferCapacity];
+		return ring;
+	}
 
 	public ReadOnlySpan<UnitId> GetUnitsOwnedByPlayer(int playerIndex) => CollectWorldUnits(playerIndex);
 
@@ -47,11 +73,14 @@ public partial class ServerGameAPI
 
 	public ReadOnlySpan<UnitId> GetIdleUnitsOwnedByPlayer(int playerIndex)
 	{
-		_collectedCount = 0;
+		int slot = TakeQuerySlot();
+		_collectingSlot = slot;
 		_requestedPlayerIndex = playerIndex;
+		_collectedCount = 0;
 		_context.World.Query(in IdleUnitsQuery, _collectIdleUnits);
 
-		return new ReadOnlySpan<UnitId>(_ownedUnitsBuffer, 0, _collectedCount);
+		_collectedCounts[slot] = _collectedCount;
+		return new ReadOnlySpan<UnitId>(_ownedUnitsRing[slot], 0, _collectedCount);
 	}
 
 	public ReadOnlySpan<UnitId> GetUnitsInRadius(Vector3 center, float radius)
@@ -59,6 +88,8 @@ public partial class ServerGameAPI
 		ReadOnlySpan<UnitId> units = CollectWorldUnits(AnyPlayer);
 		if (units.Length == 0) return units;
 
+		int slot = TakeQuerySlot();
+		UnitId[] buffer = _ownedUnitsRing[slot];
 		_radiusCenter = center;
 		_radiusSquared = radius * radius;
 
@@ -67,24 +98,35 @@ public partial class ServerGameAPI
 		{
 			if (!IsWithinRadius(units[index])) continue;
 
-			_ownedUnitsBuffer[kept++] = units[index];
+			buffer[kept++] = units[index];
 		}
 
-		return new ReadOnlySpan<UnitId>(_ownedUnitsBuffer, 0, kept);
+		_collectedCounts[slot] = kept;
+		return new ReadOnlySpan<UnitId>(buffer, 0, kept);
+	}
+
+	private int TakeQuerySlot()
+	{
+		int slot = _queryRingSlot;
+		_queryRingSlot = (_queryRingSlot + 1) % QueryRingSlots;
+		return slot;
 	}
 
 	private ReadOnlySpan<UnitId> CollectWorldUnits(int playerIndex)
 	{
-		_collectedCount = 0;
+		int slot = TakeQuerySlot();
+		_collectingSlot = slot;
 		_requestedPlayerIndex = playerIndex;
+		_collectedCount = 0;
 		_context.World.Query(in PlayerUnitsQuery, _collectOwnedUnits);
 
 		if (_collectedCount == OwnedUnitsBufferCapacity)
-	{
+		{
 			_log.Write($"the world holds more than {OwnedUnitsBufferCapacity} units, so a script asking for units saw the first {OwnedUnitsBufferCapacity}");
 		}
 
-		return new ReadOnlySpan<UnitId>(_ownedUnitsBuffer, 0, _collectedCount);
+		_collectedCounts[slot] = _collectedCount;
+		return new ReadOnlySpan<UnitId>(_ownedUnitsRing[slot], 0, _collectedCount);
 	}
 
 	private bool IsWithinRadius(UnitId unit)
@@ -445,9 +487,12 @@ public partial class ServerGameAPI
 
 	public ReadOnlySpan<ResourceNodeId> GetResourceNodes()
 	{
+		int slot = TakeQuerySlot();
+		_collectingSlot = slot;
 		_collectedCount = 0;
 		_context.World.Query(in ResourceNodeEntitiesQuery, _collectResourceNodes);
-		return new ReadOnlySpan<ResourceNodeId>(_resourceNodeBuffer, 0, _collectedCount);
+		_collectedCounts[slot] = _collectedCount;
+		return new ReadOnlySpan<ResourceNodeId>(_resourceNodeRing[slot], 0, _collectedCount);
 	}
 
 	public string GetResourceNodeType(ResourceNodeId node)
@@ -537,7 +582,7 @@ public partial class ServerGameAPI
 		if (_requestedPlayerIndex != AnyPlayer && unitOwner.Value != _requestedPlayerIndex) return;
 		if (_collectedCount >= OwnedUnitsBufferCapacity) return;
 
-		_ownedUnitsBuffer[_collectedCount++] = new UnitId(entity.Id);
+		_ownedUnitsRing[_collectingSlot][_collectedCount++] = new UnitId(entity.Id);
 	}
 
 	private void CollectIdleUnits(Entity entity, ref Owner owner, ref UnitOwnerPlayer unitOwner)
@@ -547,13 +592,13 @@ public partial class ServerGameAPI
 		if (_context.World.Has<MoveTo>(entity) || _context.World.Has<AttackMove>(entity) || _context.World.Has<AttackTarget>(entity)) return;
 		if (_context.World.Has<Gatherer>(entity) && _context.World.Get<Gatherer>(entity).TargetEntity != Entity.Null) return;
 
-		_ownedUnitsBuffer[_collectedCount++] = new UnitId(entity.Id);
+		_ownedUnitsRing[_collectingSlot][_collectedCount++] = new UnitId(entity.Id);
 	}
 
 	private void CollectResourceNodes(Entity entity, ref ResourceNode node)
 	{
 		if (_collectedCount >= OwnedUnitsBufferCapacity) return;
 
-		_resourceNodeBuffer[_collectedCount++] = new ResourceNodeId(entity.Id);
+		_resourceNodeRing[_collectingSlot][_collectedCount++] = new ResourceNodeId(entity.Id);
 	}
 }

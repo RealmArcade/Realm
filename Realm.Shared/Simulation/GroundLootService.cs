@@ -25,7 +25,7 @@ public class GroundLootService
 
 	private readonly record struct PickupHolder(Entity Unit, int LootItemId, Vector3 Position);
 
-	private readonly record struct DropHolder(Entity Unit, string ItemId, int Charges, Vector3 Target, Vector3 Position);
+	private readonly record struct DropHolder(Entity Unit, string ItemId, int Charges, Vector3 Target, Vector3 Position, Entity Recipient);
 
 	private static readonly QueryDescription AllLootQuery = new QueryDescription().WithAll<GroundLoot, Position>();
 	private static readonly QueryDescription CandidateQuery = new QueryDescription().WithAll<Position, Owner, Health>().WithNone<Dead, Building>();
@@ -45,7 +45,6 @@ public class GroundLootService
 	private readonly EntityCallback<PickupTask, Position> _collectPickupHolders;
 	private readonly EntityCallback<DropItemTask, Position> _collectDropHolders;
 
-	private Vector3 _pickupCenter;
 	private float _pickupRadiusSquared;
 	private int _collectedCount;
 	private string _pickupItemTypeId = string.Empty;
@@ -63,7 +62,7 @@ public class GroundLootService
 
 	public EcsWorld World => _context.World;
 
-	public LootItemId Spawn(string itemTypeId, Vector3 position, int charges = 1, float lifetime = 0f, float pickupRadius = DefaultPickupRadius, bool autoPickup = true, int ownerPlayerIndex = -1)
+	public LootItemId Spawn(string itemTypeId, Vector3 position, int charges = 1, float lifetime = 0f, float pickupRadius = DefaultPickupRadius, bool autoPickup = false, int ownerPlayerIndex = -1)
 	{
 		if (string.IsNullOrWhiteSpace(itemTypeId)) return LootItemId.Invalid;
 
@@ -106,7 +105,6 @@ public class GroundLootService
 	public ReadOnlySpan<LootItemId> InRadius(Vector3 center, float radius)
 	{
 		ReadOnlySpan<LootItemId> all = All();
-		_pickupCenter = center;
 		_pickupRadiusSquared = radius * radius;
 
 		int kept = 0;
@@ -148,11 +146,10 @@ public class GroundLootService
 
 	public bool CollectForPlayer(int lootItemId, int playerIndex)
 	{
-		if (!TryRead(lootItemId, out GroundLoot loot, out Vector3 position)) return false;
+		if (!TryRead(lootItemId, out GroundLoot loot, out _)) return false;
 		if (loot.OwnerPlayerIndex >= 0 && loot.OwnerPlayerIndex != playerIndex) return false;
 
 		_sweepResult.Clear();
-		_pickupCenter = position;
 		_pickupItemTypeId = loot.ItemTypeId;
 		_pickupOwnerPlayerIndex = playerIndex;
 		World.Query(in CandidateQuery, _pickupCandidates);
@@ -168,6 +165,12 @@ public class GroundLootService
 		return false;
 	}
 
+	/// <summary>
+	///     Ages every ground item and removes the ones whose time ran out. A unit never takes an item just by standing
+	///     near it: the item goes to that unit only when it was ordered to pick it up, so a drop waits on the ground
+	///     until a player right-clicks it with a unit selected. The order itself is walked in <see cref="StepPickupOrders" />.
+	/// </summary>
+	/// <param name="deltaSeconds">The length of the simulation tick the items are aged by.</param>
 	public void Step(float deltaSeconds)
 	{
 		StepDropOrders();
@@ -184,33 +187,12 @@ public class GroundLootService
 			if (!World.IsAlive(entity) || !World.Has<GroundLoot>(entity)) continue;
 
 			GroundLoot loot = World.Get<GroundLoot>(entity);
-			if (loot.Lifetime > 0f)
-			{
-				loot.RemainingLifetime -= deltaSeconds;
-				World.Set(entity, loot);
+			if (loot.Lifetime <= 0f) continue;
 
-				if (loot.RemainingLifetime <= 0f)
-				{
-					_expired.Add(entity);
-					continue;
-				}
-			}
+			loot.RemainingLifetime -= deltaSeconds;
+			World.Set(entity, loot);
 
-			if (!loot.AutoPickup) continue;
-
-			Vector3 position = World.Has<Position>(entity) ? World.Get<Position>(entity).Value : Vector3.Zero;
-			_sweepResult.Clear();
-			_pickupCenter = position;
-			_pickupRadiusSquared = loot.PickupRadius * loot.PickupRadius;
-			_pickupItemTypeId = loot.ItemTypeId;
-			_pickupOwnerPlayerIndex = loot.OwnerPlayerIndex;
-			World.Query(in CandidateQuery, _pickupCandidates);
-
-			Entity nearest = NearestCandidate(position);
-			if (nearest == Entity.Null) continue;
-			if (!_items.Equip(nearest, loot.ItemTypeId, loot.Charges)) continue;
-
-			_expired.Add(entity);
+			if (loot.RemainingLifetime <= 0f) _expired.Add(entity);
 		}
 
 		for (int index = 0; index < _expired.Count; index++)
@@ -246,8 +228,37 @@ public class GroundLootService
 			int dropped = _items.TakeCharges(holder.Unit, holder.ItemId, holder.Charges);
 			if (dropped <= 0) continue;
 
+			if (HandOver(holder, dropped)) continue;
+
 			Spawn(holder.ItemId, holder.Position, dropped, pickupRadius: DefaultPickupRadius, autoPickup: false, ownerPlayerIndex: OwnerPlayerIndex(holder.Unit));
 		}
+	}
+
+	/// <summary>
+	///     Puts the pieces leaving a unit's hands straight into the inventory of the unit it walked up to. Only the room
+	///     that unit has is handed over: the rest goes to the ground at the giver's feet, so a full recipient never
+	///     swallows the item and a partial handover never leaves the piece in limbo between the two inventories.
+	/// </summary>
+	/// <param name="holder">The unit letting the pieces go.</param>
+	/// <param name="dropped">How many pieces left its inventory.</param>
+	/// <returns>True when the pieces went to a unit and no ground item is owed.</returns>
+	private bool HandOver(DropHolder holder, int dropped)
+	{
+		Entity recipient = holder.Recipient;
+		if (recipient == Entity.Null || !World.IsAlive(recipient) || World.Has<Dead>(recipient)) return false;
+		if (recipient == holder.Unit) return false;
+
+		int handed = 0;
+		while (handed < dropped && _items.CanCarry(recipient, holder.ItemId) && _items.Equip(recipient, holder.ItemId, 1))
+		{
+			handed++;
+		}
+
+		if (handed <= 0) return false;
+		if (handed >= dropped) return true;
+
+		Spawn(holder.ItemId, holder.Position, dropped - handed, pickupRadius: DefaultPickupRadius, autoPickup: false, ownerPlayerIndex: OwnerPlayerIndex(holder.Unit));
+		return true;
 	}
 
 	/// <summary>
@@ -300,7 +311,7 @@ public class GroundLootService
 	{
 		if (_dropHolders.Count == DropHolderCapacity) return;
 
-		_dropHolders.Add(new DropHolder(entity, task.ItemId, task.Charges, task.Target, position.Value));
+		_dropHolders.Add(new DropHolder(entity, task.ItemId, task.Charges, task.Target, position.Value, task.Recipient));
 	}
 
 	private int OwnerPlayerIndex(Entity unit)
@@ -325,25 +336,5 @@ public class GroundLootService
 		if (!_items.CanCarry(entity, _pickupItemTypeId)) return;
 
 		_sweepResult.Add(entity);
-	}
-
-	private Entity NearestCandidate(Vector3 position)
-	{
-		Entity nearest = Entity.Null;
-		float nearestDistanceSquared = float.MaxValue;
-
-		for (int index = 0; index < _sweepResult.Count; index++)
-		{
-			if (!World.TryGet<Position>(_sweepResult[index], out Position candidate)) continue;
-
-			float distanceSquared = Vector3.DistanceSquared(candidate.Value, position);
-			if (distanceSquared > _pickupRadiusSquared) continue;
-			if (distanceSquared >= nearestDistanceSquared) continue;
-
-			nearestDistanceSquared = distanceSquared;
-			nearest = _sweepResult[index];
-		}
-
-		return nearest;
 	}
 }

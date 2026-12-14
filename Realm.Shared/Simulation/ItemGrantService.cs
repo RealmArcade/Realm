@@ -27,14 +27,15 @@ public class ItemGrantService
 		if (!World.IsAlive(entity) || string.IsNullOrWhiteSpace(itemId)) return false;
 		if (!World.Has<Inventory>(entity)) return true;
 
+		int slotLimit = SlotLimitOf(entity);
 		ref Inventory inventory = ref World.Get<Inventory>(entity);
 		ItemMetadata? item = _catalog.FindItem(itemId);
 		if (item != null && !string.IsNullOrEmpty(item.ResourceType))
 		{
-			return inventory.AvailableRoom(itemId, StackLimitOf(item), SlotLimit) > 0;
+			return inventory.AvailableRoom(itemId, StackLimitOf(item), slotLimit) > 0;
 		}
 
-		return CountEquippedKinds(ref inventory) < SlotLimit || inventory.HasItem(itemId);
+		return CountEquippedKinds(ref inventory) < slotLimit || inventory.HasItem(itemId);
 	}
 
 	/// <summary>
@@ -60,8 +61,16 @@ public class ItemGrantService
 		return kinds;
 	}
 
-	/// <summary>The number of inventory slots the match grants a unit, which equipment and resources share.</summary>
-	private int SlotLimit => _context.MapRules.InventorySlotLimit;
+	/// <summary>Answers how many slots the unit may fill, which its own unlocked count may narrow below the match rule.</summary>
+	/// <param name="entity">The unit whose carrying room is asked about.</param>
+	/// <returns>The number of slots the unit may fill, never negative.</returns>
+	private int SlotLimitOf(Entity entity)
+	{
+		int matchLimit = _context.MapRules.InventorySlotLimit;
+		if (!World.Has<Inventory>(entity)) return matchLimit;
+
+		return World.Get<Inventory>(entity).UsableSlotLimit(matchLimit);
+	}
 
 	private static int StackLimitOf(ItemMetadata item)
 	{
@@ -87,8 +96,9 @@ public class ItemGrantService
 		ItemMetadata? metadata = _catalog.FindItem(itemId);
 		int limit = metadata != null ? StackLimitOf(metadata) : 1;
 		int added = Math.Max(1, charges);
+		int slotLimit = SlotLimitOf(entity);
 		ref Inventory inventory = ref World.Get<Inventory>(entity);
-		if (!inventory.AddItem(itemId, added, limit, SlotLimit)) return false;
+		if (!inventory.AddItem(itemId, added, limit, slotLimit)) return false;
 
 		ApplyGrants(entity, itemId);
 		if (soulbound) BindItem(entity, itemId);

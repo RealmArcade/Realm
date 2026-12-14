@@ -88,6 +88,24 @@ public partial class ServerGameAPI
 		return Items.Equip(entity, itemId, charges, soulbound: true);
 	}
 
+	public void SetUnitInventorySlots(UnitId unit, int slots)
+	{
+		Entity entity = ResolveUnit(unit);
+		if (entity == Entity.Null) return;
+
+		int unlocked = Math.Clamp(slots, 0, InventorySlotArray.Capacity);
+		if (!_context.World.Has<Inventory>(entity))
+		{
+			if (unlocked <= 0) return;
+
+			_context.World.Add(entity, new Inventory { UnlockedSlots = unlocked });
+			return;
+		}
+
+		ref Inventory inventory = ref _context.World.Get<Inventory>(entity);
+		inventory.UnlockedSlots = unlocked;
+	}
+
 	public bool RemoveItemFromUnit(UnitId unit, string itemId)
 	{
 		Entity entity = ResolveUnit(unit);

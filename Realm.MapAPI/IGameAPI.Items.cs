@@ -91,4 +91,21 @@ public partial interface IGameAPI
 	/// <param name="buffId">The buff identifier.</param>
 	/// <returns>True if active; otherwise, false.</returns>
 	bool UnitHasBuff(UnitId unit, string buffId);
+
+	/// <summary>
+	/// Sets how many of the unit's inventory slots are unlocked, which is how a map grows a unit's carrying room as the
+	/// unit grows in rank.
+	/// </summary>
+	/// <remarks>
+	/// An unlocked slot is one the unit may fill. Slots above the number are drawn locked on the unit's inventory plate
+	/// and refuse an item, so a unit with two unlocked slots of six carries two item kinds and shows that the rest are
+	/// not yet earned. The match's inventory slot rule is the ceiling, and the storage the inventory owns caps the number
+	/// as well. A value of zero hands the unit back to the match rule and unlocks every slot the match grants. A unit
+	/// that carries no inventory gains one, so a map may state the count before it hands over an item. The count lives on
+	/// the unit entity, so it follows the unit through level changes and element swaps and is gone when the entity is
+	/// destroyed.
+	/// </remarks>
+	/// <param name="unit">The unit whose slots are unlocked.</param>
+	/// <param name="slots">The number of slots to unlock, from zero to the storage the inventory owns.</param>
+	void SetUnitInventorySlots(UnitId unit, int slots);
 }

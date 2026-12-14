@@ -24,7 +24,7 @@ public struct GroundLoot
 
 	public int OwnerPlayerIndex { get; set; }
 
-	public GroundLoot(int uniqueId, string itemTypeId, int charges, float lifetime, float pickupRadius = 2.0f, bool autoPickup = true, int ownerPlayerIndex = -1)
+	public GroundLoot(int uniqueId, string itemTypeId, int charges, float lifetime, float pickupRadius = 2.0f, bool autoPickup = false, int ownerPlayerIndex = -1)
 	{
 		UniqueId = uniqueId;
 		StringId = StringRegistry.GetOrAdd(itemTypeId);

@@ -124,7 +124,6 @@ public class UnitStatsPanel
 	private string _lastGroundItemId = string.Empty;
 	private int _lastGroundItemCharges = -1;
 	private int _lastGroundItemSecondsRemaining = -1;
-	private bool _lastGroundItemAutomaticPickup;
 	private bool _showingGroundItemSheet;
 	private StatCategory? _popupCategory;
 	private ulong _lastSignature;
@@ -374,7 +373,6 @@ public class UnitStatsPanel
 		int charges = lootItem.Charges;
 		float lifetime = lootItem.Lifetime;
 		float remainingLifetime = lootItem.RemainingLifetime;
-		bool automaticPickup = lootItem.AutoPickup;
 
 		var world = GameContext.World;
 		if (world != null && lootItem.Entity != Entity.Null && world.IsAlive(lootItem.Entity)
@@ -383,20 +381,17 @@ public class UnitStatsPanel
 			charges = groundLoot.Charges;
 			lifetime = groundLoot.Lifetime;
 			remainingLifetime = groundLoot.RemainingLifetime;
-			automaticPickup = groundLoot.AutoPickup;
 		}
 
 		int secondsRemaining = lifetime > 0f ? Mathf.Max(0, Mathf.CeilToInt(remainingLifetime)) : -1;
 		bool sheetChanged = !string.Equals(_lastGroundItemId, lootItem.ItemTypeId, StringComparison.Ordinal)
 		                    || _lastGroundItemCharges != charges
-		                    || _lastGroundItemSecondsRemaining != secondsRemaining
-		                    || _lastGroundItemAutomaticPickup != automaticPickup;
+		                    || _lastGroundItemSecondsRemaining != secondsRemaining;
 		if (_showingGroundItemSheet && !sheetChanged) return;
 
 		_lastGroundItemId = lootItem.ItemTypeId;
 		_lastGroundItemCharges = charges;
 		_lastGroundItemSecondsRemaining = secondsRemaining;
-		_lastGroundItemAutomaticPickup = automaticPickup;
 
 		ItemMetadata? metadata = null;
 		GameContext.RegistryService?.ItemRegistry.TryGetValue(lootItem.ItemTypeId, out metadata);
@@ -458,14 +453,11 @@ public class UnitStatsPanel
 			sheet.Append(MapText.Translate(metadata.Requirements));
 		}
 
-		string pickupMode = automaticPickup
-			? TranslationServer.Translate("AUTOMATIC")
-			: TranslationServer.Translate("BY HAND");
-
+		// A drop never takes itself up: it leaves the ground only for the unit its player right-clicked the item with.
 		sheet.Append('\n');
 		sheet.Append(TranslationServer.Translate("PICKUP"));
 		sheet.Append(": ");
-		sheet.Append(pickupMode);
+		sheet.Append(TranslationServer.Translate("BY HAND"));
 
 		if (secondsRemaining >= 0)
 		{

@@ -630,6 +630,14 @@
             <param name="slotLimit">The number of slots the unit may fill, which is the match's rule rather than the storage size.</param>
             <returns>The number of pieces that would fit, never negative.</returns>
         </member>
+        <member name="M:Realm.Ecs.Components.Core.Inventory.UsableSlotLimit(System.Int32)">
+            <summary>
+                Answers how many slots this inventory may fill under the stated match rule: its own unlocked count when it
+                states one, otherwise every slot the match grants.
+            </summary>
+            <param name="matchSlotLimit">The number of slots the match grants a unit.</param>
+            <returns>The number of slots that may hold an item, never above the storage this inventory owns.</returns>
+        </member>
         <member name="M:Realm.Ecs.Components.Core.Inventory.AddItem(System.String,System.Int32,System.Int32,System.Int32)">
             <summary>
                 Adds an item, filling each slot only up to the stated stack limit and opening further slots for the overflow
@@ -1067,8 +1075,12 @@
         <member name="T:Realm.Ecs.Components.Resources.DropItemTask">
             <summary>
                 Tracks the item a unit was told to put down: which item, how many pieces of it leave the inventory, and the spot
-                the unit walks to before it lets go.
+                the unit walks to before it lets go. The spot may be another unit standing there, in which case the pieces are
+                handed into that unit's inventory rather than laid on the ground.
             </summary>
+        </member>
+        <member name="F:Realm.Ecs.Components.Resources.DropItemTask.Recipient">
+            <summary>Gets or sets the unit the pieces are handed to, or <see cref="F:Realm.Ecs.Entity.Null" /> for the ground.</summary>
         </member>
         <member name="T:Realm.Ecs.Components.Resources.Food">
             <summary>

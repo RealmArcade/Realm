@@ -16,7 +16,7 @@ public partial class LootItem3D : Node3D
 	public float Lifetime { get; set; }
 	public float RemainingLifetime { get; set; }
 	public float PickupRadius { get; set; } = 2.0f;
-	public bool AutoPickup { get; set; } = true;
+	public bool AutoPickup { get; set; } = false;
 	public int OwnerPlayerIndex { get; set; } = -1;
 	public bool IsDespawned { get; set; }
 	public Entity Entity { get; set; }

@@ -88,6 +88,7 @@ public partial class InGameHUDViewModel
 		info.Player = u.Player;
 		info.IsBuilding = u.IsBuilding;
 		info.HasInventory = false;
+		info.UsableInventorySlots = 0;
 		info.Name = u.UnitId;
 		info.IsUnderConstruction = false;
 		info.HasProduction = false;
@@ -245,10 +246,13 @@ public partial class InGameHUDViewModel
 		info.InventoryItems.Clear();
 		info.CarriedConsumables.Clear();
 		info.HasInventory = world.Has<Inventory>(u.Entity);
+		int matchSlotLimit = GameContext.Simulation?.MapRules.InventorySlotLimit ?? InventorySlotArray.Capacity;
+		info.UsableInventorySlots = matchSlotLimit;
 
 		if (info.HasInventory)
 		{
 			var inv = world.Get<Inventory>(u.Entity);
+			info.UsableInventorySlots = inv.UsableSlotLimit(matchSlotLimit);
 			for (int itemIndex = 0; itemIndex < inv.Count; itemIndex++)
 			{
 				string? itemId = inv.GetItemId(itemIndex);

@@ -33,6 +33,7 @@ public class SelectedUnitInfo
 	public List<CarriedItemInfo> InventoryItems { get; set; } = new();
 	public List<CarriedConsumableInfo> CarriedConsumables { get; set; } = new();
 	public bool HasInventory { get; set; }
+	public int UsableInventorySlots { get; set; }
 
 	public bool HasProduction { get; set; }
 	public string? ProductionTitle { get; set; }
