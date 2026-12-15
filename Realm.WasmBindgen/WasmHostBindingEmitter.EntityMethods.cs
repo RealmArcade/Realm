@@ -85,7 +85,7 @@ public static partial class WasmHostBindingEmitter
 	private static string BuildEntityLambdaParams(IMethodSymbol method, List<ParamInfo> paramInfos, bool needsRetArea)
 	{
 		bool hasStringParam = method.Parameters.Any(p => p.Type.SpecialType == SpecialType.System_String);
-		bool hasListParam = method.Parameters.Any(p => WasmTypeClassifier.ClassifyParam(p.Type) == PrmKind.StringListParam || WasmTypeClassifier.ClassifyParam(p.Type) == PrmKind.FloatListParam);
+		bool hasListParam = method.Parameters.Any(p => IsListParam(WasmTypeClassifier.ClassifyParam(p.Type)));
 		bool needsCaller = hasStringParam || hasListParam || needsRetArea;
 
 		var lambdaParams = new List<string>();
@@ -135,6 +135,7 @@ public static partial class WasmHostBindingEmitter
 			PrmKind.StringParam => $"int {p.Name}Ptr, int {p.Name}Len",
 			PrmKind.StringListParam => $"int {p.Name}Ptr, int {p.Name}Len",
 			PrmKind.FloatListParam => $"int {p.Name}Ptr, int {p.Name}Len",
+			PrmKind.IntListParam => $"int {p.Name}Ptr, int {p.Name}Len",
 			PrmKind.DirectFloat => $"float {p.Name}",
 			PrmKind.DirectInt or PrmKind.BoolParam => $"int {p.Name}",
 			PrmKind.EntityParam => $"int {p.Name}RawId",
@@ -155,6 +156,8 @@ public static partial class WasmHostBindingEmitter
 				sb.AppendLine($"                string[] {p.Name} = ReadGuestStringList(caller, {p.Name}Ptr, {p.Name}Len);");
 			else if (p.Kind == PrmKind.FloatListParam)
 				sb.AppendLine($"                float[] {p.Name} = ReadGuestFloatList(caller, {p.Name}Ptr, {p.Name}Len);");
+			else if (p.Kind == PrmKind.IntListParam)
+				sb.AppendLine($"                int[] {p.Name} = ReadGuestIntList(caller, {p.Name}Ptr, {p.Name}Len);");
 			else if (p.Kind == PrmKind.Vector3Param)
 				sb.AppendLine($"                var {p.Name} = new System.Numerics.Vector3({p.Name}X, {p.Name}Y, {p.Name}Z);");
 			else if (p.Kind == PrmKind.EntityParam)

@@ -277,6 +277,7 @@ public static class WasmWitDocumentWriter
 			PrmKind.StringParam => $"{paramName}: string",
 			PrmKind.StringListParam => $"{paramName}: list<string>",
 			PrmKind.FloatListParam => $"{paramName}: list<f32>",
+			PrmKind.IntListParam => $"{paramName}: list<s32>",
 			PrmKind.Vector2Param => $"{paramName}-x: f32, {paramName}-y: f32",
 			PrmKind.Vector3Param => $"{paramName}-x: f32, {paramName}-y: f32, {paramName}-z: f32",
 			PrmKind.EntityParam => paramName.EndsWith("-id", StringComparison.OrdinalIgnoreCase) ? $"{paramName}: s32" : $"{paramName}-id: s32",

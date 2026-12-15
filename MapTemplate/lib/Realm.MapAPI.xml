@@ -4,6 +4,24 @@
         <name>Realm.MapAPI</name>
     </assembly>
     <members>
+        <member name="T:Realm.MapAPI.AbilityResource">
+            <summary>
+            Names one resource an ability can cost. A map passes these values, cast to <see cref="T:System.Int32"/>, in the
+            <c>resourceKinds</c> array of <see cref="M:Realm.MapAPI.IGameAPI.SetAbilityCosts(Realm.Ecs.UnitId,System.String,System.Int32[],System.Single[])"/>.
+            </summary>
+        </member>
+        <member name="F:Realm.MapAPI.AbilityResource.Gold">
+            <summary>Gold that the map moves itself.</summary>
+        </member>
+        <member name="F:Realm.MapAPI.AbilityResource.Wood">
+            <summary>Wood that the map moves itself.</summary>
+        </member>
+        <member name="F:Realm.MapAPI.AbilityResource.Stone">
+            <summary>Stone that the map moves itself.</summary>
+        </member>
+        <member name="F:Realm.MapAPI.AbilityResource.Mana">
+            <summary>Mana that the engine takes when the ability is cast.</summary>
+        </member>
         <member name="T:Realm.MapAPI.AchievementSaveData">
             <summary>
             Represents persistent progress and completion state for an achievement or quest milestone.
@@ -3090,24 +3108,21 @@
             Sets whether an ability on a unit is disabled or hidden in the UI.
             </summary>
         </member>
-        <member name="M:Realm.MapAPI.IGameAPI.SetAbilityManaCost(Realm.Ecs.UnitId,System.String,System.Single)">
+        <member name="M:Realm.MapAPI.IGameAPI.SetAbilityCosts(Realm.Ecs.UnitId,System.String,System.Int32[],System.Single[])">
             <summary>
-            Sets the mana cost of a unit's ability.
-            </summary>
-        </member>
-        <member name="M:Realm.MapAPI.IGameAPI.SetAbilityWoodCost(Realm.Ecs.UnitId,System.String,System.Single)">
-            <summary>
-            States the wood an ability costs on one unit's card, which is the price its tooltip paints.
+            States what an ability costs on one unit's card, for each resource the map prices.
             </summary>
             <remarks>
-            The engine takes no payment for an ability: a map that charges for one moves the wood itself and calls this so
-            that every player's card states the price that map now charges. The price belongs to the unit as well as the
-            ability, because two players may hold the same ability at different prices, and a call replaces the cost the
-            ability's metadata states.
+            The engine takes no payment for gold, wood or stone: a map that charges one moves the resource itself and calls
+            this so that every player's card states the price that map now charges. The price belongs to the unit as well as
+            the ability, because two players may hold the same ability at different prices, and a call replaces the cost the
+            ability's metadata states. Mana is the exception: the engine takes it when the ability is cast, so a mana cost
+            stated here is also the cost the engine charges.
             </remarks>
-            <param name="unit">The unit whose card shows the ability.</param>
+            <param name="unit">The unit whose card shows the ability. A resource other than mana needs a live unit.</param>
             <param name="abilityId">The ability to price.</param>
-            <param name="woodCost">The wood the card shows, in the map's own currency.</param>
+            <param name="resourceKinds">One <see cref="T:Realm.MapAPI.AbilityResource"/> value per price, in the same order as the costs.</param>
+            <param name="resourceCosts">The amount of each resource the card states, in the map's own currency.</param>
         </member>
         <member name="M:Realm.MapAPI.IGameAPI.IsSteamAvailable(System.Int32)">
             <summary>

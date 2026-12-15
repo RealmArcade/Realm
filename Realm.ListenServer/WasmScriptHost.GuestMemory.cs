@@ -107,6 +107,21 @@ public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisp
 		return result;
 	}
 
+	private int[] ReadGuestIntList(Caller caller, int address, int count)
+	{
+		var memory = caller.GetMemory("memory");
+		if (memory == null || count <= 0) return Array.Empty<int>();
+
+		ReadOnlySpan<byte> source = memory.GetSpan(address, count * 4);
+		var result = new int[count];
+		for (int i = 0; i < count; i++)
+		{
+			result[i] = BinaryPrimitives.ReadInt32LittleEndian(source.Slice(i * 4, 4));
+		}
+
+		return result;
+	}
+
 	private float[] ReadGuestFloatList(Caller caller, int address, int count)
 	{
 		var memory = caller.GetMemory("memory");

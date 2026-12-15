@@ -88,7 +88,7 @@ public static class UIHelper
 		return $"{header}\n{body}";
 	}
 
-	// A map states what an ability costs on one unit with SetAbilityWoodCost, and that price arrives as a published
+	// A map states what an ability costs on one unit with SetAbilityCosts, and that price arrives as a published
 	// tooltip value. The card reads it before the metadata, so it states the price the map charges now.
 	private static float AbilityCost(string? abilityId, Entity owner, string cost, float fallback)
 	{

@@ -243,21 +243,18 @@ public partial interface IGameAPI
 	void SetAbilityState(UnitId unit, string abilityId, bool disabled, bool hidden);
 
 	/// <summary>
-	/// Sets the mana cost of a unit's ability.
-	/// </summary>
-	void SetAbilityManaCost(UnitId unit, string abilityId, float manaCost);
-
-	/// <summary>
-	/// States the wood an ability costs on one unit's card, which is the price its tooltip paints.
+	/// States what an ability costs on one unit's card, for each resource the map prices.
 	/// </summary>
 	/// <remarks>
-	/// The engine takes no payment for an ability: a map that charges for one moves the wood itself and calls this so
-	/// that every player's card states the price that map now charges. The price belongs to the unit as well as the
-	/// ability, because two players may hold the same ability at different prices, and a call replaces the cost the
-	/// ability's metadata states.
+	/// The engine takes no payment for gold, wood or stone: a map that charges one moves the resource itself and calls
+	/// this so that every player's card states the price that map now charges. The price belongs to the unit as well as
+	/// the ability, because two players may hold the same ability at different prices, and a call replaces the cost the
+	/// ability's metadata states. Mana is the exception: the engine takes it when the ability is cast, so a mana cost
+	/// stated here is also the cost the engine charges.
 	/// </remarks>
-	/// <param name="unit">The unit whose card shows the ability.</param>
+	/// <param name="unit">The unit whose card shows the ability. A resource other than mana needs a live unit.</param>
 	/// <param name="abilityId">The ability to price.</param>
-	/// <param name="woodCost">The wood the card shows, in the map's own currency.</param>
-	void SetAbilityWoodCost(UnitId unit, string abilityId, float woodCost);
+	/// <param name="resourceKinds">One <see cref="AbilityResource"/> value per price, in the same order as the costs.</param>
+	/// <param name="resourceCosts">The amount of each resource the card states, in the map's own currency.</param>
+	void SetAbilityCosts(UnitId unit, string abilityId, int[] resourceKinds, float[] resourceCosts);
 }

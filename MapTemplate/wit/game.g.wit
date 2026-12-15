@@ -182,16 +182,15 @@ interface game-api {
     send-message-to-player: func(player-index: s32, message: string);
     set-ability-auto-cast: func(unit-id: s32, ability-id: string, active: bool);
     set-ability-cooldown: func(unit-id: s32, ability-id: string, cooldown: f32);
+    set-ability-costs: func(unit-id: s32, ability-id: string, resource-kinds: list<s32>, resource-costs: list<f32>);
     set-ability-grid-position: func(ability-id: string, x: s32, y: s32);
     set-ability-hotkey: func(ability-id: string, hotkey: string);
     set-ability-icon: func(ability-id: string, icon-path: string);
     set-ability-instant: func(ability-id: string, is-instant: bool);
-    set-ability-mana-cost: func(unit-id: s32, ability-id: string, mana-cost: f32);
     set-ability-state: func(unit-id: s32, ability-id: string, disabled: bool, hidden: bool);
     set-ability-tooltip: func(ability-id: string, tooltip: string);
     set-ability-tooltip-text: func(ability-id: string, key: string, value: string);
     set-ability-tooltip-value: func(ability-id: string, key: string, value: f32);
-    set-ability-wood-cost: func(unit-id: s32, ability-id: string, wood-cost: f32);
     set-cinematic-bars-visible: func(player-index: s32, visible: bool);
     set-countdown-timer-label: func(label: string);
     set-day-night-cycle-enabled: func(enabled: bool);

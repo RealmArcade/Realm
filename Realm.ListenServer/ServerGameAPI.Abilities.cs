@@ -210,21 +210,41 @@ public partial class ServerGameAPI
 		_abilities.SetUnitAbilityState(unit.Value, abilityId, disabled, hidden);
 	}
 
-	public void SetAbilityManaCost(UnitId unit, string abilityId, float manaCost)
+	public void SetAbilityCosts(UnitId unit, string abilityId, int[] resourceKinds, float[] resourceCosts)
 	{
 		if (string.IsNullOrWhiteSpace(abilityId)) return;
+		if (resourceKinds == null || resourceCosts == null) return;
 
-		_abilities.SetUnitAbilityManaCost(unit.IsValid ? unit.Value : 0, abilityId, Math.Max(0f, manaCost));
+		int count = Math.Min(resourceKinds.Length, resourceCosts.Length);
+		for (int index = 0; index < count; index++)
+		{
+			float cost = Math.Max(0f, resourceCosts[index]);
+			switch ((AbilityResource)resourceKinds[index])
+			{
+				case AbilityResource.Mana:
+					// Mana is the one price the engine takes, so it becomes the ability's cost as well as its card text.
+					_abilities.SetUnitAbilityManaCost(unit.IsValid ? unit.Value : 0, abilityId, cost);
+					break;
+				case AbilityResource.Gold:
+					StateAbilityResourceCost(unit, abilityId, AbilityCostKeys.Gold, cost);
+					break;
+				case AbilityResource.Wood:
+					StateAbilityResourceCost(unit, abilityId, AbilityCostKeys.Wood, cost);
+					break;
+				case AbilityResource.Stone:
+					StateAbilityResourceCost(unit, abilityId, AbilityCostKeys.Stone, cost);
+					break;
+			}
+		}
 	}
 
-	public void SetAbilityWoodCost(UnitId unit, string abilityId, float woodCost)
+	// A card reads the price of its ability from this published value, so a price a map states here paints the
+	// tooltip on every client instead of the cost the ability's metadata states.
+	private void StateAbilityResourceCost(UnitId unit, string abilityId, string costKey, float cost)
 	{
-		if (!unit.IsValid || string.IsNullOrWhiteSpace(abilityId)) return;
+		if (!unit.IsValid) return;
 
-		// A card reads the price of its ability from this published value, so a price a map states here paints the
-		// tooltip on every client instead of the cost the ability's metadata states.
-		WriteTooltipNumber(UnitOwnerKind, unit.Value.ToString(),
-			AbilityCostKeys.ForAbility(abilityId, AbilityCostKeys.Wood), Math.Max(0f, woodCost));
+		WriteTooltipNumber(UnitOwnerKind, unit.Value.ToString(), AbilityCostKeys.ForAbility(abilityId, costKey), cost);
 	}
 
 	public float? AbilityManaCostFor(Entity caster, string abilityId)

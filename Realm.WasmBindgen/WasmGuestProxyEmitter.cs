@@ -492,6 +492,14 @@ public static class WasmGuestProxyEmitter
 			return true;
 		}
 
+		if (WasmTypeClassifier.ClassifyParam(p.Type) == PrmKind.IntListParam)
+		{
+			callArgs.Add(p.Type is IArrayTypeSymbol
+				? $"{p.Name} ?? System.Array.Empty<int>()"
+				: $"{p.Name}.ToArray()");
+			return true;
+		}
+
 		return false;
 	}
 

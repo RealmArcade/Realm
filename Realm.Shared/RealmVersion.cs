@@ -7,7 +7,7 @@ public static class RealmVersion
 {
 	public const string GameBuildNumber = "v0.0.7";
 
-	public const int EngineGeneration = 2;
+	public const int EngineGeneration = 3;
 	public static readonly string GameBinaryVersion = GetGameBinaryVersion();
 
 	public static string GetGameBinaryVersion(Assembly? assembly = null)
