@@ -47,7 +47,11 @@ public partial class GameHost
 
 		if (GameContext.InGameHud != null)
 		{
-			Hud.ShowFeedbackText($"Casting: Select Location for {spellId.ToUpper()}", new Color(1f, 0.7f, 0.1f));
+			AbilityDefinition? def = GetAbilityDefinition(spellId);
+			string prompt = def != null && def.TargetType == Realm.Shared.Metadata.TargetType.Item
+				? $"Casting: Select Inventory Slot for {spellId.ToUpper()}"
+				: $"Casting: Select Location for {spellId.ToUpper()}";
+			Hud.ShowFeedbackText(prompt, new Color(1f, 0.7f, 0.1f));
 		}
 	}
 
@@ -60,7 +64,7 @@ public partial class GameHost
 	{
 		string? armed = ActiveSpellTargeting;
 		AbilityDefinition? def = string.IsNullOrEmpty(armed) ? null : GetAbilityDefinition(armed);
-		if (def == null || def.TargetType == Realm.Shared.Metadata.TargetType.None || GameContext.PerspectiveFilter.IsSpectating)
+		if (def == null || def.TargetType is Realm.Shared.Metadata.TargetType.None or Realm.Shared.Metadata.TargetType.Item || GameContext.PerspectiveFilter.IsSpectating)
 		{
 			HideSpellTargetRing();
 			return;
@@ -97,6 +101,7 @@ public partial class GameHost
 			Realm.Shared.Metadata.TargetType.Ally => allied,
 			Realm.Shared.Metadata.TargetType.Enemy => !allied,
 			Realm.Shared.Metadata.TargetType.Any => true,
+			Realm.Shared.Metadata.TargetType.Item => false,
 			_ => false,
 		};
 	}
@@ -129,7 +134,24 @@ public partial class GameHost
 		if (_spellTargetRing != null && GodotObject.IsInstanceValid(_spellTargetRing)) _spellTargetRing.Visible = false;
 	}
 
-	private void ExecuteSpellCast(string spellId, Vector3 position, int targetEntityId)
+	public void CastSpellOnInventorySlot(string spellId, int slotIndex)
+	{
+		if (GameContext.PerspectiveFilter.IsSpectating) return;
+		AbilityDefinition? def = GetAbilityDefinition(spellId);
+		if (def == null || def.TargetType != Realm.Shared.Metadata.TargetType.Item) return;
+
+		Unit3D? focused = GetFocusedSelectedUnit();
+		if (focused == null || !GodotObject.IsInstanceValid(focused) || !World.IsAlive(focused.Entity)) return;
+		if (!GameContext.PerspectiveFilter.CanControl(focused.Player)) return;
+
+		Vector3 position = focused.GlobalPosition;
+		ActiveSpellTargeting = null;
+		Input.SetCustomMouseCursor(null);
+		Input.SetDefaultCursorShape(Input.CursorShape.Arrow);
+		ExecuteSpellCast(spellId, position, 0, slotIndex);
+	}
+
+	private void ExecuteSpellCast(string spellId, Vector3 position, int targetEntityId, int targetInventorySlot = -1)
 	{
 		if (GameContext.PerspectiveFilter.IsSpectating) return;
 
@@ -139,7 +161,7 @@ public partial class GameHost
 
 		if ((_multiplayerActive && !Multiplayer.IsServer()) || GameContext.ServerSession != null)
 		{
-			ExecuteClientMultiplayerSpellCast(spellId, def, position, targetEntityId);
+			ExecuteClientMultiplayerSpellCast(spellId, def, position, targetEntityId, targetInventorySlot);
 			return;
 		}
 
@@ -160,7 +182,7 @@ public partial class GameHost
 			: UnitId.Invalid;
 	}
 
-	private void ExecuteClientMultiplayerSpellCast(string spellId, AbilityDefinition? def, Vector3 position, int targetEntityId)
+	private void ExecuteClientMultiplayerSpellCast(string spellId, AbilityDefinition? def, Vector3 position, int targetEntityId, int targetInventorySlot)
 	{
 		if (def != null)
 		{
@@ -173,7 +195,7 @@ public partial class GameHost
 			targetIds.Add(GetServerEntityId(SelectedUnits[0].Entity));
 		}
 
-		SubmitRemoteCommand("spell", targetIds, position, targetEntityId, spellId);
+		SubmitRemoteCommand("spell", targetIds, position, targetEntityId, spellId, targetInventorySlot: targetInventorySlot);
 	}
 
 	private void ExecuteLocalSpellCast(string spellId, AbilityDefinition? def, Vector3 position, int targetEntityId)

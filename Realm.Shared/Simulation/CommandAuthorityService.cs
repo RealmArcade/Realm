@@ -88,10 +88,11 @@ public ServerCommandResult ExecuteServerCommand(int peerId, NetworkCommand cmd)
 		string? spellId = needsSpellEffect ? cmd.ArgString : null;
 		Vector3 spellPosition = needsSpellEffect ? new Vector3(cmd.TargetPosition.X, cmd.TargetPosition.Y, cmd.TargetPosition.Z) : Vector3.Zero;
 		int spellTargetEntityId = needsSpellEffect ? cmd.TargetEntityId : 0;
+		int spellTargetInventorySlot = needsSpellEffect ? cmd.TargetInventorySlot : -1;
 
 		return new ServerCommandResult(
 			needsBuildUnit, buildUnitType, buildPosition, buildPeerOwner, buildWorkerServerEntityId,
-			needsSpellEffect, spellId, spellPosition, spellTargetEntityId,
+			needsSpellEffect, spellId, spellPosition, spellTargetEntityId, spellTargetInventorySlot,
 			stopVelocityEntityIds, holdVelocityEntityIds,
 			rejectedServerEntityIds, rejectionReason);
 	}

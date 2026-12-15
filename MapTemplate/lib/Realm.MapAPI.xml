@@ -2191,6 +2191,20 @@
             <param name="unitTypeId">The unit definition identifier the rule applies to, matched exactly and case-insensitively.</param>
             <param name="receives">Whether units of that type accept a consumable.</param>
         </member>
+        <member name="M:Realm.MapAPI.IGameAPI.GetSpellTargetInventorySlot(Realm.Ecs.UnitId)">
+            <summary>
+            Returns the inventory slot index an item-targeted ability was aimed at when the cast being handled was made.
+            </summary>
+            <remarks>
+            Read this inside the <see cref="E:Realm.MapAPI.IGameAPI.OnSpellCast" /> handler of an ability whose metadata sets its target type to
+            <c>item</c>. The index counts from zero in the order the inventory lists its items, which is the order the
+            inventory slots are drawn in, and matches <see cref="M:Realm.MapAPI.IGameAPI.GetUnitItems(Realm.Ecs.UnitId)" /> while each carried item fills one slot.
+            The answer is <c>-1</c> when the cast was not aimed at an inventory slot, including every cast of an ability
+            that aims elsewhere.
+            </remarks>
+            <param name="caster">The unit that is casting the ability.</param>
+            <returns>The zero-based inventory slot index, or <c>-1</c> when the cast named no slot.</returns>
+        </member>
         <member name="M:Realm.MapAPI.IGameAPI.UnitHasBuff(Realm.Ecs.UnitId,System.String)">
             <summary>
             Returns true if the specified unit currently has an active buff with the given identifier.

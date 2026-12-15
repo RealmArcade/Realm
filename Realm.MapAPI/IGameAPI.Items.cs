@@ -84,6 +84,20 @@ public partial interface IGameAPI
 	void SetUnitTypeReceivesConsumables(string unitTypeId, bool receives);
 
 	/// <summary>
+	/// Returns the inventory slot index an item-targeted ability was aimed at when the cast being handled was made.
+	/// </summary>
+	/// <remarks>
+	/// Read this inside the <see cref="OnSpellCast" /> handler of an ability whose metadata sets its target type to
+	/// <c>item</c>. The index counts from zero in the order the inventory lists its items, which is the order the
+	/// inventory slots are drawn in, and matches <see cref="GetUnitItems" /> while each carried item fills one slot.
+	/// The answer is <c>-1</c> when the cast was not aimed at an inventory slot, including every cast of an ability
+	/// that aims elsewhere.
+	/// </remarks>
+	/// <param name="caster">The unit that is casting the ability.</param>
+	/// <returns>The zero-based inventory slot index, or <c>-1</c> when the cast named no slot.</returns>
+	int GetSpellTargetInventorySlot(UnitId caster);
+
+	/// <summary>
 	/// Returns true if the specified unit currently has an active buff with the given identifier.
 	/// </summary>
 	/// <param name="unit">The unit identifier.</param>

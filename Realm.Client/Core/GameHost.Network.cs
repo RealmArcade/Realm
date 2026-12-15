@@ -247,7 +247,7 @@ public partial class GameHost
 		}
 	}
 
-	private void SubmitRemoteCommand(string commandType, List<int> unitIds, Vector3 targetPos, int targetEntityId, string argString, bool allowsNoUnits = false)
+	private void SubmitRemoteCommand(string commandType, List<int> unitIds, Vector3 targetPos, int targetEntityId, string argString, bool allowsNoUnits = false, int targetInventorySlot = -1)
 	{
 		for (int index = unitIds.Count - 1; index >= 0; index--)
 		{
@@ -259,7 +259,7 @@ public partial class GameHost
 		if (unitIds.Count == 0 && !allowsNoUnits) return;
 
 		var targetNumerics = new System.Numerics.Vector3(targetPos.X, targetPos.Y, targetPos.Z);
-		var (commandId, payload) = GameContext.NetworkService.BuildClientCommand(commandType, unitIds, targetNumerics, targetEntityId, argString);
+		var (commandId, payload) = GameContext.NetworkService.BuildClientCommand(commandType, unitIds, targetNumerics, targetEntityId, argString, targetInventorySlot);
 		if (commandId <= 0) return;
 		GameContext.ServerSession?.Submit(payload);
 	}

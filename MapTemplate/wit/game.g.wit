@@ -99,6 +99,7 @@ interface game-api {
     get-spawn-anchor-x: func(player-slot: s32) -> f32;
     get-spawn-anchor-y: func(player-slot: s32) -> f32;
     get-spawn-anchor-z: func(player-slot: s32) -> f32;
+    get-spell-target-inventory-slot: func(caster-id: s32) -> s32;
     get-steam-cloud-file-count: func(player-index: s32) -> s32;
     get-steam-cloud-file-name: func(player-index: s32, index: s32) -> string;
     get-string-text: func(string-id: s32) -> string;

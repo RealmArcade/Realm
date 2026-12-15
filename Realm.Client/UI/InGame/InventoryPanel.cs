@@ -186,12 +186,23 @@ public class InventoryPanel
 
 	private void OnSlotPressed(int slotIndex)
 	{
-		if (_slots[slotIndex].LastIsCarriedConsumable) return;
-
 		string? itemId = _slots[slotIndex].LastItemId;
 		if (string.IsNullOrEmpty(itemId)) return;
 
 		if (GameContext.Host is not { } host) return;
+
+		if (host.ActiveSpellTargeting is { Length: > 0 } armed
+			&& host.GetAbilityDefinition(armed)?.TargetType == TargetType.Item)
+		{
+			if (!_slots[slotIndex].LastIsCarriedConsumable)
+			{
+				host.CastSpellOnInventorySlot(armed, slotIndex);
+			}
+			return;
+		}
+
+		if (_slots[slotIndex].LastIsCarriedConsumable) return;
+
 		var selected = host.SelectedUnits;
 		int localPlayer = GameContext.PerspectiveFilter.ControlledPlayerIndex;
 		int focusIdx = _currentFocusIdx;
@@ -205,11 +216,21 @@ public class InventoryPanel
 	{
 		if (@event is not InputEventMouseButton mouseButton) return;
 		if (mouseButton.ButtonIndex != MouseButton.Right || !mouseButton.Pressed) return;
+		if (GameContext.Host is not { } host) return;
+
+		if (host.ActiveSpellTargeting is { Length: > 0 } armed
+			&& host.GetAbilityDefinition(armed)?.TargetType == TargetType.Item)
+		{
+			host.ClearTargetingModes();
+			Input.SetDefaultCursorShape(Input.CursorShape.Arrow);
+			_slots[slotIndex].ItemButton.AcceptEvent();
+			return;
+		}
+
 		if (_slots[slotIndex].LastIsCarriedConsumable) return;
 
 		string? itemId = _slots[slotIndex].LastItemId;
 		if (string.IsNullOrEmpty(itemId)) return;
-		if (GameContext.Host is not { } host) return;
 
 		var selected = host.SelectedUnits;
 		int focusIdx = _currentFocusIdx;

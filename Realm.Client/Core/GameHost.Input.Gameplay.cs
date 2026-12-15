@@ -447,6 +447,13 @@ public partial class GameHost
 					}
 					else if (ActiveSpellTargeting != null)
 					{
+						AbilityDefinition? armedDef = GetAbilityDefinition(ActiveSpellTargeting);
+						if (armedDef?.TargetType == Realm.Shared.Metadata.TargetType.Item)
+						{
+							GetViewport().SetInputAsHandled();
+							return;
+						}
+
 						var hit = RaycastFromMouse(mouseBtn.Position);
 						if (hit != null && hit.ContainsKey("position"))
 						{

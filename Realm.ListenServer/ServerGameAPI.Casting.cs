@@ -11,12 +11,20 @@ namespace Realm.ListenServer;
 
 public partial class ServerGameAPI
 {
+	private int _activeSpellTargetInventorySlot = -1;
+	private int _activeSpellTargetCasterId;
+
 	public void CastAbility(UnitId unit, string abilityId, Vector3 targetPosition)
 	{
-		CastAbility(unit, abilityId, targetPosition, UnitId.Invalid);
+		CastAbility(unit, abilityId, targetPosition, UnitId.Invalid, -1);
 	}
 
 	public void CastAbility(UnitId unit, string abilityId, Vector3 targetPosition, UnitId target)
+	{
+		CastAbility(unit, abilityId, targetPosition, target, -1);
+	}
+
+	public void CastAbility(UnitId unit, string abilityId, Vector3 targetPosition, UnitId target, int targetInventorySlot)
 	{
 		Entity caster = ResolveUnit(unit);
 		if (caster == Entity.Null) return;
@@ -24,10 +32,27 @@ public partial class ServerGameAPI
 		AbilityDefinition definition = _abilities.GetDefinition(abilityId);
 		Vector3 casterPosition = _context.World.TryGet<Position>(caster, out Position position) ? position.Value : targetPosition;
 
-		if (AbilityEffectRunner.HasEffects(definition)) _effects.Execute(caster, casterPosition, definition, targetPosition);
-		else OnSpellCast?.Invoke(unit, abilityId, targetPosition, target);
+		int previousSlot = _activeSpellTargetInventorySlot;
+		int previousCasterId = _activeSpellTargetCasterId;
+		_activeSpellTargetInventorySlot = targetInventorySlot;
+		_activeSpellTargetCasterId = unit.Value;
+		try
+		{
+			if (AbilityEffectRunner.HasEffects(definition)) _effects.Execute(caster, casterPosition, definition, targetPosition);
+			else OnSpellCast?.Invoke(unit, abilityId, targetPosition, target);
 
-		PublishCast(caster, unit, definition, casterPosition, targetPosition);
+			PublishCast(caster, unit, definition, casterPosition, targetPosition);
+		}
+		finally
+		{
+			_activeSpellTargetInventorySlot = previousSlot;
+			_activeSpellTargetCasterId = previousCasterId;
+		}
+	}
+
+	public int GetSpellTargetInventorySlot(UnitId caster)
+	{
+		return caster.IsValid && caster.Value == _activeSpellTargetCasterId ? _activeSpellTargetInventorySlot : -1;
 	}
 
 	public void IssueCastOrder(UnitId caster, string abilityId, UnitId target)

@@ -100,6 +100,7 @@
     "get-spawn-anchor-x": "func(player-slot: s32) -\u003E f32",
     "get-spawn-anchor-y": "func(player-slot: s32) -\u003E f32",
     "get-spawn-anchor-z": "func(player-slot: s32) -\u003E f32",
+    "get-spell-target-inventory-slot": "func(caster-id: s32) -\u003E s32",
     "get-steam-cloud-file-count": "func(player-index: s32) -\u003E s32",
     "get-steam-cloud-file-name": "func(player-index: s32, index: s32) -\u003E string",
     "get-string-text": "func(string-id: s32) -\u003E string",

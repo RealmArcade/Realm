@@ -12,6 +12,7 @@ public partial struct NetworkCommand
 	public List<int> UnitEntityIds;
 	public NetworkVector3 TargetPosition;
 	public int TargetEntityId;
+	public int TargetInventorySlot;
 	public string ArgString;
 }
 
@@ -55,6 +56,12 @@ public static class NetworkCommandLimits
 					return false;
 				}
 			}
+		}
+
+		if (command.TargetInventorySlot < -1)
+		{
+			rejectionReason = "target inventory slot must be -1 or a slot index";
+			return false;
 		}
 
 		if (!float.IsFinite(command.TargetPosition.X) || !float.IsFinite(command.TargetPosition.Y) || !float.IsFinite(command.TargetPosition.Z))

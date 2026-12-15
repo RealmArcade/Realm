@@ -759,7 +759,7 @@ public class ServerSimulation : IDisposable
 
 		Entity targetEntity = result.SpellTargetEntityId > 0 ? _commands.Targets.Resolve(result.SpellTargetEntityId) : Entity.Null;
 		UnitId target = targetEntity != Entity.Null && _map.World.IsAlive(targetEntity) ? new UnitId(targetEntity.Id) : UnitId.Invalid;
-		_script.Api.CastAbility(new UnitId(casterEntity.Id), result.SpellId ?? string.Empty, result.SpellPosition, target);
+		_script.Api.CastAbility(new UnitId(casterEntity.Id), result.SpellId ?? string.Empty, result.SpellPosition, target, result.SpellTargetInventorySlot);
 		return result;
 	}
 
@@ -782,7 +782,7 @@ public class ServerSimulation : IDisposable
 	{
 		return new ServerCommandResult(
 			false, string.Empty, Vector3.Zero, -1, -1,
-			false, string.Empty, Vector3.Zero, 0,
+			false, string.Empty, Vector3.Zero, 0, -1,
 			new List<int>(), new List<int>(),
 			new List<int>(), rejectionReason, wasAlreadyAnswered);
 	}

@@ -2432,13 +2432,15 @@
                   "none",
                   "ally",
                   "enemy",
-                  "any"
+                  "any",
+                  "item"
                 ],
                 "enumDescriptions": [
                   "The ability aims at open ground and accepts no unit, which is the default for a spell that lands where it is cast.",
                   "The ability accepts a unit or building on the caster's own side, such as the tower a swap moves.",
                   "The ability accepts a unit or building on the opposing side.",
-                  "The ability accepts any unit or building on the board, whichever side it is on."
+                  "The ability accepts any unit or building on the board, whichever side it is on.",
+                  "The ability accepts an occupied slot of the caster's inventory, which the player picks by clicking the slot after arming the ability."
                 ]
               },
               "IconPath": {

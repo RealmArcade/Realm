@@ -263,7 +263,7 @@ public class NetworkService
 
 	public void VerifyReplicatedEcsDriftDomain() => _driftAudit.Check();
 
-	public (int CommandId, byte[] Payload) BuildClientCommand(string commandType, List<int> unitIds, System.Numerics.Vector3 targetPos, int targetEntityId, string argString)
+	public (int CommandId, byte[] Payload) BuildClientCommand(string commandType, List<int> unitIds, System.Numerics.Vector3 targetPos, int targetEntityId, string argString, int targetInventorySlot = -1)
 	{
 		Entity worldEntity = FindWorldEntity();
 		if (worldEntity == Entity.Null || !World.Has<NetworkState>(worldEntity)) return (0, Array.Empty<byte>());
@@ -281,6 +281,7 @@ public class NetworkService
 			UnitEntityIds = unitIds,
 			TargetPosition = new NetworkVector3(targetPos.X, targetPos.Y, targetPos.Z),
 			TargetEntityId = targetEntityId,
+			TargetInventorySlot = targetInventorySlot,
 			ArgString = argString
 		};
 		return (cmd.CommandId, MemoryPackSerializer.Serialize(cmd));

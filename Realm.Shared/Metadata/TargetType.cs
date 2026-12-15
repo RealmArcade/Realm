@@ -3,7 +3,7 @@ using Realm.Shared.Serialization;
 
 namespace Realm.Shared.Metadata;
 
-[SchemaDescription("Which units an aimed ability accepts as its target, which decides whether the unit under the cursor is marked as a valid target while the ability is armed.")]
+[SchemaDescription("Which target an aimed ability accepts, which decides whether the unit under the cursor or the inventory slot under the cursor is marked as a valid target while the ability is armed.")]
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum TargetType
 {
@@ -22,4 +22,8 @@ public enum TargetType
 	[JsonStringEnumMemberName("any")]
 	[SchemaDescription("The ability accepts any unit or building on the board, whichever side it is on.")]
 	Any,
+
+	[JsonStringEnumMemberName("item")]
+	[SchemaDescription("The ability accepts an occupied slot of the caster's inventory, which the player picks by clicking the slot after arming the ability.")]
+	Item,
 }
