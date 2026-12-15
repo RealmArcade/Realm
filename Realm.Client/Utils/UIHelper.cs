@@ -5,6 +5,7 @@ using Godot;
 using Realm.Client.Core;
 using Realm.Client.UI;
 using Realm.Client.Services;
+using Realm.Ecs;
 using Realm.Shared.Abilities;
 
 namespace Realm.Client.Utils;
@@ -66,16 +67,16 @@ public static class UIHelper
 		return builder.ToString();
 	}
 
-	public static string PrependAbilityHeader(string? abilityId, AbilityDefinition? definition, string? body, float manaCost = -1f, bool disabled = false)
+	public static string PrependAbilityHeader(string? abilityId, AbilityDefinition? definition, string? body, float manaCost = -1f, bool disabled = false, Entity costOwner = default)
 	{
 		string name = MapText.TranslateName(definition?.DisplayName);
 		if (string.IsNullOrWhiteSpace(name)) return body ?? string.Empty;
 
 		string header = BuildHeader(
 			name,
-			definition!.CostGold,
-			definition.CostWood,
-			definition.CostStone,
+			AbilityCost(abilityId, costOwner, AbilityCostKeys.Gold, definition!.CostGold),
+			AbilityCost(abilityId, costOwner, AbilityCostKeys.Wood, definition.CostWood),
+			AbilityCost(abilityId, costOwner, AbilityCostKeys.Stone, definition.CostStone),
 			manaCost >= 0f ? manaCost : definition.ManaCost);
 
 		if (disabled)
@@ -85,6 +86,19 @@ public static class UIHelper
 
 		if (string.IsNullOrWhiteSpace(body)) return header;
 		return $"{header}\n{body}";
+	}
+
+	// A map states what an ability costs on one unit with SetAbilityWoodCost, and that price arrives as a published
+	// tooltip value. The card reads it before the metadata, so it states the price the map charges now.
+	private static float AbilityCost(string? abilityId, Entity owner, string cost, float fallback)
+	{
+		if (string.IsNullOrEmpty(abilityId) || owner.Id <= 0) return fallback;
+
+		TooltipValueStore? published = GameContext.RegistryService?.TooltipValues;
+		if (published == null) return fallback;
+
+		string key = AbilityCostKeys.ForAbility(abilityId, cost);
+		return published.TryGetNumber(TooltipValueStore.UnitOwnerKey(owner), key, out float stated) ? stated : fallback;
 	}
 
 	private static void AppendCost(StringBuilder builder, float amount, string iconPath)

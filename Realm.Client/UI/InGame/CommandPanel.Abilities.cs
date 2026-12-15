@@ -34,7 +34,7 @@ public partial class CommandPanel
 		return GetDefaultAbilityIcon(abilityId);
 	}
 
-	private string ResolveAbilityTooltip(string abilityId, AbilityDefinition? abilityDef, bool disabled, float manaCost)
+	private string ResolveAbilityTooltip(string abilityId, AbilityDefinition? abilityDef, bool disabled, float manaCost, Entity casterEntity)
 	{
 		string body = abilityDef != null && !string.IsNullOrEmpty(abilityDef.TooltipTemplate)
 			? MapText.TranslateTemplate(abilityDef.TooltipTemplate)
@@ -45,7 +45,7 @@ public partial class CommandPanel
 			body = $"{body}\n\n" + TranslationServer.Translate("Right-click to toggle auto-cast.");
 		}
 
-		return UIHelper.PrependAbilityHeader(abilityId, abilityDef, body, manaCost, disabled);
+		return UIHelper.PrependAbilityHeader(abilityId, abilityDef, body, manaCost, disabled, casterEntity);
 	}
 
 	private static bool IsAbilityStateDisabled(Entity casterEntity, string abilityId)

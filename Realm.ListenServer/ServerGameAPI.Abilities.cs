@@ -217,6 +217,16 @@ public partial class ServerGameAPI
 		_abilities.SetUnitAbilityManaCost(unit.IsValid ? unit.Value : 0, abilityId, Math.Max(0f, manaCost));
 	}
 
+	public void SetAbilityWoodCost(UnitId unit, string abilityId, float woodCost)
+	{
+		if (!unit.IsValid || string.IsNullOrWhiteSpace(abilityId)) return;
+
+		// A card reads the price of its ability from this published value, so a price a map states here paints the
+		// tooltip on every client instead of the cost the ability's metadata states.
+		WriteTooltipNumber(UnitOwnerKind, unit.Value.ToString(),
+			AbilityCostKeys.ForAbility(abilityId, AbilityCostKeys.Wood), Math.Max(0f, woodCost));
+	}
+
 	public float? AbilityManaCostFor(Entity caster, string abilityId)
 	{
 		if (caster == Entity.Null || !_context.World.IsAlive(caster)) return null;

@@ -191,6 +191,7 @@ interface game-api {
     set-ability-tooltip: func(ability-id: string, tooltip: string);
     set-ability-tooltip-text: func(ability-id: string, key: string, value: string);
     set-ability-tooltip-value: func(ability-id: string, key: string, value: f32);
+    set-ability-wood-cost: func(unit-id: s32, ability-id: string, wood-cost: f32);
     set-cinematic-bars-visible: func(player-index: s32, visible: bool);
     set-countdown-timer-label: func(label: string);
     set-day-night-cycle-enabled: func(enabled: bool);

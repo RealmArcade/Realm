@@ -46,7 +46,7 @@ public partial class CommandPanel
 
 		if (!IsPointerOver(btn))
 		{
-			string transTooltip = ResolveAbilityTooltip(item.AbilityId, def, IsAbilityStateDisabled(item.CasterEntity, item.AbilityId), item.ManaCost);
+			string transTooltip = ResolveAbilityTooltip(item.AbilityId, def, IsAbilityStateDisabled(item.CasterEntity, item.AbilityId), item.ManaCost, item.CasterEntity);
 			if (!string.IsNullOrEmpty(transTooltip) && !item.Hotkey.IsNone)
 			{
 				transTooltip = $"[{item.Hotkey}] {transTooltip}";

@@ -246,4 +246,18 @@ public partial interface IGameAPI
 	/// Sets the mana cost of a unit's ability.
 	/// </summary>
 	void SetAbilityManaCost(UnitId unit, string abilityId, float manaCost);
+
+	/// <summary>
+	/// States the wood an ability costs on one unit's card, which is the price its tooltip paints.
+	/// </summary>
+	/// <remarks>
+	/// The engine takes no payment for an ability: a map that charges for one moves the wood itself and calls this so
+	/// that every player's card states the price that map now charges. The price belongs to the unit as well as the
+	/// ability, because two players may hold the same ability at different prices, and a call replaces the cost the
+	/// ability's metadata states.
+	/// </remarks>
+	/// <param name="unit">The unit whose card shows the ability.</param>
+	/// <param name="abilityId">The ability to price.</param>
+	/// <param name="woodCost">The wood the card shows, in the map's own currency.</param>
+	void SetAbilityWoodCost(UnitId unit, string abilityId, float woodCost);
 }
