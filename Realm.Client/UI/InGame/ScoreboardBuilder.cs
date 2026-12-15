@@ -5,7 +5,7 @@ namespace Realm.Client.UI.InGame;
 
 public sealed record ScoreboardNodes(
 	PanelContainer Panel,
-	Label TitleLabel,
+	RichTextLabel TitleLabel,
 	Button CollapseButton,
 	VBoxContainer Content,
 	VBoxContainer Selectors,
@@ -38,12 +38,10 @@ public static class ScoreboardBuilder
 		headerInset.CustomMinimumSize = new Vector2(26, 0);
 		header.AddChild(headerInset);
 
-		var titleLabel = new Label();
-		titleLabel.Name = "ScoreboardTitle";
-		titleLabel.Text = TranslationServer.Translate("SCOREBOARD");
+		var titleLabel = RichTooltip.CreateContentLabel("ScoreboardTitle", 12, UIStyle.ColorGold);
 		UIStyle.ApplyTitle(titleLabel, TranslationServer.Translate("SCOREBOARD"), 12);
-		titleLabel.HorizontalAlignment = HorizontalAlignment.Center;
 		titleLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+		titleLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
 		header.AddChild(titleLabel);
 
 		var collapseButton = new Button();

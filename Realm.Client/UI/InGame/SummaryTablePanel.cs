@@ -9,12 +9,14 @@ public class SummaryTablePanel
 	private VBoxContainer _rowsContainer;
 
 	private HBoxContainer? _headerRow;
-	private readonly List<Label> _headerLabels = new();
+	private readonly List<RichTextLabel> _headerLabels = new();
+	private readonly List<string> _headerTexts = new();
 	private HSeparator? _separator;
 	private readonly List<HBoxContainer> _dataRows = new();
 	private readonly List<RichTextLabel> _dataRowNameCells = new();
 	private readonly List<string> _dataRowNameTexts = new();
-	private readonly List<List<Label>> _dataRowLabels = new();
+	private readonly List<List<RichTextLabel>> _dataRowLabels = new();
+	private readonly List<List<string>> _dataRowLabelTexts = new();
 	private string? _lastTitle;
 
 	public SummaryTablePanel(VBoxContainer rowsContainer)
@@ -64,26 +66,17 @@ public class SummaryTablePanel
 			_headerRow.AddThemeConstantOverride("separation", 15);
 			_rowsContainer.AddChild(_headerRow);
 			_headerLabels.Clear();
+			_headerTexts.Clear();
 		}
 
 		while (_headerLabels.Count < headers.Length)
 		{
 			int colIdx = _headerLabels.Count;
-			var colLabel = new Label();
-			colLabel.Name = "ColLabel_Label";
-			colLabel.AddThemeFontSizeOverride("font_size", 12);
-			colLabel.AddThemeColorOverride("font_color", UIStyle.ColorGold);
-			if (colIdx == 0)
-			{
-				colLabel.CustomMinimumSize = new Vector2(100, 0);
-			}
-			else
-			{
-				colLabel.CustomMinimumSize = new Vector2(80, 0);
-				colLabel.HorizontalAlignment = HorizontalAlignment.Right;
-			}
+			var colLabel = RichTooltip.CreateContentLabel("ColLabel_Label", 12, UIStyle.ColorGold);
+			colLabel.CustomMinimumSize = new Vector2(colIdx == 0 ? 100 : 80, 0);
 			_headerRow.AddChild(colLabel);
 			_headerLabels.Add(colLabel);
+			_headerTexts.Add(string.Empty);
 		}
 
 		for (int i = 0; i < _headerLabels.Count; i++)
@@ -97,9 +90,10 @@ public class SummaryTablePanel
 			if (colVisible)
 			{
 				string text = headers[i] ?? string.Empty;
-				if (lbl.Text != text)
+				if (_headerTexts[i] != text)
 				{
-					lbl.Text = text;
+					_headerTexts[i] = text;
+					RichTooltip.ApplyContent(lbl, i == 0 ? text : $"[right]{text}[/right]");
 				}
 			}
 		}
@@ -107,16 +101,8 @@ public class SummaryTablePanel
 
 	private static RichTextLabel CreatePlayerNameCell()
 	{
-		var nameCell = new RichTextLabel();
-		nameCell.Name = "CellName_RichTextLabel";
-		nameCell.BbcodeEnabled = true;
-		nameCell.ScrollActive = false;
-		nameCell.FitContent = true;
-		nameCell.AutowrapMode = TextServer.AutowrapMode.Off;
+		var nameCell = RichTooltip.CreateContentLabel("CellName_RichTextLabel", 12, Colors.White);
 		nameCell.CustomMinimumSize = new Vector2(100, 0);
-		nameCell.MouseFilter = Control.MouseFilterEnum.Ignore;
-		nameCell.AddThemeFontSizeOverride("normal_font_size", 12);
-		nameCell.AddThemeColorOverride("default_color", Colors.White);
 		return nameCell;
 	}
 
@@ -149,11 +135,13 @@ public class SummaryTablePanel
 				_dataRows.Add(newRow);
 				_dataRowNameCells.Add(nameCell);
 				_dataRowNameTexts.Add(string.Empty);
-				_dataRowLabels.Add(new List<Label>());
+				_dataRowLabels.Add(new List<RichTextLabel>());
+				_dataRowLabelTexts.Add(new List<string>());
 			}
 
 			var row = _dataRows[rowIdx];
 			var labels = _dataRowLabels[rowIdx];
+			var labelTexts = _dataRowLabelTexts[rowIdx];
 			if (!row.Visible)
 			{
 				row.Visible = true;
@@ -162,19 +150,17 @@ public class SummaryTablePanel
 			string playerText = kvp.Key ?? string.Empty;
 			if (_dataRowNameTexts[rowIdx] != playerText)
 			{
-				_dataRowNameCells[rowIdx].Text = playerText;
+				RichTooltip.ApplyContent(_dataRowNameCells[rowIdx], playerText);
 				_dataRowNameTexts[rowIdx] = playerText;
 			}
 
 			while (labels.Count < expectedMetrics)
 			{
-				var cellLbl = new Label();
-				cellLbl.Name = "CellLbl_Label";
-				cellLbl.AddThemeFontSizeOverride("font_size", 12);
+				var cellLbl = RichTooltip.CreateContentLabel("CellLbl_Label", 12, UIStyle.ColorGoldDull);
 				cellLbl.CustomMinimumSize = new Vector2(80, 0);
-				cellLbl.HorizontalAlignment = HorizontalAlignment.Right;
 				row.AddChild(cellLbl);
 				labels.Add(cellLbl);
+				labelTexts.Add(string.Empty);
 			}
 
 			for (int metricIdx = 0; metricIdx < labels.Count; metricIdx++)
@@ -189,12 +175,13 @@ public class SummaryTablePanel
 
 				string[] values = kvp.Value;
 				string cellText = (values != null && metricIdx < values.Length) ? (values[metricIdx] ?? string.Empty) : string.Empty;
-				if (cellLbl.Text != cellText)
+				if (labelTexts[metricIdx] != cellText)
 				{
-					cellLbl.Text = cellText;
+					labelTexts[metricIdx] = cellText;
+					RichTooltip.ApplyContent(cellLbl, $"[right]{cellText}[/right]");
 				}
 				Color desiredColor = (metricIdx == expectedMetrics - 1) ? Colors.White : UIStyle.ColorGoldDull;
-				cellLbl.AddThemeColorOverride("font_color", desiredColor);
+				cellLbl.AddThemeColorOverride("default_color", desiredColor);
 			}
 
 			rowIdx++;

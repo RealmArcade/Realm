@@ -12,7 +12,7 @@ public partial interface IGameAPI
 	/// several boards never changes what another player is looking at.
 	/// </summary>
 	/// <param name="boardId">Stable identifier for the board, reused across updates.</param>
-	/// <param name="title">Header title shown for the board; the client passes it through localisation.</param>
+	/// <param name="title">Header title shown for the board; the client passes it through localisation. BBCode is allowed.</param>
 	/// <param name="visible">True to offer the board to clients, false to withdraw it.</param>
 	void SetLeaderboardBoard(string boardId, string title, bool visible);
 
@@ -39,8 +39,8 @@ public partial interface IGameAPI
 	/// <param name="boardId">Identifier of the board that receives the row.</param>
 	/// <param name="groupPlayerIndex">Zero-based player slot the row belongs to, or -1 for an ungrouped row.</param>
 	/// <param name="groupTitle">Label shown for the group in the client selector.</param>
-	/// <param name="label">Row label text.</param>
-	/// <param name="value">Row value text.</param>
+	/// <param name="label">Row label text. BBCode is allowed.</param>
+	/// <param name="value">Row value text. BBCode is allowed.</param>
 	void AddLeaderboardBoardRow(string boardId, int groupPlayerIndex, string groupTitle, string label, string value);
 
 	/// <summary>
@@ -50,14 +50,14 @@ public partial interface IGameAPI
 	/// Every client draws the table itself and may collapse it to its title bar, which is that player's own view of it
 	/// rather than something this call decides.
 	/// </remarks>
-	/// <param name="title">Header title of the summary table.</param>
+	/// <param name="title">Header title of the summary table. BBCode is allowed.</param>
 	/// <param name="visible">True to display the table, false to hide it.</param>
 	void ShowSummaryTable(string title, bool visible);
 
 	/// <summary>
 	/// Configures custom column header labels for the stats summary table.
 	/// Headers[0] labels the row identifier/player column. Subsequent elements label the metric columns.
-	/// Headers must be passed already localized by the caller.
+	/// Headers must be passed already localized by the caller. BBCode is allowed.
 	/// </summary>
 	/// <param name="columnHeaders">Array of header titles to display at the top of the table.</param>
 	void SetSummaryTableHeaders(params string[] columnHeaders);
@@ -66,9 +66,8 @@ public partial interface IGameAPI
 	/// Sets or updates a row in the stats summary table.
 	/// </summary>
 	/// <remarks>
-	/// The player column is drawn as rich text, so a row key may carry BBCode such as the markup
-	/// <see cref="FormatColoredPlayerName"/> produces. The metric columns are drawn as plain text, so numbers stay
-	/// readable in fixed-width columns whatever the localised digit glyphs are.
+	/// Every column is drawn as rich text, so a row key or cell may carry BBCode such as the markup
+	/// <see cref="FormatColoredPlayerName"/> produces.
 	/// </remarks>
 	/// <param name="rowKey">Unique row identifier or player label (corresponds to Headers[0]).</param>
 	/// <param name="cellValues">Metric values corresponding to Headers[1..N].</param>

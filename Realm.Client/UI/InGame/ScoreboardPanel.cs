@@ -12,7 +12,7 @@ public class ScoreboardPanel
 	private const string SummaryEntryId = "__summary";
 
 	private readonly PanelContainer _panel;
-	private readonly Label _titleLabel;
+	private readonly RichTextLabel _titleLabel;
 	private readonly Button _collapseButton = null!;
 	private readonly VBoxContainer _content;
 	private readonly VBoxContainer _selectors;
@@ -20,13 +20,15 @@ public class ScoreboardPanel
 	private readonly VBoxContainer _summaryContent;
 	private readonly SummaryTablePanel _summaryTable;
 
-	private readonly OptionButton _boardSelectButton;
+	private readonly RichSelectButton _boardSelectButton;
 	private readonly HBoxContainer _groupSelectRow;
-	private readonly OptionButton _groupSelectButton;
+	private readonly RichSelectButton _groupSelectButton;
 
 	private readonly List<HBoxContainer> _rows = new();
-	private readonly List<Label> _nameLabels = new();
-	private readonly List<Label> _valueLabels = new();
+	private readonly List<RichTextLabel> _nameLabels = new();
+	private readonly List<RichTextLabel> _valueLabels = new();
+	private readonly List<string> _nameTexts = new();
+	private readonly List<string> _valueTexts = new();
 	private readonly List<string> _entryIds = new();
 	private readonly List<int> _groupPlayerIndices = new();
 
@@ -36,7 +38,7 @@ public class ScoreboardPanel
 	private string? _selectedEntryId;
 	private int _selectedGroupPlayerIndex;
 	private bool _hasGroupSelection;
-	private int _lastRevision = -1;
+	private string? _lastTitleSource;
 	private int _lastBoardSignature = int.MinValue;
 	private int _lastGroupSignature = int.MinValue;
 
@@ -50,7 +52,7 @@ public class ScoreboardPanel
 
 	private ScoreboardPanel(
 		PanelContainer panel,
-		Label titleLabel,
+		RichTextLabel titleLabel,
 		Button collapseButton,
 		VBoxContainer content,
 		VBoxContainer selectors,
@@ -75,12 +77,9 @@ public class ScoreboardPanel
 		_groupSelectRow.AddThemeConstantOverride("separation", 6);
 		_groupSelectRow.Visible = false;
 
-		var groupLabel = new Label();
-		groupLabel.Name = "GroupSelectLabel";
-		groupLabel.Text = TranslationServer.Translate("Player");
-		groupLabel.VerticalAlignment = VerticalAlignment.Center;
-		groupLabel.AddThemeFontSizeOverride("font_size", 11);
-		groupLabel.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
+		var groupLabel = RichTooltip.CreateContentLabel("GroupSelectLabel", 11, UIStyle.ColorGoldDull);
+		groupLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+		RichTooltip.ApplyContent(groupLabel, TranslationServer.Translate("Player"));
 		_groupSelectRow.AddChild(groupLabel);
 
 		_groupSelectButton = CreateSelectorButton("GroupSelectButton");
@@ -96,19 +95,14 @@ public class ScoreboardPanel
 		ApplyCollapsedState();
 	}
 
-	private static OptionButton CreateSelectorButton(string nodeName)
+	private static RichSelectButton CreateSelectorButton(string nodeName)
 	{
-		var button = new OptionButton();
+		var button = new RichSelectButton();
 		button.Name = nodeName;
 		button.CustomMinimumSize = new Vector2(170, 26);
 		button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		button.FocusMode = Control.FocusModeEnum.All;
 		UIStyle.ApplyButtonStyleBoxes(button);
-		button.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
-		button.AddThemeColorOverride("font_hover_color", UIStyle.ColorGold);
-		button.AddThemeColorOverride("font_focus_color", UIStyle.ColorCyanGlow);
-		button.AddThemeFontSizeOverride("font_size", 12);
-
 		var focusStyle = UIStyle.CreateCardPlate(new Color(0.16f, 0.16f, 0.18f, 0.9f), UIStyle.ColorCyanGlow, 1, 0, 0, 0, 0, 0);
 		button.AddThemeStyleboxOverride("focus", focusStyle);
 		return button;
@@ -126,6 +120,12 @@ public class ScoreboardPanel
 		if (_content != null && GodotObject.IsInstanceValid(_content))
 		{
 			_content.Visible = !_collapsed;
+		}
+
+		if (_collapsed)
+		{
+			_boardSelectButton?.HidePopup();
+			_groupSelectButton?.HidePopup();
 		}
 
 		if (_collapseButton == null || !GodotObject.IsInstanceValid(_collapseButton)) return;
@@ -153,15 +153,13 @@ public class ScoreboardPanel
 
 		if (!visible)
 		{
-			_lastRevision = boards.Revision;
+			_boardSelectButton.HidePopup();
+			_groupSelectButton.HidePopup();
 			return;
 		}
 
-		bool revisionChanged = boards.Revision != _lastRevision;
-		_lastRevision = boards.Revision;
-
 		int boardSignature = ComputeBoardSignature(_entries, boards);
-		if (revisionChanged || boardSignature != _lastBoardSignature)
+		if (boardSignature != _lastBoardSignature)
 		{
 			_lastBoardSignature = boardSignature;
 			RebuildBoardOptions();
@@ -171,6 +169,7 @@ public class ScoreboardPanel
 		if (showingSummary)
 		{
 			ApplyBodyVisibility(leaderboard: false, summary: true);
+			_groupSelectButton.HidePopup();
 			_groupSelectRow.Visible = false;
 			EnsureTitle(viewModel.SummaryTableTitle);
 			_summaryTable.Update(viewModel);
@@ -187,7 +186,7 @@ public class ScoreboardPanel
 		EnsureTitle(selectedBoard.Title);
 
 		int groupSignature = ComputeGroupSignature(selectedBoard);
-		if (revisionChanged || groupSignature != _lastGroupSignature)
+		if (groupSignature != _lastGroupSignature)
 		{
 			_lastGroupSignature = groupSignature;
 			RebuildGroupOptions(selectedBoard);
@@ -212,9 +211,10 @@ public class ScoreboardPanel
 	private void EnsureTitle(string? title)
 	{
 		string shown = string.IsNullOrWhiteSpace(title) ? TranslationServer.Translate("SCOREBOARD") : title;
-		if (_titleLabel.Text != shown)
+		if (_lastTitleSource != shown)
 		{
-			_titleLabel.Text = shown;
+			_lastTitleSource = shown;
+			RichTooltip.ApplyContent(_titleLabel, $"[center]{shown}[/center]");
 		}
 	}
 
@@ -358,6 +358,7 @@ public class ScoreboardPanel
 		if (_groupPlayerIndices.Count == 0)
 		{
 			_hasGroupSelection = false;
+			_groupSelectButton.HidePopup();
 			_groupSelectRow.Visible = false;
 			return;
 		}
@@ -400,7 +401,6 @@ public class ScoreboardPanel
 		GameContext.UserInterface?.PlayClickSound();
 		_selectedEntryId = boardId;
 		_hasGroupSelection = false;
-		_lastRevision = -1;
 		_lastGroupSignature = int.MinValue;
 	}
 
@@ -437,16 +437,18 @@ public class ScoreboardPanel
 
 			var curName = _nameLabels[rowIdx];
 			string keyText = data.Label ?? string.Empty;
-			if (curName.Text != keyText)
+			if (_nameTexts[rowIdx] != keyText)
 			{
-				curName.Text = keyText;
+				_nameTexts[rowIdx] = keyText;
+				RichTooltip.ApplyContent(curName, keyText);
 			}
 
 			var curVal = _valueLabels[rowIdx];
 			string valText = data.Value ?? string.Empty;
-			if (curVal.Text != valText)
+			if (_valueTexts[rowIdx] != valText)
 			{
-				curVal.Text = valText;
+				_valueTexts[rowIdx] = valText;
+				RichTooltip.ApplyContent(curVal, $"[right]{valText}[/right]");
 			}
 
 			rowIdx++;
@@ -469,24 +471,19 @@ public class ScoreboardPanel
 			row.Name = $"LeaderboardRow{_rows.Count}_HBoxContainer";
 			row.AddThemeConstantOverride("separation", 20);
 
-			var nameLbl = new Label();
-			nameLbl.Name = "NameLbl_Label";
-			nameLbl.AddThemeFontSizeOverride("font_size", 12);
-			nameLbl.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
+			var nameLbl = RichTooltip.CreateContentLabel("NameLbl_Label", 12, UIStyle.ColorGoldDull);
 			row.AddChild(nameLbl);
 
-			var valLbl = new Label();
-			valLbl.Name = "ValLbl_Label";
-			valLbl.AddThemeFontSizeOverride("font_size", 12);
-			valLbl.AddThemeColorOverride("font_color", Colors.White);
+			var valLbl = RichTooltip.CreateContentLabel("ValLbl_Label", 12, Colors.White);
 			valLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-			valLbl.HorizontalAlignment = HorizontalAlignment.Right;
 			row.AddChild(valLbl);
 
 			_leaderboardContent.AddChild(row);
 			_rows.Add(row);
 			_nameLabels.Add(nameLbl);
 			_valueLabels.Add(valLbl);
+			_nameTexts.Add(string.Empty);
+			_valueTexts.Add(string.Empty);
 		}
 	}
 }

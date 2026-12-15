@@ -69,11 +69,34 @@ public partial class RichTooltip : PanelContainer
 		return panel;
 	}
 
+	public static RichTextLabel CreateContentLabel(string name, int fontSize, Color color)
+	{
+		var label = new RichTextLabel();
+		label.Name = name;
+		label.BbcodeEnabled = true;
+		label.FitContent = true;
+		label.ScrollActive = false;
+		label.AutowrapMode = TextServer.AutowrapMode.Off;
+		label.MouseFilter = Control.MouseFilterEnum.Ignore;
+		label.AddThemeFontSizeOverride("normal_font_size", fontSize);
+		label.AddThemeFontSizeOverride("bold_font_size", fontSize);
+		label.AddThemeFontSizeOverride("italics_font_size", fontSize);
+		label.AddThemeFontSizeOverride("bold_italics_font_size", fontSize);
+		label.AddThemeColorOverride("default_color", color);
+		return label;
+	}
+
+	public static void ApplyContent(RichTextLabel label, string? text)
+	{
+		if (label == null || !GodotObject.IsInstanceValid(label)) return;
+		FillContent(label, text);
+	}
+
 	private static void FillContent(RichTextLabel label, string? text)
 	{
+		label.Clear();
 		if (string.IsNullOrEmpty(text))
 		{
-			label.Text = string.Empty;
 			return;
 		}
 
