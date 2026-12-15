@@ -9,6 +9,7 @@ using Realm.Ecs.Common;
 using Realm.Ecs.Components.Core;
 using Realm.Ecs.Components.Meta;
 using Realm.Ecs.Components.Movement;
+using Realm.Ecs.Components.Resources;
 using Realm.Ecs.Components.Tags;
 using Realm.Ecs.Components.Terrain;
 using Realm.Ecs.Services;
@@ -383,20 +384,9 @@ namespace Realm.Ecs.Services
 						_context.World.Remove<PathFollow>(entity);
 					}
 
-					if (_context.World.Has<WaypointQueue>(entity))
+					if (TryAdvanceWaypointQueue(entity))
 					{
-						var q = _context.World.Get<WaypointQueue>(entity);
-						if (q.Count > 0)
-						{
-							var nextWaypoint = q.Dequeue();
-							_context.World.Set(entity, q);
-							_context.World.Set(entity, new MoveTo(nextWaypoint));
-							continue;
-						}
-						else
-						{
-							_context.World.Remove<WaypointQueue>(entity);
-						}
+						continue;
 					}
 
 					if (_context.World.Has<Patrol>(entity))
@@ -411,6 +401,36 @@ namespace Realm.Ecs.Services
 					_context.World.Remove<MoveTo>(entity);
 				}
 			}
+		}
+
+		private bool TryAdvanceWaypointQueue(Entity entity)
+		{
+			if (_context.World.Has<PickupTask>(entity)) return false;
+
+			while (_context.World.Has<WaypointQueue>(entity))
+			{
+				var queue = _context.World.Get<WaypointQueue>(entity);
+				if (queue.Count == 0)
+				{
+					_context.World.Remove<WaypointQueue>(entity);
+					return false;
+				}
+
+				Vector3 nextWaypoint = queue.Dequeue(out Entity target);
+				_context.World.Set(entity, queue);
+
+				if (!target.IsNull)
+				{
+					if (!_context.World.IsAlive(target) || !_context.World.Has<GroundLoot>(target)) continue;
+
+					_context.World.SetOrAdd(entity, new PickupTask(target));
+				}
+
+				_context.World.Set(entity, new MoveTo(nextWaypoint));
+				return true;
+			}
+
+			return false;
 		}
 
 		/// <summary>

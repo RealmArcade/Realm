@@ -48,14 +48,14 @@ COMPONENT_OFFSETS = {
     "ModelScale": 1649664,
     "MovementStats": 1387520,
     "PlayerDamageEffectiveness": 1784320,
-    "PlayerPopulation": 1749284,
+    "PlayerPopulation": 1750116,
     "PlayerResources": 1747968,
     "Position": 273408,
     "PreviousPosition": 371712,
     "PreviousRotationY": 1715200,
     "Resistances": 1321984,
     "RotationY": 1682432,
-    "ScriptPlayer": 1748384,
+    "ScriptPlayer": 1749216,
     "UnitOwnerPlayer": 1551360,
 }
 
@@ -70,7 +70,7 @@ COMPONENT_SIZES = {
     "MovementStats": 20,
     "PlayerDamageEffectiveness": 100,
     "PlayerPopulation": 8,
-    "PlayerResources": 16,
+    "PlayerResources": 48,
     "Position": 12,
     "PreviousPosition": 12,
     "PreviousRotationY": 4,
@@ -264,7 +264,7 @@ HOST_TYPES = {
 
 # Generated debugger script metadata
 REALM_LLDB_SCRIPT_VERSION = "1"
-REALM_LLDB_SCRIPT_HASH = "ae942b5e43f2bab9bbc5033c7d405ce9a3151161e28721ed9e6a60486055886d"
+REALM_LLDB_SCRIPT_HASH = "ed3882e3c2ccac470ac1b7ed1febad2ff33280a923e2701602a259e9083fe3aa"
 REALM_LLDB_SOURCE_COMMIT = "unknown"
 
 INSPECTION_REQUIRES_THREADS = "Inspection requires threads to execute. Copy value to local variable to inspect"

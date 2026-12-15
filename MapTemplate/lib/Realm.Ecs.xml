@@ -5227,11 +5227,14 @@
         </member>
         <member name="T:Realm.Ecs.Components.Movement.WaypointQueue">
             <summary>
-            Stores a queue of pending waypoints for sequential pathing.
+            Stores a queue of pending waypoints for sequential pathing, each with the ground item to collect there when it is a queued pickup.
             </summary>
         </member>
         <member name="F:Realm.Ecs.Components.Movement.WaypointQueue.Waypoints">
             <summary>The pending waypoints, stored inline so the component stays blittable.</summary>
+        </member>
+        <member name="F:Realm.Ecs.Components.Movement.WaypointQueue.Targets">
+            <summary>The ground item standing at each pending waypoint, or <see cref="F:Realm.Ecs.Entity.Null" /> for a plain move.</summary>
         </member>
         <member name="F:Realm.Ecs.Components.Movement.WaypointQueue.Count">
             <summary>How many waypoints are pending.</summary>
@@ -5241,11 +5244,21 @@
             <param name="target">The destination of the first waypoint.</param>
         </member>
         <member name="M:Realm.Ecs.Components.Movement.WaypointQueue.Add(System.Numerics.Vector3)">
-            <summary>Queues one more waypoint, which is what a queued shift-click order appends.</summary>
+            <summary>Queues one more plain move waypoint, which is what a queued shift-click move appends.</summary>
             <param name="wp">The waypoint to append.</param>
+        </member>
+        <member name="M:Realm.Ecs.Components.Movement.WaypointQueue.Add(System.Numerics.Vector3,Realm.Ecs.Entity)">
+            <summary>Queues one more waypoint together with the ground item to collect on arrival.</summary>
+            <param name="wp">The waypoint to append.</param>
+            <param name="target">The ground item to collect there, or <see cref="F:Realm.Ecs.Entity.Null" /> for a plain move.</param>
         </member>
         <member name="M:Realm.Ecs.Components.Movement.WaypointQueue.Dequeue">
             <summary>Takes the next waypoint and shifts the rest down.</summary>
+            <returns>The waypoint that was first in the queue.</returns>
+        </member>
+        <member name="M:Realm.Ecs.Components.Movement.WaypointQueue.Dequeue(Realm.Ecs.Entity@)">
+            <summary>Takes the next waypoint together with the ground item standing there, and shifts the rest down.</summary>
+            <param name="target">Receives the ground item the waypoint names, or <see cref="F:Realm.Ecs.Entity.Null" /> for a plain move.</param>
             <returns>The waypoint that was first in the queue.</returns>
         </member>
         <member name="T:Realm.Ecs.Components.Resources.BuildQueue">
@@ -13120,6 +13133,14 @@
             <param name="world">The world the unit lives in.</param>
             <param name="entity">The unit to inspect.</param>
             <returns>Whether the unit is busy with an order.</returns>
+        </member>
+        <member name="T:Realm.Ecs.WaypointTargetBuffer">
+            <summary>
+            An inline fixed buffer of 16 entity references that stand beside the queued waypoints of a unit.
+            </summary>
+        </member>
+        <member name="F:Realm.Ecs.WaypointTargetBuffer.Element0">
+            <summary>The first entity reference, which starts the inline run of sixteen the buffer holds.</summary>
         </member>
         <member name="T:Realm.Ecs.ColdPayloadStore`1">
             <summary>

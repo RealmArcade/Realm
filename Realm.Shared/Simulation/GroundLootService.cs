@@ -267,6 +267,7 @@ public class GroundLootService
 			if (!TryRead(holder.LootItemId, out GroundLoot loot, out Vector3 lootPosition))
 			{
 				World.Remove<PickupTask>(holder.Unit);
+				AdvanceQueuedPath(holder.Unit);
 				continue;
 			}
 
@@ -274,10 +275,41 @@ public class GroundLootService
 			{
 				Collect(holder.LootItemId, holder.Unit);
 				if (World.Has<PickupTask>(holder.Unit)) World.Remove<PickupTask>(holder.Unit);
+				AdvanceQueuedPath(holder.Unit);
 				continue;
 			}
 
-			if (!World.Has<MoveTo>(holder.Unit)) World.Remove<PickupTask>(holder.Unit);
+			if (!World.Has<MoveTo>(holder.Unit))
+			{
+				World.Remove<PickupTask>(holder.Unit);
+				AdvanceQueuedPath(holder.Unit);
+			}
+		}
+	}
+
+	private void AdvanceQueuedPath(Entity unit)
+	{
+		while (World.Has<WaypointQueue>(unit))
+		{
+			WaypointQueue queue = World.Get<WaypointQueue>(unit);
+			if (queue.Count == 0)
+			{
+				World.Remove<WaypointQueue>(unit);
+				return;
+			}
+
+			Vector3 nextWaypoint = queue.Dequeue(out Entity target);
+			World.Set(unit, queue);
+
+			if (!target.IsNull)
+			{
+				if (!TryRead(target.Id, out _, out _)) continue;
+
+				World.SetOrAdd(unit, new PickupTask(target));
+			}
+
+			World.SetOrAdd(unit, new MoveTo(nextWaypoint));
+			return;
 		}
 	}
 
