@@ -48,6 +48,7 @@ public class SharedComponentIdContractTests
 		Verify<CommandsFrozen>("CommandsFrozen", ComponentIds.CommandsFrozen);
 		Verify<AnimationsFrozen>("AnimationsFrozen", ComponentIds.AnimationsFrozen);
 		Verify<OverheadBarsHidden>("OverheadBarsHidden", ComponentIds.OverheadBarsHidden);
+		Verify<StandardCommandsHidden>("StandardCommandsHidden", ComponentIds.StandardCommandsHidden);
 
 		Assert.That(mismatched, Is.Empty, "A map script reads these components from shared memory by the declared identifier, so the registry has to assign the same one.");
 	}

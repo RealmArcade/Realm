@@ -183,7 +183,8 @@ public static class ComponentTypeRegistry
 			typeof(PickupTask),
 			typeof(DropItemTask),
 			typeof(SoulboundItems),
-			typeof(IncludeInDefaultHotkeySelection)
+			typeof(IncludeInDefaultHotkeySelection),
+			typeof(StandardCommandsHidden)
 		};
 
 		for (int i = 0; i < canonicalTypes.Length; i++)
@@ -235,7 +236,8 @@ public static class ComponentTypeRegistry
 			(typeof(AnimationsFrozen), ComponentIds.AnimationsFrozen),
 			(typeof(OverheadBarsHidden), ComponentIds.OverheadBarsHidden),
 			(typeof(PlayerDamageEffectiveness), ComponentIds.PlayerDamageEffectiveness),
-			(typeof(PlayerOrdersLocked), ComponentIds.PlayerOrdersLocked)
+			(typeof(PlayerOrdersLocked), ComponentIds.PlayerOrdersLocked),
+			(typeof(StandardCommandsHidden), ComponentIds.StandardCommandsHidden)
 		};
 
 		for (int index = 0; index < sharedComponents.Length; index++)

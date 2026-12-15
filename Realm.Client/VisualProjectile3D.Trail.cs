@@ -27,6 +27,12 @@ public partial class VisualProjectile3D : Node3D
 
 		if (!_isFlying) return;
 
+		if (IsHomingTargetLost())
+		{
+			CancelFlight();
+			return;
+		}
+
 		if (CheckFlightFailsafes())
 		{
 			HandleImpact(_cachedGlobalPosition);
@@ -136,6 +142,25 @@ public partial class VisualProjectile3D : Node3D
 		}
 
 		return side;
+	}
+
+	private void CancelFlight()
+	{
+		_isFlying = false;
+		_isImpacted = false;
+		_fadeTimer = 0.0f;
+		_impactStagesNotified = true;
+		_trailPointCount = 0;
+		Visible = false;
+		_meshContainer.Visible = false;
+		ReleaseLight();
+		if (_vfxSequence != null && GodotObject.IsInstanceValid(_vfxSequence))
+		{
+			_vfxSequence.DetachAnchor();
+			if (!_vfxSequence.IsQueuedForDeletion()) _vfxSequence.QueueFree();
+			_vfxSequence = null;
+		}
+		OnRecycleRequested?.Invoke(this);
 	}
 
 	private void HandleImpact(Vector3 impactPosition)

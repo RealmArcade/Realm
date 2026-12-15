@@ -312,6 +312,15 @@ namespace Realm.Ecs.Services
 		/// <summary>Answers how a weapon's shot reaches its target, from the weapon id.</summary>
 		public Func<string, ProjectileTargetMode>? WeaponTargetModeProvider;
 
+		/// <summary>Answers how fast a weapon's projectile flies, in metres per second, from the weapon id.</summary>
+		public Func<string, float>? WeaponProjectileSpeedProvider;
+
+		/// <summary>Answers how long a weapon's projectile lives before it gives up, in seconds, from the weapon id.</summary>
+		public Func<string, float>? WeaponProjectileMaxLifetimeProvider;
+
+		/// <summary>Answers how far a weapon's projectile may travel before it gives up, in metres, from the weapon id.</summary>
+		public Func<string, float>? WeaponProjectileFailsafeRangeProvider;
+
 		/// <summary>Answers the weapon ids a unit definition carries, so an attack knows which weapon it fires.</summary>
 		public Func<string, string[]?>? UnitWeaponsProvider;
 

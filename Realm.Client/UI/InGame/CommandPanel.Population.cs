@@ -163,7 +163,7 @@ public partial class CommandPanel
 
 	private void PopulateMobileUnitItems(List<CommandCardItem> items, SelectedUnitInfo focusedUnit, bool hasMetadata, UnitMetadata? meta)
 	{
-		if (!IsCommandsFrozen(focusedUnit.Entity))
+		if (!IsCommandsFrozen(focusedUnit.Entity) && !AreStandardCommandsHidden(focusedUnit.Entity))
 		{
 			items.Add(new CommandCardItem
 			{
@@ -222,7 +222,7 @@ public partial class CommandPanel
 
 	private void AddStandardCombatCommands(List<CommandCardItem> items, Entity entity)
 	{
-		if (IsCommandsFrozen(entity))
+		if (IsCommandsFrozen(entity) || AreStandardCommandsHidden(entity))
 			return;
 
 		items.Add(new CommandCardItem

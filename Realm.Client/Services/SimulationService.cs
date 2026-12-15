@@ -386,6 +386,12 @@ public class SimulationService
 		};
 		_combatService.WeaponTargetModeProvider = weaponId =>
 			GameHost.WeaponRegistry.TryGetValue(weaponId, out var weaponMeta) ? weaponMeta.TargetMode : ProjectileTargetMode.Homing;
+		_combatService.WeaponProjectileSpeedProvider = weaponId =>
+			GameHost.WeaponRegistry.TryGetValue(weaponId, out var speedWeaponMeta) ? speedWeaponMeta.ProjectileSpeed : 0f;
+		_combatService.WeaponProjectileMaxLifetimeProvider = weaponId =>
+			GameHost.WeaponRegistry.TryGetValue(weaponId, out var lifetimeWeaponMeta) ? lifetimeWeaponMeta.MaxLifetime : 0f;
+		_combatService.WeaponProjectileFailsafeRangeProvider = weaponId =>
+			GameHost.WeaponRegistry.TryGetValue(weaponId, out var rangeWeaponMeta) ? rangeWeaponMeta.FailsafeRange : 0f;
 		_combatService.OnWeaponProjectileRequested = (p1, p2, weaponId, targetEnt, ownerPlayerIndex, shooter, isSkillShot) =>
 		{
 			EnqueueVFXRequest(weaponId ?? "arrow", p1, p2, 1.0f, 40f, targetEnt.Id, ownerPlayerIndex, shooter.Id, isSkillShot);

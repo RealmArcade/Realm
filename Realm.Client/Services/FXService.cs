@@ -587,7 +587,6 @@ public class FXService
 
 		if (GameContext.InGameHud != null)
 		{
-			GameContext.InGameHud.ShowFeedbackText($"[ALERT PING] Signal at: {position.X:F0}, {position.Z:F0}", new Color(1.0f, 0.1f, 0.2f));
 			GameContext.UserInterface?.PlayClickSound();
 		}
 	}

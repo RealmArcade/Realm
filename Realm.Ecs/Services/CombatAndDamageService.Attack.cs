@@ -93,11 +93,12 @@ namespace Realm.Ecs.Services
 		private void ExecuteAttack(Entity entity, Entity target, ref Attack atk, Vector3 currentPos, Vector3 targetPos, Owner owner)
 		{
 			float baseDamage = ResolveAttackDamage(entity, target, ref atk, out float finalDamage);
-			ApplyDamageAndEffects(entity, target, finalDamage, baseDamage, ref atk, targetPos, owner);
-
 			atk.CurrentCooldown = (UnlimitedPowerProvider?.Invoke() == true) ? 0f : GetEffectiveAttackCooldown(entity, atk.Cooldown);
+			OnUnitAttackedCallback?.Invoke(entity, target);
 
-			HandleProjectile(entity, target, currentPos, targetPos, atk.Range);
+			if (TryLaunchWeaponProjectile(entity, target, ref atk, baseDamage, finalDamage, currentPos, targetPos, owner)) return;
+
+			ApplyDamageAndEffects(entity, target, finalDamage, baseDamage, ref atk, targetPos, owner);
 		}
 
 		private float ResolveAttackDamage(Entity entity, Entity target, ref Attack atk, out float finalDamage)
@@ -149,8 +150,6 @@ namespace Realm.Ecs.Services
 
 			RecordLastAttacker(target, entity);
 
-			OnUnitAttackedCallback?.Invoke(entity, target);
-
 			float effectiveness = ResolveDamageEffectiveness(entity, target);
 			float scaledDamage = damage * effectiveness;
 			float dealt = AbsorbDamage(target, scaledDamage);
@@ -200,43 +199,6 @@ namespace Realm.Ecs.Services
 				if (IsFlying(entity) && !CanAttackTarget(target, entity)) return;
 				_tickNewAttackTargets.Add((target, new AttackTarget(entity)));
 			}
-		}
-
-		private void HandleProjectile(Entity entity, Entity target, Vector3 currentPos, Vector3 targetPos, float range)
-		{
-			if (range <= 3f) return;
-
-			string? weaponId = null;
-			if (_context.World.Has<Inventory>(entity))
-			{
-				var inv = _context.World.Get<Inventory>(entity);
-				for (int itemIndex = 0; itemIndex < inv.Count; itemIndex++)
-				{
-					string? item = inv.GetItemId(itemIndex);
-					if (item == null) continue;
-					string[]? grantedWeapons = ItemGrantedWeaponsProvider?.Invoke(item);
-					if (grantedWeapons != null && grantedWeapons.Length > 0)
-					{
-						weaponId = grantedWeapons[0];
-						break;
-					}
-				}
-			}
-
-			if (weaponId == null && _context.World.Has<DefinitionId>(entity))
-			{
-				var defId = _context.World.Get<DefinitionId>(entity).Value;
-				var weapons = UnitWeaponsProvider?.Invoke(defId);
-				weaponId = (weapons != null && weapons.Length > 0) ? weapons[0] : defId;
-			}
-
-			ProjectileTargetMode targetMode = weaponId != null
-				? WeaponTargetModeProvider?.Invoke(weaponId) ?? ProjectileTargetMode.Homing
-				: ProjectileTargetMode.Homing;
-			if (targetMode == ProjectileTargetMode.Instant) return;
-
-			bool isSkillShot = targetMode == ProjectileTargetMode.SkillShot;
-			OnWeaponProjectileRequested?.Invoke(currentPos, targetPos, weaponId, target, GetPlayerIndexForEntity(entity), entity, isSkillShot);
 		}
 
 		private void HandleOutOfRangeAction(Entity entity, Entity target, Vector3 currentPos, Vector3 targetPos, float effectiveRange, bool isMelee, float meleeVerticalReach)

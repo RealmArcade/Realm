@@ -71,6 +71,16 @@ public partial class VisualProjectile3D : Node3D
 		return false;
 	}
 
+	private bool IsHomingTargetLost()
+	{
+		if (_weapon.TargetMode != ProjectileTargetMode.Homing || _targetEntity == default) return false;
+		EcsWorld? world = GameContext.Host != null ? GameContext.World : null;
+		if (world == null) return false;
+		if (!world.IsAlive(_targetEntity) || world.Has<Dead>(_targetEntity)) return true;
+		if (world.Has<Health>(_targetEntity) && world.Get<Health>(_targetEntity).Current <= 0f) return true;
+		return false;
+	}
+
 	private Vector3 GetCurrentTargetPosition()
 	{
 		EcsWorld? world = GameContext.Host != null ? GameContext.World : null;

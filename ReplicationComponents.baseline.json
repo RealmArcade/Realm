@@ -67,6 +67,7 @@
     { "id": 137, "name": "RepairWorker" },
     { "id": 138, "name": "RepairTask" },
     { "id": 142, "name": "SoulboundItems" },
-    { "id": 143, "name": "IncludeInDefaultHotkeySelection" }
+    { "id": 143, "name": "IncludeInDefaultHotkeySelection" },
+    { "id": 144, "name": "StandardCommandsHidden" }
   ]
 }

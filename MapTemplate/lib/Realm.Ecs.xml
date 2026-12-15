@@ -6022,6 +6022,11 @@
                 Tag indicating the entity is immune to spell and magic-type attacks.
             </summary>
         </member>
+        <member name="T:Realm.Ecs.Components.Tags.StandardCommandsHidden">
+            <summary>
+                Tag indicating the entity hides the standard command buttons on the command card while orders stay available.
+            </summary>
+        </member>
         <member name="T:Realm.Ecs.Components.Tags.UnderConstruction">
             <summary>
                 Tag marking a building entity as currently under construction and not yet fully built.
@@ -9123,6 +9128,7 @@
             <summary>The building lifecycle: which buildings fall dormant at zero health instead of dying, and what dormant means.</summary>
             <summary>taking resource out of a gatherable node with the same hit the unit would land in combat.</summary>
             <summary>healer ticks, targets and the heal itself.</summary>
+            <summary>weapon projectiles that fly to their target and land their hit on collision.</summary>
             <summary>range, reach and the navmesh route check behind them.</summary>
             <summary>splash damage around an impact.</summary>
             <summary>the caches and cooldowns the step ages out.</summary>
@@ -9246,6 +9252,15 @@
         </member>
         <member name="F:Realm.Ecs.Services.CombatAndDamageService.WeaponTargetModeProvider">
             <summary>Answers how a weapon's shot reaches its target, from the weapon id.</summary>
+        </member>
+        <member name="F:Realm.Ecs.Services.CombatAndDamageService.WeaponProjectileSpeedProvider">
+            <summary>Answers how fast a weapon's projectile flies, in metres per second, from the weapon id.</summary>
+        </member>
+        <member name="F:Realm.Ecs.Services.CombatAndDamageService.WeaponProjectileMaxLifetimeProvider">
+            <summary>Answers how long a weapon's projectile lives before it gives up, in seconds, from the weapon id.</summary>
+        </member>
+        <member name="F:Realm.Ecs.Services.CombatAndDamageService.WeaponProjectileFailsafeRangeProvider">
+            <summary>Answers how far a weapon's projectile may travel before it gives up, in metres, from the weapon id.</summary>
         </member>
         <member name="F:Realm.Ecs.Services.CombatAndDamageService.UnitWeaponsProvider">
             <summary>Answers the weapon ids a unit definition carries, so an attack knows which weapon it fires.</summary>
@@ -11191,6 +11206,9 @@
         </member>
         <member name="F:Realm.Ecs.ComponentIds.Worker">
             <summary>Worker tag component identifier, marking a unit that follows the worker collision rule.</summary>
+        </member>
+        <member name="F:Realm.Ecs.ComponentIds.StandardCommandsHidden">
+            <summary>Standard commands hidden tag component identifier, hiding standard command buttons without blocking orders.</summary>
         </member>
         <member name="T:Realm.Ecs.ComponentMask">
             <summary>

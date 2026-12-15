@@ -117,6 +117,13 @@ public partial class CommandPanel
 		return GameContext.World.Has<CommandsFrozen>(entity) || GameContext.World.Has<PlayerOrdersLocked>(entity);
 	}
 
+	private static bool AreStandardCommandsHidden(Entity entity)
+	{
+		if (entity == Entity.Null || GameContext.World == null || !GameContext.World.IsAlive(entity)) return false;
+
+		return GameContext.World.Has<StandardCommandsHidden>(entity);
+	}
+
 	private void UpdateExistingButtons()
 	{
 		var children = _commandGrid.GetChildren();

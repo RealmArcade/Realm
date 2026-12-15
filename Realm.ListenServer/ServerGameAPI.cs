@@ -574,6 +574,8 @@ public partial class ServerGameAPI : IGameAPI, IDisposable
 
 	public void SetUnitCommandsFrozen(UnitId unit, bool value) => SetUnitFlag<CommandsFrozen>(unit, value);
 
+	public void SetUnitStandardCommandsHidden(UnitId unit, bool value) => SetUnitFlag<StandardCommandsHidden>(unit, value);
+
 	public void SetUnitPlayerOrdersLocked(UnitId unit, bool value) => SetUnitFlag<PlayerOrdersLocked>(unit, value);
 
 	public void SetUnitGatherInterval(UnitId unit, float swingSeconds)

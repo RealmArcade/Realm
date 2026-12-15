@@ -203,6 +203,15 @@ public class ServerSimulation : IDisposable
 		simulation.CombatDamageService.UnitWeaponsProvider = definitionId => _map.Catalog.FindUnitOrBuilding(definitionId)?.Weapons;
 		simulation.CombatDamageService.ItemGrantedWeaponsProvider = itemId => _map.Catalog.FindItem(itemId)?.GrantedWeapons;
 		simulation.CombatDamageService.WeaponTargetModeProvider = weaponId => _map.Catalog.FindWeapon(weaponId)?.TargetMode ?? ProjectileTargetMode.Homing;
+		simulation.CombatDamageService.WeaponProjectileSpeedProvider = weaponId => _map.Catalog.FindWeapon(weaponId)?.ProjectileSpeed ?? 0f;
+		simulation.CombatDamageService.WeaponProjectileMaxLifetimeProvider = weaponId => _map.Catalog.FindWeapon(weaponId)?.MaxLifetime ?? 0f;
+		simulation.CombatDamageService.WeaponProjectileFailsafeRangeProvider = weaponId => _map.Catalog.FindWeapon(weaponId)?.FailsafeRange ?? 0f;
+		simulation.CombatDamageService.OnWeaponProjectileRequested = (start, target, weaponId, targetEntity, ownerPlayerIndex, shooterEntity, isSkillShot) =>
+		{
+			int targetEntityId = targetEntity != Entity.Null ? targetEntity.Id : 0;
+			_presentation.Write(PresentationKind.Projectile, ServerPresentationEvent.Everyone, shooterEntity.Id, weaponId ?? "arrow",
+				string.Empty, string.Empty, string.Empty, null, start, target, Vector3.Zero, targetEntityId, 0, 0f, 0f, 0f, true);
+		};
 		simulation.CombatDamageService.UnlimitedPowerProvider = () => simulation.UnlimitedPowerEnabled;
 		simulation.CombatDamageService.OnKillUnitRequested = KillUnit;
 		simulation.CombatDamageService.OnBuildingDormantRequested = HandleBuildingDormant;

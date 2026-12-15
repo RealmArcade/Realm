@@ -71,4 +71,6 @@ public static class ComponentIds
 	public const int RepairableBuilding = 136;
 	/// <summary>Worker tag component identifier, marking a unit that follows the worker collision rule.</summary>
 	public const int Worker = 139;
+	/// <summary>Standard commands hidden tag component identifier, hiding standard command buttons without blocking orders.</summary>
+	public const int StandardCommandsHidden = 144;
 }

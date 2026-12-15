@@ -151,6 +151,21 @@ public partial interface IGameAPI
 	void SetUnitCommandsFrozen(UnitId unit, bool value);
 
 	/// <summary>
+	/// Hides or shows the standard command buttons on a unit's command card without blocking its orders.
+	/// </summary>
+	/// <remarks>
+	/// A unit with standard commands hidden keeps its movement, attack and ability controls working, so the player can
+	/// still right-click to move or cast, but clients leave the move, stop, hold, attack and patrol buttons off the
+	/// card. This lets a map show only its own abilities, such as a sub-menu page, while the unit stays controllable.
+	/// It differs from <see cref="SetUnitCommandsFrozen"/>, which also stops the unit accepting orders, and from
+	/// <see cref="SetUnitPlayerOrdersLocked"/>, which disables the player's control. The state lives on the unit entity
+	/// and survives level changes and element swaps until the unit is destroyed or the flag is cleared.
+	/// </remarks>
+	/// <param name="unit">The unit whose standard command buttons to hide or show.</param>
+	/// <param name="value">True to hide the standard command buttons; false to show them again.</param>
+	void SetUnitStandardCommandsHidden(UnitId unit, bool value);
+
+	/// <summary>
 	/// Pins a unit in place, or releases it again.
 	/// </summary>
 	/// <remarks>

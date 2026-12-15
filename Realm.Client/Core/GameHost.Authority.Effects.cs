@@ -118,7 +118,8 @@ public partial class GameHost
 		Entity shooter = TryPresentUnit(message.Handle, out Unit3D? shooterUnit) ? shooterUnit.Entity : Entity.Null;
 		Entity targetEntity = TryPresentUnit(message.Count, out Unit3D? targetUnit) ? targetUnit.Entity : Entity.Null;
 
-		Callable.From(() => GameContext.FXService.SpawnWeaponProjectile(this, start, target, message.Key, targetEntity, message.PlayerIndex, true, shooter)).CallDeferred();
+		bool honourDestination = !message.Flag;
+		Callable.From(() => GameContext.FXService.SpawnWeaponProjectile(this, start, target, message.Key, targetEntity, message.PlayerIndex, honourDestination, shooter)).CallDeferred();
 	}
 
 	private void PresentStaticText(PresentationMessage message)

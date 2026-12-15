@@ -29,6 +29,8 @@ namespace Realm.Ecs.Services
 
 			_context.World.Query(in _combatQuery, _combatQueryDelegate);
 
+			ProcessWeaponProjectiles(_combatDelta);
+
 			ProcessLastAttackers();
 			ProcessUnitsToKill();
 			ProcessTargetRemovals();
