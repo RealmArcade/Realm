@@ -328,7 +328,7 @@ public class InventoryPanel
 			_slots[i].SlotRoot.Visible = true;
 			bool locked = i >= usableSlots;
 
-			if (i < currentItemCount)
+			if (i < currentItemCount && !locked)
 			{
 				var itemData = _scratchItems[i];
 				_lastItemSlots[i] = itemData;

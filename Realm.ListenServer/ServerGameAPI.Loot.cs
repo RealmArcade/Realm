@@ -96,14 +96,13 @@ public partial class ServerGameAPI
 		int unlocked = Math.Clamp(slots, 0, InventorySlotArray.Capacity);
 		if (!_context.World.Has<Inventory>(entity))
 		{
-			if (unlocked <= 0) return;
-
-			_context.World.Add(entity, new Inventory { UnlockedSlots = unlocked });
+			_context.World.Add(entity, new Inventory { UnlockedSlots = unlocked, SlotLimitStated = true });
 			return;
 		}
 
 		ref Inventory inventory = ref _context.World.Get<Inventory>(entity);
 		inventory.UnlockedSlots = unlocked;
+		inventory.SlotLimitStated = true;
 	}
 
 	public bool RemoveItemFromUnit(UnitId unit, string itemId)

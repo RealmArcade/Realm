@@ -17,10 +17,17 @@ public struct Inventory
 	public InventorySlotArray Slots;
 
 	/// <summary>
-	///     The number of slots this unit unlocked for itself, or zero to use every slot the match grants. A unit that grows
-	///     its own storage states it here rather than changing the match's rule.
+	///     The number of slots this unit unlocked for itself. A unit that grows its own storage states it here rather than
+	///     changing the match's rule. It counts only when <see cref="SlotLimitStated" /> is true, so a value of zero
+	///     locks every slot.
 	/// </summary>
 	public int UnlockedSlots;
+
+	/// <summary>
+	///     True when the unit stated its own slot limit, including zero to lock every slot. False leaves the inventory on
+	///     every slot the match grants.
+	/// </summary>
+	public bool SlotLimitStated;
 
 	/// <summary>Fills the inventory from a set of items and counts, as a saved unit or a spawned unit states them.</summary>
 	/// <param name="items">The items to carry, or null for an empty inventory.</param>
@@ -109,14 +116,14 @@ public struct Inventory
 
 	/// <summary>
 	///     Answers how many slots this inventory may fill under the stated match rule: its own unlocked count when it
-	///     states one, otherwise every slot the match grants.
+	///     states one, otherwise every slot the match grants. A stated count of zero locks every slot.
 	/// </summary>
 	/// <param name="matchSlotLimit">The number of slots the match grants a unit.</param>
 	/// <returns>The number of slots that may hold an item, never above the storage this inventory owns.</returns>
 	public int UsableSlotLimit(int matchSlotLimit)
 	{
 		int matchLimit = Math.Clamp(matchSlotLimit, 0, InventorySlotArray.Capacity);
-		if (UnlockedSlots <= 0) return matchLimit;
+		if (!SlotLimitStated) return matchLimit;
 
 		return Math.Min(matchLimit, Math.Clamp(UnlockedSlots, 0, InventorySlotArray.Capacity));
 	}
