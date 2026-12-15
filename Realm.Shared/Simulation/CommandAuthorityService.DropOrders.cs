@@ -12,7 +12,7 @@ namespace Realm.Shared.Simulation;
 
 public partial class CommandAuthorityService
 {
-	private const float DropOnUnitReach = 80f;
+	private const float DropOnUnitReach = 40f;
 
 	private void HandleDropItemCommand(int peerId, NetworkCommand cmd, List<int> rejectedServerEntityIds, ref string rejectionReason)
 	{

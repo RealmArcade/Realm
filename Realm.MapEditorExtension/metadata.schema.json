@@ -2891,21 +2891,13 @@
                 "description": "How fast the projectile travels. Zero hits its target immediately.",
                 "x-realm-unit": "m/s"
               },
-              "DefeatMode": {
-                "type": "integer",
-                "title": "DefeatMode",
-                "description": "Homing follows the target and hits it wherever it stands on landing; SkillShot flies to the target's position at the moment of firing, so it hits only a unit still standing there.",
-                "minimum": 0,
-                "maximum": 1,
-                "x-realm-enum-labels": [
-                  {
-                    "value": 0,
-                    "label": "Homing"
-                  },
-                  {
-                    "value": 1,
-                    "label": "SkillShot"
-                  }
+              "TargetMode": {
+                "title": "TargetMode",
+                "description": "How a shot reaches its target: Instant hits at once with no projectile, Homing follows the target and lands wherever it stands, and SkillShot flies to the point the target stood on when the shot was fired.",
+                "enum": [
+                  "homing",
+                  "skill_shot",
+                  "instant"
                 ]
               },
               "VisualEffect": {
@@ -3018,7 +3010,7 @@
               "HomingWeight": {
                 "type": "number",
                 "title": "HomingWeight",
-                "description": "How strongly a homing projectile steers after a target that moves. Zero flies the path it started on."
+                "description": "How strongly a homing projectile steers after a target that moves, which scales its turn rate limit. Zero steers at the full turn rate limit."
               },
               "TurnRateLimit": {
                 "type": "number",

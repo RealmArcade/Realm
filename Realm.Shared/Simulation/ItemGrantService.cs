@@ -365,6 +365,7 @@ public class ItemGrantService
 					maxRange: weapon.Range,
 					attackInterval: weapon.AttackCooldown > 0 ? weapon.AttackCooldown : 1.5f,
 					projectileSpeed: weapon.ProjectileSpeed > 0 ? weapon.ProjectileSpeed : 20f,
+					targetMode: weapon.TargetMode,
 					damageType: string.IsNullOrEmpty(weapon.DamageType) ? "physical" : weapon.DamageType));
 
 				if (!World.Has<Attack>(entity)) continue;

@@ -116,8 +116,9 @@ public partial class GameHost
 		var start = new Vector3(message.Position.X, message.Position.Y, message.Position.Z);
 		var target = new Vector3(message.Secondary.X, message.Secondary.Y, message.Secondary.Z);
 		Entity shooter = TryPresentUnit(message.Handle, out Unit3D? shooterUnit) ? shooterUnit.Entity : Entity.Null;
+		Entity targetEntity = TryPresentUnit(message.Count, out Unit3D? targetUnit) ? targetUnit.Entity : Entity.Null;
 
-		Callable.From(() => GameContext.FXService.SpawnWeaponProjectile(this, start, target, message.Key, default, message.PlayerIndex, true, shooter)).CallDeferred();
+		Callable.From(() => GameContext.FXService.SpawnWeaponProjectile(this, start, target, message.Key, targetEntity, message.PlayerIndex, true, shooter)).CallDeferred();
 	}
 
 	private void PresentStaticText(PresentationMessage message)

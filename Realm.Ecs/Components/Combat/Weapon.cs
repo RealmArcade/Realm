@@ -28,12 +28,10 @@ public struct Weapon
 	public int BurstCount;
 	/// <summary>Seconds between the shots of one burst.</summary>
 	public float BurstInterval;
-	/// <summary>How the damage reaches its target: instantly, or as a projectile that travels there.</summary>
-	public DeliveryStyle DeliveryStyle;
+	/// <summary>How the damage reaches its target: at once, following the target, or flying to the point it was aimed at.</summary>
+	public ProjectileTargetMode TargetMode;
 	/// <summary>Travel speed of a projectile in world units per second.</summary>
 	public float ProjectileSpeed;
-	/// <summary>Backing byte of <see cref="IsSkillShot" />, so the struct stays blittable.</summary>
-	public byte IsSkillShotByte;
 	/// <summary>Flat amount removed from the target's armor before mitigation.</summary>
 	public float FlatArmorPenetration;
 	/// <summary>Fraction of the target's armor ignored, applied before the flat amount.</summary>
@@ -71,15 +69,6 @@ public struct Weapon
 	/// <summary>Shots still to fire in the burst that is in progress.</summary>
 	public int CurrentBurstRemaining;
 
-	/// <summary>
-	///     Whether the projectile is aimed at the position the target held and does not follow it, so the shot can be
-	///     dodged by moving away.
-	/// </summary>
-	public bool IsSkillShot
-	{
-		get => IsSkillShotByte != 0;
-		set => IsSkillShotByte = value ? (byte)1 : (byte)0;
-	}
 	/// <summary>Seconds left before the next shot of the burst fires.</summary>
 	public float CurrentBurstTimer;
 	/// <summary>Seconds left in the windup of the attack in progress.</summary>
@@ -109,7 +98,7 @@ public struct Weapon
 		float attackBackswing = 0f,
 		int burstCount = 1,
 		float burstInterval = 0f,
-		DeliveryStyle deliveryStyle = DeliveryStyle.Instant,
+		ProjectileTargetMode targetMode = ProjectileTargetMode.Homing,
 		float projectileSpeed = 20f,
 		float flatArmorPenetration = 0f,
 		float percentArmorPenetration = 0f,
@@ -139,7 +128,7 @@ public struct Weapon
 		AttackBackswing = attackBackswing;
 		BurstCount = burstCount;
 		BurstInterval = burstInterval;
-		DeliveryStyle = deliveryStyle;
+		TargetMode = targetMode;
 		ProjectileSpeed = projectileSpeed;
 		FlatArmorPenetration = flatArmorPenetration;
 		PercentArmorPenetration = percentArmorPenetration;

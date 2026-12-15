@@ -202,7 +202,7 @@ public class ServerSimulation : IDisposable
 		simulation.CombatDamageService.EnemyPredicate = ArePlayersEnemies;
 		simulation.CombatDamageService.UnitWeaponsProvider = definitionId => _map.Catalog.FindUnitOrBuilding(definitionId)?.Weapons;
 		simulation.CombatDamageService.ItemGrantedWeaponsProvider = itemId => _map.Catalog.FindItem(itemId)?.GrantedWeapons;
-		simulation.CombatDamageService.WeaponDefeatModeProvider = weaponId => _map.Catalog.FindWeapon(weaponId)?.DefeatMode ?? ProjectileDefeatMode.Homing;
+		simulation.CombatDamageService.WeaponTargetModeProvider = weaponId => _map.Catalog.FindWeapon(weaponId)?.TargetMode ?? ProjectileTargetMode.Homing;
 		simulation.CombatDamageService.UnlimitedPowerProvider = () => simulation.UnlimitedPowerEnabled;
 		simulation.CombatDamageService.OnKillUnitRequested = KillUnit;
 		simulation.CombatDamageService.OnBuildingDormantRequested = HandleBuildingDormant;

@@ -309,8 +309,8 @@ namespace Realm.Ecs.Services
 			/// </summary>
 		public Action<Vector3, Vector3, string?, Entity, int, Entity, bool>? OnWeaponProjectileRequested;
 
-		/// <summary>Answers how a weapon's shot ends, from the weapon id, which decides whether the projectile homes.</summary>
-		public Func<string, int>? WeaponDefeatModeProvider;
+		/// <summary>Answers how a weapon's shot reaches its target, from the weapon id.</summary>
+		public Func<string, ProjectileTargetMode>? WeaponTargetModeProvider;
 
 		/// <summary>Answers the weapon ids a unit definition carries, so an attack knows which weapon it fires.</summary>
 		public Func<string, string[]?>? UnitWeaponsProvider;

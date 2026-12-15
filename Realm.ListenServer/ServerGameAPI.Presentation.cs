@@ -91,6 +91,21 @@ public partial class ServerGameAPI
 			start, target, Vector3.Zero, 0, 0, speed, 0f, 0f, false);
 	}
 
+	public void SpawnProjectileFromUnitToUnit(string projectileTypeId, UnitId shooter, UnitId target, float speed)
+	{
+		if (string.IsNullOrWhiteSpace(projectileTypeId)) return;
+
+		Entity shooterEntity = ResolveUnit(shooter);
+		Entity targetEntity = ResolveUnit(target);
+		if (shooterEntity == Entity.Null || targetEntity == Entity.Null) return;
+
+		Vector3 start = _context.World.TryGet<Position>(shooterEntity, out Position shooterPosition) ? shooterPosition.Value : Vector3.Zero;
+		Vector3 targetPosition = _context.World.TryGet<Position>(targetEntity, out Position targetEntityPosition) ? targetEntityPosition.Value : start;
+
+		_presentation.Write(PresentationKind.Projectile, AllPlayers, shooter.Value, projectileTypeId, string.Empty, string.Empty, string.Empty, null,
+			start, targetPosition, Vector3.Zero, target.Value, 0, speed, 0f, 0f, false);
+	}
+
 	public void SetLeaderboardBoard(string boardId, string title, bool visible)
 	{
 		if (string.IsNullOrWhiteSpace(boardId)) return;

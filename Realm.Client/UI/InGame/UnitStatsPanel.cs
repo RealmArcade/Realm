@@ -68,7 +68,7 @@ public class UnitStatsPanel
 	private static readonly StatId BountyMultiplierStat = new(StatKeys.BountyMultiplier);
 
 	private readonly VBoxContainer _root;
-	private readonly Label _messageLabel;
+	private readonly RichTextLabel _messageLabel;
 	private readonly VBoxContainer _content;
 	private readonly HBoxContainer _categoryStrip;
 	private readonly List<StatCategory> _categories = new();
@@ -132,14 +132,21 @@ public class UnitStatsPanel
 		_root.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin;
 		_root.AddThemeConstantOverride("separation", SectionSpacing);
 
-		_messageLabel = new Label();
-		_messageLabel.Name = "UnitStatsMessage_Label";
+		_messageLabel = new RichTextLabel();
+		_messageLabel.Name = "UnitStatsMessage_RichTextLabel";
 		_messageLabel.Visible = false;
+		_messageLabel.BbcodeEnabled = true;
+		_messageLabel.FitContent = true;
+		_messageLabel.ScrollActive = false;
+		_messageLabel.MouseFilter = Control.MouseFilterEnum.Ignore;
 		_messageLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		_messageLabel.CustomMinimumSize = new Vector2(280f, 0f);
 		_messageLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-		_messageLabel.AddThemeFontSizeOverride("font_size", ValueFontSize);
-		_messageLabel.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
+		_messageLabel.AddThemeFontSizeOverride("normal_font_size", ValueFontSize);
+		_messageLabel.AddThemeFontSizeOverride("bold_font_size", ValueFontSize);
+		_messageLabel.AddThemeFontSizeOverride("italics_font_size", ValueFontSize);
+		_messageLabel.AddThemeFontSizeOverride("bold_italics_font_size", ValueFontSize);
+		_messageLabel.AddThemeColorOverride("default_color", UIStyle.ColorGoldDull);
 		_root.AddChild(_messageLabel);
 
 		_content = new VBoxContainer();

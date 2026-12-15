@@ -40,7 +40,7 @@ public static class TooltipStatBlock
 			if (upgrade.Modifiers == null || upgrade.Modifiers.Count == 0) continue;
 
 			if (written > 0) builder.Append('\n');
-			Append(builder, upgrade.Modifiers, stacks);
+			Append(builder, upgrade.Modifiers);
 			written++;
 		}
 
@@ -48,13 +48,13 @@ public static class TooltipStatBlock
 		if (stacks > 1)
 		{
 			builder.Append('\n');
-			builder.Append(string.Format(TranslationServer.Translate("At {0} copies."), stacks));
+			builder.Append(string.Format(TranslationServer.Translate("{0} stacks"), stacks));
 		}
 
 		return builder.ToString();
 	}
 
-	private static void Append(StringBuilder builder, IReadOnlyList<StatModifierDefinition> modifiers, int multiplier = 1)
+	private static void Append(StringBuilder builder, IReadOnlyList<StatModifierDefinition> modifiers)
 	{
 		bool first = true;
 
@@ -62,7 +62,7 @@ public static class TooltipStatBlock
 		{
 			if (modifier == null || string.IsNullOrWhiteSpace(modifier.StatKey)) continue;
 
-			float value = modifier.Value * multiplier;
+			float value = modifier.Value;
 			bool isPercent = IsPercentage(modifier.Type);
 			float shown = isPercent ? value * 100f : value;
 

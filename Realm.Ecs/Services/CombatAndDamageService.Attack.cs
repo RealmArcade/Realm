@@ -230,7 +230,12 @@ namespace Realm.Ecs.Services
 				weaponId = (weapons != null && weapons.Length > 0) ? weapons[0] : defId;
 			}
 
-			bool isSkillShot = weaponId != null && WeaponDefeatModeProvider?.Invoke(weaponId) == ProjectileDefeatMode.SkillShot;
+			ProjectileTargetMode targetMode = weaponId != null
+				? WeaponTargetModeProvider?.Invoke(weaponId) ?? ProjectileTargetMode.Homing
+				: ProjectileTargetMode.Homing;
+			if (targetMode == ProjectileTargetMode.Instant) return;
+
+			bool isSkillShot = targetMode == ProjectileTargetMode.SkillShot;
 			OnWeaponProjectileRequested?.Invoke(currentPos, targetPos, weaponId, target, GetPlayerIndexForEntity(entity), entity, isSkillShot);
 		}
 

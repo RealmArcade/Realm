@@ -41,9 +41,37 @@ public static class ProjectileTrajectorySolver
 		return true;
 	}
 
+	public static bool StepHoming(Vector3 currentTarget, float speed, float dt, float turnRateLimit,
+		ref Vector3 position, ref Vector3 direction)
+	{
+		Vector3 toTarget = currentTarget - position;
+		float distToTarget = toTarget.Length();
+		if (distToTarget > 0.001f)
+		{
+			Vector3 desiredDirection = toTarget / distToTarget;
+			if (turnRateLimit > 0.0f && direction.LengthSquared() > 0.0001f)
+			{
+				float maxTurnRadians = turnRateLimit * (MathF.PI / 180f) * dt;
+				float angleBetween = AngleBetween(direction, desiredDirection);
+				if (angleBetween > 0.0001f)
+				{
+					float step = MathF.Min(1.0f, maxTurnRadians / angleBetween);
+					direction = Vector3.Normalize(Slerp(direction, desiredDirection, step));
+				}
+			}
+			else
+			{
+				direction = desiredDirection;
+			}
+		}
+
+		position += direction * (speed * dt);
+		return distToTarget <= MathF.Max(0.5f, speed * dt * 1.5f);
+	}
+
 	public static bool StepHomingOrParabolic(Vector3 start, Vector3 initialTarget, Vector3 currentTarget,
 		float speed, float dt, float rawT, float turnRateLimit, float homingWeight, ProjectileEaseCurve easeCurve,
-		ref Vector3 position, ref Vector3 direction)
+		bool followTarget, ref Vector3 position, ref Vector3 direction)
 	{
 		float easedT = ProjectileFlightMath.Ease(rawT, easeCurve);
 
@@ -64,10 +92,12 @@ public static class ProjectileTrajectorySolver
 			}
 
 			position += direction * (speed * dt);
-			return distToTarget <= MathF.Max(0.5f, speed * dt * 1.5f) || rawT >= 1.0f;
+			return distToTarget <= MathF.Max(0.5f, speed * dt * 1.5f) || (!followTarget && rawT >= 1.0f);
 		}
 
-		Vector3 effectiveTarget = Vector3.Lerp(initialTarget, currentTarget, Math.Clamp(homingWeight * easedT, 0.0f, 1.0f));
+		Vector3 effectiveTarget = followTarget
+			? currentTarget
+			: Vector3.Lerp(initialTarget, currentTarget, Math.Clamp(homingWeight * easedT, 0.0f, 1.0f));
 		position = Vector3.Lerp(start, effectiveTarget, easedT);
 		return rawT >= 1.0f;
 	}

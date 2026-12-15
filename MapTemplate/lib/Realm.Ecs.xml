@@ -2514,28 +2514,6 @@
             <param name="canTargetAir">Receives whether the attacks reach flying units.</param>
             <param name="canTargetGround">Receives whether the attacks reach units that walk.</param>
         </member>
-        <member name="T:Realm.Ecs.Components.Combat.DeliveryStyle">
-            <summary>
-                Defines delivery style options for weapons.
-            </summary>
-        </member>
-        <member name="F:Realm.Ecs.Components.Combat.DeliveryStyle.Instant">
-            <summary>The hit lands on the target at once, with no projectile to follow.</summary>
-        </member>
-        <member name="F:Realm.Ecs.Components.Combat.DeliveryStyle.HomingProjectile">
-            <summary>A projectile travels to the target and lands when it arrives. It follows a target that moves.</summary>
-        </member>
-        <member name="T:Realm.Ecs.Components.Combat.ProjectileDefeatMode">
-            <summary>
-            What a projectile does when it reaches the end of its travel: it either follows a target, or flies to the point it was
-            aimed at and strikes whatever stands there.
-            </summary>
-        </member>
-        <member name="M:Realm.Ecs.Components.Combat.ProjectileDefeatMode.IsSkillShot(System.Int32)">
-            <summary>Reports whether a defeat mode is a skill shot rather than a homing projectile.</summary>
-            <param name="defeatMode">The defeat mode a weapon or ability states.</param>
-            <returns>Whether the projectile flies to a point instead of following a target.</returns>
-        </member>
         <member name="T:Realm.Ecs.Components.Combat.HealingTarget">
             <summary>
                 An intent component that signals a healer entity should heal a specific friendly target.
@@ -2555,6 +2533,24 @@
             <summary>
                 Represents the entity that last attacked/damaged this entity.
             </summary>
+        </member>
+        <member name="T:Realm.Ecs.Components.Combat.ProjectileTargetMode">
+            <summary>
+                How a weapon's shot reaches its target: it lands at once, a projectile follows the target to wherever it stands,
+                or a projectile flies to the point the target stood on when the shot was fired.
+            </summary>
+        </member>
+        <member name="F:Realm.Ecs.Components.Combat.ProjectileTargetMode.Homing">
+            <summary>A projectile follows the target and lands wherever it stands, even after it moves.</summary>
+        </member>
+        <member name="F:Realm.Ecs.Components.Combat.ProjectileTargetMode.SkillShot">
+            <summary>
+                A projectile flies to the target's position at the moment of firing, so it hits only a unit still standing
+                there.
+            </summary>
+        </member>
+        <member name="F:Realm.Ecs.Components.Combat.ProjectileTargetMode.Instant">
+            <summary>The hit lands on the target at once, with no projectile to follow.</summary>
         </member>
         <member name="T:Realm.Ecs.Components.Combat.Resistances">
             <summary>
@@ -2710,14 +2706,11 @@
         <member name="F:Realm.Ecs.Components.Combat.Weapon.BurstInterval">
             <summary>Seconds between the shots of one burst.</summary>
         </member>
-        <member name="F:Realm.Ecs.Components.Combat.Weapon.DeliveryStyle">
-            <summary>How the damage reaches its target: instantly, or as a projectile that travels there.</summary>
+        <member name="F:Realm.Ecs.Components.Combat.Weapon.TargetMode">
+            <summary>How the damage reaches its target: at once, following the target, or flying to the point it was aimed at.</summary>
         </member>
         <member name="F:Realm.Ecs.Components.Combat.Weapon.ProjectileSpeed">
             <summary>Travel speed of a projectile in world units per second.</summary>
-        </member>
-        <member name="F:Realm.Ecs.Components.Combat.Weapon.IsSkillShotByte">
-            <summary>Backing byte of <see cref="P:Realm.Ecs.Components.Combat.Weapon.IsSkillShot" />, so the struct stays blittable.</summary>
         </member>
         <member name="F:Realm.Ecs.Components.Combat.Weapon.FlatArmorPenetration">
             <summary>Flat amount removed from the target's armor before mitigation.</summary>
@@ -2764,12 +2757,6 @@
         <member name="F:Realm.Ecs.Components.Combat.Weapon.CurrentBurstRemaining">
             <summary>Shots still to fire in the burst that is in progress.</summary>
         </member>
-        <member name="P:Realm.Ecs.Components.Combat.Weapon.IsSkillShot">
-            <summary>
-                Whether the projectile is aimed at the position the target held and does not follow it, so the shot can be
-                dodged by moving away.
-            </summary>
-        </member>
         <member name="F:Realm.Ecs.Components.Combat.Weapon.CurrentBurstTimer">
             <summary>Seconds left before the next shot of the burst fires.</summary>
         </member>
@@ -2782,7 +2769,7 @@
         <member name="P:Realm.Ecs.Components.Combat.Weapon.IsWindingUp">
             <summary>Whether an attack is winding up now and the damage has not landed yet.</summary>
         </member>
-        <member name="M:Realm.Ecs.Components.Combat.Weapon.#ctor(System.Single,System.Single,System.String,System.Single,System.Single,System.Single,System.Single,System.Single,System.Int32,System.Single,Realm.Ecs.Components.Combat.DeliveryStyle,System.Single,System.Single,System.Single,System.Single,System.Single,Realm.Ecs.Components.Combat.SplashType,System.Single,System.Single,System.Single,System.Single,System.Single,System.Single,System.Boolean,System.Single,System.Int32,System.Single,System.Single,System.Boolean)">
+        <member name="M:Realm.Ecs.Components.Combat.Weapon.#ctor(System.Single,System.Single,System.String,System.Single,System.Single,System.Single,System.Single,System.Single,System.Int32,System.Single,Realm.Ecs.Components.Combat.ProjectileTargetMode,System.Single,System.Single,System.Single,System.Single,System.Single,Realm.Ecs.Components.Combat.SplashType,System.Single,System.Single,System.Single,System.Single,System.Single,System.Single,System.Boolean,System.Single,System.Int32,System.Single,System.Single,System.Boolean)">
             <summary>
                 Builds a weapon from its authored values and registers the damage type string once, so every later read of the
                 damage type is a numeric lookup.
@@ -9257,8 +9244,8 @@
                 the owning seat, the shooter and whether the shot can be dodged.
             </summary>
         </member>
-        <member name="F:Realm.Ecs.Services.CombatAndDamageService.WeaponDefeatModeProvider">
-            <summary>Answers how a weapon's shot ends, from the weapon id, which decides whether the projectile homes.</summary>
+        <member name="F:Realm.Ecs.Services.CombatAndDamageService.WeaponTargetModeProvider">
+            <summary>Answers how a weapon's shot reaches its target, from the weapon id.</summary>
         </member>
         <member name="F:Realm.Ecs.Services.CombatAndDamageService.UnitWeaponsProvider">
             <summary>Answers the weapon ids a unit definition carries, so an attack knows which weapon it fires.</summary>

@@ -386,7 +386,7 @@ public class InventoryPanel
 		}
 
 		string statBlock = TooltipStatBlock.ForItem(itemMeta, itemData.Total);
-		string rawTooltip = string.Format(TranslationServer.Translate("{0} (Have: {1})\n{2}"), name, itemData.Total, desc);
+		string rawTooltip = string.Format(TranslationServer.Translate("{0}\n{1}"), name, desc);
 		if (statBlock.Length > 0) rawTooltip += "\n" + statBlock;
 
 		slot.ItemButton.Icon = !string.IsNullOrEmpty(iconPath) ? RtexIconLoader.Load(iconPath) : null;

@@ -367,9 +367,9 @@ public partial class GameHost
 		return closest;
 	}
 
-	private const float ResourceNodeClickReach = 20f;
+	private const float ResourceNodeClickReach = 10f;
 
-	private const float LootClickReach = 40f;
+	private const float LootClickReach = 5f;
 
 	public bool TryFindResourceNodeAt(Vector3 worldPosition, out Entity nodeEntity)
 	{

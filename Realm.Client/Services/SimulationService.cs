@@ -384,8 +384,8 @@ public class SimulationService
 				return meta.Weapons;
 			return null;
 		};
-		_combatService.WeaponDefeatModeProvider = weaponId =>
-			GameHost.WeaponRegistry.TryGetValue(weaponId, out var weaponMeta) ? weaponMeta.DefeatMode : ProjectileDefeatMode.Homing;
+		_combatService.WeaponTargetModeProvider = weaponId =>
+			GameHost.WeaponRegistry.TryGetValue(weaponId, out var weaponMeta) ? weaponMeta.TargetMode : ProjectileTargetMode.Homing;
 		_combatService.OnWeaponProjectileRequested = (p1, p2, weaponId, targetEnt, ownerPlayerIndex, shooter, isSkillShot) =>
 		{
 			EnqueueVFXRequest(weaponId ?? "arrow", p1, p2, 1.0f, 40f, targetEnt.Id, ownerPlayerIndex, shooter.Id, isSkillShot);
