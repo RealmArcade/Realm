@@ -317,7 +317,7 @@ public partial class InGameHUD : Control
 		_stoneLabel = GetNode<Label>("ResourceContainer/HBox/StoneBox/StoneLabel");
 		_populationLabel = GetNode<Label>("ResourceContainer/HBox/SupplyBox/SupplyLabel");
 		_clockLabel = GetNode<Label>("ResourceContainer/HBox/ClockBox/ClockLabel");
-		_btnSettings = GetNode<Button>("ResourceContainer/HBox/BtnSettings");
+		_btnSettings = GetNode<Button>("ResourceContainer/HBox/ButtonBox/BtnSettings");
 
 		_feedbackLabel = GetNode<Label>("FeedbackLabel");
 

@@ -125,7 +125,8 @@ public sealed class InGameHudTheme
 		}
 
 		var resourceHBox = nodes.Owner.GetNodeOrNull<HBoxContainer>("ResourceContainer/HBox");
-		resourceHBox?.AddThemeConstantOverride("separation", 32);
+		resourceHBox?.AddThemeConstantOverride("separation", 20);
+		nodes.Owner.GetNodeOrNull<HBoxContainer>("ResourceContainer/HBox/ButtonBox")?.AddThemeConstantOverride("separation", 4);
 
 		nodes.Owner.GetNode<Control>("ResourceContainer/HBox/GoldBox").TooltipText = TranslationServer.Translate("Gold");
 		nodes.Owner.GetNode<Control>("ResourceContainer/HBox/WoodBox").TooltipText = TranslationServer.Translate("Wood");

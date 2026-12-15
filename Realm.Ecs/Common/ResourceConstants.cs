@@ -6,7 +6,7 @@ namespace Realm.Ecs.Common;
 /// </summary>
 public static class ResourceConstants
 {
-	public const float ResourceCap = 9999f;
+	public const float ResourceCap = 99999f;
 
 	/// <summary>
 	///     How close a gatherer has to stand to a node to mine it. A unit walks until the node's own collision stops it, so

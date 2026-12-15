@@ -86,7 +86,7 @@ public partial class CommandAuthorityService
 	{
 		if (!_context.World.TryGet<PlayerResources>(playerEntity, out PlayerResources resources)) return;
 
-		const float ceiling = 9999f;
+		const float ceiling = 99999f;
 		var goldResourceId = new ResourceId("Gold");
 		var woodResourceId = new ResourceId("Wood");
 		var stoneResourceId = new ResourceId("Stone");

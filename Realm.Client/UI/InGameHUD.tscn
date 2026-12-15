@@ -120,7 +120,12 @@ layout_mode = 2
 text = "0:00 (Day)"
 vertical_alignment = 1
 
-[node name="BtnSettings" type="Button" parent="ResourceContainer/HBox" unique_id=225220522]
+[node name="ButtonBox" type="HBoxContainer" parent="ResourceContainer/HBox" unique_id=225220523]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 4
+
+[node name="BtnSettings" type="Button" parent="ResourceContainer/HBox/ButtonBox" unique_id=225220522]
 custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
 size_flags_vertical = 4
