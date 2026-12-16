@@ -204,9 +204,8 @@ public class InventoryPanel
 		if (_slots[slotIndex].LastIsCarriedConsumable) return;
 
 		var selected = host.SelectedUnits;
-		int localPlayer = GameContext.PerspectiveFilter.ControlledPlayerIndex;
 		int focusIdx = _currentFocusIdx;
-		if (selected.Count > focusIdx && selected[focusIdx].Player == localPlayer)
+		if (selected.Count > focusIdx && GameContext.PerspectiveFilter.CanControl(selected[focusIdx].Player))
 		{
 			host.UseItem(selected[focusIdx], itemId);
 		}
@@ -235,7 +234,7 @@ public class InventoryPanel
 		var selected = host.SelectedUnits;
 		int focusIdx = _currentFocusIdx;
 		if (selected.Count <= focusIdx) return;
-		if (selected[focusIdx].Player != GameContext.PerspectiveFilter.ControlledPlayerIndex) return;
+		if (!GameContext.PerspectiveFilter.CanControl(selected[focusIdx].Player)) return;
 
 		host.EnterItemDropTargeting(itemId, _slots[slotIndex].LastCount);
 		_slots[slotIndex].ItemButton.AcceptEvent();
@@ -257,7 +256,7 @@ public class InventoryPanel
 
 		int carriedConsumableCount = focusedUnit.CarriedConsumables?.Count ?? 0;
 		bool showsNothing = (focusedUnit.InventoryItems == null || focusedUnit.InventoryItems.Count == 0) && carriedConsumableCount == 0;
-		if (focusedUnit.IsEnemy || (focusedUnit.IsBuilding && !focusedUnit.HasInventory && showsNothing))
+		if (focusedUnit.IsBuilding && !focusedUnit.HasInventory && showsNothing)
 		{
 			HideAllSlots();
 			return;
