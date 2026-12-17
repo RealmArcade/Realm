@@ -10,12 +10,6 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-/// What the editor has copied: the area template (cells, splat and cliff splat, pathing, entities and the
-/// ellipse mask) plus the single copied prop or decal, together with the reads the clipboard UI and the
-/// paste path need. It reads the terrain through the editor service and the live splat maps through
-/// <see cref="EditorTerrainSurface"/>, so nothing else has to hold this state.
-/// </summary>
 public sealed class EditorAreaClipboard
 {
 	private readonly EditorTerrainSurface _surface;

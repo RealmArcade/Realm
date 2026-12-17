@@ -53,12 +53,6 @@ public partial class GameHost
 		}
 	}
 
-	/// <summary>
-	///     Starts a drop: the next left-click on the ground sends the focused unit there to put the named item down.
-	///     Only the item and the spot travel, because the authority owns both the walk and the handover.
-	/// </summary>
-	/// <param name="itemId">The item the focused unit carries and should put down.</param>
-	/// <param name="charges">How many pieces of it the slot holds, which is what leaves the inventory.</param>
 	public void EnterItemDropTargeting(string itemId, int charges)
 	{
 		if (GameContext.PerspectiveFilter.IsSpectating) return;
@@ -85,7 +79,7 @@ public partial class GameHost
 		if (ItemRegistry.TryGetValue(itemId, out var itemMeta) && !string.IsNullOrEmpty(itemMeta.Name)) itemName = MapText.TranslateName(itemMeta.Name);
 
 		Hud.ShowFeedbackText(
-			string.Format(TranslationServer.Translate("Dropping {0}: click the ground to put it down"), itemName),
+			string.Format(TranslationServer.Translate("Dropping {0}: click the ground to put it down, or a unit to hand it over"), itemName),
 			new Color(0.85f, 0.75f, 0.25f));
 	}
 
@@ -130,12 +124,6 @@ public partial class GameHost
 		}
 	}
 
-	/// <summary>
-	///     Answers whether the player may order this unit. A unit the map drives itself is selectable and inspectable, so
-	///     its abilities and tooltips stay readable, but every order the player sends for it is refused by the authority.
-	/// </summary>
-	/// <param name="unit">The selected unit to test.</param>
-	/// <returns>True when the unit accepts the player's orders.</returns>
 	private static bool CanCommandUnit(Unit3D unit)
 	{
 		return GameContext.World == null || !GameContext.World.IsAlive(unit.Entity) || !GameContext.World.Has<PlayerOrdersLocked>(unit.Entity);
@@ -165,9 +153,6 @@ public partial class GameHost
 		if (GameContext.PerspectiveFilter.IsSpectating) return;
 		if (SelectedUnits.Count == 0) return;
 
-		// The attack command reads what it was pointed at instead of always striking it: an allied building that still
-		// needs raising or mending is work for the units that carry a repair rate, and a resource node is gathered. One
-		// command therefore answers the same click the way the player means it, without a separate tool for each action.
 		if (!GameContext.PerspectiveFilter.IsHostileToObserved(target.Player))
 		{
 			if (target.IsBuilding && HasSelectedRepairerFor(target))
@@ -194,8 +179,6 @@ public partial class GameHost
 
 		if (GameContext.InGameHud != null)
 		{
-			// The unit the order names is shown by the name the map gave it, not by its template identifier: a player
-			// who right-clicks a camp reads "Crest Boar", never "UNIT/CREST_BOAR".
 			string targetName = GameHost.TryGetUnitOrBuildingMetadata(target.TemplateID, out UnitMetadata? targetMetadata) && !string.IsNullOrEmpty(targetMetadata.Name)
 				? targetMetadata.Name
 				: target.UnitId;
@@ -459,8 +442,6 @@ public partial class GameHost
 		string type = clickedUnit.UnitId;
 		var visibleUnits = AllUnits.FindAll(u => IsValidVisibleUnit(u) && !u.IsBuilding && u.Player == clickedPlayer && u.UnitId == type && viewportRect.HasPoint(camera.UnprojectPosition(u.GlobalPosition)));
 
-		// The template selection belongs to the clicked unit's player, so collapsing the current selection first keeps a
-		// read-only selection from mixing with units this screen can command.
 		ClearSelection();
 
 		foreach (var u in visibleUnits)
@@ -472,17 +453,8 @@ public partial class GameHost
 		GameContext.InGameHud?.ShowFeedbackText($"Selected {visibleUnits.Count} {type.ToUpper()}(s)", new Color(0.5f, 1.0f, 0.5f));
 	}
 
-	/// <summary>
-	///     Puts a world point at the centre of the screen without changing the camera's pitch or zoom. The camera keeps
-	///     its height and steps back along the axis it looks down, which is what places the point in the middle of the
-	///     frustum; moving the camera to the point itself, or a fixed number of units south of it, leaves it near an edge.
-	/// </summary>
-	/// <param name="worldPosition">The point that should be centred.</param>
 	private void CenterCameraAt(Vector3 worldPosition)
 	{
-		// One focus rule for every caller. The camera's own FocusOnPosition is what the rest of the game uses, and it
-		// keeps the zoom the player set; computing a second placement here from the camera's current forward used the
-		// pitch swing as well as the pitch, so a recall could centre on a point the camera was not yet looking down at.
 		if (MainCamera is CameraControl cameraControl)
 		{
 			cameraControl.FocusOnPosition(worldPosition);

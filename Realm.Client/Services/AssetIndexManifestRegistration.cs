@@ -11,11 +11,6 @@ using JsonSerializer = System.Text.Json.JsonSerializer;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     One index and the rows that belong to it: the database to checkpoint, the asset, folder and package
-///     collections, the content-addressed store it reads, and the directory that store keeps its files in.
-///     Built once per operation so a reopened or rebuilt database is never captured by a stale reference.
-/// </summary>
 public readonly record struct AssetIndexTarget(
 	LiteDatabase Database,
 	ILiteCollection<IndexedAsset> Assets,
@@ -24,12 +19,6 @@ public readonly record struct AssetIndexTarget(
 	ContentAddressableStorage Storage,
 	string StorageDirectory);
 
-/// <summary>
-///     Recording a map manifest in the asset index: the package row that says a map at a version is known,
-///     and one asset row per manifest entry, updated in place when the same content is already indexed and
-///     inserted when it is new. Asset type, tags, team-colour mask and chroma key come from the sidecar
-///     metadata first and from the file name, folders and manifest tags after that.
-/// </summary>
 public static class AssetIndexManifestRegistration
 {
 	public static List<string> Register(AssetIndexTarget target, MapManifest manifest, string manifestPath, bool isP2P)

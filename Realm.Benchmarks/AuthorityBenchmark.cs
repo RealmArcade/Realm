@@ -310,8 +310,6 @@ public class AuthorityBenchmark : IDisposable
 
 			_measuredForceBaseline = !baselineTaken;
 
-			// A board every peer is told about whole is gathered on this thread before the lanes are forked, which is what the
-			// match does: the lanes then copy the same published list instead of each collecting it again.
 			if (_options.ShroudOff) _snapshots.PrepareWholeBoard(_sequence);
 
 			long snapshotStart = Stopwatch.GetTimestamp();
@@ -370,10 +368,6 @@ public class AuthorityBenchmark : IDisposable
 			composition);
 	}
 
-	/// <summary>
-	///     Describes one throwaway peer once, so the state a peer's first description builds - the per-unit records, the
-	///     unit section growing to a whole board, and the string table behind it - exists before anything is published.
-	/// </summary>
 	public void WarmPeerDescription()
 	{
 		_snapshots.GetLane(0).Build(0, 0, new PlayerEntity(Entity.Null), true);

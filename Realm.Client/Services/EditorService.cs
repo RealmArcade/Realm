@@ -41,11 +41,6 @@ namespace Realm.Client.Services;
 
 public partial class EditorService : IEditorAPI
 {
-	/// <summary>
-	/// The world the editor's terrain and entity edits are recorded against. Editor paths only
-	/// run once a world exists, so reaching one without a world is a programming error;
-	/// stating that once keeps each edit path from re-deriving it.
-	/// </summary>
 	private static EcsWorld World => GameContext.World
 		?? throw new InvalidOperationException("EditorService used before a world existed.");
 
@@ -550,13 +545,17 @@ public partial class EditorService : IEditorAPI
 
 	public Entity SpawnPropDomain(string propId, System.Numerics.Vector3 position, float rotationY, float scale, string cleanId, float defaultAmount, float terrainHeight, float collisionRadius, int level = 0)
 	{
+		var metadata = GameContext.RegistryService.Placeables.Find(propId)
+			?? (!string.IsNullOrEmpty(cleanId) ? GameContext.RegistryService.Placeables.Find(cleanId) : null);
+		float selectionCircle = metadata?.SelectionCircle ?? 0f;
 		var entity = PropEntityFactory.CreateCore(
 			World,
 			propId,
 			new System.Numerics.Vector3(position.X, terrainHeight, position.Z),
 			rotationY,
 			scale,
-			collisionRadius);
+			collisionRadius,
+			selectionCircle);
 
 		GameContext.RegistryService.TryAddResourceNodeComponent(entity, propId, cleanId, defaultAmount, level);
 		return entity;

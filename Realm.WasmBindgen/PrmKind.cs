@@ -8,6 +8,7 @@ public enum PrmKind
 	StringParam,
 	StringListParam,
 	FloatListParam,
+	IntListParam,
 	Vector2Param,
 	Vector3Param,
 	Vector3NullableParam,

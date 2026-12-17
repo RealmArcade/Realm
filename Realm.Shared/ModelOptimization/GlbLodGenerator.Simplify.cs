@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>simplifying a primitive and deciding whether it is worth it.</summary>
 public static unsafe partial class GlbLodGenerator
 	{
 	private readonly record struct WeldedPrimitiveGeometry(

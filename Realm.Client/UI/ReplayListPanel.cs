@@ -301,10 +301,6 @@ public partial class ReplayListPanel : Control
 		return panel;
 	}
 
-	/// <summary>
-	///     A replay is playable while the format it was recorded in stays readable, and one that is not says so in a single
-	///     line. There is no second build to run and no page to fetch one from, so this never offers to start an older game.
-	/// </summary>
 	private void ShowUnreadableReplayNotice(string replayVersion, string currentVersion)
 	{
 		string message = $"{string.Format(Tr("Replay Version: {0}"), replayVersion)}\n{string.Format(Tr("Current Version: {0}"), currentVersion)}\n\n{Tr("This replay was recorded on an earlier version of Realm and this build cannot read it.")}";

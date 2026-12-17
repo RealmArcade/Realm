@@ -9,12 +9,14 @@ using Realm.Ecs.Common;
 using Realm.Ecs.Components.Core;
 using Realm.Ecs.Components.Meta;
 using Realm.Ecs.Components.Movement;
+using Realm.Ecs.Components.Resources;
 using Realm.Ecs.Components.Tags;
 using Realm.Ecs.Components.Terrain;
 using Realm.Ecs.Services;
 
 namespace Realm.Ecs.Services
 {
+	/// <inheritdoc />
 	public partial class MovementAndPathfindingService
 	{
 		private readonly SimulationContext _context;
@@ -43,8 +45,14 @@ namespace Realm.Ecs.Services
 
 		private float _fDelta;
 		private readonly float _collisionCellSize = GameplayConstants.PathfindingGridSize;
+		/// <summary>The world size of one collision grid cell, which a radius query walks the grid by.</summary>
 		public float CollisionCellSize => _collisionCellSize;
 
+		/// <summary>Looks up the bodies the collision grid holds in one cell, by that cell's coordinates in grid space.</summary>
+		/// <param name="cx">The cell index along X, which is the world X divided by <see cref="CollisionCellSize" />.</param>
+		/// <param name="cz">The cell index along Z, which is the world Z divided by <see cref="CollisionCellSize" />.</param>
+		/// <param name="list">The bodies in that cell, or null when the cell holds none.</param>
+		/// <returns>True when the grid holds bodies in that cell.</returns>
 		public bool TryGetUnitGridCell(int cx, int cz, out List<SpatialGridEntry>? list)
 		{
 			long key = ((long)cx << 32) | (uint)cz;
@@ -72,12 +80,27 @@ namespace Realm.Ecs.Services
 		/// </summary>
 		public readonly struct SpatialGridEntry
 		{
+			/// <summary>The entity that owns this body.</summary>
 			public readonly Entity Entity;
+
+			/// <summary>Where the body stood when the grid was last built.</summary>
 			public readonly Vector3 Position;
+
+			/// <summary>The velocity the body had when the grid was last built, which head-on avoidance reads.</summary>
 			public readonly Vector3 Velocity;
+
+			/// <summary>How much room the body takes, in world units, so a caller can tell a near miss from a collision.</summary>
 			public readonly float CollisionRadius;
+
+			/// <summary>Whether the body carries a velocity at all; a prop or a building does not.</summary>
 			public readonly bool HasVelocity;
 
+			/// <summary>Copies one body out of the components it is spread across, so a query hands out a plain value.</summary>
+			/// <param name="entity">The entity that owns the body.</param>
+			/// <param name="position">Where the body stands.</param>
+			/// <param name="velocity">The velocity the body is moving with, or zero.</param>
+			/// <param name="collisionRadius">How much room the body takes, in world units.</param>
+			/// <param name="hasVelocity">Whether the body carries a velocity at all.</param>
 			public SpatialGridEntry(Entity entity, Vector3 position, Vector3 velocity, float collisionRadius, bool hasVelocity)
 			{
 				Entity = entity;
@@ -88,6 +111,8 @@ namespace Realm.Ecs.Services
 			}
 		}
 
+		/// <summary>Receives one body from a grid query, by reference so the query hands out nothing it has to copy.</summary>
+		/// <param name="entry">The body the query found.</param>
 		public delegate void SpatialGridEntryCallback(in SpatialGridEntry entry);
 
 		private void QueryGridInRadius(Dictionary<long, List<SpatialGridEntry>> grid, Vector3 center, float radius, SpatialGridEntryCallback callback)
@@ -118,6 +143,13 @@ namespace Realm.Ecs.Services
 			}
 		}
 
+		/// <summary>
+		///     Visits every unit whose collision grid cell lies within the radius and whose position is inside it, so a caller
+		///     looks around without allocating a list to look into.
+		/// </summary>
+		/// <param name="center">The world position to search around.</param>
+		/// <param name="radius">How far from the center a unit may stand and still be visited.</param>
+		/// <param name="callback">Receives each unit found, in no stated order.</param>
 		public void QueryUnitsInRadius(Vector3 center, float radius, SpatialGridEntryCallback callback)
 		{
 			QueryGridInRadius(_unitGrid, center, radius, callback);
@@ -145,25 +177,51 @@ namespace Realm.Ecs.Services
 		/// </summary>
 		private struct MovementWorkItem
 		{
+			/// <summary>The unit the pass moves.</summary>
 			public Entity Entity;
+
+			/// <summary>The position the pass starts the unit from.</summary>
 			public Vector3 PosValue;
+
+			/// <summary>Where the unit is walking to, which is the end of its route rather than its next waypoint.</summary>
 			public Vector3 MoveTarget;
+
+			/// <summary>The unit's movement tuning: its speed, its acceleration and its turn rate.</summary>
 			public MovementStats Stats;
+
+			/// <summary>The pathing flags of the terrain types the unit may cross.</summary>
 			public ushort TraversableTerrain;
+
+			/// <summary>Whether the unit flies, which skips the navmesh and moves in a straight line.</summary>
 			public bool IsFlying;
+
+			/// <summary>Whether the unit already carries a path, which decides between updating it and adding one.</summary>
 			public bool HasPf;
+
+			/// <summary>The unit's route, updated in place so the pass adds no component per unit.</summary>
 			public PathFollow Pf;
+
+			/// <summary>The speed the unit moves at after its stat modifiers, which is what arrival and steering use.</summary>
 			public float ActualSpeed;
+
+			/// <summary>How the path's start point was recovered when it fell off the navmesh.</summary>
 			public NavMeshStartRecovery StartRecovery;
+
+			/// <summary>Why the pass planned the route again, which decides what its diagnostics report.</summary>
 			public OffMeshReplanCause ReplanCause;
 
+			/// <summary>Whether the unit reached the end of its route this step.</summary>
 			public bool HasArrived;
 			/// <summary>
 			/// Set for a unit the client plans but never moves. Its route is produced so the path and the facing it draws
 			/// agree with the corridor the authority uses, while its position stays the one the presentation step wrote.
 			/// </summary>
 			public bool IsPlanOnly;
+
+			/// <summary>The position the pass computed, written only after every worker has been joined.</summary>
 			public Vector3 NextPosition;
+
+			/// <summary>The velocity the pass computed, written with <see cref="NextPosition" />.</summary>
 			public Vector3 NextVelocity;
 		}
 
@@ -199,6 +257,10 @@ namespace Realm.Ecs.Services
 		private bool _hasTerrainState;
 		private Func<Vector3, float>? _editorHeightProvider;
 
+		/// <summary>
+		///     Answers the height of the terrain at a world position. An editor that holds its terrain outside a world sets
+		///     this so the same movement code can follow a surface it is editing.
+		/// </summary>
 		public Func<Vector3, float>? EditorHeightProvider
 		{
 			get => _editorHeightProvider;
@@ -217,6 +279,8 @@ namespace Realm.Ecs.Services
 		/// <summary>Raised for an entity whose position this step wrote, so a client can attribute the write in its diagnostics.</summary>
 		public Action<Entity>? PositionWrittenSink { get; set; }
 
+		/// <summary>Creates the service for one simulation context, which owns the world this service moves bodies in.</summary>
+		/// <param name="context">The context the service reads its world, terrain and stats from.</param>
 		public MovementAndPathfindingService(SimulationContext context)
 		{
 			_context = context;
@@ -241,11 +305,18 @@ namespace Realm.Ecs.Services
 			_obstacleGridDirty = true;
 		}
 
+		/// <summary>
+		///     Adds to the elapsed match time the service keeps for its diagnostics, for a caller that advances time without
+		///     moving anything. A step adds its own delta, so a caller that only needs time to pass calls this alone.
+		/// </summary>
+		/// <param name="delta">The time to add, in seconds.</param>
 		public void AdvanceElapsedTime(float delta)
 		{
 			_elapsedTime += delta;
 		}
 
+		/// <summary>Steps movement for every entity in the world, which is what the authoritative tick calls.</summary>
+		/// <param name="delta">The time this step covers, in seconds.</param>
 		public void StepMovement(float delta)
 		{
 			StepMovement(delta, false);
@@ -313,20 +384,9 @@ namespace Realm.Ecs.Services
 						_context.World.Remove<PathFollow>(entity);
 					}
 
-					if (_context.World.Has<WaypointQueue>(entity))
+					if (TryAdvanceWaypointQueue(entity))
 					{
-						var q = _context.World.Get<WaypointQueue>(entity);
-						if (q.Count > 0)
-						{
-							var nextWaypoint = q.Dequeue();
-							_context.World.Set(entity, q);
-							_context.World.Set(entity, new MoveTo(nextWaypoint));
-							continue;
-						}
-						else
-						{
-							_context.World.Remove<WaypointQueue>(entity);
-						}
+						continue;
 					}
 
 					if (_context.World.Has<Patrol>(entity))
@@ -343,6 +403,40 @@ namespace Realm.Ecs.Services
 			}
 		}
 
+		private bool TryAdvanceWaypointQueue(Entity entity)
+		{
+			if (_context.World.Has<PickupTask>(entity)) return false;
+
+			while (_context.World.Has<WaypointQueue>(entity))
+			{
+				var queue = _context.World.Get<WaypointQueue>(entity);
+				if (queue.Count == 0)
+				{
+					_context.World.Remove<WaypointQueue>(entity);
+					return false;
+				}
+
+				Vector3 nextWaypoint = queue.Dequeue(out Entity target);
+				_context.World.Set(entity, queue);
+
+				if (!target.IsNull)
+				{
+					if (!_context.World.IsAlive(target) || !_context.World.Has<GroundLoot>(target)) continue;
+
+					_context.World.SetOrAdd(entity, new PickupTask(target));
+				}
+
+				_context.World.Set(entity, new MoveTo(nextWaypoint));
+				return true;
+			}
+
+			return false;
+		}
+
+		/// <summary>
+		///     Copies the world's terrain state out for the next step to plan against. The service holds it for the span of a
+		///     step rather than reading the component per entity, so a bake that replaces the navmesh is picked up here.
+		/// </summary>
 		public void RefreshTerrainState()
 		{
 			_hasTerrainState = _context.World.IsAlive(ActiveWorldEntity) && _context.World.Has<TerrainState>(ActiveWorldEntity);
@@ -360,6 +454,10 @@ namespace Realm.Ecs.Services
 			}
 		}
 
+		/// <summary>
+		///     The per-entity pass a step runs, exposed so an editor can plan the movement of one entity it is editing
+		///     instead of stepping a whole world.
+		/// </summary>
 		public EntityCallback<Position, MoveTo, MovementStats> EditorMovementQueryDelegate => _movementQueryDelegate;
 
 		private void MovementQueryAction(Entity entity, ref Position pos, ref MoveTo moveTo, ref MovementStats stats)
@@ -524,6 +622,9 @@ namespace Realm.Ecs.Services
 
 		private Vector3 CalculateSteering(Entity entity, Vector3 current, Vector3 desiredVelocity, float actualSpeed, bool stuck)
 		{
+			float moverRadius = ResolveUnitCollisionRadius(entity);
+			if (moverRadius <= 0f) return desiredVelocity;
+
 			Vector3 cohesion = Vector3.Zero;
 			Vector3 alignment = Vector3.Zero;
 			Vector3 separation = Vector3.Zero;
@@ -537,7 +638,7 @@ namespace Realm.Ecs.Services
 				for (int dz = -1; dz <= 1; dz++)
 				{
 					long key = ((long)(currentCellX + dx) << 32) | (uint)(currentCellZ + dz);
-					AccumulateSteeringForces(entity, current, key, ref cohesion, ref alignment, ref separation, ref neighborCount);
+					AccumulateSteeringForces(entity, current, key, moverRadius, ref cohesion, ref alignment, ref separation, ref neighborCount);
 				}
 			}
 

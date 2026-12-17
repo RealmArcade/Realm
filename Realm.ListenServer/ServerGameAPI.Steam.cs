@@ -5,21 +5,11 @@ using Realm.Shared.Network;
 
 namespace Realm.ListenServer;
 
-/// <summary>
-///     The Steam surface of the map API: achievements, stats and per-player cloud files. The authority has no Steam of its
-///     own, so an achievement or a stat is written as a request the seat's own screen applies, and cloud files are the copy
-///     each seat's screen uploaded when the map asked for it.
-/// </summary>
 public partial class ServerGameAPI
 {
 	private readonly ServerSteamCloud _steamCloud;
 	private Func<int, bool>? _steamSeatProvider;
 
-	/// <summary>
-	///     States how the match decides whether a seat is a person playing inside Steam. The authority answers from the hello
-	///     each screen sent, so a seat that is a computer, a seat nobody holds and a screen without Steam all answer false.
-	/// </summary>
-	/// <param name="steamSeatProvider">The predicate the match seats Steam clients with.</param>
 	public void BindSteamSeats(Func<int, bool>? steamSeatProvider)
 	{
 		_steamSeatProvider = steamSeatProvider;
@@ -89,8 +79,6 @@ public partial class ServerGameAPI
 		if (playerIndex <= 0) return;
 		if (!IsSteamAvailable(playerIndex))
 		{
-			// A seat with no Steam behind it settles at once with nothing, so a map waiting for the answer is not left polling
-			// a screen that will never speak.
 			_steamCloud.SettleEmpty(playerIndex, _steamCloud.BeginRequest(playerIndex));
 			return;
 		}
@@ -137,21 +125,8 @@ public partial class ServerGameAPI
 		return true;
 	}
 
-	/// <summary>
-	///     Takes the cloud files one seat's screen answered a request with.
-	/// </summary>
-	/// <param name="playerSlot">The seat the answer came from.</param>
-	/// <param name="upload">What that seat's screen holds for this map.</param>
 	public void ApplySteamCloudUpload(int playerSlot, in SteamCloudUpload upload) => _steamCloud.ApplyUpload(playerSlot, in upload);
 
-	/// <summary>
-	///     Whether a call that names one player and one identifier can be addressed anywhere: the seat has to be a person's
-	///     and the identifier has to state something, and a call naming anything else is dropped instead of queued.
-	/// </summary>
-	/// <param name="playerIndex">The seat the call names.</param>
-	/// <param name="identifier">The achievement or stat identifier the call names.</param>
-	/// <param name="description">What the identifier is, for the log line.</param>
-	/// <returns>True when the call may be sent to that seat's screen.</returns>
 	private bool CanAddressSteam(int playerIndex, string identifier, string description)
 	{
 		if (playerIndex <= 0) return false;

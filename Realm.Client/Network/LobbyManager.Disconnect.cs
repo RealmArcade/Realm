@@ -6,7 +6,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Client.Network;
 
-/// <summary>Giving a lobby up: the Steam lobby, the seat and everything measured about it.</summary>
 public partial class LobbyManager
 {
 	public void Disconnect()
@@ -17,8 +16,6 @@ public partial class LobbyManager
 		bool hostedHere = IsHost;
 		_lobbySession = null;
 
-		// The Steam lobby is the directory entry and the membership list, so leaving it is what closes the lobby for
-		// everybody: the host leaving ends the match, and a joiner leaving frees their seat.
 		if (SteamLobbyId != 0)
 		{
 			DetachSteamLobbyEvents();

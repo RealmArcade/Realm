@@ -31,7 +31,6 @@ public class ModelOptimizerService
 	public struct OptimizationResult
 	{
 		public bool Success;
-		/// <summary>The optimized model, present only when <see cref="Success"/> is true.</summary>
 		public byte[]? OptimizedGlbBytes;
 		public int OriginalTriangleCount;
 		public int OptimizedTriangleCount;
@@ -43,7 +42,6 @@ public class ModelOptimizerService
 		public int UvIslandCountBefore;
 		public int UvIslandCountAfter;
 		public float UvChartMergeTolerance;
-		/// <summary>Why the model was not optimized. Absent when it was.</summary>
 		public string? ErrorMessage;
 	}
 

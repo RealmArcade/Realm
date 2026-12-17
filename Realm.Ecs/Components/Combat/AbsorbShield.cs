@@ -7,9 +7,16 @@ namespace Realm.Ecs.Components.Combat;
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct AbsorbShieldSlot
 {
+	/// <summary>The identifier of what granted the pool, which decides which grant a later shield refreshes.</summary>
 	public int SourceStringId;
+
+	/// <summary>How much damage the pool can still absorb.</summary>
 	public float Amount;
+
+	/// <summary>How many seconds the pool has left before it expires.</summary>
 	public float Remaining;
+
+	/// <summary>The lifetime the pool was granted with, where zero states a pool that lasts until it is used up.</summary>
 	public float Duration;
 }
 
@@ -30,9 +37,20 @@ public struct AbsorbShieldSlotArray
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct AbsorbShield
 {
+	/// <summary>How many pools the entity currently carries.</summary>
 	public int Count;
+
+	/// <summary>The pools themselves, in the order damage is taken from them.</summary>
 	public AbsorbShieldSlotArray Slots;
 
+	/// <summary>
+	///     Adds an absorb pool, or refreshes the pool an earlier grant from the same source left behind, so a second
+	///     cast of one shield strengthens the first instead of stacking beside it. When every slot is used, the pool
+	///     closest to expiring makes room for the new one.
+	/// </summary>
+	/// <param name="sourceId">What grants the pool, which identifies the grant.</param>
+	/// <param name="amount">How much damage the pool absorbs.</param>
+	/// <param name="duration">How long the pool lasts, where zero means until it is used up.</param>
 	public void Add(string? sourceId, float amount, float duration)
 	{
 		if (amount <= 0f) return;
@@ -40,8 +58,6 @@ public struct AbsorbShield
 		int sourceStringId = StringRegistry.GetOrAdd(sourceId);
 		if (sourceStringId == 0) return;
 
-		// A shield from the same source refreshes rather than stacking endlessly: two casts of the
-		// same ability top the pool up to the larger of the two, which is what a recast should do.
 		for (int index = 0; index < Count; index++)
 		{
 			if (Slots[index].SourceStringId != sourceStringId) continue;
@@ -54,7 +70,6 @@ public struct AbsorbShield
 
 		if (Count >= AbsorbShieldSlotArray.Capacity)
 		{
-			// Overflow drops the pool closest to expiring, mirroring the timed-status policy.
 			int soonestIndex = 0;
 			for (int index = 1; index < Count; index++)
 			{
@@ -99,6 +114,8 @@ public struct AbsorbShield
 		return remaining;
 	}
 
+	/// <summary>Ages every timed pool by the elapsed time and drops the pools that have run out.</summary>
+	/// <param name="delta">The elapsed time, in seconds.</param>
 	public void Advance(float delta)
 	{
 		if (Count == 0) return;
@@ -116,6 +133,8 @@ public struct AbsorbShield
 		}
 	}
 
+	/// <summary>Sums what the pools can still absorb.</summary>
+	/// <returns>The damage the pools still take before it reaches the entity's health.</returns>
 	public readonly float Total()
 	{
 		float total = 0f;
@@ -127,6 +146,7 @@ public struct AbsorbShield
 		return total;
 	}
 
+	/// <summary>Drops every pool at once, which is what clearing an entity's shields means.</summary>
 	public void Clear()
 	{
 		Count = 0;

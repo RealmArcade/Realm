@@ -17,7 +17,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Shared.Simulation;
 
-/// <summary>stop, hold and patrol.</summary>
 public partial class CommandAuthorityService
 	{
 	private void HandleStopCommand(int peerId, NetworkCommand cmd, List<int> stopVelocityEntityIds, List<int> rejectedServerEntityIds, ref string rejectionReason)

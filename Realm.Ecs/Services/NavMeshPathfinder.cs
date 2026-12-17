@@ -8,31 +8,49 @@ using WaypointBuffer = Realm.Ecs.Components.Movement.WaypointBuffer;
 
 namespace Realm.Ecs.Services
 {
+	/// <summary>
+	///     Computes the straight waypoints a unit walks along between two points on the navigation mesh. Each search snaps its
+	///     start and its goal onto the mesh, falling back to a wider search when a point sits off it, so a unit at the edge of
+	///     the walkable ground still receives a route.
+	/// </summary>
 	public class NavMeshPathfinder
 	{
 		private readonly long[] _pathCorridorBuffer = new long[512];
 		private readonly DtStraightPath[] _straightPathBuffer = new DtStraightPath[512];
+		/// <summary>How far from a point the search looks for a polygon, scaled to one unit's footprint and step height.</summary>
 		public static readonly RcVec3f PathfindingExtents = new RcVec3f(2f, 4f, 2f);
 		private static readonly RcVec3f WideStartExtents = new RcVec3f(10f, 10f, 10f);
 		private static readonly RcVec3f TargetPathfindingExtents = new RcVec3f(2f, 4f, 2f);
 		private static readonly RcVec3f WideTargetExtents = new RcVec3f(50f, 50f, 50f);
 
-		// Probe for the end of a *ground* move/pursuit. Ground units path to the terrain at
-		// the clicked XZ (the "foot" of a building or a mountain), not to the exact height of
-		// the target, and the probe is kept tight vertically so steep/unwalkable peaks do not
-		// grab the destination — a summit is a disconnected navmesh island and would otherwise
-		// send the unit walking into the wall below forever.
 		private static readonly RcVec3f GroundTargetExtents = new RcVec3f(50f, 2.5f, 50f);
 
 		private readonly DtQueryDefaultFilter _filter = new DtQueryDefaultFilter();
 
+		/// <summary>The query filter the pathfinder owns, so a caller can inspect the flags the last search ran with.</summary>
 		public DtQueryDefaultFilter Filter => _filter;
 
+		/// <summary>Computes a path and discards how the start point was recovered onto the mesh.</summary>
+		/// <param name="query">The navigation query to run the search against.</param>
+		/// <param name="start">Where the unit stands.</param>
+		/// <param name="end">Where the unit is going.</param>
+		/// <param name="includeFlags">The pathing layers the unit may cross.</param>
+		/// <param name="pf">The follow state that receives the waypoints.</param>
 		public void ComputePath(DtNavMeshQuery query, Vector3 start, Vector3 end, ushort includeFlags, ref PathFollow pf)
 		{
 			ComputePath(query, start, end, includeFlags, ref pf, out _);
 		}
 
+		/// <summary>
+		///     Computes a path and reports how the start point was recovered onto the mesh, which a caller needs when a unit
+		///     stands just off the walkable ground. The follow state holds no corridor when either end cannot be snapped.
+		/// </summary>
+		/// <param name="query">The navigation query to run the search against.</param>
+		/// <param name="start">Where the unit stands.</param>
+		/// <param name="end">Where the unit is going.</param>
+		/// <param name="includeFlags">The pathing layers the unit may cross.</param>
+		/// <param name="pf">The follow state that receives the waypoints.</param>
+		/// <param name="startRecovery">Receives how the start point was snapped onto the mesh.</param>
 		public void ComputePath(DtNavMeshQuery query, Vector3 start, Vector3 end, ushort includeFlags, ref PathFollow pf, out NavMeshStartRecovery startRecovery)
 		{
 			pf.Target = end;
@@ -73,8 +91,6 @@ namespace Realm.Ecs.Services
 			query.FindNearestPoly(startPos, PathfindingExtents, _filter, out startRef, out startPt, out _);
 			if (startRef == 0)
 			{
-				// If the unit was pushed or spawned off the valid navmesh, expand the search drastically
-				// so they can find a path back onto the walkable area instead of becoming paralyzed.
 				query.FindNearestPoly(startPos, WideStartExtents, _filter, out startRef, out startPt, out _);
 				startRecovery = BuildStartRecovery(startPos, startRef, startPt);
 			}
@@ -105,15 +121,12 @@ namespace Realm.Ecs.Services
 
 			if (endRef == 0 && isGround)
 			{
-				// Ground moves walk toward the terrain at the destination XZ; a vertical probe
-				// centered on the start elevation keeps unreachable peaks from hijacking the path.
 				var groundEnd = new RcVec3f(endPos.X, startPos.Y, endPos.Z);
 				query.FindNearestPoly(groundEnd, GroundTargetExtents, _filter, out endRef, out endPt, out _);
 			}
 
 			if (endRef == 0)
 			{
-				// Expand search to try to find anything nearby
 				query.FindNearestPoly(endPos, WideTargetExtents, _filter, out endRef, out endPt, out _);
 			}
 
@@ -125,8 +138,6 @@ namespace Realm.Ecs.Services
 			finalEndPt = endPt;
 			query.FindPath(startRef, endRef, startPt, endPt, _filter, _pathCorridorBuffer, out int corridorCount, _pathCorridorBuffer.Length);
 
-			// If pathing fails due to disconnected islands (e.g. clicking a mountain peak),
-			// try to path to the ground base directly underneath the target.
 			if (corridorCount == 0 && isGround)
 			{
 				var groundEnd = new RcVec3f(endPos.X, startPos.Y, endPos.Z);

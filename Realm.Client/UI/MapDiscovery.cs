@@ -43,10 +43,8 @@ public partial class MapDiscovery : Control
 	private CheckBox _followedOnlyCheck = null!;
 	private Label _creatorStatusLabel = null!;
 
-	/// <summary>The category value that switches the grid from maps to the creators who published them.</summary>
 	private const string CreatorsCategory = "Creators";
 
-	/// <summary>The maps the creators this player follows published, loaded once when the followed filter is first used.</summary>
 	private MapData[] _followedMaps = [];
 
 	private bool _followedMapsLoaded;
@@ -131,12 +129,6 @@ public partial class MapDiscovery : Control
 		RenderMapGrid();
 	}
 
-	/// <summary>
-	///     Folds every version of one map into its newest entry, so a grid shows a map once and the details screen offers its
-	///     versions. The catalogue list and a creator's list both group this way.
-	/// </summary>
-	/// <param name="maps">The maps to fold.</param>
-	/// <returns>One entry per map, its newest version first.</returns>
 	private static MapData[] GroupByMap(IEnumerable<MapData> maps)
 	{
 		return maps
@@ -156,11 +148,6 @@ public partial class MapDiscovery : Control
 			.ToArray();
 	}
 
-	/// <summary>
-	///     Reads the maps published by the creators this player follows, which Steam answers from the player's own follow
-	///     list. They are kept beside the browse list rather than merged into it: the catalogue is read page by page and a
-	///     creator the player follows may have published nothing inside those pages.
-	/// </summary>
 	private async void LoadFollowedCreatorMapsAsync()
 	{
 		if (_followedMapsLoading) return;
@@ -199,10 +186,6 @@ public partial class MapDiscovery : Control
 		}
 	}
 
-	/// <summary>
-	///     Adds the creators view beside the category filters: the view itself, the followed-creators filter that belongs to
-	///     it, and the line that states what that filter is doing.
-	/// </summary>
 	private void CreateCreatorControls()
 	{
 		var container = _filterPanel.GetNode<VBoxContainer>("VBoxContainer");
@@ -443,8 +426,6 @@ public partial class MapDiscovery : Control
 		filtered = MapCatalogFilter.ByCategory(filtered, _selectedCategory);
 		filtered = MapCatalogFilter.BySearchQuery(filtered, _searchQuery);
 
-		// Off unless the player asks for it. A new map has no votes yet, and hiding it by default would keep it from
-		// ever collecting any.
 		if (_trustedOnlyCheck.ButtonPressed)
 		{
 			filtered = filtered.Where(map => map.Trust.IsTrusted);
@@ -470,11 +451,6 @@ public partial class MapDiscovery : Control
 		}
 	}
 
-	/// <summary>
-	///     Adds the trusted-only toggle under the search box. It is off on first run, because every map is visible by
-	///     default and a creator's first upload has not collected the votes a mark asks for.
-	/// </summary>
-	/// <returns>The toggle the grid reads.</returns>
 	private CheckBox CreateTrustedOnlyToggle()
 	{
 		var toggle = new CheckBox { Name = "TrustedOnlyCheck" };
@@ -567,8 +543,6 @@ public partial class MapDiscovery : Control
 			trustLabel.Text = trustBadge;
 			trustLabel.TooltipText = MapTrustPolicy.DescribeTooltip(map.Trust);
 
-			// The developer's mark is the one thing on a new map that is neither its votes nor its age, so it is drawn in
-			// the colour reserved for what the game itself vouches for rather than the muted gold of a missing vote.
 			trustLabel.AddThemeColorOverride("font_color", map.Trust.Level == MapTrustLevel.Verified ? UIStyle.ColorCyanGlow : UIStyle.ColorGoldDull);
 			trustLabel.AddThemeFontSizeOverride("font_size", 12);
 			headerBox.AddChild(trustLabel);
@@ -635,19 +609,11 @@ public partial class MapDiscovery : Control
 		return card;
 	}
 
-	/// <summary>
-	///     Draws one card per creator, grouping the maps this grid already holds by the Steam account that owns them. The maps
-	///     inside a card are sorted by their votes and the cards follow that same order, so the creators whose maps the
-	///     catalogue actually plays come first. Nothing here is stored: a persona and an avatar are read from Steam each
-	///     session, and a private profile simply draws no picture.
-	/// </summary>
 	private void RenderCreatorCards()
 	{
 		IEnumerable<MapData> source = _followedOnlyCheck.ButtonPressed ? _followedMaps : _allMaps;
 		IEnumerable<MapData> filtered = MapCatalogFilter.BySearchQuery(source, _searchQuery);
 
-		// The trusted-only toggle means the same thing in this view: it hides a map whose creator Steam does not vouch for
-		// yet, and a creator left with no maps is not drawn.
 		if (_trustedOnlyCheck.ButtonPressed)
 		{
 			filtered = filtered.Where(map => map.Trust.IsTrusted);
@@ -684,19 +650,8 @@ public partial class MapDiscovery : Control
 		}
 	}
 
-	/// <summary>One creator as the creators view draws them: the account, the name to show and their maps, most voted first.</summary>
-	/// <param name="SteamId">The creator's SteamID64, or zero for a map that credits nobody.</param>
-	/// <param name="Name">The persona Steam states, or the name the map itself credits.</param>
-	/// <param name="Maps">Their maps for this game, most voted first.</param>
 	private record CreatorGroup(ulong SteamId, string Name, List<MapData> Maps);
 
-	/// <summary>
-	///     The name to put over a creator's maps: Steam's persona for the account, which is what the Workshop page shows,
-	///     falling back to the name the map's own metadata credits when Steam has nothing to say.
-	/// </summary>
-	/// <param name="creatorSteamId">The owner Steam states for the group.</param>
-	/// <param name="maps">The maps in the group, used only for the credited name.</param>
-	/// <returns>The creator's name, never empty.</returns>
 	private static string DescribeCreator(ulong creatorSteamId, IEnumerable<MapData> maps)
 	{
 		if (creatorSteamId != 0)
@@ -785,16 +740,6 @@ public partial class MapDiscovery : Control
 		return card;
 	}
 
-	/// <summary>
-	///     One link on a creator card, opened in the Steam overlay when the player has it on and in the system browser
-	///     otherwise. The page is Steam's either way: the game keeps no copy of a profile or a Workshop listing.
-	/// </summary>
-	/// <param name="steamId">The creator the link belongs to, which keeps the node name unique on a busy grid.</param>
-	/// <param name="role">Which page of the creator this is, used only to name the button.</param>
-	/// <param name="textKey">The translation key the button shows.</param>
-	/// <param name="tooltipKey">The translation key the tooltip shows.</param>
-	/// <param name="url">The page to open.</param>
-	/// <returns>The button, ready to add to a card.</returns>
 	private static Button CreateCreatorLink(ulong steamId, string role, string textKey, string tooltipKey, string url)
 	{
 		var button = new Button
@@ -820,12 +765,6 @@ public partial class MapDiscovery : Control
 		return button;
 	}
 
-	/// <summary>
-	///     One of a creator's maps, drawn as a row: the title opens the map's own details screen and the Steam button opens
-	///     its Workshop page, which is where the item's description, screenshots, comments and report button live.
-	/// </summary>
-	/// <param name="map">The map to draw.</param>
-	/// <returns>The row, ready to add to a creator card.</returns>
 	private static Control CreateCreatorMapRow(MapData map)
 	{
 		var row = new PanelContainer { Name = $"CreatorMap_{map.WorkshopId}_PanelContainer" };

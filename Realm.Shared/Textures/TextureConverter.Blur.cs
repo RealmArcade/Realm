@@ -6,7 +6,6 @@ using SkiaSharp;
 
 namespace Realm.Shared.Textures;
 
-/// <summary>the separable box blur the terrain height derivation uses.</summary>
 public static partial class TextureConverter
 	{
 	private static float[,] ComputeSeparableBoxBlur(float[,] input, int w, int h, int radius, bool isDecal = false)

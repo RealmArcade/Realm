@@ -13,6 +13,10 @@ using Realm.Ecs.Components.Tags;
 
 namespace Realm.Ecs.AI.Simulation;
 
+/// <summary>
+/// Runs a match of the simulation with no rendering, so a bot's weights can be measured quickly and a run can be replayed
+/// from a seed. It owns the world it plays in and drives it one tick at a time.
+/// </summary>
 public class HeadlessSimulationRunner
 {
 	private static readonly QueryDescription MoveQuery = new QueryDescription().WithAll<Position, MoveTo>().WithNone<Dead>();
@@ -27,18 +31,28 @@ public class HeadlessSimulationRunner
 	private readonly List<Entity> _deadEntitiesBuffer = new(32);
 	private readonly SeededRandom _random;
 
+	/// <summary>The world the current match simulates.</summary>
 	public EcsWorld World => _world;
 
+	/// <summary>The random source the match draws from, which a seeded run starts over.</summary>
 	public SeededRandom Random => _random;
 
+	/// <summary>
+	/// The genre that states what a bot may see in its world and what it may do. Setting null falls back to the
+	/// standard RTS genre, so a runner always has a genre to ask.
+	/// </summary>
 	public IAiGenreProvider GenreProvider
 	{
 		get => _genreProvider;
 		set => _genreProvider = value ?? new StandardRtsGenreProvider();
 	}
 
+	/// <summary>The callback that reports an action a genre cannot perform itself, or null when nothing listens.</summary>
 	public Action<int, string, Vector3, string, string>? CustomActionCallback { get; set; }
 
+	/// <summary>Creates a runner and starts its default match.</summary>
+	/// <param name="genreProvider">The genre the bots decide by, or null for the standard RTS genre.</param>
+	/// <param name="random">The random source, or null for the shared source.</param>
 	public HeadlessSimulationRunner(IAiGenreProvider? genreProvider = null, SeededRandom? random = null)
 	{
 		_random = random ?? SeededRandom.Shared;
@@ -46,6 +60,8 @@ public class HeadlessSimulationRunner
 		ResetGame();
 	}
 
+	/// <summary>Starts a new world, through the caller's initializer when it supplies one.</summary>
+	/// <param name="customInitializer">The initializer that fills the world, or null for the default two-base game.</param>
 	public void ResetGame(MapSimulationInitializer? customInitializer = null)
 	{
 		_world = new EcsWorld();
@@ -99,6 +115,16 @@ public class HeadlessSimulationRunner
 		}
 	}
 
+	/// <summary>
+	/// Runs one tick: both players decide from their weights, then movement, combat and production advance by the
+	/// elapsed time.
+	/// </summary>
+	/// <param name="delta">The simulation step, in seconds.</param>
+	/// <param name="p0Weights">The weights the first player decides by, one per feature.</param>
+	/// <param name="p1Weights">The weights the second player decides by, one per feature.</param>
+	/// <param name="p0Temperature">How randomly the first player chooses, where zero always takes the best action.</param>
+	/// <param name="p1Temperature">How randomly the second player chooses, where zero always takes the best action.</param>
+	/// <param name="epsilon">The chance that a player takes a random action instead of the best one.</param>
 	public void Tick(float delta, float[] p0Weights, float[] p1Weights, float p0Temperature = 0.0f, float p1Temperature = 0.0f, float epsilon = 0.0f)
 	{
 		ExecuteAgentDecisions(0, p0Weights, p0Temperature, epsilon);
@@ -233,6 +259,15 @@ public class HeadlessSimulationRunner
 		return finalP0Count > finalP1Count ? 0 : (finalP1Count > finalP0Count ? 1 : -1);
 	}
 
+	/// <summary>
+	/// Plays the same seeded match twice and compares the two runs, so a change that makes a match depend on anything
+	/// but its seed is reported instead of passing unnoticed.
+	/// </summary>
+	/// <param name="seed">The seed both runs start from.</param>
+	/// <param name="weights">The weights both players decide by.</param>
+	/// <param name="maxTicks">The longest match either run may play.</param>
+	/// <param name="epsilon">The chance that a player takes a random action.</param>
+	/// <returns>A report that states whether the runs matched, and what differed when they did not.</returns>
 	public string VerifyDeterminism(int seed, float[] weights, int maxTicks = 500, float epsilon = 0.1f)
 	{
 		ulong firstDigest = RunSeededMatch(seed, weights, maxTicks, epsilon, out int firstWinner, out int firstTicks);
@@ -287,6 +322,18 @@ public class HeadlessSimulationRunner
 		return digest;
 	}
 
+	/// <summary>Plays a whole match to a win or to the tick limit and reports how it ended.</summary>
+	/// <param name="p0Weights">The weights the first player decides by, one per feature.</param>
+	/// <param name="p1Weights">The weights the second player decides by, one per feature.</param>
+	/// <param name="maxTicks">The most ticks the match may run before the remaining units decide it.</param>
+	/// <param name="fixedDelta">The simulation step, in seconds.</param>
+	/// <param name="winConditionEvaluator">The map's own win condition, or null to win by units left standing.</param>
+	/// <param name="customInitializer">The initializer that fills the world, or null for the default two-base game.</param>
+	/// <param name="p0Temperature">How randomly the first player chooses.</param>
+	/// <param name="p1Temperature">How randomly the second player chooses.</param>
+	/// <param name="genreProvider">The genre both bots decide by, or null to keep the runner's genre.</param>
+	/// <param name="epsilon">The chance that a player takes a random action.</param>
+	/// <returns>The winner, the tick count and the duration the match reached.</returns>
 	public SimulationMatchResult RunMatch(
 		float[] p0Weights,
 		float[] p1Weights,
@@ -336,6 +383,9 @@ public class HeadlessSimulationRunner
 		};
 	}
 
+	/// <summary>Counts the units one player still has alive.</summary>
+	/// <param name="playerIndex">The player to count for.</param>
+	/// <returns>The number of living units the player owns.</returns>
 	public int CountAliveUnits(int playerIndex)
 	{
 		int count = 0;

@@ -4,10 +4,6 @@ using Realm.Shared.Metadata;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Whether an id names a prop, resource, unit or building: the one placeable store first, then a scan of
-///     the stored templates, then the asset path conventions the editor uses for imported files.
-/// </summary>
 public static class RegistryKeyMatching
 {
 	public static bool CheckPropRegistryForMatch(RegistryService registries, string id, string cleanId, string normTarget, Func<string?, string, bool> isMatch)

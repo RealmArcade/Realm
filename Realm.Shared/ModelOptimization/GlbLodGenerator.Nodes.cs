@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>wiring the lod meshes into the scene nodes.</summary>
 public static unsafe partial class GlbLodGenerator
 	{
 	private static void UpdateSceneNodesWithLods(JsonObject root, Dictionary<int, List<int>> meshLodMap, float[] visBegins, float[] visEnds)

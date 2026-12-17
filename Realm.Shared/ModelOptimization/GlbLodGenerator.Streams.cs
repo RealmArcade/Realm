@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>the vertex streams a primitive is read through.</summary>
 public static unsafe partial class GlbLodGenerator
 	{
 	private readonly record struct AttributeStream(int ByteOffset, int ByteStride, int ElementSize);

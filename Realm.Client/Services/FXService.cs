@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using Realm.Ecs;
@@ -453,16 +453,16 @@ public class FXService
 		tween.Chain().TweenCallback(Callable.From(meshInstance.QueueFree));
 	}
 
-	public void SpawnWeaponProjectile(Node3D parent, Vector3 start, Vector3 target, string? weaponId = null, Entity targetEntity = default, int ownerPlayerIndex = 0, bool honourDestination = false)
+	public void SpawnWeaponProjectile(Node3D parent, Vector3 start, Vector3 target, string? weaponId = null, Entity targetEntity = default, int ownerPlayerIndex = 0, bool honourDestination = false, Entity shooterEntity = default, bool isSkillShot = false)
 	{
 		var projectile = VisualProjectilePool.Rent(parent);
 
-		Vector3 spawnPos = start + new Vector3(0, 1.2f, 0);
+		Vector3 spawnPos = ResolveWeaponSpawnPosition(start, shooterEntity);
 		Vector3 targetPos = target + new Vector3(0, 1.2f, 0);
 
 		if (!string.IsNullOrEmpty(weaponId) && GameHost.WeaponRegistry.TryGetValue(weaponId, out var registeredWeapon))
 		{
-			projectile.Initialize(registeredWeapon, spawnPos, targetPos, targetEntity, p => VisualProjectilePool.Return(p), ownerPlayerIndex, honourDestination);
+			projectile.Initialize(registeredWeapon, spawnPos, targetPos, isSkillShot ? default : targetEntity, p => VisualProjectilePool.Return(p), ownerPlayerIndex, honourDestination);
 
 			if (!GameContext.SessionState.IsMapEditorMode && !string.IsNullOrEmpty(registeredWeapon.AttackSound))
 			{
@@ -471,12 +471,21 @@ public class FXService
 		}
 		else if (GameHost.WeaponRegistry.TryGetValue("arrow", out var defaultArrow))
 		{
-			projectile.Initialize(defaultArrow, spawnPos, targetPos, targetEntity, p => VisualProjectilePool.Return(p), ownerPlayerIndex, honourDestination);
+			projectile.Initialize(defaultArrow, spawnPos, targetPos, isSkillShot ? default : targetEntity, p => VisualProjectilePool.Return(p), ownerPlayerIndex, honourDestination);
 		}
 		else
 		{
-			projectile.Initialize("arrow", spawnPos, targetPos, targetEntity, p => VisualProjectilePool.Return(p), ownerPlayerIndex, honourDestination);
+			projectile.Initialize("arrow", spawnPos, targetPos, isSkillShot ? default : targetEntity, p => VisualProjectilePool.Return(p), ownerPlayerIndex, honourDestination);
 		}
+	}
+
+	private static Vector3 ResolveWeaponSpawnPosition(Vector3 fallback, Entity shooterEntity)
+	{
+		Vector3 lifted = fallback + new Vector3(0, 1.2f, 0);
+		if (shooterEntity == Entity.Null || !GameHost.TryGetUnit3D(shooterEntity, out var shooter) || shooter == null) return lifted;
+
+		string? socketId = GameContext.RegistryService?.Placeables.Find(shooter.UnitId)?.WeaponSocket;
+		return shooter.GetWeaponSocketWorldPosition(socketId);
 	}
 
 	public void SpawnArrowProjectile(Node3D parent, Vector3 start, Vector3 target, int ownerPlayerIndex = 0)
@@ -578,7 +587,6 @@ public class FXService
 
 		if (GameContext.InGameHud != null)
 		{
-			GameContext.InGameHud.ShowFeedbackText($"[ALERT PING] Signal at: {position.X:F0}, {position.Z:F0}", new Color(1.0f, 0.1f, 0.2f));
 			GameContext.UserInterface?.PlayClickSound();
 		}
 	}

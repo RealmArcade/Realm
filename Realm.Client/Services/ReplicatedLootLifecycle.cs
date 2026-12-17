@@ -15,10 +15,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Creates and destroys the local entity that stands in for a server-side loot drop, keeping the server/client
-///     identifier maps, the replicated reference registry and any payloads that point at the drop in step with it.
-/// </summary>
 public static class ReplicatedLootLifecycle
 {
 	public static Entity Create(int serverEntityId, NetworkMappingState mapping, EcsWorld world)

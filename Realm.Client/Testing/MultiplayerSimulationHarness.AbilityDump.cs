@@ -19,11 +19,6 @@ public partial class MultiplayerSimulationHarness : Node
 	private float _nextDraftAtSeconds = 9f;
 	private int _draftsIssued;
 
-	/// <summary>
-	///     Drafts a hero onto one of this seat's circles, which is the one thing a smoke run never does: the circle is given
-	///     up, the tile becomes a hero, and the freed identifier is handed to the replacement the map spawns. Everything the
-	///     map had declared about the tile it replaced has to be gone by the time the next unit holds that identifier.
-	/// </summary>
 	private void TryDraftOnCircle()
 	{
 		if (_draftsIssued >= 2) return;
@@ -67,11 +62,6 @@ public partial class MultiplayerSimulationHarness : Node
 		host.PlaceBuildingAt(offer, circle.GlobalPosition);
 	}
 
-	/// <summary>
-	///     Prints the command grid every replicated unit would offer right now, computed exactly as the panel computes it:
-	///     the abilities the unit lists, and the build options its template declares, each dropped when the map withheld it
-	///     from this unit. A grid offering more than the map let through is then a number in the log, not a screenshot.
-	/// </summary>
 	private void DumpAbilityStates(string stage)
 	{
 		if (GameContext.World is not { } world) return;

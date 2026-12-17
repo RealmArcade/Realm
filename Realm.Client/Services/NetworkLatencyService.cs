@@ -7,12 +7,6 @@ public class NetworkLatencyService
 {
 	public const float SampleIntervalSeconds = 1f;
 
-	/// <summary>
-	///     How often a link is probed before it has been measured at all. The buffer is not sized from a measurement until
-	///     three samples agree, so the match is drawn at the depth a match was fixed at for as long as that takes; at this
-	///     interval the link is known about a second in rather than three, which is a second less of a remote link being
-	///     discovered by stalling.
-	/// </summary>
 	public const float BootstrapSampleIntervalSeconds = 0.5f;
 
 	public const float SmoothingFactor = 0.35f;
@@ -42,27 +36,14 @@ public class NetworkLatencyService
 	private int _pendingCount;
 	private int _nextSequence = 1;
 
-	/// <summary>
-	///     A probe is owed from the first tick rather than a sample interval in, because the interval before the first probe
-	///     is a whole second of the match drawn at a depth nothing has measured.
-	/// </summary>
 	private float _sampleTimer;
 
 	public bool HasSample { get; private set; }
 	public float SmoothedRoundTripMilliseconds { get; private set; }
 	public float LastRoundTripMilliseconds { get; private set; }
 
-	/// <summary>
-	///     How far each round trip lands from the smoothed one, smoothed in turn. A buffer has to cover this besides the
-	///     trip itself: a link that varies by three sequences stalls a buffer that holds exactly its round trip.
-	/// </summary>
 	public float SmoothedJitterMilliseconds { get; private set; }
 
-	/// <summary>
-	///     The shortest round trip this link has shown recently, which is the figure the presentation buffer is sized from.
-	///     A smoothed average is the wrong figure for a floor: it rises with a spike the buffer never had to cover, and the
-	///     delay that spike bought is then held until the average has fallen back.
-	/// </summary>
 	public float RoundTripFloorMilliseconds { get; private set; }
 
 	public int SamplesReceived { get; private set; }
@@ -141,11 +122,6 @@ public class NetworkLatencyService
 		ReportLinkToPresentationBuffer();
 	}
 
-	/// <summary>
-	///     Keeps the shortest of the last few samples. The window is a handful of probes wide so one spike cannot raise the
-	///     buffer and one lucky sample cannot lower it, and the minimum is what a floor is: the least this link has needed
-	///     lately.
-	/// </summary>
 	private void RecordFloorSample(float roundTripMilliseconds)
 	{
 		_floorWindowMilliseconds[_floorWindowIndex] = roundTripMilliseconds;
@@ -161,13 +137,6 @@ public class NetworkLatencyService
 		RoundTripFloorMilliseconds = smallest;
 	}
 
-	/// <summary>
-	///     Hands the presentation buffer this link's own measurement. There is deliberately no case for a screen whose
-	///     authority runs on this machine: such a screen measures a trip of a few milliseconds, its arithmetic rounds that
-	///     to the minimum depth, and it is held at that depth by the same rule as a screen across the network. A branch
-	///     that stated the short answer outright could not be wrong, and a match played on loopback is where a formula
-	///     that is about to be wrong for everybody is still cheap to notice.
-	/// </summary>
 	private void ReportLinkToPresentationBuffer()
 	{
 		GameContext.SnapshotTimeline.ObserveLink(RoundTripFloorMilliseconds, SmoothedJitterMilliseconds);

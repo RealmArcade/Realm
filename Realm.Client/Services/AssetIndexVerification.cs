@@ -12,13 +12,6 @@ using Realm.Shared.Distribution;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Checking the asset index against the files it claims to describe, and healing the entries that no
-///     longer match. A verification pass picks a deterministic sample or walks every entry and reports what
-///     it found; a repair pass restores the content-addressed file from a map archive when it can, reindexes
-///     it from disk when it cannot, and drops the entry when the bytes are gone. The collection, the lock,
-///     the database and the set of paths that failed last time are supplied by the caller.
-/// </summary>
 public static class AssetIndexVerification
 {
 	public const int DefaultSampleSize = 64;

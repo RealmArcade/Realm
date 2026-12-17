@@ -1,4 +1,3 @@
-// Extracted from IGameAPI.cs (task 6 decomposition).
 using System.Numerics;
 
 
@@ -85,10 +84,41 @@ public partial interface IGameAPI
 	void SetUnitTypeReceivesConsumables(string unitTypeId, bool receives);
 
 	/// <summary>
+	/// Returns the inventory slot index an item-targeted ability was aimed at when the cast being handled was made.
+	/// </summary>
+	/// <remarks>
+	/// Read this inside the <see cref="OnSpellCast" /> handler of an ability whose metadata sets its target type to
+	/// <c>item</c>. The index counts from zero in the order the inventory lists its items, which is the order the
+	/// inventory slots are drawn in, and matches <see cref="GetUnitItems" /> while each carried item fills one slot.
+	/// The answer is <c>-1</c> when the cast was not aimed at an inventory slot, including every cast of an ability
+	/// that aims elsewhere.
+	/// </remarks>
+	/// <param name="caster">The unit that is casting the ability.</param>
+	/// <returns>The zero-based inventory slot index, or <c>-1</c> when the cast named no slot.</returns>
+	int GetSpellTargetInventorySlot(UnitId caster);
+
+	/// <summary>
 	/// Returns true if the specified unit currently has an active buff with the given identifier.
 	/// </summary>
 	/// <param name="unit">The unit identifier.</param>
 	/// <param name="buffId">The buff identifier.</param>
 	/// <returns>True if active; otherwise, false.</returns>
 	bool UnitHasBuff(UnitId unit, string buffId);
+
+	/// <summary>
+	/// Sets how many of the unit's inventory slots are unlocked, which is how a map grows a unit's carrying room as the
+	/// unit grows in rank.
+	/// </summary>
+	/// <remarks>
+	/// An unlocked slot is one the unit may fill. Slots above the number are drawn locked on the unit's inventory plate
+	/// and refuse an item, so a unit with two unlocked slots of six carries two item kinds and shows that the rest are
+	/// not yet earned. The match's inventory slot rule is the ceiling, and the storage the inventory owns caps the number
+	/// as well. A value of zero locks every slot, so the unit carries nothing and the lock shows on every slot. A unit
+	/// that carries no inventory gains one, so a map may state the count before it hands over an item. The count lives on
+	/// the unit entity, so it follows the unit through level changes and element swaps and is gone when the entity is
+	/// destroyed.
+	/// </remarks>
+	/// <param name="unit">The unit whose slots are unlocked.</param>
+	/// <param name="slots">The number of slots to unlock, from zero to the storage the inventory owns.</param>
+	void SetUnitInventorySlots(UnitId unit, int slots);
 }

@@ -16,7 +16,6 @@ using FileAccess = System.IO.FileAccess;
 
 namespace Realm.ListenServer;
 
-/// <summary>initialising the engine and updating it once per tick.</summary>
 public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisposable
 	{
 	public void Initialize(IGameAPI api)

@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>walking the meshes and primitives and pulling out their attributes.</summary>
 public static unsafe partial class GlbMeshSmoother
 	{
 	private static void ProcessMesh(JsonNode? meshNode, JsonArray accessors, JsonArray bufferViews, byte[] binChunk, float cosThreshold, MemoryStream newBinStream)

@@ -185,7 +185,6 @@ public partial class AssetGridCell : PanelContainer
 		AddThemeStyleboxOverride("panel", CreatePanelStyle(_isSelected, _isHovered));
 	}
 
-	/// <summary>Selected, hovered and resting are the same card plate; only the fill and the rule change.</summary>
 	private static StyleBox CreatePanelStyle(bool isSelected, bool isHovered)
 	{
 		if (isSelected)

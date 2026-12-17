@@ -4,19 +4,10 @@ using Realm.Client.Services;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the shortcut handler needs from the editor: the node its viewport hangs off (for the focus owner and to mark
-/// input handled) and the dismissal chain Escape drives.
-/// </summary>
 public sealed record KeyboardShortcutHooks(
 	Node Owner,
 	Func<bool> CloseTopmostOverlay);
 
-/// <summary>
-/// The editor's modal-key guard: Escape closes one overlay, Tab is swallowed so focus cannot wander behind a dialog, the
-/// backquote toggles the wasm console, and the arrow keys are kept from scrolling the sidebar while the pointer drives the
-/// 3D view. Text inputs keep their own keys, which is why every branch checks the focus owner first.
-/// </summary>
 public sealed class MapEditorKeyboardShortcuts
 {
 	private readonly KeyboardShortcutHooks _hooks;
@@ -31,10 +22,6 @@ public sealed class MapEditorKeyboardShortcuts
 		HandleArrowKeys(keyEvent);
 	}
 
-	/// <summary>
-	/// With the settings menu open Escape belongs to it, so the editor reports the key as consumed without marking it
-	/// handled and lets the menu act on it.
-	/// </summary>
 	private bool HandleEscapeKey(InputEventKey keyEvent)
 	{
 		if (keyEvent.Echo || keyEvent.Keycode != Godot.Key.Escape) return false;

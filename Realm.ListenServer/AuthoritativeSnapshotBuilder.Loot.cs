@@ -12,7 +12,6 @@ using Realm.Shared.Network;
 
 namespace Realm.ListenServer;
 
-/// <summary>loot collection, visibility and the signature folded over it.</summary>
 public partial class AuthoritativeSnapshotBuilder
 	{
 	private void CollectLootItem(Entity entity, ref GroundLoot loot, ref Position position) => _lootItems.Add((entity, loot, position.Value));

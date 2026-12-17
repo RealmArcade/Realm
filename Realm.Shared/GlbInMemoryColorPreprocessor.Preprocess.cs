@@ -7,7 +7,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>the in-memory entry point and the chroma key it normalises.</summary>
 public static partial class GlbInMemoryColorPreprocessor
 	{
 	public static byte[] PreprocessGlbInMemory(byte[] glbBytes, string? chromaKeyHex = null)

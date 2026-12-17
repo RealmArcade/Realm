@@ -7,7 +7,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>appending the albedo buffer view and pointing the textures at webp.</summary>
 public static partial class GlbInMemoryColorPreprocessor
 	{
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]

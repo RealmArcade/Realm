@@ -5,22 +5,12 @@ using Realm.Client.UI;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the dismissal chain needs from the editor: the node to look overlays up in, the scale dialog (which the editor
-/// owns through its controller rather than as a plain node), the way to close it, and the manual's close, which reports
-/// whether it was open.
-/// </summary>
 public sealed record OverlayDismissalHooks(
 	Node Owner,
 	Control? ScaleMapDialog,
 	Action CloseScaleMapDialog,
 	Func<bool> CloseHelpPanel);
 
-/// <summary>
-/// One Escape press closes exactly one thing, in the same order the overlays stack: the confirmation first because it is
-/// always on top of whatever opened it, then the transient progress overlays, then the agreement, the manual, and finally
-/// the floating dialogs, which close their own topmost.
-/// </summary>
 public sealed class MapEditorOverlayDismissal
 {
 	private readonly OverlayDismissalHooks _hooks;
@@ -45,10 +35,6 @@ public sealed class MapEditorOverlayDismissal
 		return false;
 	}
 
-	/// <summary>
-	/// The confirmation may carry a CancelAction that has to run instead of a plain free, because the deferred
-	/// continuation it would have taken is what dismisses it.
-	/// </summary>
 	private bool TryCloseConfirmationOverlay()
 	{
 		var confirmOverlay = _hooks.Owner.GetNodeOrNull<Control>("ConfirmationOverlay")
@@ -89,9 +75,6 @@ public sealed class MapEditorOverlayDismissal
 		return true;
 	}
 
-	/// <summary>
-	/// The agreement is the creator sign-up gate, so dismissing it is the same as declining it: back to the main menu.
-	/// </summary>
 	private bool TryCloseAgreementOverlay()
 	{
 		var agreementOverlay = _hooks.Owner.GetNodeOrNull<Control>("AgreementOverlay");
@@ -102,10 +85,6 @@ public sealed class MapEditorOverlayDismissal
 		return true;
 	}
 
-	/// <summary>
-	/// A node counts as open only while it is in the tree and not already on its way out; a queued node would otherwise
-	/// be dismissed twice by two Escape presses in the same frame.
-	/// </summary>
 	private static bool IsValidOverlay(Node? overlay)
 	{
 		return overlay != null && GodotObject.IsInstanceValid(overlay) && overlay.IsInsideTree() && !overlay.IsQueuedForDeletion();

@@ -6,10 +6,6 @@ using Realm.Shared.Services;
 
 namespace Realm.Distribution.Tests;
 
-/// <summary>
-///     Checks the index a map package is downloaded by: a download, a lobby hand-off and a peer mirror rebuild a map
-///     folder from <c>manifest.json</c> alone, so every file the archive carries has to be named in it.
-/// </summary>
 [TestFixture]
 public class MapArchiveManifestTests
 {

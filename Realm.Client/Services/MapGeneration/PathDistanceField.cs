@@ -3,10 +3,6 @@ using System.Collections.Generic;
 
 namespace Realm.Client.Services.MapGeneration;
 
-/// <summary>
-///     How far every cell is from the carved paths, by breadth-first distance from the walkable cells: the
-///     scatter stages read it to keep trees and decorations off the roads and the anchor clearings.
-/// </summary>
 public sealed class PathDistanceField
 {
 	private readonly bool[,] _walkable;

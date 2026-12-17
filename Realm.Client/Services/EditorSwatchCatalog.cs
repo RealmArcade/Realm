@@ -5,11 +5,6 @@ using Godot;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-/// The editor's texture swatches: the resolved texture paths, the names shown in the palette and the
-/// colours the palette paints each slot with. Resolving a slot to a path on disk belongs here too,
-/// because that is the only thing the swatch list is built from.
-/// </summary>
 public sealed class EditorSwatchCatalog
 {
 	public List<string> Paths { get; set; } = new List<string>();

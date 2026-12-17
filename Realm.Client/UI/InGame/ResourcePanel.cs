@@ -42,7 +42,7 @@ public class ResourcePanel
 			int goldInt = (int)MathF.Round(viewModel.Gold);
 			if (goldInt != _lastGold)
 			{
-				_goldLabel.Text = goldInt.ToString();
+				_goldLabel.Text = goldInt.ToString("N0");
 				_lastGold = goldInt;
 			}
 		}
@@ -52,7 +52,7 @@ public class ResourcePanel
 			int woodInt = (int)MathF.Round(viewModel.Wood);
 			if (woodInt != _lastWood)
 			{
-				_woodLabel.Text = woodInt.ToString();
+				_woodLabel.Text = woodInt.ToString("N0");
 				_lastWood = woodInt;
 			}
 		}
@@ -62,7 +62,7 @@ public class ResourcePanel
 			int stoneInt = (int)MathF.Round(viewModel.Stone);
 			if (stoneInt != _lastStone)
 			{
-				_stoneLabel.Text = stoneInt.ToString();
+				_stoneLabel.Text = stoneInt.ToString("N0");
 				_lastStone = stoneInt;
 			}
 		}

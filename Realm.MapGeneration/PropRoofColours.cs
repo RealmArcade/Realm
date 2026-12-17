@@ -9,12 +9,6 @@ using SkiaSharp;
 
 namespace Realm.MapGeneration;
 
-/// <summary>
-/// Reads the colour a prop asset shows from above, which is the part of a doodad a top-down minimap
-/// would draw. Up-facing triangles are weighted by their area so a hut's roof decides its colour
-/// rather than the dark walls under it, and each triangle takes its material's base colour and
-/// texture average.
-/// </summary>
 public static class PropRoofColours
 {
 	private const double MinimumUpwardFacing = 0.5d;

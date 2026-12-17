@@ -10,10 +10,6 @@ using Realm.Ecs.Components.Tags;
 
 namespace Realm.Simulation.Tests;
 
-/// <summary>
-///     Holds the identifiers a map script reads through shared memory to the identifiers the canonical registry assigns,
-///     which is the contract a tag read depends on.
-/// </summary>
 [TestFixture]
 public class SharedComponentIdContractTests
 {
@@ -52,6 +48,7 @@ public class SharedComponentIdContractTests
 		Verify<CommandsFrozen>("CommandsFrozen", ComponentIds.CommandsFrozen);
 		Verify<AnimationsFrozen>("AnimationsFrozen", ComponentIds.AnimationsFrozen);
 		Verify<OverheadBarsHidden>("OverheadBarsHidden", ComponentIds.OverheadBarsHidden);
+		Verify<StandardCommandsHidden>("StandardCommandsHidden", ComponentIds.StandardCommandsHidden);
 
 		Assert.That(mismatched, Is.Empty, "A map script reads these components from shared memory by the declared identifier, so the registry has to assign the same one.");
 	}

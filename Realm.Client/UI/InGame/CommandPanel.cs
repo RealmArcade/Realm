@@ -114,9 +114,14 @@ public partial class CommandPanel
 	{
 		if (entity == Entity.Null || GameContext.World == null || !GameContext.World.IsAlive(entity)) return false;
 
-		// A unit the map drives keeps its ability cards so a player can read them, but the order commands are left off
-		// its grid entirely: the player cannot issue them, and a card that only refuses is a card that lies.
 		return GameContext.World.Has<CommandsFrozen>(entity) || GameContext.World.Has<PlayerOrdersLocked>(entity);
+	}
+
+	private static bool AreStandardCommandsHidden(Entity entity)
+	{
+		if (entity == Entity.Null || GameContext.World == null || !GameContext.World.IsAlive(entity)) return false;
+
+		return GameContext.World.Has<StandardCommandsHidden>(entity);
 	}
 
 	private void UpdateExistingButtons()
@@ -146,9 +151,6 @@ public partial class CommandPanel
 		var abilityDef = GameContext.Host?.GetAbilityDefinition(item.AbilityId);
 		float maxCd = GetMaxCooldown(item, abilityDef, cdRemaining);
 
-		// The card carries the caster's effective cost: the per-unit cost the map set, which is what the tooltip
-		// header shows and what the cast gate compares against. The ability definition's cost is shared by every
-		// unit, so reading that here replaced a unit's own number with whichever unit the map set last.
 		float manaCost = item.ManaCost;
 
 		UpdateAbilityLabelsAndSweep(btn, manaCost, cdRemaining, maxCd);
@@ -156,13 +158,6 @@ public partial class CommandPanel
 		UpdateAutoCastMarquee(btn, item);
 	}
 
-	/// <summary>
-	///     Draws the frame around an icon whose ability supports auto-cast, and keeps it drawn whether that auto-cast is on
-	///     or off: the dashes travel while this caster is casting on its own and hold still while it is not, and the whole
-	///     frame is drawn dimmer while it is off, so the switched-on state is read at a glance instead of taken from the
-	///     dashes being in motion. The state is the replicated one, so the frame follows what the authority actually does
-	///     rather than the last click this screen made.
-	/// </summary>
 	private static void UpdateAutoCastMarquee(Button btn, CommandCardItem item)
 	{
 		var marquee = btn.GetNodeOrNull<ColorRect>(AutoCastMarqueeName);
@@ -186,8 +181,6 @@ public partial class CommandPanel
 	{
 		if (abilityDef != null && abilityDef.Cooldown > 0f) return abilityDef.Cooldown;
 
-		// A script-set cooldown carries its own duration, which is the only scale available for a command the map
-		// timed but never defined as an ability. Guessing one made the sweep sit full until the last ten seconds.
 		EcsWorld? world = GameContext.World;
 		Entity caster = item.CasterEntity != Entity.Null && world != null && world.IsAlive(item.CasterEntity)
 			? item.CasterEntity
@@ -357,8 +350,6 @@ public partial class CommandPanel
 		}
 		else
 		{
-			// The same cards are on screen, so refresh them in place. Recreating them would free the node under the
-			// pointer and take its open tooltip with it, which made ability tooltips vanish during a hover.
 			UpdateExistingButtons();
 		}
 	}
@@ -384,10 +375,6 @@ public partial class CommandPanel
 		Key.Z, Key.X, Key.C, Key.V
 	};
 
-	/// <summary>
-	///     A card's key follows its icon: anything the map did not give a hotkey of its own answers to the key of the grid
-	///     slot it is drawn in, so moving or reordering an ability moves its key with it.
-	/// </summary>
 	private void UpdateItemHotkeys()
 	{
 		int totalItems = _activeItems.Count;
@@ -411,8 +398,6 @@ public partial class CommandPanel
 	{
 		if (item == null || item.Hotkey.IsNone || string.IsNullOrEmpty(item.Tooltip)) return;
 
-		// A core command is written with a stand-in letter so its localized text can be looked up by that exact string;
-		// the real key replaces it after translation, in SetupBaseButtonProperties.
 		if (item.HotkeyFromGrid) return;
 
 		string tooltip = item.Tooltip;
@@ -421,11 +406,6 @@ public partial class CommandPanel
 		item.Tooltip = $"[{item.Hotkey}] {tooltip}";
 	}
 
-	/// <summary>
-	///     Where each card of the current page is drawn: a card that names a grid slot takes it, and the rest fill what is
-	///     left in the order they were added. Drawing the page and reading its hotkeys both go through here, so a card's
-	///     key can never describe a slot other than the one its icon sits in.
-	/// </summary>
 	private CommandCardItem?[] PlaceItemsOnGrid(int startIndex, int maxItems, int totalItems)
 	{
 		var slots = new CommandCardItem?[12];
@@ -613,8 +593,6 @@ public partial class CommandPanel
 		var tex = RtexIconLoader.Load(iconPath);
 		if (tex == null)
 		{
-			// A map can name an icon it never shipped, and the card is rebuilt on every selection. Say it once per
-			// icon instead of once per rebuild, so a genuinely missing asset is still visible in the log.
 			if (s_reportedMissingIcons.Add(iconPath))
 			{
 				GD.PushWarning($"[CommandPanel] Failed to load ability icon at '{iconPath}', using fallback.");
@@ -682,11 +660,6 @@ public partial class CommandPanel
 		btn.AddThemeConstantOverride("icon_max_width", 50);
 	}
 
-	/// <summary>
-	///     Swaps the stand-in letter a core command's tooltip is written with for the key its card actually answers to.
-	///     The substitution happens on the translated text because a tooltip can only be looked up by the exact string it
-	///     was authored with, and the letter is not something a translation should have to carry.
-	/// </summary>
 	private static string WithGridHotkey(string tooltip, HotkeySpec hotkey)
 	{
 		if (string.IsNullOrEmpty(tooltip)) return tooltip;

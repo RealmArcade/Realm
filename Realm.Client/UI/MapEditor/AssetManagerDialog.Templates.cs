@@ -1,6 +1,3 @@
-﻿// Template scaffolding for an imported asset: one Create*Template per asset kind, plus the terrain and
-// texture upserts that are not templates. Every entry point is static and takes the workspace path, so
-// the file has no dialog state in it.
 
 using System;
 using System.Collections.Generic;

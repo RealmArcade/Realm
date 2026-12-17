@@ -9,13 +9,22 @@ using Realm.Ecs.Components.Tags;
 
 namespace Realm.Ecs.AI.Genres;
 
+/// <summary>
+///     The tower defence genre for a bot opponent: it scans the build spots a map declares and the towers it already owns,
+///     then offers one build, upgrade or sell action per affordable choice, described by the eight features below so a
+///     weight vector can rank them.
+/// </summary>
 public class TowerDefenseGenreProvider : IAiGenreProvider
 {
 	public const int TdFeatureCount = 8;
+
+	/// <summary>The genre name this provider registers under.</summary>
 	public string GenreName => "tower_defense";
 
+	/// <summary>How many features describe one tower defence action, which is the length of every weight vector.</summary>
 	public int FeatureCount => TdFeatureCount;
 
+	/// <summary>The feature names, in the order the vectors carry their values.</summary>
 	public IReadOnlyList<string> FeatureNames { get; } = new string[]
 	{
 		"CostToBank",
@@ -28,8 +37,13 @@ public class TowerDefenseGenreProvider : IAiGenreProvider
 		"EconomyInterestThreshold"
 	};
 
+	/// <summary>The places the map lets a tower be placed, which a map states through its parameters.</summary>
 	public List<Vector3> BuildSpots { get; } = new();
+
+	/// <summary>The towers the map offers, each with its cost, damage and upgrade path.</summary>
 	public List<TowerTypeDefinition> AvailableTowers { get; } = new();
+
+	/// <summary>Whether the bot may sell a tower, which is refused unless the map states it allows it.</summary>
 	public bool AllowSell { get; set; } = false;
 
 	private readonly List<Entity> _existingTowers = new(32);
@@ -37,6 +51,7 @@ public class TowerDefenseGenreProvider : IAiGenreProvider
 	private readonly QueryDescription _enemyCreepQuery = new QueryDescription().WithAll<Position, Health>().WithNone<Dead>();
 	private readonly QueryDescription _playerResourcesQuery = new QueryDescription().WithAll<PlayerResources>();
 
+	/// <summary>Starts with a small default tower set, which a map replaces by stating its own towers.</summary>
 	public TowerDefenseGenreProvider()
 	{
 		AvailableTowers.Add(new TowerTypeDefinition { Id = "arrow_tower", Cost = 100, Damage = 25f, Range = 15f, DamageType = "Physical", NextUpgradeId = "sniper_tower", UpgradeCost = 150 });
@@ -44,21 +59,29 @@ public class TowerDefenseGenreProvider : IAiGenreProvider
 		AvailableTowers.Add(new TowerTypeDefinition { Id = "frost_tower", Cost = 125, Damage = 15f, Range = 14f, DamageType = "Magic", HasSlow = true, NextUpgradeId = "blizzard_tower", UpgradeCost = 200 });
 	}
 
+	/// <summary>
+	///     The weights a fresh tower defence bot starts with, tilted towards answering a creeping wave and towards a creep
+	///     that is close to leaking past the defence.
+	/// </summary>
+	/// <returns>One weight per feature, in feature order.</returns>
 	public float[] GetDefaultWeights()
 	{
 		return new float[TdFeatureCount]
 		{
-			-0.45f, // CostToBank
-			0.85f, // CreepWaveThreat
-			0.65f, // PositionStrategicValue
-			0.75f, // DamagePerGoldEfficiency
-			0.50f, // DamageTypeAffinity
-			0.70f, // SlowSynergy
-			0.95f, // CriticalLeakUrgency
-			0.40f // EconomyInterestThreshold
+			-0.45f,
+			0.85f,
+			0.65f,
+			0.75f,
+			0.50f,
+			0.70f,
+			0.95f,
+			0.40f
 		};
 	}
 
+	/// <summary>Builds the profile a bot plays this genre with on one map.</summary>
+	/// <param name="mapName">The map the profile is kept under, so tuned weights stay with the map.</param>
+	/// <returns>A profile carrying the genre, the map name, the decision interval and the default weights.</returns>
 	public BotProfile CreateDefaultProfile(string mapName)
 	{
 		return new BotProfile
@@ -70,6 +93,11 @@ public class TowerDefenseGenreProvider : IAiGenreProvider
 		};
 	}
 
+	/// <summary>
+	///     Reads the build spots, the towers and the sell permission a map states. A parameter the map leaves out keeps
+	///     what this provider already holds, so a partial block does not erase the defaults.
+	/// </summary>
+	/// <param name="parameters">The genre parameters the map declared.</param>
 	public void ConfigureFromParameters(IReadOnlyDictionary<string, string> parameters)
 	{
 		if (parameters == null) return;
@@ -123,6 +151,15 @@ public class TowerDefenseGenreProvider : IAiGenreProvider
 		}
 	}
 
+	/// <summary>
+	///     Reads the units on the map and writes one affordance per affordable build, upgrade or sell action, so the
+	///     decision policy can rank them. The destination list is emptied first and reused, which keeps the scan free of
+	///     allocation on the decision tick.
+	/// </summary>
+	/// <param name="world">The world the match runs in.</param>
+	/// <param name="playerIndex">The player the bot acts for.</param>
+	/// <param name="destinationList">The list the actions are written to, emptied before the scan.</param>
+	/// <param name="customContext">Context a genre may read; this genre needs none.</param>
 	public void ScanAffordances(EcsWorld world, int playerIndex, List<GenericAffordance> destinationList, object? customContext = null)
 	{
 		destinationList.Clear();
@@ -253,8 +290,6 @@ public class TowerDefenseGenreProvider : IAiGenreProvider
 
 	private void EvaluateTowerUpgrade(List<GenericAffordance> destinationList, Entity tower, Vector3 towerPos, int playerGold, Vector3 creepCenter, int creepCount, float waveThreat, float leakUrgency, float interestThreshold)
 	{
-		// Read by index rather than with FirstOrDefault: this runs once per tower inside the bot decision step, which is
-		// reached from the match tick, and the LINQ call allocates a List enumerator to read element zero.
 		TowerTypeDefinition? towerDef = AvailableTowers.Count > 0 ? AvailableTowers[0] : null;
 		if (towerDef == null || string.IsNullOrEmpty(towerDef.NextUpgradeId) || playerGold < towerDef.UpgradeCost) return;
 
@@ -295,6 +330,14 @@ public class TowerDefenseGenreProvider : IAiGenreProvider
 		destinationList.Add(new GenericAffordance(tower, CommandIntent.Transact, Entity.Null, towerPos, "sell_tower", fVec));
 	}
 
+	/// <summary>
+	///     Carries one chosen action to the map, which owns what a tower defence build, upgrade or sell means. This genre
+	///     keeps no rules of its own, so the action leaves the engine through the callback the map registered.
+	/// </summary>
+	/// <param name="world">The world the match runs in.</param>
+	/// <param name="playerIndex">The player the bot acts for.</param>
+	/// <param name="aff">The action the policy chose.</param>
+	/// <param name="customActionCallback">The callback the map registered for bot actions.</param>
 	public void ExecuteAction(EcsWorld world, int playerIndex, in GenericAffordance aff, Action<int, string, Vector3, string, string>? customActionCallback = null)
 	{
 		customActionCallback?.Invoke(playerIndex, aff.ActionId, aff.TargetPosition, aff.Intent.ToString(), aff.PayloadId);

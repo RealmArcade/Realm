@@ -14,7 +14,6 @@ using Realm.Shared.Simulation;
 
 namespace Realm.ListenServer;
 
-/// <summary>navmesh obstacles and disconnects.</summary>
 public partial class ListenServerHost
 	{
 	private void SendNavMeshObstacles(int peerId)

@@ -10,7 +10,6 @@ using Realm.Shared.Textures;
 
 namespace Realm.Shared.Metadata;
 
-/// <summary>syncing the stored hash with the bytes.</summary>
 public static partial class RealmMetadataHelper
 	{
 	private static byte[] TrySyncBlake3ForBytes(byte[] bytes, string ext)

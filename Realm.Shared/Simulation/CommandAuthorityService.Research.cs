@@ -17,7 +17,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Shared.Simulation;
 
-/// <summary>research and paying the costs it charges.</summary>
 public partial class CommandAuthorityService
 	{
 	private void HandleResearchCommand(int peerId, NetworkCommand cmd, ref string rejectionReason)

@@ -6,11 +6,6 @@ using Realm.Shared.Textures;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Loading an effect's texture once: the workspace-relative path a texture name resolves to, the
-///     loaded image (or its .rtex layer) behind it, and the sprite frames sliced out of an atlas, each
-///     cached against the key that produced it.
-/// </summary>
 public sealed class FxAssetCache
 {
 	private readonly Dictionary<string, string> _resolvedPathCache = new(StringComparer.OrdinalIgnoreCase);

@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared;
 
-/// <summary>dropping the accessors and buffer views that nothing references any more, and rebuilding the binary chunk without them.</summary>
 public static partial class GlbManifestUtils
 {
 	public static byte[] CompactUnusedAccessors(byte[] glbBytes)

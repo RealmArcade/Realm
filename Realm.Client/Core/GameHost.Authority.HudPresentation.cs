@@ -19,8 +19,6 @@ public partial class GameHost
 {
 	private readonly List<PresentationMessage> _heldHudPresentation = new();
 
-	// A map states everything it declares about itself once, and a HUD that arrives after it holds all of it until the
-	// screen that draws it exists, so the bound has to clear a large map's whole set of declarations rather than a burst.
 	private const int MaximumHeldHudPresentation = 1024;
 
 	private void PresentSummaryTable(PresentationMessage message)
@@ -35,12 +33,6 @@ public partial class GameHost
 		HoldHudPresentation(message);
 	}
 
-	/// <summary>
-	///     What a map declares about a match - its rules page and the card its standings share - is stated once, to the
-	///     peer that has just been seated. A screen that starts its match on an authority already running, which is what
-	///     testing a map from the editor does, is seated before its HUD is built, so those declarations are held here and
-	///     replayed into the HUD rather than dropped for the want of a screen to draw them on.
-	/// </summary>
 	private void HoldHudPresentation(PresentationMessage message)
 	{
 		InGameHUD? hud = GameContext.InGameHud;
@@ -87,9 +79,6 @@ public partial class GameHost
 		}
 	}
 
-	/// <summary>
-	///     Replays onto a HUD that has just been built every declaration this client was handed before it existed.
-	/// </summary>
 	public void OnInGameHudReady()
 	{
 		InGameHUD? hud = GameContext.InGameHud;

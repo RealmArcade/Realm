@@ -5,13 +5,6 @@ using System.Text;
 
 namespace Realm.Shared.Network;
 
-/// <summary>
-///     Keeps the name a screen states for its own seat readable and inside the length a lobby message can carry. The name is
-///     Steam's persona, so nothing is registered and nothing is looked up: there is no uniqueness key and no lookalike check,
-///     because a name is not claimed by anybody and cannot be taken from anybody. What remains is the part a lobby still
-///     needs - collapsing the whitespace a seat typed, refusing the control and format characters a player cannot see, and
-///     cutting the result at a grapheme boundary so a surrogate pair, or a base plus its combining marks, is never split.
-/// </summary>
 public static class LobbyPlayerNameRules
 {
 	private const int MinimumGraphemeClusters = 3;
@@ -20,7 +13,6 @@ public static class LobbyPlayerNameRules
 
 	private const int MaximumGraphemeClusters = 20;
 
-	/// <summary>How many UTF-8 bytes of a name a lobby message may carry, which is also the name's length ceiling.</summary>
 	public const int MaximumUtf8Bytes = 128;
 
 	private const char SpaceCharacter = ' ';
@@ -60,10 +52,6 @@ public static class LobbyPlayerNameRules
 		return true;
 	}
 
-	/// <summary>
-	///     The name a lobby may carry for a seat. A persona that already reads cleanly survives untouched, so a player sees the
-	///     name Steam shows; anything else is stripped of the characters a lobby cannot carry and cut to the seat's ceiling.
-	/// </summary>
 	public static string AdmitForLobby(string? candidate, int maximumUtf16Units)
 	{
 		if (string.IsNullOrWhiteSpace(candidate)) return string.Empty;
@@ -72,10 +60,6 @@ public static class LobbyPlayerNameRules
 		return TruncateAtGraphemeBoundary(StripDisallowedCodePoints(candidate.Trim()), maximumUtf16Units);
 	}
 
-	/// <summary>
-	///     Cuts a string to a UTF-16 ceiling without ever splitting a grapheme cluster, so a surrogate pair, a base plus its
-	///     combining marks, or a joined family stays whole or is dropped entirely.
-	/// </summary>
 	public static string TruncateAtGraphemeBoundary(string value, int maximumUtf16Units)
 	{
 		if (string.IsNullOrEmpty(value) || value.Length <= maximumUtf16Units) return value;
@@ -94,11 +78,6 @@ public static class LobbyPlayerNameRules
 		return builder.ToString();
 	}
 
-	/// <summary>
-	///     Trims the ends and collapses runs of the one space a name may contain. No other whitespace is turned into a space:
-	///     a tab, a line break or a non-breaking space inside a name is a forbidden code point and is reported as one, rather
-	///     than being silently rewritten into something the player never typed.
-	/// </summary>
 	private static string CollapseWhitespace(string value)
 	{
 		var builder = new StringBuilder(value.Length);

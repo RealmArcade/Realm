@@ -104,8 +104,6 @@ public class MapStateSnapshot
 			}
 		}
 
-		// A static prop is drawn from a multimesh and owns no node, so the nodes above are not the whole world. Emptying
-		// the ECS is what makes the restore replace the placements rather than stack a second copy of each on top of them.
 		GameContext.SaveLoadService.ClearPlacedEntities();
 		host.AllProps.Clear();
 		GameHost.EntityToProp3D.Clear();
@@ -293,12 +291,6 @@ public class MapStateSnapshot
 		}
 	}
 
-	/// <summary>
-	///     Captures the drops the map itself places. A drop is a Godot node rather than an ECS entity, so the nodes are the
-	///     placements: clearing the world for a playtest throws them away, and this is what puts them back when the editor
-	///     returns. Only an authored placement is captured, because loot a map script spawned belongs to the match that
-	///     spawned it.
-	/// </summary>
 	private static void SaveItemsToSnapshot(GameHost host, MapStateSnapshot snapshot)
 	{
 		foreach (var lootItem in host.AllLootItems)

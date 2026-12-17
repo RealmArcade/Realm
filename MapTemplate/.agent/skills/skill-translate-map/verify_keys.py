@@ -25,13 +25,8 @@ import re
 import sys
 from pathlib import Path
 
-# The languages the Realm client ships catalogs for; a file named for any other
-# code is never loaded, so its translations would silently do nothing.
 SUPPORTED_LOCALES = ("en", "es", "fr", "de", "pt", "ru", "zh", "ja", "ar", "hi", "ko")
 
-# Template collections whose Name/Description the client renders in-game. Weapons,
-# props and resources are editor-facing, so translating them only creates keys
-# nothing reads.
 TEMPLATE_COLLECTIONS = ("Units", "Buildings", "Abilities", "Items", "Upgrades")
 
 BBCODE_TAGS = {
@@ -40,7 +35,6 @@ BBCODE_TAGS = {
     "center", "right", "left", "size", "font", "sub", "sup", "*",
 }
 
-# {{Ability.Effect0.Amount}} in a tooltip, {0} in text a script formats itself.
 TOKEN_RE = re.compile(r"\{\{[^{}]*\}\}|\{[0-9]+\}")
 BRACKET_RE = re.compile(r"\[[^\[\]]*\]")
 TAG_STRIP_RE = re.compile(r"\[[^\[\]]*\]")
@@ -120,8 +114,6 @@ def collect_sources(metadata):
 
             name = entry.get("Name")
             if isinstance(name, str):
-                # A name is keyed without its BBCode, and the markup stays in
-                # metadata.json, so the reference text carries no tags either.
                 key = visible_text(name)
                 if key:
                     required.setdefault(key, key)
@@ -132,16 +124,11 @@ def collect_sources(metadata):
 
             required.setdefault(description, description)
 
-            # The client prints an ability's Role in front of its description and
-            # looks it up on its own, so "Damage" is a key of its own.
             role = entry.get("Role")
             if isinstance(role, str) and role.strip():
                 roles.add(role.strip())
                 optional.add(role.strip())
 
-            # A description may instead carry that prefix itself, "[Damage] Deals ...".
-            # The client then looks up the role and the sentence separately, so a
-            # translator may key those instead of the whole rendered line.
             match = ROLE_RE.match(description)
             if not match:
                 continue
@@ -250,9 +237,6 @@ def command_list(map_path, locale):
         catalog = load_catalog(path) if path.is_file() else {}
         required = {key: required[key] for key in unmet_keys(catalog, required, alternatives)}
 
-    # Values repeat the key so the file is a ready-to-fill batch: replace each
-    # value with the translation and hand it back to `merge`. Role words are part of
-    # the batch because the client renders them in front of the tooltip.
     batch = {key: key for key in required}
     for role in sorted(roles):
         if translated(catalog, role):

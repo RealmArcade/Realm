@@ -56,11 +56,6 @@ public static class PlayerColorConfig
 		return Palette[NEUTRAL_PLAYER_INDEX].Name;
 	}
 
-	/// <summary>
-	///     The palette index a colour stands for. The match is made on the eight bits per channel a seat's colour travels
-	///     as, because a colour that has come back from the authority no longer equals the palette's own float exactly and
-	///     a miss would read as the neutral entry, which is what a colour picker reads to choose the next colour.
-	/// </summary>
 	public static int GetColorIndex(Color color)
 	{
 		int red = ToChannelByte(color.R);

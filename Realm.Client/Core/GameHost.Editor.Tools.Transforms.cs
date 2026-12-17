@@ -476,11 +476,6 @@ namespace Realm.Client.Core
 			return null;
 		}
 
-		/// <summary>
-		///     Takes a placed drop off the ground. It owns no body of its own, so nothing outside this screen has a copy of
-		///     it that would have to be told: the node is the placement.
-		/// </summary>
-		/// <param name="lootItem">The drop to remove.</param>
 		private static void DestroyPlacedLootItem(LootItem3D lootItem)
 		{
 			lootItem.IsDespawned = true;

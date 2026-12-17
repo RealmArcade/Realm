@@ -267,9 +267,6 @@ public partial class CameraControl : Camera3D
 
 	public void FocusOnPosition(Vector3 targetPos)
 	{
-		// The rendered forward is the one the player sees, and it carries the pitch and yaw swings the rotation fields
-		// do not. Centring on the raw yaw and pitch fields put the target off the middle of the screen whenever a swing
-		// was in progress, which is exactly when a focus or a control-group recall is used.
 		Vector3 forward = -GlobalTransform.Basis.Z;
 		float horizontalLength = new Vector2(forward.X, forward.Z).Length();
 		if (horizontalLength < 0.001f)

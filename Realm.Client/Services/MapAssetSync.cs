@@ -7,11 +7,6 @@ using Realm.Shared.Distribution;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Keeping a map's asset folder and its manifest in step: which folder each category belongs in,
-///     where a named asset actually sits on disk, and the sync that drops stale import files, rewrites
-///     each asset's hash into the manifest and removes the directories left empty.
-/// </summary>
 public static class MapAssetSync
 {
 	public static bool IsValidPropObjectId(string propId, string? mapDirectory = null)

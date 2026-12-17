@@ -5,10 +5,6 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-/// What the control column needs from the HUD: the node the column is anchored inside, the two minimap display toggles,
-/// the feedback line for the ping hint, and the hotkey reference it opens.
-/// </summary>
 public sealed record MinimapControlsHooks(
 	Node Owner,
 	Action ToggleTerrain,
@@ -16,11 +12,6 @@ public sealed record MinimapControlsHooks(
 	Action<string, Color> Feedback,
 	Action ToggleHotkeys);
 
-/// <summary>
-/// The button column beside the minimap. Each button is a FontAwesome glyph in the same plate, so the styling lives in one
-/// setup method and the buttons are a table rather than eight near-identical blocks. The column is anchored to the console
-/// artwork's minimap slot and scaled by the console layout, which is why the anchors are set here rather than there.
-/// </summary>
 public sealed class MinimapControlsPanel
 {
 	public VBoxContainer? Root { get; private set; }
@@ -28,7 +19,6 @@ public sealed class MinimapControlsPanel
 	private int _lastIdleCount;
 
 
-	/// <summary>The idle-unit button, which the HUD pulses and re-tooltips as the idle count changes.</summary>
 	public Button? IdleButton { get; private set; }
 
 	public void Build(MinimapControlsHooks hooks)
@@ -89,10 +79,6 @@ public sealed class MinimapControlsPanel
 		return button;
 	}
 
-	/// <summary>
-	/// The shared look for a glyph button: no icon texture, the FontAwesome font with an outline so the glyph reads over the
-	/// artwork, and the minimap plate styleboxes for its three states.
-	/// </summary>
 	private static void SetupButton(Button btn, string iconGlyph, string tooltip, Action onClick)
 	{
 		btn.Flat = false;
@@ -133,11 +119,6 @@ public sealed class MinimapControlsPanel
 		btn.MouseEntered += () => GameContext.UserInterface?.PlayHoverSound();
 	}
 
-	/// <summary>
-	/// The idle button's share of the per-frame work: while units are idle it pulses between gold and orange so the
-	/// player notices, and it announces the first idle unit once rather than every frame. Returns nothing because the
-	/// board it draws on is this panel's own button.
-	/// </summary>
 	public void UpdateIdlePulse(double delta, int idleCount, Action<int> onBecameIdle)
 	{
 		if (IdleButton is not { } idleButton) return;

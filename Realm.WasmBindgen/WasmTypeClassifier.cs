@@ -20,6 +20,9 @@ public static class WasmTypeClassifier
 		if (WasmEntityDiscovery.IsCollection(type, out var floatElementType) && floatElementType.SpecialType == SpecialType.System_Single)
 			return PrmKind.FloatListParam;
 
+		if (WasmEntityDiscovery.IsCollection(type, out var intElementType) && intElementType.SpecialType == SpecialType.System_Int32)
+			return PrmKind.IntListParam;
+
 		string displayName = type.ToDisplayString();
 
 		if (displayName == "System.Numerics.Vector2") return PrmKind.Vector2Param;

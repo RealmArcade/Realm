@@ -16,7 +16,6 @@ using FileAccess = System.IO.FileAccess;
 
 namespace Realm.ListenServer;
 
-/// <summary>running guest callbacks behind a trap and timeout guard.</summary>
 public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisposable
 	{
 	public void ExecuteGuardedAction(Action action, string contextName = "script execution", int timeoutMs = 2000)
@@ -118,7 +117,4 @@ public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisp
 	private int _logFlushInProgress;
 	private int _logFlushQueued;
 
-	/// <summary>
-	///     Asks for the guest's standard output to be read into the log from a pool thread. The read is a file operation,
-	///     and the tick that trapped is not allowed to wait for one, so the trap reports and carries on.
 }

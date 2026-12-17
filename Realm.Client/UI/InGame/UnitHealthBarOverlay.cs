@@ -13,10 +13,6 @@ namespace Realm.Client.UI.InGame;
 [GlobalClass]
 public partial class UnitHealthBarOverlay : Control
 {
-	/// <summary>
-	/// Adds the overlay to the HUD and puts it behind everything else, so the bars sit over the world but under every
-	/// panel. It ignores the mouse throughout: health bars are read, never clicked.
-	/// </summary>
 	public static UnitHealthBarOverlay Create(Node host)
 	{
 		var overlay = new UnitHealthBarOverlay();
@@ -74,13 +70,6 @@ public partial class UnitHealthBarOverlay : Control
 
 	public int BadgesDrawn { get; private set; }
 
-	/// <summary>
-	///     Answers whether the plate drawn for a unit is the crossed-out plate of a dormant building, so a test can read
-	///     what the screen drew rather than what it was asked to draw.
-	/// </summary>
-	/// <param name="entity">The unit whose plate is read.</param>
-	/// <param name="dormant">True when the unit's plate is crossed out.</param>
-	/// <returns>True when a plate was drawn for the unit this frame.</returns>
 	public bool TryReadDormant(Realm.Ecs.Entity entity, out bool dormant)
 	{
 		for (int index = 0; index < _bars.Count; index++)
@@ -147,8 +136,6 @@ public partial class UnitHealthBarOverlay : Control
 			if (unit.Entity == Realm.Ecs.Entity.Null || !world.IsAlive(unit.Entity)) continue;
 			if (world.Has<Dead>(unit.Entity)) continue;
 
-			// A badge is a label a map states about a unit rather than a reading of its condition, so it draws even where
-			// the map hid the bars: that is how a board square shows a rank without advertising hit points.
 			Health health = default;
 			Mana mana = default;
 			OverheadBadge badge = default;
@@ -211,16 +198,6 @@ public partial class UnitHealthBarOverlay : Control
 		QueueRedraw();
 	}
 
-	/// <summary>
-	///     Adds a plate to every harvestable node standing on the board, so a mine or a tree states what it still holds
-	///     against what it held. A node's capacity is its health, so its plate reads exactly as a unit's does, and a node
-	///     that is drawn by the multi mesh it shares with every node of its template has no node of its own to stand the
-	///     plate on top of: its placed position and its contact radius give the height the plate is raised by.
-	/// </summary>
-	/// <param name="camera">The camera the board is seen through.</param>
-	/// <param name="world">The world the placed nodes live in.</param>
-	/// <param name="viewportSize">The size of the viewport the plates are drawn over.</param>
-	/// <param name="mode">The plate visibility the player chose.</param>
 	private void CollectResourceNodeBars(Camera3D camera, Realm.Ecs.EcsWorld world, Vector2 viewportSize, HealthBarMode mode)
 	{
 		ShroudService shroud = GameContext.ShroudService;
@@ -338,10 +315,6 @@ public partial class UnitHealthBarOverlay : Control
 		_showBadge = rules != null && rules.UnitLevelBadgeEnabled;
 	}
 
-	/// <summary>
-	///     Crosses a dormant building's plate out, so a building reduced to zero health reads as ruined at a glance instead
-	///     of as a unit that happens to be at no health.
-	/// </summary>
 	private void DrawDormantMark(Rect2 body, float scale)
 	{
 		if (body.Size.X <= 0f || body.Size.Y <= 0f) return;

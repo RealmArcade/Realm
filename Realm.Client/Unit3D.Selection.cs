@@ -36,6 +36,8 @@ public partial class Unit3D
 	private MeshInstance3D _hoverRing = null!;
 	private bool _isHovered = false;
 	private MeshInstance3D _playerColorRing = null!;
+	private float _lastAppliedSelectionRadius = float.NaN;
+	private float _lastAppliedObstacleRadius = float.NaN;
 
 	public bool IsPreview { get; set; } = false;
 
@@ -112,8 +114,28 @@ public partial class Unit3D
 
 	private void UpdateSelectionRingTransform()
 	{
-		Realm.Client.Utils.VisualSelectionHelper.UpdateSelectionRing(this, _selectionRing, _hoverRing, Scale, GetBaseObstacleRadius());
+		float selectionRadius = GetSelectionRadius();
+		float obstacleRadius = GetBaseObstacleRadius();
+		_lastAppliedSelectionRadius = selectionRadius;
+		_lastAppliedObstacleRadius = obstacleRadius;
+		Realm.Client.Utils.VisualSelectionHelper.UpdateSelectionRing(this, _selectionRing, _hoverRing, Scale, selectionRadius);
 		UpdatePlayerColorRing();
+	}
+
+	public void SyncSelectionCircleRadius()
+	{
+		if (_selectionRing == null && _hoverRing == null && _playerColorRing == null) return;
+
+		float selectionRadius = GetSelectionRadius();
+		float obstacleRadius = GetBaseObstacleRadius();
+		if (!float.IsNaN(_lastAppliedSelectionRadius) &&
+		    Math.Abs(selectionRadius - _lastAppliedSelectionRadius) <= 0.001f &&
+		    Math.Abs(obstacleRadius - _lastAppliedObstacleRadius) <= 0.001f)
+		{
+			return;
+		}
+
+		UpdateSelectionRingTransform();
 	}
 
 	private void UpdatePlayerColorRing()

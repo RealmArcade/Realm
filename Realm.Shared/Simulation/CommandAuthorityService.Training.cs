@@ -17,7 +17,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Shared.Simulation;
 
-/// <summary>training, its cost and the cancel and refund path.</summary>
 public partial class CommandAuthorityService
 	{
 	private void HandleTrainCommand(int peerId, NetworkCommand cmd, List<int> rejectedServerEntityIds, ref string rejectionReason)

@@ -28,7 +28,6 @@ public partial class LobbyBrowser : Control
 	private List<LobbyData> _allLobbies = new List<LobbyData>();
 	private List<LobbyData> _filteredLobbies = new List<LobbyData>();
 
-	/// <summary>How many listed lobbies the current filters hide only because they could not be shown to be reachable.</summary>
 	private int _hiddenUnreachableCount;
 	private bool _connectionFailed;
 
@@ -283,7 +282,6 @@ public partial class LobbyBrowser : Control
 		_hostButton.Pressed += () =>
 		{
 			GameContext.UserInterface?.PlayClickSound();
-			// A lobby opened from the browser is offered to other players, whatever screen was visited before this one.
 			GameContext.SessionState.IsSinglePlayerLobbyMode = false;
 			GameContext.UserInterface?.TransitionTo(GameScreen.LobbyCreate);
 		};
@@ -343,10 +341,6 @@ public partial class LobbyBrowser : Control
 		container.Visible = false;
 	}
 
-	/// <summary>
-	///     States that a lobby is running a different build of the game and that Steam is what closes the gap. There is no
-	///     installed copy of another build to run and no page to download one from, so nothing here offers either.
-	/// </summary>
 	private void ShowDifferentBuildNotice(string lobbyVersion, string currentVersion)
 	{
 		GameContext.UserInterface?.ShowPopupMessage(
@@ -443,11 +437,6 @@ public partial class LobbyBrowser : Control
 		return overlay;
 	}
 
-	/// <summary>
-	///     States a join that failed from the lobby list. Every failure the phase machine can name is answered with the one
-	///     connectivity notice; a failure no phase names is stated as it arrived.
-	/// </summary>
-	/// <param name="message">What the lobby said went wrong.</param>
 	private void ShowLobbyJoinErrorPopup(string message)
 	{
 		GameContext.UserInterface?.ShowPopupMessage(TranslationServer.Translate("CONNECTION FAILED"), message);

@@ -17,7 +17,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Shared.Simulation;
 
-/// <summary>routing a server command to the family that owns it.</summary>
 public partial class CommandAuthorityService
 	{
 	private void DispatchServerCommand(int peerId, NetworkCommand cmd, List<int> stopVelocityEntityIds, List<int> holdVelocityEntityIds, List<int> rejectedServerEntityIds, ref string rejectionReason)

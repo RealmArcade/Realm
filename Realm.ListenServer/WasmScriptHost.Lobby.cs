@@ -16,14 +16,8 @@ using FileAccess = System.IO.FileAccess;
 
 namespace Realm.ListenServer;
 
-/// <summary>the map lobby entry point and its start warning.</summary>
 public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisposable
 	{
-	/// <summary>
-	///     Runs the map's lobby entry point at tick zero, before any match exists, and reports whether the script took the
-	///     lobby over. It is called once, as soon as the lobby's world is prepared.
-	/// </summary>
-	/// <returns>Whether the script handles its lobby, so the authority's own lobby rules must not run.</returns>
 	public bool RunLobbyInit()
 	{
 		LobbyInitHandled = false;
@@ -37,11 +31,6 @@ public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisp
 		return handled;
 	}
 
-	/// <summary>
-	///     Runs the map's lobby tick while the simulation is held at tick zero. It does nothing once the script has
-	///     declined the lobby or the match has taken the host over.
-	/// </summary>
-	/// <param name="deltaSeconds">The time since the previous lobby tick.</param>
 	public void RunLobbyUpdate(float deltaSeconds)
 	{
 		if (!LobbyInitHandled || IsFaulted || _lobbyUpdate == null) return;
@@ -49,13 +38,6 @@ public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisp
 		ExecuteGuardedAction(() => _lobbyUpdate.Invoke(deltaSeconds), "lobby-update()");
 	}
 
-	/// <summary>
-	///     Asks the map whether the lobby's host must read a warning before the match starts. The guest answers with one
-	///     value that carries the length of its message in its upper half and the address of the message in its lower half,
-	///     which is read straight out of the guest's memory; zero means there is nothing to warn about.
-	/// </summary>
-	/// <param name="message">The warning the map wants the host to read, or empty when there is none.</param>
-	/// <returns>Whether the map asks for a warning.</returns>
 	public bool TryGetLobbyStartWarning(out string message)
 	{
 		message = string.Empty;

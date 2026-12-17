@@ -1600,6 +1600,12 @@
                 "description": "The radius of the footprint the placeable blocks with, in metres. Zero lets other units walk through it.",
                 "x-realm-unit": "m"
               },
+              "SelectionCircle": {
+                "type": "number",
+                "title": "SelectionCircle",
+                "description": "The radius of the selection ring the placeable draws and the area a click selects it within, in metres. Zero uses the collision footprint radius.",
+                "x-realm-unit": "m"
+              },
               "Brightness": {
                 "type": "number",
                 "title": "Brightness",
@@ -1768,6 +1774,14 @@
                   },
                   "additionalProperties": false
                 }
+              },
+              "WeaponSocket": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "title": "WeaponSocket",
+                "description": "The socket this placeable fires its projectiles from, such as RightHand or Chest, or one of its own anchors by name. Left empty, projectiles leave a humanoid model from its right hand and any other model from its center."
               },
               "DespawnShader": {
                 "type": [
@@ -1977,6 +1991,12 @@
                 "description": "The radius of the footprint the placeable blocks with, in metres. Zero lets other units walk through it.",
                 "x-realm-unit": "m"
               },
+              "SelectionCircle": {
+                "type": "number",
+                "title": "SelectionCircle",
+                "description": "The radius of the selection ring the placeable draws and the area a click selects it within, in metres. Zero uses the collision footprint radius.",
+                "x-realm-unit": "m"
+              },
               "Brightness": {
                 "type": "number",
                 "title": "Brightness",
@@ -2087,6 +2107,14 @@
                   "description": "A named point on a placeable's model that attachments and visual effects can be parented to, for a mesh that has no real socket there.",
                   "$ref": "#/properties/Templates/properties/Units/items/properties/PseudoSockets/items"
                 }
+              },
+              "WeaponSocket": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "title": "WeaponSocket",
+                "description": "The socket this placeable fires its projectiles from, such as RightHand or Chest, or one of its own anchors by name. Left empty, projectiles leave a humanoid model from its right hand and any other model from its center."
               },
               "DespawnShader": {
                 "type": [
@@ -2217,6 +2245,12 @@
                 "description": "The radius of the footprint the placeable blocks with, in metres. Zero lets other units walk through it.",
                 "x-realm-unit": "m"
               },
+              "SelectionCircle": {
+                "type": "number",
+                "title": "SelectionCircle",
+                "description": "The radius of the selection ring the placeable draws and the area a click selects it within, in metres. Zero uses the collision footprint radius.",
+                "x-realm-unit": "m"
+              },
               "Brightness": {
                 "type": "number",
                 "title": "Brightness",
@@ -2328,6 +2362,14 @@
                   "$ref": "#/properties/Templates/properties/Units/items/properties/PseudoSockets/items"
                 }
               },
+              "WeaponSocket": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "title": "WeaponSocket",
+                "description": "The socket this placeable fires its projectiles from, such as RightHand or Chest, or one of its own anchors by name. Left empty, projectiles leave a humanoid model from its right hand and any other model from its center."
+              },
               "DespawnShader": {
                 "type": [
                   "string",
@@ -2408,13 +2450,15 @@
                   "none",
                   "ally",
                   "enemy",
-                  "any"
+                  "any",
+                  "item"
                 ],
                 "enumDescriptions": [
                   "The ability aims at open ground and accepts no unit, which is the default for a spell that lands where it is cast.",
                   "The ability accepts a unit or building on the caster's own side, such as the tower a swap moves.",
                   "The ability accepts a unit or building on the opposing side.",
-                  "The ability accepts any unit or building on the board, whichever side it is on."
+                  "The ability accepts any unit or building on the board, whichever side it is on.",
+                  "The ability accepts an occupied slot of the caster's inventory, which the player picks by clicking the slot after arming the ability."
                 ]
               },
               "IconPath": {
@@ -2867,6 +2911,15 @@
                 "description": "How fast the projectile travels. Zero hits its target immediately.",
                 "x-realm-unit": "m/s"
               },
+              "TargetMode": {
+                "title": "TargetMode",
+                "description": "How a shot reaches its target: Instant hits at once with no projectile, Homing follows the target and lands wherever it stands, and SkillShot flies to the point the target stood on when the shot was fired.",
+                "enum": [
+                  "homing",
+                  "skill_shot",
+                  "instant"
+                ]
+              },
               "VisualEffect": {
                 "type": [
                   "string",
@@ -2977,7 +3030,7 @@
               "HomingWeight": {
                 "type": "number",
                 "title": "HomingWeight",
-                "description": "How strongly a homing projectile steers after a target that moves. Zero flies the path it started on."
+                "description": "How strongly a homing projectile steers after a target that moves, which scales its turn rate limit. Zero steers at the full turn rate limit."
               },
               "TurnRateLimit": {
                 "type": "number",

@@ -83,11 +83,6 @@ public static class AnimationRetargetingService
 		return MatchGodotPathCasing(ResolveUncasedAnimationFilePath(animName, unitId));
 	}
 
-	/// <summary>
-	///     Returns <paramref name="path" /> with the casing the file actually has on disk. Windows resolves a
-	///     mismatched case silently, but the engine warns about it and an exported build fails to open the file, so a
-	///     map asking for 'Attack.ranim' when the asset ships as 'attack.ranim' is corrected here.
-	/// </summary>
 	private static string? MatchGodotPathCasing(string? path)
 	{
 		if (string.IsNullOrEmpty(path)) return path;

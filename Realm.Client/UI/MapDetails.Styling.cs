@@ -1,5 +1,3 @@
-﻿// The published-map page is styled as a whole rather than per widget: one pass wraps the sections,
-// applies the panel styleboxes, title metrics and map frame, then dresses the carousel arrows.
 
 using System;
 using System.Collections.Generic;

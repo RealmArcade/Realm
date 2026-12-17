@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>bringing the master tier down to a budget that a screen can actually draw, and compacting the vertices it no longer uses.</summary>
 public static unsafe partial class GlbLodGenerator
 {
 	public const int BaseTierReferenceViewportHeight = 1080;

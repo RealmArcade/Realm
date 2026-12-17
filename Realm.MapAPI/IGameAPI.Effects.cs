@@ -1,4 +1,3 @@
-// Extracted from IGameAPI.cs (task 6 decomposition).
 using System.Numerics;
 
 
@@ -113,6 +112,28 @@ public partial interface IGameAPI
 	/// <param name="target">The ending 3D coordinates.</param>
 	/// <param name="speed">The speed of the projectile in units per second.</param>
 	void SpawnProjectile(string projectileTypeId, Vector3 start, Vector3 target, float speed);
+
+	/// <summary>
+	/// Spawns a visual projectile that leaves the shooter unit at its weapon socket. The socket is the unit template's
+	/// WeaponSocket, and when that is empty a humanoid unit fires from its right hand and any other unit from its model
+	/// center. Use <see cref="SpawnProjectile"/> when the shot has to start from a position that is not the shooter.
+	/// </summary>
+	/// <param name="projectileTypeId">The type identifier of the projectile (e.g., "arrow", "fireball").</param>
+	/// <param name="shooter">The unit the projectile leaves.</param>
+	/// <param name="target">The ending 3D coordinates.</param>
+	/// <param name="speed">The speed of the projectile in units per second.</param>
+	void SpawnProjectileFromUnit(string projectileTypeId, UnitId shooter, Vector3 target, float speed);
+
+	/// <summary>
+	/// Spawns a visual projectile that leaves the shooter unit at its weapon socket and flies at a target unit. The
+	/// projectile follows the target unit when its weapon template uses the homing target mode, and flies to the target's
+	/// current position when the weapon uses the skill shot target mode.
+	/// </summary>
+	/// <param name="projectileTypeId">The type identifier of the projectile (e.g., "arrow", "fireball").</param>
+	/// <param name="shooter">The unit the projectile leaves.</param>
+	/// <param name="target">The unit the projectile flies at.</param>
+	/// <param name="speed">The speed of the projectile in units per second.</param>
+	void SpawnProjectileFromUnitToUnit(string projectileTypeId, UnitId shooter, UnitId target, float speed);
 
 	/// <summary>
 	/// Triggers a transient mesh deformation or hit impulse on a unit.

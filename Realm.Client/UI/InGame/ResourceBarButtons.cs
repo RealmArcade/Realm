@@ -5,11 +5,6 @@ using System.Collections.Generic;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-///     The resource bar's buttons: the settings gear the scene provides, and the three the HUD creates beside it - the
-///     map's own rules, the match pause and the way out of the match. The gear is configured here because the others
-///     anchor themselves to it, and they share the row-insertion dance that keeps them left of it.
-/// </summary>
 public sealed class ResourceBarButtons
 {
 	private readonly Button? _settings;
@@ -25,13 +20,10 @@ public sealed class ResourceBarButtons
 		_sections = sections;
 	}
 
-	/// <summary>The rules button, absent until <see cref="Build" /> has run.</summary>
 	public Button? Instructions { get; private set; }
 
-	/// <summary>The pause button, absent until <see cref="Build" /> has run.</summary>
 	public Button? PauseMatch { get; private set; }
 
-	/// <summary>The quit button, absent until <see cref="Build" /> has run.</summary>
 	public Button? QuitMatch { get; private set; }
 
 	public void Build()
@@ -44,10 +36,6 @@ public sealed class ResourceBarButtons
 		SetupQuitMatchButton();
 	}
 
-	/// <summary>
-	///     The pause button reports the match's state rather than deciding it, so this is called when that state may have
-	///     moved. Safe before <see cref="Build" />.
-	/// </summary>
 	public void RefreshPauseMatch()
 	{
 		if (PauseMatch == null || !GodotObject.IsInstanceValid(PauseMatch)) return;
@@ -64,16 +52,9 @@ public sealed class ResourceBarButtons
 				? TranslationServer.Translate("Pause Match")
 				: string.Format(TranslationServer.Translate("Pause Match - {0} pause(s) left this match"), network?.RemainingPauses ?? 0);
 
-		// The cooldown is deliberately left to the authority: the button that could tell a player it is still recharging is
-		// the one it has to press to be told, so only a player with nothing left to spend is stopped here. A match of one
-		// spends nothing, so its button is never taken away.
 		PauseMatch.Disabled = !paused && !singlePlayer && network != null && network.RemainingPauses <= 0;
 	}
 
-	/// <summary>
-	///     The gear is the one button in the bar the scene already provides: it only needs its icon, its tooltip and its
-	///     click wired. It is set up before the others so they insert themselves to its left in a configured row.
-	/// </summary>
 	private void SetupSettingsButton()
 	{
 		if (_settings == null) return;
@@ -95,25 +76,18 @@ public sealed class ResourceBarButtons
 		};
 	}
 
-	/// <summary>A menu with nothing in it is not a menu: the button only exists once the map has published a page.</summary>
 	public void SetInstructionsAvailable(bool available)
 	{
 		if (Instructions == null || !GodotObject.IsInstanceValid(Instructions)) return;
 		Instructions.Visible = available;
 	}
 
-	/// <summary>Repaints an open rules dialog in place, so a rule that changes mid-match does not need a reopen.</summary>
 	public void RefreshOpenInstructions()
 	{
 		if (_instructionsDialog == null || !GodotObject.IsInstanceValid(_instructionsDialog) || !_instructionsDialog.Visible) return;
 		_instructionsDialog.Refresh(_sections());
 	}
 
-	/*
-	 *     The entry point to the map's own rules reference. The toolbar only offers it once the map has published a page,
-	 *     because a menu with nothing in it is not a menu: the authority decides what there is to read, and this button
-	 *     reports whether it has anything to show rather than deciding itself.
-	 */
 	private void SetupInstructionsButton()
 	{
 		Instructions = new Button();
@@ -152,11 +126,6 @@ public sealed class ResourceBarButtons
 		_instructionsDialog.Open(_sections());
 	}
 
-	/*
-	 *     The pause control every player has: it asks the match to hold where it is, and while the match is held it asks
-	 *     for the resume countdown that belongs to everyone. What a player is still allowed to ask for is the match's
-	 *     answer, so the button reports the match's state rather than deciding anything itself.
-	 */
 	private void SetupPauseMatchButton()
 	{
 		PauseMatch = new Button();
@@ -180,11 +149,6 @@ public sealed class ResourceBarButtons
 		InsertBeforeSettings(PauseMatch, _settings!.GetIndex());
 	}
 
-	/*
-	 *     Holds the match for everyone, which is a request the whole lobby cannot undo by accident, so it is asked for
-	 *     once before it is sent. Resuming is not: a held match has nothing left to lose by being released. A match with
-	 *     nobody else in it holds only the screen pressing the button, so that one is not asked at all.
-	 */
 	private void OnPauseMatchButtonPressed()
 	{
 		GameContext.UserInterface?.PlayClickSound();
@@ -253,7 +217,6 @@ public sealed class ResourceBarButtons
 		GameContext.UserInterface?.TransitionTo(GameScreen.MainMenu);
 	}
 
-	/// <summary>The icon-button look the three bar buttons share: glyph font, gold palette, flat plate.</summary>
 	private static void StyleIconButton(Button button)
 	{
 		button.AddThemeFontSizeOverride("font_size", 16);
@@ -264,10 +227,6 @@ public sealed class ResourceBarButtons
 		UIStyle.ApplyHudButtonStyleboxes(button);
 	}
 
-	/// <summary>
-	///     Puts the button in the resource row at <paramref name="index" />. Each insert shifts the gear, so callers pass
-	///     the position relative to the gear as it stands at that moment, which is what keeps the order stable.
-	/// </summary>
 	private void InsertBeforeSettings(Control button, int index)
 	{
 		Node resourceRow = _settings!.GetParent();

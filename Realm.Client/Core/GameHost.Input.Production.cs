@@ -30,8 +30,6 @@ public partial class GameHost
 
 		var mousePos = GetViewport().GetMousePosition();
 
-		// The probe answers with the point it struck rather than a dictionary of what it struck: this runs every tick a
-		// placement is armed, and that dictionary was built and thrown away on all of them.
 		if (!TryRaycastTerrainFromMousePosition(mousePos, out Vector3 pos)
 		    && !TryRaycastFromMousePosition(mousePos, out pos))
 		{
@@ -45,9 +43,6 @@ public partial class GameHost
 		float clearance = Math.Max(ResolveTemplateBodyRadius(activeType) * 1.5f, 1.5f);
 		bool blocked = GameContext.InputService.IsAreaObstructed(new System.Numerics.Vector3(pos.X, pos.Y, pos.Z), clearance);
 
-		// The hologram is recoloured only when the answer changes. Applying it built a fresh material for every mesh
-		// under the preview, once per tick, whether or not the ground had become legal or illegal since the last one.
-		// A preview is created already wearing the legal colour, so a fresh node starts from there.
 		if (!ReferenceEquals(_hologramPreviewNode, _buildingPreviewMesh))
 		{
 			_hologramPreviewNode = _buildingPreviewMesh;
@@ -79,13 +74,6 @@ public partial class GameHost
 		Unaffordable
 	}
 
-	/// <summary>
-	///     Reports whether the armed placement fits under the player's food cap. A placement that would take the player over
-	///     it is refused by the match and raises no site at all, so the silhouette says so in red before the click, with the
-	///     same arithmetic the match refusal is made with.
-	/// </summary>
-	/// <param name="type">The template the armed placement raises.</param>
-	/// <returns>True when the building fits under the cap.</returns>
 	private bool CanPlaceWithinFoodCap(string type)
 	{
 		if (!TryGetUnitOrBuildingMetadata(type, out UnitMetadata? metadata)) return true;
@@ -96,13 +84,6 @@ public partial class GameHost
 		return PlayerPopulationRules.FitsWithinCap(World, playerEntity, metadata.PopCost);
 	}
 
-	/// <summary>
-	///     Reports whether the player can pay the price the placement's own template states. A placement the player cannot
-	///     afford is refused by the match, so the silhouette says so before the click rather than after it, and the price is
-	///     read from the same template metadata the match charges.
-	/// </summary>
-	/// <param name="type">The template the armed placement raises.</param>
-	/// <returns>True when the player holds enough gold, wood and stone for one placement.</returns>
 	private bool CanAffordActivePlacement(string type)
 	{
 		if (GameContext.InGameHud == null) return true;
@@ -277,7 +258,6 @@ public partial class GameHost
 	{
 		if (GameContext.PerspectiveFilter.IsSpectating) return;
 		if (!World.IsAlive(buildingEntity) || !World.Has<ProductionQueue>(buildingEntity)) return;
-		// A building read through a view-only selection shows its queue, but only a building this screen owns answers.
 		if (!TryGetUnit3D(buildingEntity, out var building3D) || !GameContext.PerspectiveFilter.CanControl(building3D.Player)) return;
 
 		SubmitOrderCommand("cancel_train", new List<int> { GetServerEntityId(buildingEntity) }, Vector3.Zero, index, "");
@@ -338,6 +318,7 @@ public partial class GameHost
 		var godotPosition = new Vector3(position.X, position.Y, position.Z);
 
 		var entity = CreateEcsUnit(unitId, name, meta.MaxHp, meta.Damage, meta.Range, meta.Armor, meta.Speed, godotPosition, playerOwner);
+		World.SetOrAdd(entity, new SelectionRadius(meta.SelectionCircle));
 
 		var unit3D = SpawnUnit3D(entity, unitId, modelPath, godotPosition, false, parentPlayer, isFromQueue, executeSpawnShader: true);
 

@@ -3,10 +3,6 @@ using Godot;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-/// One prop clump being placed: whether the drag is still open, the spawn actions it has produced so far,
-/// the points and radii used to keep the pieces apart, and the cooldown that gates the next clump.
-/// </summary>
 public sealed class EditorClumpSession
 {
 	private readonly List<IEditorAction> _actions = new();

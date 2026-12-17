@@ -1,4 +1,3 @@
-// Extracted from TerrainNavMeshService.cs (task 6 decomposition).
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -14,8 +13,14 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Ecs.Services;
 
+/// <inheritdoc />
 public partial class TerrainNavMeshService
 {
+	/// <summary>
+	///     Builds the navmesh for a terrain and stores it, with the query that reads it, back into the terrain state. The
+	///     obstacle volumes it bakes with are recorded so a peer can bake the same mesh from the same volumes.
+	/// </summary>
+	/// <param name="state">The terrain to bake; its navmesh and query are replaced when the bake succeeds.</param>
 	public void BakeNavMesh(ref TerrainState state)
 	{
 		int width = state.Width;
@@ -52,7 +57,9 @@ public partial class TerrainNavMeshService
 		{
 			for (int index = 0; index < _authoritativeObstaclePositions.Count; index++)
 			{
-				_navMeshObstacles.Add((_authoritativeObstaclePositions[index], _authoritativeObstacleRadii[index]));
+				float radius = _authoritativeObstacleRadii[index];
+				if (radius <= 0f) continue;
+				_navMeshObstacles.Add((_authoritativeObstaclePositions[index], radius));
 			}
 
 			return _navMeshObstacles;
@@ -110,8 +117,10 @@ public partial class TerrainNavMeshService
 		int count = Math.Min(positions.Length, radii.Length);
 		for (int index = 0; index < count; index++)
 		{
+			float radius = radii[index];
+			if (radius <= 0f) continue;
 			_authoritativeObstaclePositions.Add(positions[index]);
-			_authoritativeObstacleRadii.Add(radii[index]);
+			_authoritativeObstacleRadii.Add(radius);
 		}
 	}
 

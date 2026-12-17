@@ -1,4 +1,3 @@
-// Extracted from IGameAPI.cs (task 6 decomposition).
 using System.Numerics;
 
 
@@ -116,6 +115,32 @@ public partial interface IGameAPI
 	void SetUnitScale(UnitId unit, float value);
 
 	/// <summary>
+	/// Sets the collision circle radius of the specified unit instance, in metres.
+	/// </summary>
+	/// <remarks>
+	/// The collision circle is the footprint the unit blocks movement with and, when no separate selection circle is set,
+	/// the radius used to draw the selection ring and to pick the unit with a click. A value of zero or less disables
+	/// collision: the unit blocks no movement and adds no obstacle to the navigation mesh. The change reaches clients on the
+	/// next replicated update.
+	/// </remarks>
+	/// <param name="unit">The unit identifier.</param>
+	/// <param name="value">Collision circle radius in metres; zero or less disables collision.</param>
+	void SetUnitCollisionCircle(UnitId unit, float value);
+
+	/// <summary>
+	/// Sets the selection circle radius of the specified unit instance, in metres.
+	/// </summary>
+	/// <remarks>
+	/// The selection circle decides the size of the green selection ring and the area a click selects the unit within, so a
+	/// larger value makes clicking easier and a smaller value requires a more precise click. A value of zero or less clears
+	/// the instance override so selection falls back to the collision circle radius. The change reaches clients on the next
+	/// replicated update.
+	/// </remarks>
+	/// <param name="unit">The unit identifier.</param>
+	/// <param name="value">Selection circle radius in metres; zero or less falls back to the collision circle.</param>
+	void SetUnitSelectionCircle(UnitId unit, float value);
+
+	/// <summary>
 	/// Sets whether the specified unit is invulnerable to all damage.
 	/// </summary>
 	/// <param name="unit">The unit identifier.</param>
@@ -150,6 +175,21 @@ public partial interface IGameAPI
 	/// <param name="unit">The unit identifier.</param>
 	/// <param name="value">True to ignore movement and attack orders; false to accept them again.</param>
 	void SetUnitCommandsFrozen(UnitId unit, bool value);
+
+	/// <summary>
+	/// Hides or shows the standard command buttons on a unit's command card without blocking its orders.
+	/// </summary>
+	/// <remarks>
+	/// A unit with standard commands hidden keeps its movement, attack and ability controls working, so the player can
+	/// still right-click to move or cast, but clients leave the move, stop, hold, attack and patrol buttons off the
+	/// card. This lets a map show only its own abilities, such as a sub-menu page, while the unit stays controllable.
+	/// It differs from <see cref="SetUnitCommandsFrozen"/>, which also stops the unit accepting orders, and from
+	/// <see cref="SetUnitPlayerOrdersLocked"/>, which disables the player's control. The state lives on the unit entity
+	/// and survives level changes and element swaps until the unit is destroyed or the flag is cleared.
+	/// </remarks>
+	/// <param name="unit">The unit whose standard command buttons to hide or show.</param>
+	/// <param name="value">True to hide the standard command buttons; false to show them again.</param>
+	void SetUnitStandardCommandsHidden(UnitId unit, bool value);
 
 	/// <summary>
 	/// Pins a unit in place, or releases it again.

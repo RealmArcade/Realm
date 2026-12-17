@@ -7,12 +7,6 @@ using Realm.Shared.Services;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-/// Watches the open map's workspace for metadata and terrain files changing underneath the editor. It
-/// records what each monitored file looked like, notices when the editor itself writes one, and raises a
-/// pending-change flag the UI can consume, so an external rewrite never gets mistaken for the editor's own
-/// save.
-/// </summary>
 public static class EditorWorkspaceWatcher
 {
 	private static readonly string[] MonitoredFileNames = BuildMonitoredFileNames();
@@ -27,10 +21,8 @@ public static class EditorWorkspaceWatcher
 	private static volatile bool _hasPendingExternalChanges;
 	private static long _lastEditorChangeUtcTicks = DateTime.MinValue.Ticks;
 
-	/// <summary>True while the editor is paused and should ignore file change events.</summary>
 	public static bool IsPaused { get; set; }
 
-	/// <summary>True while the editor is syncing and should ignore file change events.</summary>
 	public static bool IsSyncing { get; set; }
 
 	private static bool IsSuppressed => IsPaused || IsSyncing;
@@ -188,7 +180,6 @@ public static class EditorWorkspaceWatcher
 		}
 	}
 
-	/// <summary>Drops any queued evaluation, for when the editor must stop reacting to the filesystem.</summary>
 	public static void CancelPendingEvaluation()
 	{
 		lock (_watcherLock)

@@ -12,7 +12,6 @@ using Realm.Shared.Network;
 
 namespace Realm.ListenServer;
 
-/// <summary>appending content payloads to a snapshot.</summary>
 public partial class AuthoritativeSnapshotBuilder
 	{
 	private void AppendContentPayloads(SnapshotPeerState state, WorldSnapshot snapshot, bool statesEverything)
@@ -43,8 +42,6 @@ public partial class AuthoritativeSnapshotBuilder
 		if (handle == 0 || !state.SentContentIds.Add(handle)) return;
 		if (!ContentIdStore.TryGetPayload(handle, out byte contentKind, out ReadOnlySpan<byte> payload)) return;
 
-		// A description that states the whole text table has already named everything this payload names, so the text is
-		// not appended a second time behind it.
 		if (!statesEverything) AppendTextBehindPayload(snapshot, handle);
 
 		snapshot.ColdPayloads.Add(new ColdPayloadDelta

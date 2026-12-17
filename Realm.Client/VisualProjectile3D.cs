@@ -8,6 +8,7 @@ using Realm.Client.Services;
 using Realm.Client.Services.ModelOptimization;
 using Realm.Client.Utils;
 using Realm.Client.VFX;
+using Realm.Ecs.Components.Combat;
 using Realm.Ecs.Components.Core;
 using Realm.Ecs.Services;
 using Realm.Shared.Textures;
@@ -81,6 +82,7 @@ public partial class VisualProjectile3D : Node3D
 	private Vector3 _startPosition;
 	private Vector3 _targetPosition;
 	private Vector3 _initialTargetPosition;
+	private Vector3 _lastTargetPosition;
 	private Entity _targetEntity;
 	private float _speed;
 	private float _totalFlightDuration;
@@ -196,11 +198,6 @@ public partial class VisualProjectile3D : Node3D
 		}
 	}
 
-	/// <param name="honourDestination">
-	///     When true the flight always runs to completion at the requested destination instead of being cut short by the
-	///     weapon's MaxLifetime/FailsafeRange, which exist to clean up projectiles whose moving target vanished. Script-spawned
-	///     projectiles (Spawning a projectile at a fixed point) need the visual to stay alive until it actually arrives.
-	/// </param>
 	public void Initialize(Vector3 start, Vector3 target, WeaponMetadata weapon, Entity targetEntity = default, bool honourDestination = false)
 	{
 		if (_vfxSequence != null && GodotObject.IsInstanceValid(_vfxSequence))
@@ -213,7 +210,8 @@ public partial class VisualProjectile3D : Node3D
 		_startPosition = start;
 		_targetPosition = target;
 		_initialTargetPosition = target;
-		_targetEntity = targetEntity;
+		_lastTargetPosition = target;
+		_targetEntity = weapon.TargetMode == ProjectileTargetMode.Homing ? targetEntity : default;
 
 		_trajectoryType = ProjectileFlightMath.ParseTrajectoryType(weapon.TrajectoryType);
 		_speedCurve = ProjectileFlightMath.ParseSpeedCurve(weapon.SpeedCurve);

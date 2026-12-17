@@ -5,20 +5,10 @@ using static Godot.Control;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the confirmation modal needs from the editor: the node it parents itself to and the button styling the rest of
-/// the editor uses. The member keeps the wrapper's name because the localization generator only extracts keys from call
-/// sites that name a registered translating wrapper.
-/// </summary>
 public sealed record EditorConfirmationDialogHooks(
 	Node Owner,
 	Action<Button, string, Action, int, string> SetupButton);
 
-/// <summary>
-/// The confirmation / notification modal: a card over the editor with a message and one or two answers. A dismissal
-/// callback runs when the overlay leaves the tree, which covers both buttons and an Escape taken elsewhere, and the
-/// cancel answer is published as metadata so that path can run the same action.
-/// </summary>
 public sealed class EditorConfirmationDialog
 {
 	private readonly EditorConfirmationDialogHooks _hooks;

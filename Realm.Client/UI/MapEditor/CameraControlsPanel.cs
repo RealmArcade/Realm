@@ -5,10 +5,6 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the camera popup needs from the editor: its node tree, the popup-button styling, the way the popup is
-/// anchored to its toolbar button, and the two HUD refreshes the buttons trigger.
-/// </summary>
 public sealed record CameraControlsHooks(
 	Node Owner,
 	Action<Button, string, string> StylePopupButton,
@@ -17,12 +13,6 @@ public sealed record CameraControlsHooks(
 	Action<bool> UpdateAngleButtonText,
 	Action ToggleFreeCamera);
 
-/// <summary>
-/// The camera popup behind the viewport toolbar's camera button: rotate 90 degrees, the perspective/top-down
-/// toggle, zoom in and out, and the free-camera checkbox. The camera calls themselves are ambient
-/// (<see cref="GameContext.Host"/>), so the panel only asks the editor to refresh the angle label and to run the
-/// free-camera toggle it already owns.
-/// </summary>
 public sealed class CameraControlsPanel
 {
 	private const string ToolbarButtonPath = "LeftSlidePanel/LeftScroll/LeftVBox/ViewportAccordion/ContentViewport/BoxViewportToolbar/ViewportIconRow1/BtnToggleCamera";

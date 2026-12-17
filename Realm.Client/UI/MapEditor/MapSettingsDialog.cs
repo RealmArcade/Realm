@@ -121,11 +121,6 @@ public partial class MapSettingsDialog : FloatingDialogBase
 		versionPanel.AddChild(_txtMapVersion);
 	}
 
-	/// <summary>
-	///     The one creator link the game shows beyond Steam. The invite is the creator's to make permanent, so the panel
-	///     says how to make one rather than generating it, and the link is only stored once it is a Discord invite.
-	/// </summary>
-	/// <param name="contentVBox">The dialog's column.</param>
 	private void BuildDiscordInvitePanel(VBoxContainer contentVBox)
 	{
 		var discordPanel = CreateSectionBox(contentVBox, TranslationServer.Translate("Discord server invite"));
@@ -204,23 +199,18 @@ public partial class MapSettingsDialog : FloatingDialogBase
 
 	private void OnSkyboxSelected(long index)
 	{
-		// Rebuilding the list selects its first entry, so the choice has to be ignored while the list is being filled or
-		// an author who picked a skybox would have it replaced by whichever file happens to be listed first.
 		if (_suppressSkyboxSelection) return;
 
 		int idx = (int)index;
 		if (idx < 0 || idx >= _skyboxFiles.Count) return;
 
 		string selectedFile = _skyboxFiles[idx];
-		// The first entry is "None", which draws the built-in gradient sky the presets shade.
 		string relPath = string.IsNullOrEmpty(selectedFile)
 			? string.Empty
 			: selectedFile.Contains("/") || selectedFile.Contains("\\")
 				? selectedFile
 				: $"Assets/skyboxes/{selectedFile}";
 
-		// The sky already in the world is not a change worth reloading, and re-selecting it must not count as editing. The
-		// stored path may name the file with or without its folder, so the file name is what decides.
 		string currentPath = GameContext.Host?.EditorSkyboxPath ?? string.Empty;
 		bool unchanged = relPath.Length == 0
 			? currentPath.Length == 0
@@ -646,7 +636,6 @@ public partial class MapSettingsDialog : FloatingDialogBase
 			meta.MapProperties.Version = cleanVersion;
 			meta.MapProperties.MapType = _optMapType != null && _optMapType.Selected == 1 ? MapTagCatalog.AssetPackTag : null;
 
-			// Only a link this game may open is stored; typing something else leaves the field alone and says why beside it.
 			DiscordInvite.TryNormalize(_txtDiscordInvite?.Text, out string normalizedInvite);
 			string? statedInvite = string.IsNullOrWhiteSpace(_txtDiscordInvite?.Text) ? null : normalizedInvite;
 			if (statedInvite != null || string.IsNullOrWhiteSpace(_txtDiscordInvite?.Text)) meta.MapProperties.DiscordServerInviteLink = statedInvite;
@@ -686,8 +675,6 @@ public partial class MapSettingsDialog : FloatingDialogBase
 
 	private void UpdateMetadataSkyboxProperty(MapMetadata meta)
 	{
-		// The path is what both the editor and a match read back, so a map keeps the sky its author picked. "None" is an
-		// empty path, which is what draws the gradient sky.
 		string path = GameContext.Host?.EditorSkyboxPath ?? string.Empty;
 		meta.MapProperties.SkyboxPath = string.IsNullOrWhiteSpace(path) ? null : path;
 	}
@@ -752,7 +739,6 @@ public partial class MapSettingsDialog : FloatingDialogBase
 		{
 			PopulateSkyboxList();
 
-			// Put the sky the map is actually drawn under back on the button, since filling the list lost it.
 			SelectSkybox(GameContext.Host?.EditorSkyboxPath ?? string.Empty);
 		}
 		finally
@@ -767,8 +753,6 @@ public partial class MapSettingsDialog : FloatingDialogBase
 		_skyboxFiles.Clear();
 		_optSkybox.Clear();
 
-		// A map may name no skybox at all, and then it is drawn under the gradient sky. Listing that as a choice the author
-		// can return to is what keeps the button honest about the sky the map is under.
 		_skyboxFiles.Add(string.Empty);
 		_optSkybox.AddItem(TranslationServer.Translate("None"));
 

@@ -10,7 +10,6 @@ using Realm.Shared.Textures;
 
 namespace Realm.Shared.Metadata;
 
-/// <summary>adding and removing the metadata block itself.</summary>
 public static partial class RealmMetadataHelper
 	{
 	public static List<string> ExtractTags(string filePath)

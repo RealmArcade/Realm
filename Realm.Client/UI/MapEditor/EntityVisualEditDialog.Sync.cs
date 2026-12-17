@@ -1,5 +1,3 @@
-﻿// Controls <- model. One entry point, then a refresher per section that mirrors the Build* methods, so a
-// field added to a section needs its line here too.
 
 using System;
 using System.Collections.Generic;
@@ -97,6 +95,25 @@ public partial class EntityVisualEditDialog
 		if (_chkNormalizeLuminance != null) _chkNormalizeLuminance.ButtonPressed = _normalizeLuminance;
 		if (_chkIgnorePlayerColor != null) _chkIgnorePlayerColor.ButtonPressed = _ignorePlayerColor;
 		if (_chkDespillPlayerColor != null) _chkDespillPlayerColor.ButtonPressed = _despillPlayerColor;
+		SyncWeaponSocketControl();
+	}
+
+	private void SyncWeaponSocketControl()
+	{
+		if (_optWeaponSocket == null) return;
+
+		var choices = PlaceableMetadata.WeaponSocketChoices;
+		int selectedIndex = 0;
+		for (int index = 0; index < choices.Length; index++)
+		{
+			if (string.Equals(choices[index], _weaponSocket, StringComparison.OrdinalIgnoreCase))
+			{
+				selectedIndex = index;
+				break;
+			}
+		}
+
+		_optWeaponSocket.Selected = selectedIndex;
 	}
 
 	private void SyncShaderControls()

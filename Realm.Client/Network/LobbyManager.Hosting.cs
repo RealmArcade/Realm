@@ -69,8 +69,6 @@ public partial class LobbyManager
 		GameContext.RandomService.SetSeed(testSeed);
 		MatchSeed = GameContext.RandomService.Seed;
 
-		// The seat plan is read from the map's own test settings, which is the same reading the editor warns about what a
-		// run will show with, so a randomized run seats the player where the editor said it would.
 		MapTestSeatingPlan seating = MapTestSeating.Plan(metadata.MapProperties, MaxPlayers);
 		int humanSlot = seating.HumanSlot;
 		var aiSlots = new List<int>(seating.ComputerSlots);
@@ -173,31 +171,16 @@ public partial class LobbyManager
 
 		GameContext.AttachServerSession(session);
 
-		// A match started without a lobby still states its seat table to this screen, so a map's own player colours and
-		// standing-in statements arrive through the state a lobby broadcasts instead of a second shape of their own. This
-		// screen holds no room here, so the state is read for those tables alone.
 		_matchColorRevision = 0;
 		session.LobbyStateReceived += OnLobbyState;
 		return true;
 	}
 
-	/// <summary>
-	///     Opens this screen's lobby, takes its seat in it and lets the map state the defaults the lobby starts with, and then
-	///     publishes it: the authority is listening and the Steam lobby carries its map, seats and join code, and only then
-	///     can Steam place a player in it.
-	/// </summary>
 	public async Task<bool> HostLobbyAsync(string mapPathName, string mapDisplayName, string? explicitVersion = null)
 	{
 		return await PrepareHostedLobbyAsync(mapPathName, mapDisplayName, explicitVersion) && await PublishPreparedLobbyAsync();
 	}
 
-	/// <summary>
-	///     Opens the lobby this screen will host without publishing it. The authority is started, this screen takes the seat
-	///     that administers it, the map's own lobby rules have run, and the settings the match will play are the ones the
-	///     lobby state names - so a host can read them and confirm them before anybody can see the lobby. Nothing about the
-	///     machine's network is touched here: the authority's listener and the Steam lobby that advertises it are opened by
-	///     <see cref="PublishPreparedLobbyAsync" />.
-	/// </summary>
 	public async Task<bool> PrepareHostedLobbyAsync(string mapPathName, string mapDisplayName, string? explicitVersion = null)
 	{
 		IsSinglePlayer = false;
@@ -213,10 +196,6 @@ public partial class LobbyManager
 			return false;
 		}
 
-		// The lobby plays the installed package itself when nothing about it has to change, rather than copying it first: what
-		// it advertises is read from the map's manifest, which the copy would carry unchanged, and every file a joiner asks
-		// for is served from the same folder either way. Two folders are still copied - one Steam owns, which it rewrites on
-		// an update under a match already running, and one an older build left behind, which has to be migrated durably.
 		string? mapDirectory = GameContext.MapSessionCopy.TryResolvePlayableDirectory(installedMapDirectory);
 		if (string.IsNullOrEmpty(mapDirectory))
 		{
@@ -241,13 +220,8 @@ public partial class LobbyManager
 		session.ConfigureLobbyIdentity(PlayerDisplayName, GameContext.Steam.SteamId);
 		AttachLobbySession(session);
 
-		// The match scene reads this screen's seat from the session, so a lobby host is registered here exactly as a joiner
-		// and a direct single-player match already are. Without it the world build falls back to matching the transport's
-		// peer id against the lobby's seat list, and the two are not the same id.
 		GameContext.AttachServerSession(session);
 
-		// Steam's lobby is created before the authority is told to start, because it is what the authority admits peers
-		// against: a match that started without one would have to admit everybody or nobody.
 		if (!GameContext.Steam.IsAvailable)
 		{
 			LastHostError = GameContext.Steam.UnavailableExplanation;
@@ -280,11 +254,6 @@ public partial class LobbyManager
 
 		ReportHostLobbyStage(HostLobbyStage.LoadingMap);
 
-		// The port is asked for by name first, because a lobby on a port that never changes is the only kind a player can
-		// forward once and be reachable at forever. The system's choice is the fallback for the case that makes a fixed
-		// port impossible - another instance already holding it - and it is taken only after the named port was refused.
-		// A refusal that the fallback then survives is remembered for the rest of the session, so the next lobby does not
-		// pay for a whole start it already knows will fail before it gets to the one that works.
 		MatchStartResult lobbyStarted = _preferredLobbyPort is int preferredPort
 			? await session.TryStartLobbyAsync(start, preferredPort)
 			: await session.TryStartLobbyAsync(start);
@@ -326,18 +295,10 @@ public partial class LobbyManager
 
 		LobbyPort = session.Port;
 
-		// The admission wait above is the confirmation that this screen can play its own seat: the hello it resolved on came
-		// back over the loopback connection this screen opened to the authority it launched, and the seat it administers was
-		// granted with it. Waiting a second time asks for a hello that has already arrived and times out on a lobby the host
-		// is already sitting in, which is what made every hosted Steam lobby fail its own seat check on port 8999.
 		PlayerListUpdated?.Invoke();
 		return true;
 	}
 
-	/// <summary>
-	///     Rewrites the advertisement when the map or the number of seats it states has changed, which is the only part of it
-	///     a host can change from the room. A lobby nobody has published yet has no advertisement to rewrite.
-	/// </summary>
 	private void RefreshHostedLobbyAdvertisement()
 	{
 		if (!IsHost || SteamLobbyId == 0) return;
@@ -346,12 +307,6 @@ public partial class LobbyManager
 		PublishHostedLobbyMetadata(!string.IsNullOrEmpty(JoinCode));
 	}
 
-	/// <summary>
-	///     Rewrites the advertisement Steam holds for this lobby. It is written when the lobby is published and again whenever
-	///     the map or the number of seats changes, so the browser never offers a lobby whose stated map or size is not the one
-	///     the host is playing. Nothing that is match state belongs here: seats, teams and settings live in the lobby protocol.
-	/// </summary>
-	/// <param name="requiresCode">Whether the lobby gates its seats with a join code, whose text is never published.</param>
 	private void PublishHostedLobbyMetadata(bool requiresCode)
 	{
 		_publishedAdvertisementMap = ActiveMapName;
@@ -372,32 +327,12 @@ public partial class LobbyManager
 		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.MapTrustReasonKey, ((int)_publishedMapTrust.Reason).ToString(CultureInfo.InvariantCulture));
 	}
 
-	/// <summary>
-	///     The package hash this lobby advertises, which is the hash of the manifest the host will play from. A joiner holds
-	///     the same package only when its manifest is the same file, and reading that costs one file read on either side,
-	///     so the join can decide whether it needs the host's copy before it connects. A folder with no manifest states
-	///     nothing, and the join is then settled by what is installed.
-	/// </summary>
-	/// <returns>The package hash, or an empty string when the map states none.</returns>
 	private string AdvertisedMapHash()
 	{
 		string? mapDirectory = GameHost.ResolveMapDirectory(ActiveMapName, ActiveMapVersion);
 		return string.IsNullOrEmpty(mapDirectory) ? string.Empty : MapSessionCopyService.ReadStatedPackageHash(mapDirectory);
 	}
 
-	/// <summary>
-	///     The Workshop item Steam can hand this lobby's exact map from, or zero when Steam cannot. The item is named only
-	///     while the package Steam installed for it is the package this lobby plays, so a joiner that subscribes is given the
-	///     bytes the host runs instead of something that merely calls itself the same map; every other lobby is settled the
-	///     other way round, by the host sending its own copy over the connection.
-	/// </summary>
-	/// <remarks>
-	///     Two cases answer zero. An item that is not installed here cannot be checked at all - the host may play a folder it
-	///     authored, or a package it imported from a file - and an item whose folder states a different package is a version
-	///     this lobby does not play, which is what an author's own build looks like until Steam publishes it. The package a
-	///     folder states is its manifest, which either side reads in one file read, so nothing is walked to answer this.
-	/// </remarks>
-	/// <returns>The item whose installed package is the one this lobby plays, or zero.</returns>
 	private ulong DeliverableMapWorkshopId()
 	{
 		if (_publishedMapWorkshopId == 0) return 0;
@@ -421,19 +356,6 @@ public partial class LobbyManager
 		return _publishedMapWorkshopId;
 	}
 
-	/// <summary>
-	///     Reads how much Steam vouches for the map this lobby will run. The host is the side that holds the map, so it is
-	///     the side that states the mark: a joiner cannot judge a map it has not downloaded, and asking every joiner to
-	///     query the item would put a Workshop round trip in front of every join. A map that is not on the Workshop states
-	///     itself as untrusted, which is exactly what a local map is.
-	/// </summary>
-	/// <remarks>
-	///     The item this lobby names is the one this account published for the map when there is one, because that is the
-	///     item the host's own copy came from and the only one every joiner can be given. A name lookup across every
-	///     creator can answer an item somebody else published under the same map name, which no joiner could match against
-	///     the host's package.
-	/// </remarks>
-	/// <returns>The mark this lobby advertises.</returns>
 	private async Task<MapTrustState> ResolveHostedMapTrustAsync()
 	{
 		if (!SteamWorkshopService.IsAvailable) return MapTrustPolicy.EvaluateUnpublished();
@@ -455,13 +377,6 @@ public partial class LobbyManager
 		}
 	}
 
-	/// <summary>
-	///     Publishes the lobby <see cref="PrepareHostedLobbyAsync" /> opened by creating the Steam lobby that stands for it.
-	///     Steam owns the directory, the membership and the invites, so there is no port to open, no router to ask, no public
-	///     node to reach the lobby first and no registry to register with: the lobby exists when Steam says it does, and a
-	///     failure takes it down rather than leaving it open to an address nobody was given.
-	/// </summary>
-	/// <returns>Whether Steam now holds a lobby for this match.</returns>
 	public async Task<bool> PublishPreparedLobbyAsync()
 	{
 		ClientServerSession? prepared = _lobbySession;
@@ -496,7 +411,6 @@ public partial class LobbyManager
 		IsUnlisted = HostedVisibility != ELobbyType.k_ELobbyTypePublic;
 		SteamLobbyDirectory.SetVisibility(steamLobbyId, HostedVisibility);
 
-		// Steam metadata is the advertisement, not the lobby state: seats, teams and settings stay in the lobby protocol.
 		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.HostSteamIdKey, GameContext.Steam.SteamId.ToString(CultureInfo.InvariantCulture));
 		_publishedMapTrust = await ResolveHostedMapTrustAsync();
 		PublishHostedLobbyMetadata(requiresCode);
@@ -513,13 +427,6 @@ public partial class LobbyManager
 		return true;
 	}
 
-	/// <summary>
-	///     Keeps this lobby out of the lobby browser, or offers it there again. The lobby itself does not change: the same
-	///     seat, the same Steam room and the same invited players stay, and only what a browsing player is shown changes.
-	///     Offering it again is Steam's own visibility, so a lobby that becomes public is listed as soon as Steam says so.
-	/// </summary>
-	/// <param name="unlisted">Whether this lobby should stop being offered in the browser.</param>
-	/// <returns>Whether the lobby is now in the state that was asked for.</returns>
 	public Task<bool> SetLobbyUnlistedAsync(bool unlisted)
 	{
 		if (!IsHost || IsSinglePlayer) return Task.FromResult(false);
@@ -535,22 +442,12 @@ public partial class LobbyManager
 		return Task.FromResult(IsUnlisted == unlisted);
 	}
 
-	/// <summary>
-	///     Opens a lobby only this screen can reach, so a single player picks a map, adds the AI players they want and starts
-	///     the match from the same screen a hosted match begins in. Nothing about the machine's network is used: the authority
-	///     binds the loopback address, takes whatever port it finds free, and no Steam lobby is opened to advertise it.
-	/// </summary>
-	/// <param name="mapPathName">The map whose lobby is opened.</param>
-	/// <param name="explicitVersion">The map version to play, or the newest the screen holds when omitted.</param>
-	/// <returns>Whether the lobby is open and administered by this screen.</returns>
 	public async Task<bool> HostSinglePlayerLobbyAsync(string mapPathName, string? explicitVersion = null)
 	{
 		IsSinglePlayer = true;
 		InitializeHostState(mapPathName, explicitVersion);
 		LobbyPort = 0;
 
-		// Nothing about this lobby is on Steam: there is no lobby to advertise, no membership and no code to compare. Clearing
-		// the id keeps every later Steam-bound call a no-op rather than pointing it at the last lobby this screen hosted.
 		SteamLobbyId = 0;
 		ActiveLobbyId = string.Empty;
 
@@ -562,11 +459,6 @@ public partial class LobbyManager
 			return false;
 		}
 
-		// A single-player lobby advertises nothing and transfers nothing, so a map of the player's own whose data this build
-		// does not migrate is read where it sits: opening the lobby then costs nothing proportional to the package, which is
-		// what the editor's own playtest has always done and why this path was slower than it. Two folders are still copied:
-		// one an older build left behind, because it has to be migrated durably, and one Steam installed as a Workshop item,
-		// because Steam rewrites that folder on its next update underneath a match already running on it.
 		string? mapDirectory = GameContext.MapSessionCopy.TryResolvePlayableDirectory(installedMapDirectory);
 		if (string.IsNullOrEmpty(mapDirectory))
 		{
@@ -592,9 +484,6 @@ public partial class LobbyManager
 		session.ConfigureLobbyIdentity(PlayerDisplayName, GameContext.Steam.SteamId);
 		AttachLobbySession(session);
 
-		// The match scene reads this screen's seat from the session, so a lobby host is registered here exactly as a joiner
-		// and a direct single-player match already are. Without it the world build falls back to matching the transport's
-		// peer id against the lobby's seat list, and the two are not the same id.
 		GameContext.AttachServerSession(session);
 
 		var start = new ServerLobbyStart(
@@ -621,9 +510,6 @@ public partial class LobbyManager
 
 		ReportHostLobbyStage(HostLobbyStage.AdmittingHost);
 
-		// The hello above is the confirmation: it came back over the loopback connection this screen opened to the authority
-		// it launched, which is the same seat check a hosted lobby makes before it is worth publishing. Asking a second time
-		// would wait on a hello that has already arrived and time out on a lobby that is already playable.
 		string? admissionFailure = await WaitForLobbyAdmissionAsync(session, Tr("The match did not start in time."));
 		if (admissionFailure != null)
 		{
@@ -648,15 +534,8 @@ public partial class LobbyManager
 		return true;
 	}
 
-	/// <summary>States the step a host's lobby has reached, which the create screen shows while it waits.</summary>
-	/// <param name="stage">The step that has begun.</param>
 	private void ReportHostLobbyStage(HostLobbyStage stage) => HostLobbyStageChanged?.Invoke(stage);
 
-	/// <summary>
-	///     Collects the values of the match settings the lobby's map declared, which is what a match started from this screen
-	///     plays with. A map that declared none hands over nothing and uses its own constants.
-	/// </summary>
-	/// <returns>The values the settings hold.</returns>
 	private LobbySettingSet BuildLobbySettingSet()
 	{
 		var settings = new LobbySettingSet();
@@ -683,7 +562,6 @@ public partial class LobbyManager
 		PlayerList.Clear();
 		ActiveMapName = mapPathName;
 		ActiveMapVersion = !string.IsNullOrWhiteSpace(explicitVersion) ? explicitVersion : "1.0.0";
-		// A lobby states the item of the map it plays, never the item the last lobby happened to play.
 		_publishedMapWorkshopId = 0;
 	}
 

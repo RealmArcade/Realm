@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -170,26 +170,32 @@ public partial class EntityVisualEditDialog
 
 	private void LoadFromUnitMetadata(UnitMetadata u)
 	{
-		ApplyBaseMetadataProperties(u.TemplateID, u.ModelPath, u.PortraitModelPath, u.VisualMode, u.Name, u.Description, u.Scale, u.YOffset, u.CollisionCircle, u.Brightness, u.Tint, u.NormalizeLuminance, u.IgnorePlayerColor, u.DespillPlayerColor, u.SpawnShader, u.DeathShader);
+		ApplyBaseMetadataProperties(u.TemplateID, u.ModelPath, u.PortraitModelPath, u.VisualMode, u.Name, u.Description, u.Scale, u.YOffset, u.CollisionCircle, u.Brightness, u.Tint, u.NormalizeLuminance, u.IgnorePlayerColor, u.DespillPlayerColor, u.SpawnShader, u.DeathShader, u.WeaponSocket);
 	}
 
 	private void LoadFromResourceMetadata(ResourceMetadata r)
 	{
-		ApplyBaseMetadataProperties(r.TemplateID, r.ModelPath, r.PortraitModelPath, r.VisualMode, r.Name, r.Description, r.Scale, r.YOffset, r.CollisionCircle, r.Brightness, r.Tint, r.NormalizeLuminance, r.IgnorePlayerColor, r.DespillPlayerColor, r.SpawnShader, r.DeathShader);
+		ApplyBaseMetadataProperties(r.TemplateID, r.ModelPath, r.PortraitModelPath, r.VisualMode, r.Name, r.Description, r.Scale, r.YOffset, r.CollisionCircle, r.Brightness, r.Tint, r.NormalizeLuminance, r.IgnorePlayerColor, r.DespillPlayerColor, r.SpawnShader, r.DeathShader, r.WeaponSocket);
 	}
 
 	private void LoadFromPropMetadata(PropMetadata p)
 	{
-		ApplyBaseMetadataProperties(p.TemplateID, p.ModelPath, p.PortraitModelPath, p.VisualMode, p.Name, p.Description, p.Scale, p.YOffset, p.CollisionCircle, p.Brightness, p.Tint, p.NormalizeLuminance, p.IgnorePlayerColor, p.DespillPlayerColor, p.SpawnShader, p.DeathShader);
+		ApplyBaseMetadataProperties(p.TemplateID, p.ModelPath, p.PortraitModelPath, p.VisualMode, p.Name, p.Description, p.Scale, p.YOffset, p.CollisionCircle, p.Brightness, p.Tint, p.NormalizeLuminance, p.IgnorePlayerColor, p.DespillPlayerColor, p.SpawnShader, p.DeathShader, p.WeaponSocket);
 	}
 
-	private void ApplyBaseMetadataProperties(string templateId, string? modelPath, string? portraitModelPath, string? visualMode, string? name, string? description, float scale, float yOffset, float collisionCircle, float brightness, string? tint, bool normalizeLuminance, bool ignorePlayerColor, bool despillPlayerColor, string? spawnShader, string? deathShader)
+	private void ApplyBaseMetadataProperties(string templateId, string? modelPath, string? portraitModelPath, string? visualMode, string? name, string? description, float scale, float yOffset, float collisionCircle, float brightness, string? tint, bool normalizeLuminance, bool ignorePlayerColor, bool despillPlayerColor, string? spawnShader, string? deathShader, string? weaponSocket)
 	{
 		ApplyModelPaths(modelPath, portraitModelPath);
 		ApplyBasicProperties(visualMode, name, description, scale, yOffset, collisionCircle, brightness);
 		ApplyColorProperties(tint, normalizeLuminance, ignorePlayerColor, despillPlayerColor);
 		ApplyShaderProperties(spawnShader, deathShader);
+		ApplyWeaponSocketProperty(weaponSocket);
 		ApplyProceduralAnimationProperties(templateId, modelPath);
+	}
+
+	private void ApplyWeaponSocketProperty(string? weaponSocket)
+	{
+		_weaponSocket = string.IsNullOrWhiteSpace(weaponSocket) ? string.Empty : weaponSocket.Trim();
 	}
 
 	private void ApplyModelPaths(string? modelPath, string? portraitModelPath)

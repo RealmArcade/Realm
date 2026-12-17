@@ -19,6 +19,13 @@ namespace Realm.Ecs.Services
 	/// <summary>the caches and cooldowns the step ages out.</summary>
 	public partial class CombatAndDamageService
 	{
+		/// <summary>
+		///     Runs one combat tick: ages the alert and abandoned-target timers, prunes the route cache once a second, then
+		///     acquires targets and steps attacks and heals. The navmesh of the tick is resolved once here so every attack of
+		///     the tick judges reachability against the same mesh.
+		/// </summary>
+		/// <param name="delta">Seconds since the previous tick.</param>
+		/// <param name="movementService">Movement service the tick may ask about routes, or null without one.</param>
 		public void StepCombat(float delta, MovementAndPathfindingService? movementService = null)
 		{
 			_currentMovementService = movementService;

@@ -9,7 +9,6 @@ namespace Realm.Client.Services;
 [GlobalClass]
 public partial class SteamRuntime : Node
 {
-	/// <summary>The launch argument Steam writes when it starts this game from a friend's Join Game action.</summary>
 	private const string ConnectLobbyArgument = "+connect_lobby";
 
 	private string? _pendingInvitedLobbyId;
@@ -41,10 +40,6 @@ public partial class SteamRuntime : Node
 		}
 	}
 
-	/// <summary>
-	///     Reads the lobby Steam was asked to start this game in, which is the launch argument a friend's Join Game action
-	///     carries. It is the same path an accepted invitation takes, so a launch and an invitation end in one join.
-	/// </summary>
 	private void ReadConnectLobbyArgument()
 	{
 		try
@@ -103,11 +98,6 @@ public partial class SteamRuntime : Node
 		JoinInvitedLobbyAsync(invitedLobbyId, inviterName);
 	}
 
-	/// <summary>
-	///     Reached both directly and as a confirmation dialog's callback, so it keeps a void signature. It had no
-	///     catcher: the current lobby is disconnected before the join is awaited, so a fault in the join left the player
-	///     with no lobby, no error popup and nothing in the log.
-	/// </summary>
 	private async void JoinInvitedLobbyAsync(string invitedLobbyId, string inviterName)
 	{
 		try

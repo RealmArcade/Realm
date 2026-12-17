@@ -1,6 +1,3 @@
-// Scene construction: the two toolbars and every section of the scroll body, in the order they
-// appear in the panel. Each Build* builds one section and returns nothing, because the section
-// seats its widgets into fields the sync methods then refresh.
 
 using System;
 using System.IO;

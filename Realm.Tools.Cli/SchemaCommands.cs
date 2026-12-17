@@ -52,10 +52,6 @@ public static class SchemaCommands
 		return 0;
 	}
 
-	/// <summary>
-	///     Verifies that each committed schema still matches what the model generates, so a hand-edited or stale schema
-	///     fails the build instead of shipping.
-	/// </summary>
 	public static int ExecuteVerify(VerifySchemasOptions options)
 	{
 		string baseDir = ResolveBaseDirectory(options.Output);

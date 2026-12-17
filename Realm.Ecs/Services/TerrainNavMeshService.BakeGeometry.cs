@@ -1,4 +1,3 @@
-// Extracted from TerrainNavMeshService.cs (task 6 decomposition).
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -14,6 +13,7 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Ecs.Services;
 
+/// <inheritdoc/>
 public partial class TerrainNavMeshService
 {
 	private float[,] GetBakeHeights(in TerrainState state, int width, int depth)
@@ -36,7 +36,7 @@ public partial class TerrainNavMeshService
 		foreach (var obs in obstacles)
 		{
 			float radius = obs.Radius;
-			if (radius <= GameplayConstants.MinimumAuthoredCollisionRadius) continue;
+			if (radius <= 0f) continue;
 
 			float effectiveRadius = radius + AgentRadius + cellSize * 0.5f;
 			float ground = SampleBakeHeight(bakeHeights, obs.Pos.X, obs.Pos.Z, width, depth, quadSize, halfW, halfD);

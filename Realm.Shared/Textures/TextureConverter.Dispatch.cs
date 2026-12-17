@@ -6,7 +6,6 @@ using SkiaSharp;
 
 namespace Realm.Shared.Textures;
 
-/// <summary>dispatching a conversion by asset type.</summary>
 public static partial class TextureConverter
 	{
 	private static TextureConversionResult ProcessByAssetType(string normType, string fullInput, string targetRtex, int? columns, int? rows, float? fps)

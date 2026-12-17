@@ -30,9 +30,6 @@ namespace Realm.Client.Utils
 
 			string? resolved = ResolveModelPathInternal(modelPath);
 
-			// Only a path that was found is cached. A path that was not found is answered against whichever map the
-			// process is looking at, and the map a lobby pre-warms resolves after the models it names are queued, so
-			// caching the miss would leave every mesh of that match looking for a file in the previous map.
 			if (!string.IsNullOrEmpty(resolved)) _resolvedModelPaths[modelPath] = resolved;
 			return resolved;
 		}
@@ -56,10 +53,6 @@ namespace Realm.Client.Utils
 			return true;
 		}
 
-		/// <summary>
-		///     Reads which map the process is resolving against. It is read during shutdown as well, when the scope holding the
-		///     storage service has already been disposed, so a closed scope reads as no map rather than as a fault.
-		/// </summary>
 		private static string ReadCurrentMapDirectory()
 		{
 			try

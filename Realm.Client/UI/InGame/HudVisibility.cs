@@ -4,11 +4,6 @@ using System.Collections.Generic;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-///     The player's per-element HUD switches. The map of wishes lives here, and so does the one place that knows what each
-///     element's wish means for the nodes on screen — which is why adding an element is a change to one switch rather than
-///     a search for every place that fences a panel.
-/// </summary>
 public sealed class HudVisibility
 {
 	private readonly Dictionary<HudElement, bool> _wishes = new();
@@ -57,7 +52,6 @@ public sealed class HudVisibility
 	public bool IsVisible(HudElement element, bool defaultValue = true) =>
 		_wishes.TryGetValue(element, out bool wish) ? wish : defaultValue;
 
-	/// <summary>Records the wish without acting on it; <see cref="Apply" /> is what touches the nodes.</summary>
 	public void Set(HudElement element, bool visible) => _wishes[element] = visible;
 
 	public void Apply(HudElement element)
@@ -79,7 +73,6 @@ public sealed class HudVisibility
 				}
 				else if (visible)
 				{
-					// The command card's contents depend on the selection, so reopening it re-asks for them.
 					_refreshCommandCard();
 				}
 				break;
@@ -103,10 +96,6 @@ public sealed class HudVisibility
 		}
 	}
 
-	/// <summary>
-	/// The console chrome a replay or a spectator does not get. Replay hides the whole command console; spectating keeps
-	/// it but drops the resource bar, because a spectator owns nothing to spend.
-	/// </summary>
 	public void ApplyModePresentation(bool isReplay, bool isSpectating)
 	{
 		if (isReplay)
@@ -119,10 +108,6 @@ public sealed class HudVisibility
 		if (isSpectating && _resourceBar() is { } spectatorBar) spectatorBar.Visible = false;
 	}
 
-	/// <summary>
-	///     Puts back the fences after a refresh has shown a panel again on its own account. It only ever hides: a refresh
-	///     that legitimately wants a panel gone has already said so, and a wish to show is applied by <see cref="Apply" />.
-	/// </summary>
 	public void HideDisallowed()
 	{
 		if (!IsVisible(HudElement.UnitPortrait, true) && _portrait() is { } portrait) portrait.Visible = false;

@@ -7,11 +7,6 @@ using Realm.Shared.Metadata;
 
 namespace Realm.Shared.Services;
 
-/// <summary>
-///     What a repair pass did to a metadata document: the members it removed because this build does not state them, the
-///     ones it added because the document did not state them, and whether the document carried a signature that the
-///     rewrite invalidated.
-/// </summary>
 public class MetadataDocumentRepairResult
 {
 	public bool Success { get; init; } = true;
@@ -22,12 +17,6 @@ public class MetadataDocumentRepairResult
 	public List<string> AddedMembers { get; init; } = new();
 }
 
-/// <summary>
-///     Brings a metadata document to the exact shape this build states: members the model does not declare are removed
-///     and members the document leaves out are added with their defaults, so a document is either canonical or refused
-///     with a member named, never silently half-understood. The document is walked against the schema generated from the
-///     same model the reader uses, so a change to the model changes what is repaired without a second list to maintain.
-/// </summary>
 public static class MetadataDocumentRepair
 {
 	private const string SchemaReferencePrefix = "#/";
@@ -115,10 +104,6 @@ public static class MetadataDocumentRepair
 		};
 	}
 
-	/// <summary>
-	///     Removes every member this build does not state from a document already in memory, which is what a writer that
-	///     assembles a document from another map needs before it can hand the result to the model.
-	/// </summary>
 	public static List<string> RemoveUnknownMembers(JsonObject document)
 	{
 		var removedMembers = new List<string>();

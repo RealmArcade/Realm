@@ -169,11 +169,6 @@ public partial class FloatingPreview3DDialogBase : FloatingDialogBase
 		UpdateCameraTransform();
 	}
 
-	/// <summary>
-	/// Frames the camera on a node using its raw AABB size (2.2x padding, clamped).
-	/// Distinct from <see cref="FrameCameraOnNode"/>, which uses the aspect-aware
-	/// <see cref="ComputeFramedDistance"/> instead.
-	/// </summary>
 	protected void CenterAndFrameNode(Node3D targetNode)
 	{
 		var aabb = SpawnDeathShaderManager.CalculateNodeAabb(targetNode);

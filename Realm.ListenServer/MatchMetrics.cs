@@ -40,10 +40,6 @@ public class MatchMetrics
 		_seats[seat].UnitsDrafted++;
 	}
 
-	/// <summary>
-	/// A map-defined candidate the seat's bot chose (a tower, a creep, a card). The action id is kept as the map
-	/// wrote it, so a report can count every piece a seat drafted and pair it with the result.
-	/// </summary>
 	public void RecordMapChoice(int seat, string actionId)
 	{
 		if (!IsTrackedSeat(seat) || string.IsNullOrEmpty(actionId)) return;

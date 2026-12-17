@@ -1,6 +1,3 @@
-﻿// Version discovery for one map: walk its folder tree (hash children, variation folders, root JSON) to
-// collect the version labels and manifest hashes, dedupe them, and expose the sorted list the storage
-// and browser screens show.
 
 using System;
 using System.Collections.Generic;

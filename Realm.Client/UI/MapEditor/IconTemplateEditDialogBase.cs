@@ -8,12 +8,6 @@ using Realm.Shared.Metadata;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-///     The part of a template edit dialog that every icon-bearing template shares: the template id it edits, the display
-///     name, the icon asset and the rich tooltip, plus the flow that snapshots the template and puts it back on cancel.
-///     What the template actually owns - an item's ground model and granted capabilities, an upgrade's text - is left to
-///     the subclass, which is why an item and an upgrade no longer share one screen.
-/// </summary>
 public abstract partial class IconTemplateEditDialogBase : FloatingDialogBase
 {
 	protected IconTemplateEditDialogBase() { }
@@ -185,11 +179,6 @@ public abstract partial class IconTemplateEditDialogBase : FloatingDialogBase
 
 	protected virtual void CaptureCategoryState() { }
 
-	/// <summary>
-	///     Runs after a template's properties have been written, which is where a template whose assets the editor has
-	///     already drawn on the terrain says how those placements pick the new values up.
-	/// </summary>
-	/// <param name="newTemplateID">The template id the properties were written to.</param>
 	protected virtual void OnTemplateApplied(string newTemplateID) { }
 
 	protected void UpdateTooltipPreview()

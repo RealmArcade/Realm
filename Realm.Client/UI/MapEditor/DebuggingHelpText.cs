@@ -2,18 +2,13 @@ using Godot;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// The shared explanation of what the map-script debugger can inspect, used by the editor manual and the test-map console.
-/// </summary>
 public static class DebuggingHelpText
 {
-	/// <summary>Answers the heading shown before the debugging explanation.</summary>
 	public static string GetTitle()
 	{
 		return TranslationServer.Translate("DEBUGGING MAP SCRIPTS").ToString();
 	}
 
-	/// <summary>Answers the translated explanation lines shown in the editor manual and the test-map console.</summary>
 	public static string[] GetLines()
 	{
 		return new[]

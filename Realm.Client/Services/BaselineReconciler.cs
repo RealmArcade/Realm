@@ -8,11 +8,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Reconciling a baseline snapshot against what this screen already holds: units the snapshot no longer
-///     describes are retired, and a unit component the baseline says the host does not have is removed
-///     locally, so a stale component cannot outlive the description that omitted it.
-/// </summary>
 public sealed class BaselineReconciler
 {
 	private static EcsWorld Ecs => GameContext.World
@@ -32,7 +27,6 @@ public sealed class BaselineReconciler
 		_retire = retire;
 	}
 
-	/// <summary>Drops the per-baseline scratch state; the next baseline rebuilds it.</summary>
 	public void Reset()
 	{
 		_untrackedServerIds.Clear();

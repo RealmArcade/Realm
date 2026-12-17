@@ -7,17 +7,6 @@ using Steamworks;
 
 namespace Realm.ListenServerHost.Network;
 
-/// <summary>
-///     The authority's Steam peer-to-peer listener. It accepts remote peers over Steam's own sockets, which carry the
-///     connection, authentication, encryption and Steam Datagram Relay, so nothing here punches a hole, asks a router for a
-///     mapping or publishes an address. Every peer arrives with an identity Steam asserted, and the transport remembers it.
-///     <para>
-///         Steam reports no jitter figure and no packet-loss count. Round trip is Steam's own measurement. Jitter is derived
-///         from the variance of the round trips this transport has seen, which is why the diagnostic line labels it as
-///         derived. The percentage carried in <see cref="PeerLinkStatistics" /> is Steam's own connection-quality figure
-///         expressed as a percentage rather than a count of lost packets.
-///     </para>
-/// </summary>
 public class SteamServerTransport : IServerTransport
 {
 	private const int MaximumMessagesPerPoll = 64;
@@ -50,23 +39,12 @@ public class SteamServerTransport : IServerTransport
 
 	private bool _disposed;
 
-	/// <summary>
-	///     Creates the listener for one hosted match. The log is where a peer's SteamID and the route Steam chose appear; no
-	///     screen and no frame reads either of them.
-	/// </summary>
-	/// <param name="log">The authority log this match writes to.</param>
-	/// <param name="steamLobbyId">The Steam lobby this match belongs to, whose members are the only peers admitted.</param>
 	public SteamServerTransport(ServerLog log, ulong steamLobbyId)
 	{
 		_log = log;
 		_steamLobbyId = steamLobbyId;
 	}
 
-	/// <summary>
-	///     Steam's peer-to-peer listener has no port of its own: a peer addresses the host's SteamID and Steam chooses the
-	///     path. The property is part of the transport contract and answers zero rather than inventing a number a lobby could
-	///     publish.
-	/// </summary>
 	public int Port => 0;
 
 	public int RequestedPort => 0;
@@ -86,9 +64,6 @@ public class SteamServerTransport : IServerTransport
 			{
 				_connectionStatusCallback ??= Callback<SteamNetConnectionStatusChangedCallback_t>.Create(OnConnectionStatusChanged);
 
-				// The tuning is stated twice on purpose: as this process's Steam defaults, and on the listener whose connections
-				// inherit it. A setting Steam will not take is logged and left at Steam's own value, because the tuning is an
-				// optimisation and a lobby that cannot exist is not.
 				ApplyConnectionDefaults();
 
 				SteamNetworkingConfigValue_t[] socketOptions = BuildConnectionOptions();
@@ -115,12 +90,6 @@ public class SteamServerTransport : IServerTransport
 		return true;
 	}
 
-	/// <summary>
-	///     The connection settings a map transfer needs, stated in the type Steam says each one holds. The type has to be
-	///     stated: Steam refuses a listener whose options leave it out, which is a lobby that never exists rather than a
-	///     transfer that runs slowly.
-	/// </summary>
-	/// <returns>The options, which a listener's connections inherit.</returns>
 	private SteamNetworkingConfigValue_t[] BuildConnectionOptions()
 	{
 		var options = new List<SteamNetworkingConfigValue_t>(4);
@@ -131,13 +100,6 @@ public class SteamServerTransport : IServerTransport
 		return options.ToArray();
 	}
 
-	/// <summary>
-	///     Adds one setting to a listener's options when Steam states a type this transport can express, so a value Steam
-	///     describes some other way is left out rather than stated wrong.
-	/// </summary>
-	/// <param name="options">The options being built.</param>
-	/// <param name="value">The setting to state.</param>
-	/// <param name="bytes">Its value, in bytes or bytes per second.</param>
 	private void AddConnectionOption(List<SteamNetworkingConfigValue_t> options, ESteamNetworkingConfigValue value, int bytes)
 	{
 		ESteamNetworkingConfigDataType dataType = DescribeConfigType(value);
@@ -163,12 +125,6 @@ public class SteamServerTransport : IServerTransport
 		}
 	}
 
-	/// <summary>
-	///     States the same settings as this process's Steam defaults, which covers any connection whose listener did not carry
-	///     them. Steam paces a peer connection by an estimate of the path and bounds that estimate with a clamp that defaults
-	///     to 256 KB/s, and it buffers far less than one window of pieces on the receiving side; both defaults suit a match's
-	///     own traffic rather than a map's assets, so a transfer would spend its time against them instead of the line.
-	/// </summary>
 	private void ApplyConnectionDefaults()
 	{
 		ApplyConnectionDefault(ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_SendRateMin, LobbyLimits.ConnectionSendRateMinimumBytesPerSecond);
@@ -200,11 +156,6 @@ public class SteamServerTransport : IServerTransport
 		}
 	}
 
-	/// <summary>
-	///     The type Steam says one connection setting holds, or the invalid one when Steam cannot be asked.
-	/// </summary>
-	/// <param name="value">The setting to ask about.</param>
-	/// <returns>The setting's data type.</returns>
 	private ESteamNetworkingConfigDataType DescribeConfigType(ESteamNetworkingConfigValue value)
 	{
 		try
@@ -219,16 +170,10 @@ public class SteamServerTransport : IServerTransport
 		}
 	}
 
-	/// <summary>
-	///     Delivers every message and connection change Steam has ready. It runs once per tick on the authority's main
-	///     thread and never blocks: a poll that finds nothing returns immediately.
-	/// </summary>
 	public void Poll()
 	{
 		if (_disposed || _listenSocket == HSteamListenSocket.Invalid) return;
 
-		// The peers are listed before any frame is delivered, because delivering one can refuse and close the peer it came
-		// from, and the viewer being walked is one of the dictionaries that closing rewrites.
 		_pollPeerIds.Clear();
 		foreach (KeyValuePair<int, HSteamNetConnection> peerEntry in _connectionByPeer) _pollPeerIds.Add(peerEntry.Key);
 
@@ -298,8 +243,6 @@ public class SteamServerTransport : IServerTransport
 
 	private void Accept(HSteamNetConnection connection)
 	{
-		// The identity is read before the connection is accepted, because it is the admission decision. A peer that is not a
-		// member of this match's Steam lobby is not a seat this game can attribute, seat or moderate.
 		ulong steamId = 0;
 		string route = "steam";
 		try
@@ -344,8 +287,6 @@ public class SteamServerTransport : IServerTransport
 			return;
 		}
 
-		// An internal id is handed out from a counter that never repeats inside one match, so a departed peer's repair ring
-		// and queued frames can never be read as the new peer's.
 		int peerId = _nextPeerId++;
 
 		_connectionByPeer[peerId] = connection;
@@ -384,23 +325,11 @@ public class SteamServerTransport : IServerTransport
 		_sink?.OnPeerDisconnected(peerId, reason);
 	}
 
-	/// <summary>
-	///     Names the route Steam chose for one connection. Steam picks direct or relayed on its own and the game never
-	///     overrides it, so this exists for the authority log and for nothing else.
-	/// </summary>
-	/// <param name="info">The connection Steam described.</param>
-	/// <returns>Whether the traffic is being relayed, or whether it is going direct.</returns>
 	private static string DescribeRoute(SteamNetConnectionInfo_t info)
 	{
 		return info.m_idPOPRelay.m_SteamNetworkingPOPID != 0 ? "Steam relay" : "Steam direct";
 	}
 
-	/// <summary>
-	///     Whether Steam lists this identity among the members of the match's lobby. The authority reads the same lobby the
-	///     host's screen created, so the membership test is Steam's answer rather than a list this process kept.
-	/// </summary>
-	/// <param name="steamId">The identity the connection presented.</param>
-	/// <returns>Whether that identity may be seated in this match.</returns>
 	private bool IsMemberOfMatchLobby(ulong steamId)
 	{
 		if (steamId == 0) return false;
@@ -443,8 +372,6 @@ public class SteamServerTransport : IServerTransport
 		int written = SteamFrameCodec.TryWrite(buffer, kind, frame);
 		if (written <= 0) return;
 
-		// Unreliable frames leave immediately rather than waiting to be coalesced with the next one, because a description
-		// the next description supersedes is worth nothing once it is late.
 		int flags = delivery == FrameDelivery.Reliable
 			? Constants.k_nSteamNetworkingSend_Reliable
 			: Constants.k_nSteamNetworkingSend_UnreliableNoDelay;
@@ -468,16 +395,6 @@ public class SteamServerTransport : IServerTransport
 		}
 	}
 
-	/// <summary>
-	///     Ends one peer's connection and forgets it, which is what a refused command, a kick or a failed admission asks for.
-	/// </summary>
-	/// <remarks>
-	///     A connection this transport closes itself is closed without a status callback, so Steam never reports the close
-	///     and the peer has to be forgotten here. Leaving it in the tables would keep a dead connection listed: the poll
-	///     would keep reading it, every send would keep aiming at it, and the lobby or the match would never learn its peer
-	///     is gone, so its seat and peer state would stay held.
-	/// </remarks>
-	/// <param name="peerId">The peer to close, which is forgotten whether or not Steam still holds the connection.</param>
 	public void Disconnect(int peerId)
 	{
 		if (!_connectionByPeer.TryGetValue(peerId, out HSteamNetConnection connection)) return;
@@ -485,10 +402,6 @@ public class SteamServerTransport : IServerTransport
 		CloseAndForget(connection, "realm closed the connection");
 	}
 
-	/// <summary>
-	///     The Steam transport has no socket to send a bare datagram from, which is the only thing this call is for. A punch
-	///     is not part of a Steam connection at all, so it answers false rather than pretending to have sent one.
-	/// </summary>
 	public bool SendToAddress(string address, int port, ReadOnlySpan<byte> payload) => false;
 
 	public bool TryReadPeerLink(int peerId, out PeerLinkStatistics statistics)

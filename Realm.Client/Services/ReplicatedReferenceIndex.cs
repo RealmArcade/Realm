@@ -6,11 +6,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Tracks, for every replicated component this client applied, which server entity that component's payload points
-///     at, so a payload can be repointed when an identifier is recycled and so a reference that names a unit this screen
-///     does not have yet can be reported as unresolved instead of silently dangling.
-/// </summary>
 public class ReplicatedReferenceIndex
 {
 	private readonly Dictionary<int, List<(int LocalEntityId, IReplicatedComponentCodec Codec)>> _referrersByServerEntityId = new();
@@ -104,10 +99,6 @@ public class ReplicatedReferenceIndex
 	{
 		if (!_referrersByServerEntityId.TryGetValue(serverEntityId, out var referrers)) return;
 
-		// The identifier names a different unit now, so every component still pointing at the unit it named before is
-		// pointed at the one it names now. The codec does it rather than a payload of the identifier alone: a build task
-		// carries the timings of the work beside the site, so applying one from four bytes of identifier threw, and the
-		// description that carried the unit the identifier had been given to was dropped whole.
 		EcsWorld? world = GameContext.World;
 		if (world == null) return;
 

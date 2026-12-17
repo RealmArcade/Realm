@@ -19,12 +19,17 @@ public struct Resistances
 	/// <summary>Points of magic damage resistance.</summary>
 	public float Magic;
 
+	/// <summary>Sets both resistances in points.</summary>
+	/// <param name="physical">Points of physical damage resistance.</param>
+	/// <param name="magic">Points of magic damage resistance.</param>
 	public Resistances(float physical, float magic = 0f)
 	{
 		Physical = physical;
 		Magic = magic;
 	}
 
+	/// <summary>Points of physical damage resistance, under the name unit stats use for it.</summary>
 	public readonly float Armor => Physical;
+	/// <summary>Points of magic damage resistance, under the name unit stats use for it.</summary>
 	public readonly float MagicResistance => Magic;
 }

@@ -16,16 +16,11 @@ public partial class LootItem3D : Node3D
 	public float Lifetime { get; set; }
 	public float RemainingLifetime { get; set; }
 	public float PickupRadius { get; set; } = 2.0f;
-	public bool AutoPickup { get; set; } = true;
+	public bool AutoPickup { get; set; } = false;
 	public int OwnerPlayerIndex { get; set; } = -1;
 	public bool IsDespawned { get; set; }
 	public Entity Entity { get; set; }
 
-	/// <summary>
-	///     Whether this drop is a placement the map authored - one the terrain file or the editor put there - rather than
-	///     loot a map script or the authority spawned while a match ran. Only an authored placement belongs in terrain.json
-	///     and in the editor's own world, so a runtime drop is never saved and never put back after a playtest.
-	/// </summary>
 	public bool IsAuthoredPlacement { get; set; }
 
 	private const float PedestalTopHeight = 0.08f;
@@ -41,10 +36,6 @@ public partial class LootItem3D : Node3D
 	private bool _isSelected;
 	private float _hoverTimer;
 
-	/// <summary>
-	///     Whether this drop is the one the local player has selected. A drop owns its own node, so it marks the selection
-	///     on its pedestal instead of borrowing the ring the placed prop nodes share.
-	/// </summary>
 	public bool IsSelected
 	{
 		get => _isSelected;
@@ -73,10 +64,6 @@ public partial class LootItem3D : Node3D
 		RebuildVisuals();
 	}
 
-	/// <summary>
-	///     Redraws the drop from the item template it currently resolves to, which is how a model the map author has just
-	///     set shows on a placement that was drawn before the edit.
-	/// </summary>
 	public void RebuildVisuals()
 	{
 		_pedestalMaterial = null;
@@ -147,10 +134,6 @@ public partial class LootItem3D : Node3D
 		_visualRoot.AddChild(gemInstance);
 	}
 
-	/// <summary>
-	///     Draws the pedestal in its selected colours while this drop is selected, which is the only feedback a ground
-	///     item gives for the pointer landing on it.
-	/// </summary>
 	private void ApplySelectionTint()
 	{
 		if (_pedestalMaterial == null) return;
@@ -159,12 +142,6 @@ public partial class LootItem3D : Node3D
 		_pedestalMaterial.Emission = _isSelected ? SelectedPedestalEmission : PedestalEmission;
 	}
 
-	/// <summary>
-	///     Puts the item's authored model on the pedestal, resting on it rather than sunk into the ground whatever the
-	///     mesh's own origin is. The pedestal stays, so a dropped item still reads as a pickup marker on the ground.
-	/// </summary>
-	/// <param name="modelPath">The model the item's template states, or nothing when it states none.</param>
-	/// <returns>True when a model was placed, which is what leaves the gem as the only fallback for a template that states none.</returns>
 	private bool AddModelVisual(string? modelPath)
 	{
 		if (string.IsNullOrEmpty(modelPath) || _visualRoot == null) return false;

@@ -16,10 +16,8 @@ using FileAccess = System.IO.FileAccess;
 
 namespace Realm.ListenServer;
 
-/// <summary>buffering the guest log and flushing it to the console and file.</summary>
 public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisposable
 	{
-	/// </summary>
 	private void RequestWasiLogFlush()
 	{
 		if (string.IsNullOrEmpty(_wasiLogPath)) return;

@@ -14,7 +14,6 @@ using Realm.Shared.Simulation;
 
 namespace Realm.ListenServer;
 
-/// <summary>the hello exchange and its rejections.</summary>
 public partial class ListenServerHost
 	{
 	private void HandleChatLine(int peerId, ReadOnlySpan<byte> payload)
@@ -61,10 +60,6 @@ public partial class ListenServerHost
 		ServerSimulation? simulation = _simulation;
 		if (simulation == null) return;
 
-		// A cheats match belongs to the player it was started for, so nobody else may join it. What "nobody else" means is
-		// set by the socket rather than by the flag: a match bound to the loopback address cannot be reached from another
-		// machine at all, so the only peers that can arrive on it are processes on this one, which are already the player's
-		// own. A match listening on a real interface is not loopback-bound and keeps the single-player rule.
 		if (_arguments.Cheats && _seatedPeers.Count > 0 && !_arguments.LoopbackOnly)
 		{
 			_log.Write($"peer {peerId} refused: this match was started with cheats, so it belongs to the single player it was started for");
@@ -169,16 +164,6 @@ public partial class ListenServerHost
 
 	private const string LobbySeatTakenRejection = "server_rejected_lobby_seat_is_taken";
 
-	/// <summary>
-	///     The identity a seat is admitted under. Steam asserts the peer's SteamID64 on the connection itself, and that assertion
-	///     is the identity: a SteamID decides which lobby seat a returning player is given, which slot it may reclaim in a match,
-	///     which kicked players are refused and who a map's Steam calls are addressed to, so a hello stating another number is not
-	///     believed. The host's own screen reaches its authority over loopback, where nothing asserts an identity, so its hello is
-	///     the only statement of who it is.
-	/// </summary>
-	/// <param name="peerId">The connection the hello arrived on.</param>
-	/// <param name="statedSteamId">The SteamID64 the hello claims, or zero when the screen states none.</param>
-	/// <returns>The SteamID64 the seat belongs to.</returns>
 	private ulong ResolveSeatSteamId(int peerId, ulong statedSteamId)
 	{
 		if (!_transport.TryGetPeerSteamId(peerId, out ulong authenticatedSteamId) || authenticatedSteamId == 0) return statedSteamId;

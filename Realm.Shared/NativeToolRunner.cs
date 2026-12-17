@@ -183,8 +183,6 @@ public static class NativeToolRunner
 			return (-1, string.Empty, $"Failed to start process: {toolFileName}");
 		}
 
-		// Both pipes are drained at once: a tool that narrates progress on stderr (ffmpeg does) fills its 64 KB pipe
-		// buffer and blocks while stdout is read to the end first, which stalls the calling thread forever.
 		Task<string> stderrTask = proc.StandardError.ReadToEndAsync();
 		string stdout = proc.StandardOutput.ReadToEnd();
 

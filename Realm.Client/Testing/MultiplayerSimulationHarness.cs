@@ -228,15 +228,9 @@ public partial class MultiplayerSimulationHarness : Node
 
 	private void RecordClientPeerId(int peerId)
 	{
-		// The host screen is a peer of its own authority as well, and a room's records can only be held against the
-		// descriptions one peer was sent: without this number the verification compares a screen's records against every
-		// peer's baselines and reports a room full of mismatches that the match never had.
 		if (peerId <= 0 || peerId == _recordedClientPeerId) return;
 
 		_recordedClientPeerId = peerId;
-		// The id travels beside the records it names, so the host screen's own id lands in the directory the host screen
-		// writes its client records into rather than in the client's. Sharing one file put both ids in the client's, and a
-		// baseline the authority published to the host screen was then read as one the client should have applied.
 		string peerIdDirectory = _role == "host" ? Path.Combine(_outputDirectory, "host") : _outputDirectory;
 		try
 		{
@@ -248,10 +242,6 @@ public partial class MultiplayerSimulationHarness : Node
 		}
 	}
 
-	/// <summary>
-	///     Parks this screen's authority and waits for the report it writes as the match ends. It waits for the file rather
-	///     than for the reply alone, because the reply says the match was given up and the report is written after that.
-	/// </summary>
 	private async Task PauseAuthorityAndWaitForItsReportAsync()
 	{
 		string? probeDirectory = System.Environment.GetEnvironmentVariable(LagProbe.OutputDirectoryVariable);

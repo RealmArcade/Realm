@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>deciding which primitives take part in a tier.</summary>
 public static unsafe partial class GlbLodGenerator
 	{
 	private static void ProcessPrimitive(JsonObject primObj, int t, float ratio, JsonObject root, byte[] binBytes, MemoryStream newBinStream, JsonArray newPrimitives, LodDecimationProfile? decimationProfile, float uvSeamMergeTolerance)

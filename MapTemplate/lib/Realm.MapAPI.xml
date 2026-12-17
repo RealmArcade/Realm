@@ -4,6 +4,24 @@
         <name>Realm.MapAPI</name>
     </assembly>
     <members>
+        <member name="T:Realm.MapAPI.AbilityResource">
+            <summary>
+            Names one resource an ability can cost. A map passes these values, cast to <see cref="T:System.Int32"/>, in the
+            <c>resourceKinds</c> array of <see cref="M:Realm.MapAPI.IGameAPI.SetAbilityCosts(Realm.Ecs.UnitId,System.String,System.Int32[],System.Single[])"/>.
+            </summary>
+        </member>
+        <member name="F:Realm.MapAPI.AbilityResource.Gold">
+            <summary>Gold that the map moves itself.</summary>
+        </member>
+        <member name="F:Realm.MapAPI.AbilityResource.Wood">
+            <summary>Wood that the map moves itself.</summary>
+        </member>
+        <member name="F:Realm.MapAPI.AbilityResource.Stone">
+            <summary>Stone that the map moves itself.</summary>
+        </member>
+        <member name="F:Realm.MapAPI.AbilityResource.Mana">
+            <summary>Mana that the engine takes when the ability is cast.</summary>
+        </member>
         <member name="T:Realm.MapAPI.AchievementSaveData">
             <summary>
             Represents persistent progress and completion state for an achievement or quest milestone.
@@ -1831,6 +1849,28 @@
             <param name="target">The ending 3D coordinates.</param>
             <param name="speed">The speed of the projectile in units per second.</param>
         </member>
+        <member name="M:Realm.MapAPI.IGameAPI.SpawnProjectileFromUnit(System.String,Realm.Ecs.UnitId,System.Numerics.Vector3,System.Single)">
+            <summary>
+            Spawns a visual projectile that leaves the shooter unit at its weapon socket. The socket is the unit template's
+            WeaponSocket, and when that is empty a humanoid unit fires from its right hand and any other unit from its model
+            center. Use <see cref="M:Realm.MapAPI.IGameAPI.SpawnProjectile(System.String,System.Numerics.Vector3,System.Numerics.Vector3,System.Single)"/> when the shot has to start from a position that is not the shooter.
+            </summary>
+            <param name="projectileTypeId">The type identifier of the projectile (e.g., "arrow", "fireball").</param>
+            <param name="shooter">The unit the projectile leaves.</param>
+            <param name="target">The ending 3D coordinates.</param>
+            <param name="speed">The speed of the projectile in units per second.</param>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.SpawnProjectileFromUnitToUnit(System.String,Realm.Ecs.UnitId,Realm.Ecs.UnitId,System.Single)">
+            <summary>
+            Spawns a visual projectile that leaves the shooter unit at its weapon socket and flies at a target unit. The
+            projectile follows the target unit when its weapon template uses the homing target mode, and flies to the target's
+            current position when the weapon uses the skill shot target mode.
+            </summary>
+            <param name="projectileTypeId">The type identifier of the projectile (e.g., "arrow", "fireball").</param>
+            <param name="shooter">The unit the projectile leaves.</param>
+            <param name="target">The unit the projectile flies at.</param>
+            <param name="speed">The speed of the projectile in units per second.</param>
+        </member>
         <member name="M:Realm.MapAPI.IGameAPI.TriggerMeshImpulse(Realm.Ecs.UnitId,System.Single,System.Single,System.Single)">
             <summary>
             Triggers a transient mesh deformation or hit impulse on a unit.
@@ -2151,6 +2191,20 @@
             <param name="unitTypeId">The unit definition identifier the rule applies to, matched exactly and case-insensitively.</param>
             <param name="receives">Whether units of that type accept a consumable.</param>
         </member>
+        <member name="M:Realm.MapAPI.IGameAPI.GetSpellTargetInventorySlot(Realm.Ecs.UnitId)">
+            <summary>
+            Returns the inventory slot index an item-targeted ability was aimed at when the cast being handled was made.
+            </summary>
+            <remarks>
+            Read this inside the <see cref="E:Realm.MapAPI.IGameAPI.OnSpellCast" /> handler of an ability whose metadata sets its target type to
+            <c>item</c>. The index counts from zero in the order the inventory lists its items, which is the order the
+            inventory slots are drawn in, and matches <see cref="M:Realm.MapAPI.IGameAPI.GetUnitItems(Realm.Ecs.UnitId)" /> while each carried item fills one slot.
+            The answer is <c>-1</c> when the cast was not aimed at an inventory slot, including every cast of an ability
+            that aims elsewhere.
+            </remarks>
+            <param name="caster">The unit that is casting the ability.</param>
+            <returns>The zero-based inventory slot index, or <c>-1</c> when the cast named no slot.</returns>
+        </member>
         <member name="M:Realm.MapAPI.IGameAPI.UnitHasBuff(Realm.Ecs.UnitId,System.String)">
             <summary>
             Returns true if the specified unit currently has an active buff with the given identifier.
@@ -2159,6 +2213,23 @@
             <param name="buffId">The buff identifier.</param>
             <returns>True if active; otherwise, false.</returns>
         </member>
+        <member name="M:Realm.MapAPI.IGameAPI.SetUnitInventorySlots(Realm.Ecs.UnitId,System.Int32)">
+            <summary>
+            Sets how many of the unit's inventory slots are unlocked, which is how a map grows a unit's carrying room as the
+            unit grows in rank.
+            </summary>
+            <remarks>
+            An unlocked slot is one the unit may fill. Slots above the number are drawn locked on the unit's inventory plate
+            and refuse an item, so a unit with two unlocked slots of six carries two item kinds and shows that the rest are
+            not yet earned. The match's inventory slot rule is the ceiling, and the storage the inventory owns caps the number
+            as well. A value of zero locks every slot, so the unit carries nothing and the lock shows on every slot. A unit
+            that carries no inventory gains one, so a map may state the count before it hands over an item. The count lives on
+            the unit entity, so it follows the unit through level changes and element swaps and is gone when the entity is
+            destroyed.
+            </remarks>
+            <param name="unit">The unit whose slots are unlocked.</param>
+            <param name="slots">The number of slots to unlock, from zero to the storage the inventory owns.</param>
+        </member>
         <member name="M:Realm.MapAPI.IGameAPI.SetLeaderboardBoard(System.String,System.String,System.Boolean)">
             <summary>
             Declares or updates a named leaderboard board that every client can switch between.
@@ -2166,7 +2237,7 @@
             several boards never changes what another player is looking at.
             </summary>
             <param name="boardId">Stable identifier for the board, reused across updates.</param>
-            <param name="title">Header title shown for the board; the client passes it through localisation.</param>
+            <param name="title">Header title shown for the board; the client passes it through localisation. BBCode is allowed.</param>
             <param name="visible">True to offer the board to clients, false to withdraw it.</param>
         </member>
         <member name="M:Realm.MapAPI.IGameAPI.ClearLeaderboardBoard(System.String)">
@@ -2193,8 +2264,8 @@
             <param name="boardId">Identifier of the board that receives the row.</param>
             <param name="groupPlayerIndex">Zero-based player slot the row belongs to, or -1 for an ungrouped row.</param>
             <param name="groupTitle">Label shown for the group in the client selector.</param>
-            <param name="label">Row label text.</param>
-            <param name="value">Row value text.</param>
+            <param name="label">Row label text. BBCode is allowed.</param>
+            <param name="value">Row value text. BBCode is allowed.</param>
         </member>
         <member name="M:Realm.MapAPI.IGameAPI.ShowSummaryTable(System.String,System.Boolean)">
             <summary>
@@ -2204,14 +2275,14 @@
             Every client draws the table itself and may collapse it to its title bar, which is that player's own view of it
             rather than something this call decides.
             </remarks>
-            <param name="title">Header title of the summary table.</param>
+            <param name="title">Header title of the summary table. BBCode is allowed.</param>
             <param name="visible">True to display the table, false to hide it.</param>
         </member>
         <member name="M:Realm.MapAPI.IGameAPI.SetSummaryTableHeaders(System.String[])">
             <summary>
             Configures custom column header labels for the stats summary table.
             Headers[0] labels the row identifier/player column. Subsequent elements label the metric columns.
-            Headers must be passed already localized by the caller.
+            Headers must be passed already localized by the caller. BBCode is allowed.
             </summary>
             <param name="columnHeaders">Array of header titles to display at the top of the table.</param>
         </member>
@@ -2220,9 +2291,8 @@
             Sets or updates a row in the stats summary table.
             </summary>
             <remarks>
-            The player column is drawn as rich text, so a row key may carry BBCode such as the markup
-            <see cref="M:Realm.MapAPI.IGameAPI.FormatColoredPlayerName(System.Int32)"/> produces. The metric columns are drawn as plain text, so numbers stay
-            readable in fixed-width columns whatever the localised digit glyphs are.
+            Every column is drawn as rich text, so a row key or cell may carry BBCode such as the markup
+            <see cref="M:Realm.MapAPI.IGameAPI.FormatColoredPlayerName(System.Int32)"/> produces.
             </remarks>
             <param name="rowKey">Unique row identifier or player label (corresponds to Headers[0]).</param>
             <param name="cellValues">Metric values corresponding to Headers[1..N].</param>
@@ -3062,10 +3132,21 @@
             Sets whether an ability on a unit is disabled or hidden in the UI.
             </summary>
         </member>
-        <member name="M:Realm.MapAPI.IGameAPI.SetAbilityManaCost(Realm.Ecs.UnitId,System.String,System.Single)">
+        <member name="M:Realm.MapAPI.IGameAPI.SetAbilityCosts(Realm.Ecs.UnitId,System.String,System.Int32[],System.Single[])">
             <summary>
-            Sets the mana cost of a unit's ability.
+            States what an ability costs on one unit's card, for each resource the map prices.
             </summary>
+            <remarks>
+            The engine takes no payment for gold, wood or stone: a map that charges one moves the resource itself and calls
+            this so that every player's card states the price that map now charges. The price belongs to the unit as well as
+            the ability, because two players may hold the same ability at different prices, and a call replaces the cost the
+            ability's metadata states. Mana is the exception: the engine takes it when the ability is cast, so a mana cost
+            stated here is also the cost the engine charges.
+            </remarks>
+            <param name="unit">The unit whose card shows the ability. A resource other than mana needs a live unit.</param>
+            <param name="abilityId">The ability to price.</param>
+            <param name="resourceKinds">One <see cref="T:Realm.MapAPI.AbilityResource"/> value per price, in the same order as the costs.</param>
+            <param name="resourceCosts">The amount of each resource the card states, in the map's own currency.</param>
         </member>
         <member name="M:Realm.MapAPI.IGameAPI.IsSteamAvailable(System.Int32)">
             <summary>
@@ -3331,6 +3412,32 @@
             <param name="unit">The unit identifier.</param>
             <param name="value">The new visual scale factor.</param>
         </member>
+        <member name="M:Realm.MapAPI.IGameAPI.SetUnitCollisionCircle(Realm.Ecs.UnitId,System.Single)">
+            <summary>
+            Sets the collision circle radius of the specified unit instance, in metres.
+            </summary>
+            <remarks>
+            The collision circle is the footprint the unit blocks movement with and, when no separate selection circle is set,
+            the radius used to draw the selection ring and to pick the unit with a click. A value of zero or less disables
+            collision: the unit blocks no movement and adds no obstacle to the navigation mesh. The change reaches clients on the
+            next replicated update.
+            </remarks>
+            <param name="unit">The unit identifier.</param>
+            <param name="value">Collision circle radius in metres; zero or less disables collision.</param>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.SetUnitSelectionCircle(Realm.Ecs.UnitId,System.Single)">
+            <summary>
+            Sets the selection circle radius of the specified unit instance, in metres.
+            </summary>
+            <remarks>
+            The selection circle decides the size of the green selection ring and the area a click selects the unit within, so a
+            larger value makes clicking easier and a smaller value requires a more precise click. A value of zero or less clears
+            the instance override so selection falls back to the collision circle radius. The change reaches clients on the next
+            replicated update.
+            </remarks>
+            <param name="unit">The unit identifier.</param>
+            <param name="value">Selection circle radius in metres; zero or less falls back to the collision circle.</param>
+        </member>
         <member name="M:Realm.MapAPI.IGameAPI.SetUnitInvulnerable(Realm.Ecs.UnitId,System.Boolean)">
             <summary>
             Sets whether the specified unit is invulnerable to all damage.
@@ -3366,6 +3473,21 @@
             </remarks>
             <param name="unit">The unit identifier.</param>
             <param name="value">True to ignore movement and attack orders; false to accept them again.</param>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.SetUnitStandardCommandsHidden(Realm.Ecs.UnitId,System.Boolean)">
+            <summary>
+            Hides or shows the standard command buttons on a unit's command card without blocking its orders.
+            </summary>
+            <remarks>
+            A unit with standard commands hidden keeps its movement, attack and ability controls working, so the player can
+            still right-click to move or cast, but clients leave the move, stop, hold, attack and patrol buttons off the
+            card. This lets a map show only its own abilities, such as a sub-menu page, while the unit stays controllable.
+            It differs from <see cref="M:Realm.MapAPI.IGameAPI.SetUnitCommandsFrozen(Realm.Ecs.UnitId,System.Boolean)"/>, which also stops the unit accepting orders, and from
+            <see cref="M:Realm.MapAPI.IGameAPI.SetUnitPlayerOrdersLocked(Realm.Ecs.UnitId,System.Boolean)"/>, which disables the player's control. The state lives on the unit entity
+            and survives level changes and element swaps until the unit is destroyed or the flag is cleared.
+            </remarks>
+            <param name="unit">The unit whose standard command buttons to hide or show.</param>
+            <param name="value">True to hide the standard command buttons; false to show them again.</param>
         </member>
         <member name="M:Realm.MapAPI.IGameAPI.SetUnitFrozen(Realm.Ecs.UnitId,System.Boolean)">
             <summary>
@@ -4588,6 +4710,21 @@
             <summary>Reads the value the host chose for one of the map's own settings.</summary>
             <param name="settingId">The identifier the map declared the setting under.</param>
             <returns>The value the setting holds, or zero for a setting the lobby holds no value for.</returns>
+        </member>
+        <member name="M:Realm.MapAPI.LobbyAPI_WasmModule.SetSpectatorDelayDefault(System.Boolean)">
+            <summary>
+                Sets the default for whether spectators watch the match on a delay. The host still chooses the value for the
+                lobby it creates; this only decides what the lobby starts with.
+            </summary>
+            <param name="enabled">Whether the default keeps spectators behind the live match.</param>
+        </member>
+        <member name="M:Realm.MapAPI.LobbyAPI_WasmModule.SetShroudModeDefault(Realm.Ecs.MatchShroudMode)">
+            <summary>Sets the shroud mode a new lobby starts with, which decides how much of the map a player's vision reveals.</summary>
+            <param name="shroudMode">The shroud mode the lobby offers as its default.</param>
+        </member>
+        <member name="M:Realm.MapAPI.LobbyAPI_WasmModule.SetTeamsTogetherDefault(System.Boolean)">
+            <summary>Sets the default for whether players of one team share their vision. The host still chooses it per lobby.</summary>
+            <param name="teamsTogether">Whether teammates start with shared vision.</param>
         </member>
         <member name="M:Realm.MapAPI.LobbyAPI_WasmModule.SetTeamSpawnCoordinate(System.Int32,System.String)">
             <summary>
@@ -6314,73 +6451,114 @@
             A type-safe unmanaged identifier wrapper for a resource category.
             </summary>
         </member>
+        <member name="P:Realm.MapAPI.Components.ResourceId.StringId">
+            <summary>The registered identifier of the resource category name.</summary>
+        </member>
+        <member name="M:Realm.MapAPI.Components.ResourceId.#ctor(System.String)">
+            <summary>Creates the identifier for a resource category, registering the name when it is new.</summary>
+            <param name="value">The category name, such as the text a definition declares.</param>
+        </member>
+        <member name="P:Realm.MapAPI.Components.ResourceId.Value">
+            <summary>The resource category name this identifier was registered from.</summary>
+        </member>
+        <member name="M:Realm.MapAPI.Components.ResourceId.op_Implicit(System.String)~Realm.MapAPI.Components.ResourceId">
+            <summary>Lets a resource category name stand where its identifier is expected.</summary>
+            <param name="value">The category name.</param>
+            <returns>The identifier the name is registered under.</returns>
+        </member>
+        <member name="M:Realm.MapAPI.Components.ResourceId.op_Implicit(Realm.MapAPI.Components.ResourceId)~System.String">
+            <summary>Lets a resource identifier stand where its category name is expected.</summary>
+            <param name="id">The identifier.</param>
+            <returns>The category name the identifier was registered from.</returns>
+        </member>
         <member name="T:Realm.MapAPI.Components.Attack">
             <summary>
             Defines combat attack parameters including damage, range, cooldowns, and area-of-effect splash.
             </summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Attack.Damage">
-            <summary>Base attack damage dealt.</summary>
+            <summary>The damage one hit deals before armor, resistance and the type matrix apply.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Attack.Range">
-            <summary>Maximum attack range distance in world units.</summary>
+            <summary>How far the attack reaches, in world units.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Attack.Cooldown">
-            <summary>Attack interval or cooldown duration in seconds.</summary>
+            <summary>Seconds between two attacks.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Attack.CurrentCooldown">
-            <summary>Current remaining attack cooldown in seconds.</summary>
+            <summary>Seconds left before the attack may fire again.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Attack.DamageVariance">
-            <summary>Damage variance percentage or range.</summary>
+            <summary>How far a hit may differ from <see cref="F:Realm.MapAPI.Components.Attack.Damage" />, as a fraction of it.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Attack.DamageTypeId">
-            <summary>String registry identifier for the damage category.</summary>
+            <summary>The damage type by string identifier, so a hit is mitigated as physical, magic or pure.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Attack.FlatArmorPenetration">
-            <summary>Flat armor penetration amount.</summary>
+            <summary>Armor ignored on every hit.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Attack.PercentArmorPenetration">
-            <summary>Percent armor penetration ratio (0.0 to 1.0).</summary>
+            <summary>The share of armor ignored on every hit, from 0 to 1.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Attack.CritChance">
-            <summary>Critical strike probability ratio (0.0 to 1.0).</summary>
+            <summary>The chance that a hit crits, from 0 to 1.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Attack.CritMultiplier">
-            <summary>Critical strike damage multiplier.</summary>
+            <summary>What a critical hit multiplies the damage by.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Attack.SplashType">
-            <summary>Area-of-effect splash falloff style.</summary>
+            <summary>The shape of the area a hit covers around its target.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Attack.SplashInnerRadius">
-            <summary>Inner splash radius distance in world units.</summary>
+            <summary>The radius of the innermost splash band, which takes the largest share of the damage.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Attack.SplashMediumRadius">
-            <summary>Medium splash radius distance in world units.</summary>
+            <summary>The radius of the middle splash band, measured from the center of the hit.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Attack.SplashOuterRadius">
-            <summary>Outer splash radius distance in world units.</summary>
+            <summary>The radius of the outermost splash band, measured from the center of the hit.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Attack.SplashInnerRatio">
-            <summary>Damage multiplier applied within inner splash radius.</summary>
+            <summary>The share of the damage a unit inside the inner band takes.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Attack.SplashMediumRatio">
-            <summary>Damage multiplier applied within medium splash radius.</summary>
+            <summary>The share of the damage a unit inside the middle band takes.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Attack.SplashOuterRatio">
-            <summary>Damage multiplier applied within outer splash radius.</summary>
+            <summary>The share of the damage a unit inside the outer band takes.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Attack.FriendlyFireByte">
-            <summary>Backing byte indicating whether splash damage hurts allied units (1 if true, 0 if false).</summary>
+            <summary>The byte behind <see cref="P:Realm.MapAPI.Components.Attack.FriendlyFire" />, so the struct stays blittable.</summary>
         </member>
         <member name="P:Realm.MapAPI.Components.Attack.FriendlyFire">
-            <summary>Gets or sets a value indicating whether splash damage affects friendly units.</summary>
+            <summary>Whether the area of a hit also damages units on the attacker's own side.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.Attack.#ctor(System.Single,System.Single,System.Single,System.Single,System.Single,System.String,System.Single,System.Single,System.Single,System.Single,Realm.MapAPI.Components.SplashType,System.Single,System.Single,System.Single,System.Single,System.Single,System.Single,System.Boolean)">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.Attack"/> struct.</summary>
+            <summary>
+                Builds an attack in one call. The damage type arrives by name and is stored by identifier, and every optional
+                argument defaults to a plain single-target hit, so a caller only states the values it cares about.
+            </summary>
+            <param name="damage">The damage one hit deals before mitigation.</param>
+            <param name="range">How far the attack reaches, in world units.</param>
+            <param name="cooldown">Seconds between two attacks.</param>
+            <param name="currentCooldown">Seconds left before the first attack may fire.</param>
+            <param name="damageVariance">How far a hit may differ from <paramref name="damage" />, as a fraction of it.</param>
+            <param name="damageType">The damage type by name, such as physical, magic or pure.</param>
+            <param name="flatArmorPenetration">Armor ignored on every hit.</param>
+            <param name="percentArmorPenetration">The share of armor ignored on every hit.</param>
+            <param name="critChance">The chance that a hit crits.</param>
+            <param name="critMultiplier">What a critical hit multiplies the damage by.</param>
+            <param name="splashType">The shape of the area a hit covers.</param>
+            <param name="splashInnerRadius">The radius of the innermost splash band.</param>
+            <param name="splashMediumRadius">The radius of the middle splash band.</param>
+            <param name="splashOuterRadius">The radius of the outermost splash band.</param>
+            <param name="splashInnerRatio">The share of the damage the inner band takes.</param>
+            <param name="splashMediumRatio">The share of the damage the middle band takes.</param>
+            <param name="splashOuterRatio">The share of the damage the outer band takes.</param>
+            <param name="friendlyFire">Whether the area also damages the attacker's own side.</param>
         </member>
         <member name="P:Realm.MapAPI.Components.Attack.DamageType">
-            <summary>Gets or sets the damage category name.</summary>
+            <summary>The damage type by name, which reads and writes the identifier the simulation uses.</summary>
         </member>
         <member name="T:Realm.MapAPI.Components.Resistances">
             <summary>
@@ -6398,13 +6576,15 @@
             <summary>Points of magic damage resistance.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.Resistances.#ctor(System.Single,System.Single)">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.Resistances"/> struct.</summary>
+            <summary>Sets both resistances in points.</summary>
+            <param name="physical">Points of physical damage resistance.</param>
+            <param name="magic">Points of magic damage resistance.</param>
         </member>
         <member name="P:Realm.MapAPI.Components.Resistances.Armor">
-            <summary>Gets the armor points (alias for Physical).</summary>
+            <summary>Points of physical damage resistance, under the name unit stats use for it.</summary>
         </member>
         <member name="P:Realm.MapAPI.Components.Resistances.MagicResistance">
-            <summary>Gets the magic resistance points (alias for Magic).</summary>
+            <summary>Points of magic damage resistance, under the name unit stats use for it.</summary>
         </member>
         <member name="T:Realm.MapAPI.Components.SplashType">
             <summary>
@@ -6412,13 +6592,13 @@
             </summary>
         </member>
         <member name="F:Realm.MapAPI.Components.SplashType.None">
-            <summary>None enumeration value.</summary>
+            <summary>The damage lands on the target alone, with no area around it.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.SplashType.RadialStep">
-            <summary>RadialStep enumeration value.</summary>
+            <summary>Damage falls in steps as the distance from the impact grows, so each ring does a stated share.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.SplashType.RadialLinear">
-            <summary>RadialLinear enumeration value.</summary>
+            <summary>Damage falls evenly from the impact to the edge of the area.</summary>
         </member>
         <member name="T:Realm.MapAPI.Components.Health">
             <summary>
@@ -6426,28 +6606,36 @@
             </summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Health.Current">
-            <summary>The current health points of the entity.</summary>
+            <summary>The health the entity has now. It dies when this reaches zero.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Health.Max">
-            <summary>The maximum health point capacity of the entity.</summary>
+            <summary>The most health the entity may hold.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Health.HpRegen">
-            <summary>Health point regeneration rate per second.</summary>
+            <summary>Health restored per second, which the owner's technologies and auras change.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Health.HpRegenCombatDelay">
-            <summary>Delay duration in seconds before health regeneration resumes after taking damage.</summary>
+            <summary>How long the entity must stay out of combat before <see cref="F:Realm.MapAPI.Components.Health.HpRegen" /> resumes.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Health.TimeSinceLastDamage">
-            <summary>Elapsed time in seconds since the entity last sustained damage.</summary>
+            <summary>Seconds since the last hit, which the combat delay counts against.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.Health.#ctor(System.Single,System.Single,System.Single,System.Single,System.Single)">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.Health"/> struct.</summary>
+            <summary>
+                Builds a health component in one call. A unit may start at full health by passing the same value for the current
+                and the maximum, and regeneration defaults to none.
+            </summary>
+            <param name="current">The health the entity starts with.</param>
+            <param name="max">The most health the entity may hold.</param>
+            <param name="hpRegen">Health restored per second.</param>
+            <param name="hpRegenCombatDelay">How long after a hit regeneration resumes.</param>
+            <param name="timeSinceLastDamage">Seconds since the last hit.</param>
         </member>
         <member name="P:Realm.MapAPI.Components.Health.CurrentHp">
-            <summary>Gets or sets the current health points (alias for Current).</summary>
+            <summary>The current health, named as map scripts address it.</summary>
         </member>
         <member name="P:Realm.MapAPI.Components.Health.MaxHp">
-            <summary>Gets or sets the maximum health capacity (alias for Max).</summary>
+            <summary>The maximum health, named as map scripts address it.</summary>
         </member>
         <member name="T:Realm.MapAPI.Components.Mana">
             <summary>
@@ -6455,22 +6643,25 @@
             </summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Mana.Current">
-            <summary>The current mana points of the entity.</summary>
+            <summary>The mana the entity holds right now.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Mana.Max">
-            <summary>The maximum mana capacity of the entity.</summary>
+            <summary>The mana the entity can hold at most.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Mana.ManaRegen">
-            <summary>Mana point regeneration rate per second.</summary>
+            <summary>The mana the entity recovers per second.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.Mana.#ctor(System.Single,System.Single,System.Single)">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.Mana"/> struct.</summary>
+            <summary>Builds the mana pool a definition starts with.</summary>
+            <param name="current">The mana the entity starts with.</param>
+            <param name="max">The mana the entity can hold at most.</param>
+            <param name="manaRegen">The mana the entity recovers per second.</param>
         </member>
         <member name="P:Realm.MapAPI.Components.Mana.CurrentMana">
-            <summary>Gets or sets the current mana points (alias for Current).</summary>
+            <summary>The mana the entity holds right now, which a map script reads and sets.</summary>
         </member>
         <member name="P:Realm.MapAPI.Components.Mana.MaxMana">
-            <summary>Gets or sets the maximum mana capacity (alias for Max).</summary>
+            <summary>The mana the entity can hold at most, which a map script reads and sets.</summary>
         </member>
         <member name="T:Realm.MapAPI.Components.PlayerPopulation">
             <summary>
@@ -6478,13 +6669,15 @@
             </summary>
         </member>
         <member name="F:Realm.MapAPI.Components.PlayerPopulation.Current">
-            <summary>Current food population consumed.</summary>
+            <summary>How much population the player's units take up now.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.PlayerPopulation.Max">
-            <summary>Maximum food population capacity.</summary>
+            <summary>The most population the player's units may take up, as its buildings and its map rules state.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.PlayerPopulation.#ctor(System.Int32,System.Int32)">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.PlayerPopulation"/> struct.</summary>
+            <summary>States a player's population as the match stands.</summary>
+            <param name="current">How much population the player's units take up now.</param>
+            <param name="max">The most population the player's units may take up.</param>
         </member>
         <member name="T:Realm.MapAPI.Components.Position">
             <summary>
@@ -6492,19 +6685,19 @@
             </summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Position.Value">
-            <summary>The 3D world coordinate position vector.</summary>
+            <summary>The world position of the entity.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.Position.#ctor(System.Numerics.Vector3)">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.Position"/> struct.</summary>
+            <summary>Creates a position from a vector the caller already has.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.Position.#ctor(System.Single,System.Single,System.Single)">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.Position"/> struct.</summary>
+            <summary>Creates a position from separate axes, which a map authors one coordinate of at a time.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.Position.op_Implicit(Realm.MapAPI.Components.Position)~System.Numerics.Vector3">
-            <summary>Converts the instance to or from its primitive representation.</summary>
+            <summary>Lets a position be read as a plain vector, so math needs no unwrapping.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.Position.op_Implicit(System.Numerics.Vector3)~Realm.MapAPI.Components.Position">
-            <summary>Converts the instance to or from its primitive representation.</summary>
+            <summary>Lets a plain vector be stored as a position, so a computed result needs no wrapping.</summary>
         </member>
         <member name="T:Realm.MapAPI.Components.PreviousPosition">
             <summary>
@@ -6512,19 +6705,27 @@
             </summary>
         </member>
         <member name="F:Realm.MapAPI.Components.PreviousPosition.Value">
-            <summary>The Value field.</summary>
+            <summary>The position the unit held on the previous tick, which the presentation interpolates from.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.PreviousPosition.#ctor(System.Numerics.Vector3)">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.PreviousPosition"/> struct.</summary>
+            <summary>Creates the previous position from a world position.</summary>
+            <param name="value">The position the unit held.</param>
         </member>
         <member name="M:Realm.MapAPI.Components.PreviousPosition.#ctor(System.Single,System.Single,System.Single)">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.PreviousPosition"/> struct.</summary>
+            <summary>Creates the previous position from its three coordinates.</summary>
+            <param name="x">The position along the first axis.</param>
+            <param name="y">The position along the vertical axis.</param>
+            <param name="z">The position along the third axis.</param>
         </member>
         <member name="M:Realm.MapAPI.Components.PreviousPosition.op_Implicit(Realm.MapAPI.Components.PreviousPosition)~System.Numerics.Vector3">
-            <summary>Converts the instance to or from its primitive representation.</summary>
+            <summary>Lets the stored position stand where a plain vector is expected.</summary>
+            <param name="position">The stored position.</param>
+            <returns>The position as a vector.</returns>
         </member>
         <member name="M:Realm.MapAPI.Components.PreviousPosition.op_Implicit(System.Numerics.Vector3)~Realm.MapAPI.Components.PreviousPosition">
-            <summary>Converts the instance to or from its primitive representation.</summary>
+            <summary>Lets a plain vector stand where a previous position is expected.</summary>
+            <param name="value">The position as a vector.</param>
+            <returns>The stored previous position.</returns>
         </member>
         <member name="T:Realm.MapAPI.Components.ScriptPlayer">
             <summary>
@@ -6532,61 +6733,61 @@
             </summary>
         </member>
         <member name="F:Realm.MapAPI.Components.ScriptPlayer.Gold">
-            <summary>Current gold resource amount.</summary>
+            <summary>The gold the player holds, as the map script last set it.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.ScriptPlayer.Wood">
-            <summary>Current wood resource amount.</summary>
+            <summary>The wood the player holds, as the map script last set it.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.ScriptPlayer.Stone">
-            <summary>Current stone resource amount.</summary>
+            <summary>The stone the player holds, as the map script last set it.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.ScriptPlayer.ActiveByte">
-            <summary>Backing byte indicating whether the player slot is active (1 if active, 0 otherwise).</summary>
+            <summary>Whether the slot takes part in the match, stored as a byte so the component stays blittable.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.ScriptPlayer.IsComputerByte">
-            <summary>Backing byte indicating whether the player is controlled by AI (1 if AI, 0 if human).</summary>
+            <summary>Whether a bot plays the slot, stored as a byte so the component stays blittable.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.ScriptPlayer.Placement">
-            <summary>Final placement of the player's team in the match ranking, one for the team that outlasted the others and zero while no ranking has been recorded.</summary>
+            <summary>The final standing the player reached, or zero while the match is undecided.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.ScriptPlayer.BotDifficultyByte">
-            <summary>Backing byte for the bot difficulty a lobby's host set on a computer seat.</summary>
+            <summary>The difficulty a bot plays the slot at, stored as a byte so the component stays blittable.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.ScriptPlayer.Team">
-            <summary>Team identifier number.</summary>
+            <summary>The team number the player belongs to.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.ScriptPlayer.NameStringId">
-            <summary>String registry identifier for player display name.</summary>
+            <summary>The identifier of the player's display name in the string registry.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.ScriptPlayer.KillCount">
-            <summary>Total enemy unit kill count credited to this player.</summary>
+            <summary>How many kills the player has scored.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.ScriptPlayer.TeamNameStringId">
-            <summary>The TeamNameStringId field.</summary>
+            <summary>The identifier of the team's display name in the string registry.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.ScriptPlayer.FactionStringId">
-            <summary>The FactionStringId field.</summary>
+            <summary>The identifier of the faction the player commands in the string registry.</summary>
         </member>
         <member name="P:Realm.MapAPI.Components.ScriptPlayer.TeamIndex">
-            <summary>Gets or sets the TeamIndex property.</summary>
+            <summary>The team number the player belongs to, under the name the map API uses for it.</summary>
         </member>
         <member name="P:Realm.MapAPI.Components.ScriptPlayer.TeamName">
-            <summary>Gets or sets the TeamName property.</summary>
+            <summary>The team's display name as the string registry resolves it from <see cref="F:Realm.MapAPI.Components.ScriptPlayer.TeamNameStringId" />.</summary>
         </member>
         <member name="P:Realm.MapAPI.Components.ScriptPlayer.Active">
-            <summary>Gets or sets a value indicating whether this player slot is active.</summary>
+            <summary>Whether the slot takes part in the match.</summary>
         </member>
         <member name="P:Realm.MapAPI.Components.ScriptPlayer.IsComputer">
-            <summary>Gets or sets a value indicating whether this player slot is controlled by computer AI.</summary>
+            <summary>Whether a bot plays the slot rather than a person.</summary>
         </member>
         <member name="P:Realm.MapAPI.Components.ScriptPlayer.BotDifficulty">
-            <summary>Gets or sets the BotDifficulty property.</summary>
+            <summary>The difficulty a bot plays the slot at.</summary>
         </member>
         <member name="P:Realm.MapAPI.Components.ScriptPlayer.Name">
-            <summary>Gets or sets the player display name.</summary>
+            <summary>The player's display name as the string registry resolves it from <see cref="F:Realm.MapAPI.Components.ScriptPlayer.NameStringId" />.</summary>
         </member>
         <member name="P:Realm.MapAPI.Components.ScriptPlayer.Faction">
-            <summary>Gets or sets the Faction property.</summary>
+            <summary>The faction the player commands as the string registry resolves it from <see cref="F:Realm.MapAPI.Components.ScriptPlayer.FactionStringId" />.</summary>
         </member>
         <member name="T:Realm.MapAPI.Components.UnitOwnerPlayer">
             <summary>
@@ -6594,19 +6795,24 @@
             </summary>
         </member>
         <member name="F:Realm.MapAPI.Components.UnitOwnerPlayer.Value">
-            <summary>Controlling player slot index value.</summary>
+            <summary>The player slot index that owns the entity.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.UnitOwnerPlayer.#ctor(System.Int32)">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.UnitOwnerPlayer"/> struct.</summary>
+            <summary>Creates the owner component from a player slot index.</summary>
+            <param name="value">The player slot index that owns the entity.</param>
         </member>
         <member name="P:Realm.MapAPI.Components.UnitOwnerPlayer.PlayerIndex">
-            <summary>Gets or sets the PlayerIndex property.</summary>
+            <summary>The player slot index that owns the entity, named as map scripts address it.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.UnitOwnerPlayer.op_Implicit(Realm.MapAPI.Components.UnitOwnerPlayer)~System.Int32">
-            <summary>Converts the instance to or from its primitive representation.</summary>
+            <summary>Reads the owner as the plain player slot index.</summary>
+            <param name="owner">The owner component to read.</param>
+            <returns>The player slot index.</returns>
         </member>
         <member name="M:Realm.MapAPI.Components.UnitOwnerPlayer.op_Implicit(System.Int32)~Realm.MapAPI.Components.UnitOwnerPlayer">
-            <summary>Converts the instance to or from its primitive representation.</summary>
+            <summary>Wraps a player slot index as an owner, so an owner can be assigned from an integer.</summary>
+            <param name="value">The player slot index that owns the entity.</param>
+            <returns>The owner component.</returns>
         </member>
         <member name="T:Realm.MapAPI.Components.Experience">
             <summary>
@@ -6614,19 +6820,19 @@
             </summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Experience.Current">
-            <summary>Current accumulated experience points value.</summary>
+            <summary>Experience points the entity has collected in total.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.Experience.#ctor(System.Int32)">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.Experience"/> struct.</summary>
+            <summary>Creates the experience an entity starts with, which is zero for a new hero.</summary>
         </member>
         <member name="P:Realm.MapAPI.Components.Experience.Value">
-            <summary>Gets or sets the Value property.</summary>
+            <summary>The stored amount, readable without unwrapping the struct.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.Experience.op_Implicit(Realm.MapAPI.Components.Experience)~System.Int32">
-            <summary>Converts the instance to or from its primitive representation.</summary>
+            <summary>Lets experience be read as a plain number, so a threshold check needs no unwrapping.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.Experience.op_Implicit(System.Int32)~Realm.MapAPI.Components.Experience">
-            <summary>Converts the instance to or from its primitive representation.</summary>
+            <summary>Lets a plain number be stored as experience, so a computed total needs no wrapping.</summary>
         </member>
         <member name="T:Realm.MapAPI.Components.Level">
             <summary>
@@ -6634,16 +6840,21 @@
             </summary>
         </member>
         <member name="F:Realm.MapAPI.Components.Level.Value">
-            <summary>Current hero advancement level value.</summary>
+            <summary>The hero's current advancement level, starting at one.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.Level.#ctor(System.Int32)">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.Level"/> struct.</summary>
+            <summary>Creates the level component.</summary>
+            <param name="value">The level the hero starts at.</param>
         </member>
         <member name="M:Realm.MapAPI.Components.Level.op_Implicit(Realm.MapAPI.Components.Level)~System.Int32">
-            <summary>Converts the instance to or from its primitive representation.</summary>
+            <summary>Lets the level stand where a plain number is expected.</summary>
+            <param name="level">The level component.</param>
+            <returns>The level as a number.</returns>
         </member>
         <member name="M:Realm.MapAPI.Components.Level.op_Implicit(System.Int32)~Realm.MapAPI.Components.Level">
-            <summary>Converts the instance to or from its primitive representation.</summary>
+            <summary>Lets a number stand where the level component is expected.</summary>
+            <param name="value">The level as a number.</param>
+            <returns>The level component.</returns>
         </member>
         <member name="T:Realm.MapAPI.Components.ModelScale">
             <summary>
@@ -6651,16 +6862,21 @@
             </summary>
         </member>
         <member name="F:Realm.MapAPI.Components.ModelScale.Value">
-            <summary>Mesh scaling factor value.</summary>
+            <summary>The factor the entity's mesh is drawn at, where one is its authored size.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.ModelScale.#ctor(System.Single)">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.ModelScale"/> struct.</summary>
+            <summary>Wraps one scaling factor.</summary>
+            <param name="value">The factor the entity's mesh is drawn at.</param>
         </member>
         <member name="M:Realm.MapAPI.Components.ModelScale.op_Implicit(Realm.MapAPI.Components.ModelScale)~System.Single">
-            <summary>Converts the instance to or from its primitive representation.</summary>
+            <summary>Reads the factor as a plain number, so a scale can be used where a float is wanted.</summary>
+            <param name="scale">The scale to read.</param>
+            <returns>The factor the scale holds.</returns>
         </member>
         <member name="M:Realm.MapAPI.Components.ModelScale.op_Implicit(System.Single)~Realm.MapAPI.Components.ModelScale">
-            <summary>Converts the instance to or from its primitive representation.</summary>
+            <summary>Wraps a plain number as a scale, so a scale can be assigned from a float.</summary>
+            <param name="value">The factor to wrap.</param>
+            <returns>The scale over that factor.</returns>
         </member>
         <member name="T:Realm.MapAPI.Components.PreviousRotationY">
             <summary>
@@ -6668,16 +6884,21 @@
             </summary>
         </member>
         <member name="F:Realm.MapAPI.Components.PreviousRotationY.Value">
-            <summary>The Value field.</summary>
+            <summary>The facing the unit had one simulation tick ago, in radians around the vertical axis.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.PreviousRotationY.#ctor(System.Single)">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.PreviousRotationY"/> struct.</summary>
+            <summary>States the facing a unit had a tick ago.</summary>
+            <param name="value">The facing, in radians around the vertical axis.</param>
         </member>
         <member name="M:Realm.MapAPI.Components.PreviousRotationY.op_Implicit(Realm.MapAPI.Components.PreviousRotationY)~System.Single">
-            <summary>Converts the instance to or from its primitive representation.</summary>
+            <summary>Reads the stored facing as a plain angle, so it compares and interpolates like any other.</summary>
+            <param name="rotation">The stored facing.</param>
+            <returns>The facing, in radians.</returns>
         </member>
         <member name="M:Realm.MapAPI.Components.PreviousRotationY.op_Implicit(System.Single)~Realm.MapAPI.Components.PreviousRotationY">
-            <summary>Converts the instance to or from its primitive representation.</summary>
+            <summary>Wraps an angle so it can be stored as the facing of the tick before.</summary>
+            <param name="value">The facing, in radians.</param>
+            <returns>The component holding that facing.</returns>
         </member>
         <member name="T:Realm.MapAPI.Components.RotationY">
             <summary>
@@ -6685,16 +6906,21 @@
             </summary>
         </member>
         <member name="F:Realm.MapAPI.Components.RotationY.Value">
-            <summary>Rotational azimuth heading around vertical Y-axis in radians.</summary>
+            <summary>The heading in radians, measured around the vertical axis.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.RotationY.#ctor(System.Single)">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.RotationY"/> struct.</summary>
+            <summary>Creates a heading from an angle in radians.</summary>
+            <param name="value">The heading in radians.</param>
         </member>
         <member name="M:Realm.MapAPI.Components.RotationY.op_Implicit(Realm.MapAPI.Components.RotationY)~System.Single">
-            <summary>Converts the instance to or from its primitive representation.</summary>
+            <summary>Reads the heading as the plain radians a rotation calculation takes.</summary>
+            <param name="rotation">The heading to read.</param>
+            <returns>The heading in radians.</returns>
         </member>
         <member name="M:Realm.MapAPI.Components.RotationY.op_Implicit(System.Single)~Realm.MapAPI.Components.RotationY">
-            <summary>Converts the instance to or from its primitive representation.</summary>
+            <summary>Wraps plain radians as a heading, so a calculation can store its result directly.</summary>
+            <param name="value">The heading in radians.</param>
+            <returns>The heading component.</returns>
         </member>
         <member name="T:Realm.MapAPI.Components.MovementStats">
             <summary>
@@ -6702,28 +6928,41 @@
             </summary>
         </member>
         <member name="F:Realm.MapAPI.Components.MovementStats.Speed">
-            <summary>Maximum linear traversal speed in world units per second.</summary>
+            <summary>The top speed the entity steers toward, in world units per second.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.MovementStats.Acceleration">
-            <summary>Acceleration rate in units per second squared.</summary>
+            <summary>How quickly the entity reaches its speed, in world units per second squared.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.MovementStats.TurnRate">
-            <summary>Rotational turning rate in radians per second.</summary>
+            <summary>How fast the entity turns toward its heading, in degrees per second.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.MovementStats.PushPriority">
-            <summary>Crowd simulation push avoidance priority.</summary>
+            <summary>Who wins when two units push each other apart, where a higher value pushes a lower one.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.MovementStats.Type">
-            <summary>Locomotion traversal medium.</summary>
+            <summary>How the entity travels, which decides the terrain and the obstacle layers it may cross.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.MovementStats.#ctor(System.Single,System.Single,System.Single,System.Int32,Realm.MapAPI.Components.MovementType)">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.MovementStats"/> struct.</summary>
+            <summary>
+                Builds movement stats in one call. Acceleration, turn rate and push priority default to zero, and a type that omits
+                the movement type walks on the ground.
+            </summary>
+            <param name="speed">The top speed the entity steers toward.</param>
+            <param name="acceleration">How quickly the entity reaches its speed.</param>
+            <param name="turnRate">How fast the entity turns toward its heading.</param>
+            <param name="pushPriority">Who wins when two units push each other apart.</param>
+            <param name="movementType">How the entity travels.</param>
         </member>
         <member name="M:Realm.MapAPI.Components.MovementStats.#ctor(System.Single,System.Single,System.Single,System.Int32,System.String)">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.MovementStats"/> struct.</summary>
+            <summary>Builds movement stats from a movement type by name, so a map file can state it as text.</summary>
+            <param name="speed">The top speed the entity steers toward.</param>
+            <param name="acceleration">How quickly the entity reaches its speed.</param>
+            <param name="turnRate">How fast the entity turns toward its heading.</param>
+            <param name="pushPriority">Who wins when two units push each other apart.</param>
+            <param name="movementType">How the entity travels, by name.</param>
         </member>
         <member name="P:Realm.MapAPI.Components.MovementStats.MovementType">
-            <summary>Gets or sets the movement type category as a readable string.</summary>
+            <summary>How the entity travels by name, which reads and writes the type the simulation uses.</summary>
         </member>
         <member name="M:Realm.MapAPI.Components.MovementStats.ParseMovementType(System.String)">
             <summary>Executes the ParseMovementType operation.</summary>
@@ -6734,16 +6973,19 @@
             </summary>
         </member>
         <member name="F:Realm.MapAPI.Components.MovementType.Ground">
-            <summary>Ground enumeration value.</summary>
+            <summary>Walks on ground the pathing map marks for ground movement, and cannot cross deep water.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.MovementType.Air">
-            <summary>Air enumeration value.</summary>
+            <summary>Flies, so it crosses every cell the pathing map marks for flying movement and ignores the rest.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.MovementType.Water">
-            <summary>Water enumeration value.</summary>
+            <summary>Swims, so it travels on water the pathing map marks for shallow or deep water.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.MovementType.Hover">
-            <summary>Hover enumeration value.</summary>
+            <summary>
+                Floats just above the surface it travels over, so it crosses water and ground alike but is still stopped by
+                terrain a ground unit cannot climb.
+            </summary>
         </member>
         <member name="T:Realm.MapAPI.Components.PlayerResources">
             <summary>
@@ -6754,40 +6996,65 @@
             <summary>Maximum custom resource slots supported in fixed buffer.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.PlayerResources.Gold">
-            <summary>Gold resource stockpile amount.</summary>
+            <summary>The gold this player holds.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.PlayerResources.Wood">
-            <summary>Wood resource stockpile amount.</summary>
+            <summary>The wood this player holds.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.PlayerResources.Stone">
-            <summary>Stone resource stockpile amount.</summary>
+            <summary>The stone this player holds.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.PlayerResources.Ore">
-            <summary>Ore resource stockpile amount.</summary>
+            <summary>The ore this player holds.</summary>
         </member>
         <member name="F:Realm.MapAPI.Components.PlayerResources.CustomSlots">
-            <summary>Fixed array buffer for custom resource categories.</summary>
+            <summary>
+                The stockpiles of the resources a map declared itself, each one filed at the slot its resource id hashes to.
+                Two custom resources that hash to the same slot share a stockpile, which is why the count stays small.
+            </summary>
         </member>
         <member name="M:Realm.MapAPI.Components.PlayerResources.#ctor(System.Int32,System.Int32,System.Int32,System.Int32)">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.PlayerResources"/> struct.</summary>
+            <summary>States the stockpile of every resource this player starts a match with.</summary>
+            <param name="gold">The gold the player starts with.</param>
+            <param name="wood">The wood the player starts with.</param>
+            <param name="stone">The stone the player starts with.</param>
+            <param name="ore">The ore the player starts with.</param>
         </member>
         <member name="M:Realm.MapAPI.Components.PlayerResources.#ctor(System.Collections.Generic.IDictionary{Realm.MapAPI.Components.ResourceId,System.Int32})">
-            <summary>Initializes a new instance of the <see cref="T:Realm.MapAPI.Components.PlayerResources"/> struct.</summary>
+            <summary>States the starting stockpile of every resource a map declared, by the resource's own id.</summary>
+            <param name="initial">The starting amount of each resource, or null for an empty stockpile.</param>
         </member>
         <member name="M:Realm.MapAPI.Components.PlayerResources.Get(Realm.MapAPI.Components.ResourceId)">
-            <summary>Executes the Get operation.</summary>
+            <summary>Reads how much of one resource the player holds.</summary>
+            <param name="id">The resource to read; gold, wood, stone and ore have their own fields, any other resource its slot.</param>
+            <returns>The amount held, which is zero for a resource the player has never been given.</returns>
         </member>
         <member name="M:Realm.MapAPI.Components.PlayerResources.Set(Realm.MapAPI.Components.ResourceId,System.Int32)">
-            <summary>Executes the Set operation.</summary>
+            <summary>Sets how much of one resource the player holds.</summary>
+            <param name="id">The resource to write; gold, wood, stone and ore have their own fields, any other resource its slot.</param>
+            <param name="value">The amount to hold.</param>
         </member>
         <member name="M:Realm.MapAPI.Components.PlayerResources.TryGetValue(Realm.MapAPI.Components.ResourceId,System.Int32@)">
-            <summary>Executes the TryGetValue operation.</summary>
+            <summary>Reads one resource, always successfully, so a caller can treat the stockpile as a map with no misses.</summary>
+            <param name="id">The resource to read.</param>
+            <param name="value">The amount held, which is zero for a resource the player has never been given.</param>
+            <returns>Always true, because every resource id has a slot.</returns>
         </member>
         <member name="M:Realm.MapAPI.Components.PlayerResources.ContainsKey(Realm.MapAPI.Components.ResourceId)">
-            <summary>Executes the ContainsKey operation.</summary>
+            <summary>Reports that every resource id has a slot, so iterating a stockpile never skips a resource.</summary>
+            <param name="id">The resource to test.</param>
+            <returns>Always true.</returns>
+        </member>
+        <member name="P:Realm.MapAPI.Components.PlayerResources.Item(Realm.MapAPI.Components.ResourceId)">
+            <summary>Reads and writes one resource by its id, so a stockpile can be used wherever a resource map is expected.</summary>
+            <param name="id">The resource to read or write.</param>
+            <returns>The amount the player holds.</returns>
         </member>
         <member name="P:Realm.MapAPI.Components.PlayerResources.Value">
-            <summary>Gets or sets the Value property.</summary>
+            <summary>
+                A copy of this stockpile, for a caller that wants the numbers it read to stay valid after the component is
+                written again.
+            </summary>
         </member>
     </members>
 </doc>

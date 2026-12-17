@@ -12,6 +12,10 @@ public static class ParallelRunner
 {
     public const int DefaultParallelThreshold = 64;
 
+    /// <summary>Runs the body for each item, on the calling thread when there are fewer items than the threshold.</summary>
+    /// <param name="count">How many items to run.</param>
+    /// <param name="body">The work for one item, which must not touch shared state.</param>
+    /// <param name="threshold">Item count from which the work is spread over several threads.</param>
     public static void Execute(int count, Action<int> body, int threshold = DefaultParallelThreshold)
     {
         if (count <= 0)
@@ -30,6 +34,14 @@ public static class ParallelRunner
         Parallel.For(0, count, body);
     }
 
+    /// <summary>
+    ///     Runs the body for each item and marks the world as forked while the workers hold it, so a structural write from
+    ///     one of them is caught instead of corrupting a buffer they are reading.
+    /// </summary>
+    /// <param name="count">How many items to run.</param>
+    /// <param name="body">The work for one item, which must not change the world's structure.</param>
+    /// <param name="workerLeaseWorld">The world whose buffers the workers read.</param>
+    /// <param name="threshold">Item count from which the work is spread over several threads.</param>
     public static void Execute(int count, Action<int> body, EcsWorld workerLeaseWorld, int threshold = DefaultParallelThreshold)
     {
         if (count <= 0)

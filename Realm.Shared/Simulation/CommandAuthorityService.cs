@@ -24,10 +24,6 @@ public partial class CommandAuthorityService
 
 	public Func<string, AbilityRules?>? AbilityRulesProvider { get; set; }
 
-	/// <summary>
-	///     The abilities a map registers while it runs, which no template declares. A card the script created is a
-	///     real command the player can press, so the authority has to be able to price and range-check it too.
-	/// </summary>
 	public Func<string, AbilityRules?>? ScriptAbilityRulesProvider { get; set; }
 
 	public Func<string, ProductionCosts?>? ProductionCostsProvider { get; set; }
@@ -44,11 +40,6 @@ public partial class CommandAuthorityService
 
 	public Action<int, float>? CostsPaidSink { get; set; }
 
-	/// <summary>
-	///     Raised with the unit whose consumable just changed and the consumable it now carries, or an empty id when it
-	///     lost one. The attachment lives in the world, so a map script watching its own consumables would otherwise never
-	///     hear that a purchase landed.
-	/// </summary>
 	public Action<int, string>? ConsumableChangedSink { get; set; }
 
 	public CommandTargetResolver Targets => _targets;
@@ -97,10 +88,11 @@ public ServerCommandResult ExecuteServerCommand(int peerId, NetworkCommand cmd)
 		string? spellId = needsSpellEffect ? cmd.ArgString : null;
 		Vector3 spellPosition = needsSpellEffect ? new Vector3(cmd.TargetPosition.X, cmd.TargetPosition.Y, cmd.TargetPosition.Z) : Vector3.Zero;
 		int spellTargetEntityId = needsSpellEffect ? cmd.TargetEntityId : 0;
+		int spellTargetInventorySlot = needsSpellEffect ? cmd.TargetInventorySlot : -1;
 
 		return new ServerCommandResult(
 			needsBuildUnit, buildUnitType, buildPosition, buildPeerOwner, buildWorkerServerEntityId,
-			needsSpellEffect, spellId, spellPosition, spellTargetEntityId,
+			needsSpellEffect, spellId, spellPosition, spellTargetEntityId, spellTargetInventorySlot,
 			stopVelocityEntityIds, holdVelocityEntityIds,
 			rejectedServerEntityIds, rejectionReason);
 	}

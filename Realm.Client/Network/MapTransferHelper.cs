@@ -228,8 +228,6 @@ public static class MapTransferHelper
 
 	public static bool HandleBeginMapTransfer(Godot.Node context, int senderId, string transferId, ref int activeEphemeralTransferPeerId)
 	{
-		// A lobby serves one map at a time, so the first peer that asks is the one it is serving. A second peer asking
-		// while that transfer is still running is refused rather than interleaved, because both would read the same chunks.
 		if (activeEphemeralTransferPeerId != 0 && activeEphemeralTransferPeerId != senderId)
 		{
 			GameLog.LogToConsole($"[{context.GetType().Name}] Rejecting map transfer {transferId} from peer {senderId}: already serving peer {activeEphemeralTransferPeerId}.");

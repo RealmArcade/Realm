@@ -125,12 +125,6 @@ public partial class ConflictResolutionDialog : FloatingDialogBase
 		_onClosed?.Invoke();
 	}
 
-	/// <summary>
-	///     Answers whether a file is one a priority decides: a file more than one map carries, other than the metadata
-	///     every composition merges and no priority can replace.
-	/// </summary>
-	/// <param name="asset">The file and the maps carrying it.</param>
-	/// <returns>Whether the dialog offers a priority for it.</returns>
 	private static bool IsDecidableConflict(MapReferenceAssetEntry asset)
 	{
 		return asset.IsConflicting

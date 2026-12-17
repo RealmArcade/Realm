@@ -6,11 +6,6 @@ using System.Threading.Tasks;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-///     The minimap's terrain background: a capture of the world from above, taken over two frames because the viewport
-///     has to settle first. Captures are serialised — a request that arrives while one is running marks the running one
-///     to go round again, so the last request is never dropped and never runs twice in parallel.
-/// </summary>
 public sealed class MinimapCapture
 {
 	private readonly Node _host;
@@ -25,7 +20,6 @@ public sealed class MinimapCapture
 		_area = area;
 	}
 
-	/// <summary>The overlay that draws the shroud and unit dots; asking it to redraw is all a colour change needs.</summary>
 	public MinimapOverlay? Overlay { get; set; }
 
 	public void QueueRedraw() => Overlay?.QueueRedraw();

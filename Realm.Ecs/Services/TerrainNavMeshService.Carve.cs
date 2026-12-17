@@ -1,4 +1,3 @@
-// Extracted from TerrainNavMeshService.cs (task 6 decomposition).
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -14,10 +13,19 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Ecs.Services;
 
+/// <inheritdoc/>
 public partial class TerrainNavMeshService
 {
+	/// <summary>
+	///     Cuts a round obstacle out of the terrain, in one pass over the cells and navigation polygons it touches rather
+	///     than a rebuild of the whole navigation mesh, and drops the paths that now cross it.
+	/// </summary>
+	/// <param name="state">The terrain the obstacle is carved into.</param>
+	/// <param name="pos">The centre of the obstacle in world space.</param>
+	/// <param name="radius">How far from the centre the obstacle blocks movement.</param>
 	public void CarveObstacle(ref TerrainState state, Vector3 pos, float radius)
 	{
+		if (radius <= 0f) return;
 		DtNavMesh? navMesh = state.NavMesh;
 		if (navMesh == null) return;
 		int width = state.Width;
@@ -31,8 +39,14 @@ public partial class TerrainNavMeshService
 		InvalidateIntersectingPaths(pos, radius + quadSize * 1.5f);
 	}
 
+	/// <summary>Cuts a rectangular obstacle out of the terrain, for a building whose footprint is not round.</summary>
+	/// <param name="state">The terrain the obstacle is carved into.</param>
+	/// <param name="pos">The centre of the obstacle in world space.</param>
+	/// <param name="halfWidth">Half the obstacle's size along X.</param>
+	/// <param name="halfDepth">Half the obstacle's size along Z.</param>
 	public void CarveObstacleBox(ref TerrainState state, Vector3 pos, float halfWidth, float halfDepth)
 	{
+		if (halfWidth <= 0f || halfDepth <= 0f) return;
 		DtNavMesh? navMesh = state.NavMesh;
 		if (navMesh == null) return;
 		int width = state.Width;
@@ -224,8 +238,16 @@ public partial class TerrainNavMeshService
 		});
 	}
 
+	/// <summary>
+	///     Puts back the pathing and navigation a round carve removed, leaving the cells another obstacle still covers
+	///     impassable and dropping the paths that ran through the area.
+	/// </summary>
+	/// <param name="state">The terrain the obstacle is removed from.</param>
+	/// <param name="pos">The centre of the obstacle in world space.</param>
+	/// <param name="radius">How far from the centre the obstacle blocked movement.</param>
 	public void UncarveObstacle(ref TerrainState state, Vector3 pos, float radius)
 	{
+		if (radius <= 0f) return;
 		DtNavMesh? navMesh = state.NavMesh;
 		if (navMesh == null) return;
 		int width = state.Width;
@@ -239,8 +261,14 @@ public partial class TerrainNavMeshService
 		InvalidateIntersectingPaths(pos, radius + quadSize * 2f);
 	}
 
+	/// <summary>Puts back what a rectangular carve removed, for a building that was destroyed.</summary>
+	/// <param name="state">The terrain the obstacle is removed from.</param>
+	/// <param name="pos">The centre of the obstacle in world space.</param>
+	/// <param name="halfWidth">Half the obstacle's size along X.</param>
+	/// <param name="halfDepth">Half the obstacle's size along Z.</param>
 	public void UncarveObstacleBox(ref TerrainState state, Vector3 pos, float halfWidth, float halfDepth)
 	{
+		if (halfWidth <= 0f || halfDepth <= 0f) return;
 		DtNavMesh? navMesh = state.NavMesh;
 		if (navMesh == null) return;
 		int width = state.Width;

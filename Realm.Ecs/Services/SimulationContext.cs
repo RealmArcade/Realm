@@ -10,21 +10,45 @@ namespace Realm.Ecs.Services;
 /// </summary>
 public class SimulationContext : IDisposable
 {
+	/// <summary>The component storage this match simulates in, and the only world these services read or write.</summary>
 	public EcsWorld World { get; private set; }
+
+	/// <summary>
+	///     The entity that carries the world's shared state, such as the terrain and the player entities, or
+	///     <see cref="Entity.Null" /> until a match builds one.
+	/// </summary>
 	public Entity WorldEntity { get; set; } = Entity.Null;
+
+	/// <summary>Whether the match has reached its end condition, after which the world stops stepping.</summary>
 	public bool IsGameOver { get; set; }
+
+	/// <summary>The name of the map this match runs, which its scripts are logged under.</summary>
 	public string ActiveMapName { get; set; } = "";
 
+	/// <summary>The definitions the loaded map registered: units, abilities, upgrades, items and their stats.</summary>
 	public DefinitionManager DefinitionManager { get; private set; }
+
+	/// <summary>The attack and ability stepping this match's fights run through.</summary>
 	public CombatService CombatService { get; private set; }
+
+	/// <summary>The movement stepping that moves bodies and applies the orders that move them.</summary>
 	public MovementService MovementService { get; private set; }
+
+	/// <summary>The movement and pathfinding service, which plans routes against the baked navmesh.</summary>
 	public MovementAndPathfindingService MovementPathfindingService { get; private set; }
+
+	/// <summary>The pathfinder a single-threaded caller plans with, sharing no state with the parallel pathfinders.</summary>
 	public NavMeshPathfinder NavMeshPathfinder { get; private set; }
 
 	/// <summary>The harvesting and placement rules this match runs under, as its map scripts declared them.</summary>
 	public MapRulesCatalog MapRules { get; private set; }
+	/// <summary>The stockpile reads and writes this match's player resources go through.</summary>
 	public PlayerResourceService PlayerResourceService { get; private set; }
+
+	/// <summary>The stat values this match's units are computed by, including what a map's formulas add.</summary>
 	public StatService StatService { get; private set; }
+
+	/// <summary>The services that bake and carve the navmesh the terrain is walked on.</summary>
 	public TerrainNavMeshService TerrainNavMeshService { get; private set; }
 
 	/// <summary>The harvesting and production stepping this match's resources run through.</summary>
@@ -73,6 +97,10 @@ public class SimulationContext : IDisposable
 	/// <summary>Whether a cast still spends its mana and starts its cooldown, which a cheat can waive.</summary>
 	public bool UnlimitedPowerEnabled { get; set; }
 
+	/// <summary>
+	///     Builds an empty world and every service that runs in it. A match is loaded into this context rather than by
+	///     building a context around it, so a process can reset one match into another without new services.
+	/// </summary>
 	public SimulationContext()
 	{
 		World = new EcsWorld { Context = this };
@@ -144,6 +172,7 @@ public class SimulationContext : IDisposable
 		UnlimitedPowerEnabled = false;
 	}
 
+	/// <summary>Releases the world this context simulated in, after which the context is no longer usable.</summary>
 	public void Dispose()
 	{
 		WorldEntity = Entity.Null;

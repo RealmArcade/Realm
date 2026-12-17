@@ -1,5 +1,3 @@
-﻿// Scene construction: the three-column layout, the left navigation (import, refresh, storage totals)
-// and the right navigation (the selected map's versions and actions).
 
 using System;
 using System.Collections.Generic;

@@ -17,7 +17,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Shared.Simulation;
 
-/// <summary>the cheat and consumable dispatchers and their target search.</summary>
 public partial class CommandAuthorityService
 	{
 	private bool DispatchCheatCommand(int peerId, NetworkCommand cmd, ref string rejectionReason)
@@ -139,12 +138,6 @@ public partial class CommandAuthorityService
 		return aimedAtRefusingUnit ? Entity.Null : best;
 	}
 
-	/// <summary>
-	///     Answers whether one unit may be given a consumable. The rule belongs to the unit's type and to the match, so a
-	///     map that never states it leaves every unit accepting one.
-	/// </summary>
-	/// <param name="unit">The unit a purchase would land on.</param>
-	/// <returns>Whether that unit accepts a consumable.</returns>
 	private bool ReceivesConsumable(Entity unit)
 	{
 		string definitionId = _context.World.Has<DefinitionId>(unit) ? _context.World.Get<DefinitionId>(unit).Value : string.Empty;

@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>scoring texels against the chroma key.</summary>
 public static partial class GlbPlayerColorProcessor
 	{
 	private static void ScoreSingleTexel(

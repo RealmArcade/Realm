@@ -5,11 +5,6 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the inspector needs from the editor: its node tree, the shared button styling, the FontAwesome face, the
-/// selection actions its bar fires, and the three steps the editor runs in the middle of the build (dialog
-/// creation, water swatches and editor preferences) which the inspector does not own.
-/// </summary>
 public sealed record InspectorPanelHooks(
 	Node Owner,
 	Action<Button, string, Action?, int, string> SetupButton,
@@ -25,12 +20,6 @@ public sealed record InspectorPanelHooks(
 	Action EditVfxRequested,
 	Func<bool> IsUpdatingInspectorUi);
 
-/// <summary>
-/// The selected-object inspector in the editor's right panel: the rotate/scale/erase bar, the range-coverage toggle,
-/// the player-owner row, the rig status label, and the "Edit Template" / "Edit VFX" actions. It owns those nodes; the
-/// dialog creation, water swatch refresh and preference pass that sit between them in the build stay on the editor
-/// and arrive as hooks so their position in the child order is unchanged.
-/// </summary>
 public sealed class InspectorPanel
 {
 	private const string BasePath = "RightSlidePanel/RightScroll/AccordionContainer/InspectorAccordion/ContentInspector";

@@ -16,11 +16,6 @@ using FileAccess = System.IO.FileAccess;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Bringing a map into local storage: the packages shipped beside the executable, a .rmap archive
-///     and a plain folder all end here, where the manifest is stored in the CAS, the files are
-///     extracted or copied into the archive directory, and the result is validated before it is indexed.
-/// </summary>
 public static class MapImportPipeline
 {
 	private const string EmbeddedMapsDirectoryName = "EmbeddedMaps";

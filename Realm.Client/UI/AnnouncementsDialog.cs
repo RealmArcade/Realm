@@ -11,11 +11,6 @@ using HttpClient = System.Net.Http.HttpClient;
 
 namespace Realm.Client.UI;
 
-/// <summary>
-///     The announcements sign-up. It posts the address straight to the Sender form the website embeds, so signing up from
-///     the game needs no browser and no API token: a form id is public by design, and the service's answer is the only
-///     statement about whether the address was accepted.
-/// </summary>
 [GlobalClass]
 public partial class AnnouncementsDialog : Control
 {

@@ -10,12 +10,6 @@ using static Godot.Control;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the swatch grid needs from the editor: the two selections a click can make, the two checkboxes that decide
-/// which of them a plain click means, the texture loader, and the label refresh that runs after a rebuild. The member
-/// keeps the wrapper's name because the localization generator only extracts keys from call sites naming a registered
-/// wrapper.
-/// </summary>
 public sealed record SwatchGridHooks(
 	Action<int, Button> SelectTerrain,
 	Action<int, Button> SelectCliff,
@@ -24,11 +18,6 @@ public sealed record SwatchGridHooks(
 	Func<int, Texture2D?> LoadTexture,
 	Action AfterRebuild);
 
-/// <summary>
-/// The texture palette in the texture card: one button per slot, thumbnails or flat colours inside them, the cyan and
-/// orange selection overlays, and the texture cache behind the thumbnails. The selection itself stays on the editor —
-/// this grid only reports which slot was clicked and which slots should look selected.
-/// </summary>
 public sealed class TextureSwatchGrid
 {
 	private const int Columns = 6;
@@ -50,16 +39,10 @@ public sealed class TextureSwatchGrid
 		_hooks = hooks;
 	}
 
-	/// <summary>True once the editor service has been replaced, which is the editor's cue to refresh the labels.</summary>
 	public bool IsDataStale => !ReferenceEquals(_dataService, GameContext.EditorService);
 
-	/// <summary>
-	/// Repopulates the slot data without touching the buttons. The label text reads that data on a timer, so a replaced
-	/// editor service only needs the data refreshed there.
-	/// </summary>
 	public void RefreshData() => RefreshDataFromWorkspace();
 
-	/// <summary>Hands the grid the two nodes the texture card owns, before the first <see cref="Setup"/>.</summary>
 	public void Attach(Control grid, ScrollContainer? scroll)
 	{
 		_grid = grid;
@@ -71,10 +54,6 @@ public sealed class TextureSwatchGrid
 
 	public void InvalidateTextureCache() => _textureCache.Clear();
 
-	/// <summary>
-	/// Frees the two selection overlays on teardown. They are reparented onto whichever swatch is selected, so they are
-	/// only orphaned (and only need freeing) when the swatch that held them is already gone.
-	/// </summary>
 	public void ReleaseOrphanedHighlights()
 	{
 		if (GodotObject.IsInstanceValid(_highlightPanel) && _highlightPanel.GetParent() == null)
@@ -101,10 +80,6 @@ public sealed class TextureSwatchGrid
 		_hooks.AfterRebuild();
 	}
 
-	/// <summary>
-	/// The cyan overlay marks the terrain texture that painting will use, the orange one the cliff texture. Both are
-	/// single panels that move onto the selected swatch rather than one panel per button.
-	/// </summary>
 	public void Highlight(Button? selectedSwatch)
 	{
 		_highlightPanel = MoveHighlightTo(_highlightPanel, selectedSwatch, "SwatchHighlightPanel", UIStyle.ColorCyanGlow);
@@ -154,8 +129,6 @@ public sealed class TextureSwatchGrid
 				var metadata = GameContext.MetadataService.LoadMetadata(wsPath);
 				var slots = TextureSwatchSlots.ResolveSlots(metadata.Textures, wsPath);
 
-				// The grid is only replaced once the workspace has been read: a document this build cannot read leaves the
-				// terrain textured with what is already on screen instead of clearing it to the default material.
 				GameContext.EditorService.Swatches.Clear();
 				GameContext.EditorService.Swatches.Populate(slots, wsPath);
 				return slots;
@@ -281,11 +254,6 @@ public sealed class TextureSwatchGrid
 		btn.TooltipText = $"{slotIndex}: {GameContext.EditorService.Swatches.DisplayNames[slotIndex]}";
 	}
 
-	/// <summary>
-	/// A left click paints with the ground texture unless shift is held or only the cliff checkbox is on, in which case
-	/// it picks the cliff texture; a right click always picks the cliff texture. The clicked button travels with the
-	/// choice so the cliff ring lands on the swatch that was actually clicked, not on one recomputed from the index.
-	/// </summary>
 	private void HandleInput(InputEvent @event, int slotIndex, Button btn)
 	{
 		if (@event is not InputEventMouseButton mouseEvent || !mouseEvent.Pressed) return;

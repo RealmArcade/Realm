@@ -183,19 +183,11 @@ public partial class GameOver : Control
 
 	private bool _matchResultReported;
 
-	/// <summary>
-	///     Records how this multiplayer match ended against the signed-in player's record, once. A single-player game or a
-	///     playtest is not counted, and neither is a screen with no account: the record is the authority's, and it is only
-	///     asked for something it can attribute. Called once the outcome is known, because a card that is built before it is
-	///     told how the match ended would report the wrong one.
-	/// </summary>
 	public void ReportMatchResult()
 	{
 		if (_matchResultReported) return;
 		_matchResultReported = true;
 
-		// The result line is captured before any account check: an exported diagnostics summary states how the last match
-		// ended whether or not there is a record to report it against.
 		DiagnosticsService.LastMatchSummary = $"{(GameContext.IsGameOver ? "finished" : "left early")}, {(GameContext.SessionState.IsTestMode ? "playtest" : "match")}, map {GameContext.ActiveMapName}";
 
 		if (GameContext.Host?.IsRankedMultiplayerMatch != true) return;
@@ -203,10 +195,6 @@ public partial class GameOver : Control
 		GameContext.Steam.RecordMatchResult(_isVictory);
 	}
 
-	/// <summary>
-	///     Names this match for the record it is counted in. The seed alone repeats across matches, so the moment the match
-	///     began is carried with it: the pair is what the authority uses to count one match once however often it is told.
-	/// </summary>
 	private static string DescribeMatchForRecord()
 	{
 		LobbyManager? lobby = GameContext.Lobby;
@@ -490,12 +478,6 @@ public partial class GameOver : Control
 		}
 	}
 
-	/// <summary>
-	///     Whether a row gets the friend-request button: a seat played by a person, whose own client stated a Steam id, who is
-	///     not already this screen's Steam friend, and not this screen's own seat. Steam has nothing to add for a computer
-	///     seat, nothing to name for a player who is not running inside Steam, nothing to do with a request to itself, and
-	///     nothing to ask for somebody it already lists as a friend.
-	/// </summary>
 	private static bool OffersFriendRequest(in StatsRow row)
 	{
 		if (row.IsComputer || row.SteamId == 0) return false;
@@ -506,10 +488,6 @@ public partial class GameOver : Control
 		return !GameContext.Steam.IsFriend(row.SteamId);
 	}
 
-	/// <summary>
-	///     Puts Steam's add-friend dialog in front of the player for the person behind a seat. Steam owns the request itself:
-	///     no game can send one on a player's behalf, so the dialog is the whole of the action and its confirmation is Steam's.
-	/// </summary>
 	private static void RequestSteamFriend(string playerName, ulong playerSteamId)
 	{
 		if (!GameContext.Steam.IsAvailable)
@@ -524,11 +502,6 @@ public partial class GameOver : Control
 		GameContext.UserInterface?.ShowPopupMessage(TranslationServer.Translate("STEAM FRIEND REQUEST"), string.Format(TranslationServer.Translate("Steam could not open the add friend dialog for {0}."), playerName));
 	}
 
-	/// <summary>
-	///     The last cell of a row, which is the one place a player can act on the people they just played with. Every row
-	///     holds the cell whether or not it offers the button, so the columns above and below it stay lined up, and a row whose
-	///     seat is a computer or belongs to this screen holds an empty one.
-	/// </summary>
 	private Control CreateFriendCell(in StatsRow row)
 	{
 		if (!OffersFriendRequest(row)) return new Control { Name = "FriendCell_Spacer", CustomMinimumSize = new Vector2(FriendColumnWidth, 0) };

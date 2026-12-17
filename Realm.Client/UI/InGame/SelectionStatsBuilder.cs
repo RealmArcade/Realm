@@ -3,10 +3,6 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-/// The nodes the selection frame hosts: the scrolling stats column and the production box beside it. Both stay hidden
-/// until a single selection has something to show, which is why they are built with Visible = false.
-/// </summary>
 public sealed record SelectionStatsNodes(
 	HBoxContainer Container,
 	UnitStatsPanel StatsPanel,
@@ -17,10 +13,6 @@ public sealed record SelectionStatsNodes(
 	Label ProductionQueueLabel,
 	HBoxContainer QueueSlots);
 
-/// <summary>
-/// Builds the selection frame's stats and production column. The portrait panel drives every node this returns, so the
-/// shape is the contract between the two: the HUD builds it once and hands the parts to that panel.
-/// </summary>
 public static class SelectionStatsBuilder
 {
 	public static SelectionStatsNodes Create(Control selectionFrame)
@@ -69,9 +61,6 @@ public static class SelectionStatsBuilder
 		productionTitle.AddThemeColorOverride("font_color", UIStyle.ColorBronze);
 		productionBox.AddChild(productionTitle);
 
-		// The capacity reading belongs to the map, not to the engine: a map that gates production by capacity publishes the
-		// soldiers a building maintains against what it grants, and this line shows whatever it published. A map with no
-		// such reading keeps the line hidden, so a queue-based map loses nothing.
 		var productionCapacity = new Label();
 		productionCapacity.Name = "ProductionCapacity_Label";
 		productionCapacity.HorizontalAlignment = HorizontalAlignment.Center;

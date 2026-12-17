@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>the final scene check and the parameter validation it repeats.</summary>
 public static unsafe partial class GlbLodGenerator
 	{
 	private static void SanityCheckFinalScenes(JsonObject root)

@@ -137,12 +137,6 @@ public static class MapWorldLoader
 		SpawnPlacedUnits(loaded);
 	}
 
-	/// <summary>
-	///     States the rules a match runs under from the declarations the map itself carries, so both processes hold the
-	///     same answers without either holding a second copy that can drift.
-	/// </summary>
-	/// <param name="rules">The rules catalog of this process's match.</param>
-	/// <param name="properties">The map's own properties, or null when the map states none.</param>
 	public static void ApplyMapRules(MapRulesCatalog rules, MapInfoMetadata? properties)
 	{
 		rules.SetUnitBarVisibility(
@@ -278,15 +272,6 @@ public static class MapWorldLoader
 		world.SetOrAdd(loaded.WorldEntity, mappingState);
 	}
 
-	/// <summary>
-	///     Answers who starts out as whose ally from the seats the match was given. A team is a side, so two seated players
-	///     sharing a non-zero team are allied and the rest are enemies, which is the same reading a lobby's team selector
-	///     is making. The result is written as the world's relationship table rather than left to the fallback, because a
-	///     table that exists is the one combat and every screen ask, and an empty one would overrule the teams with
-	///     "nobody is anything to anybody". Every pair is decided, so the answer a screen draws from the table is the same
-	///     answer the authority fights by, and a slot that belongs to no team, such as the neutral slot, is nobody's ally.
-	/// </summary>
-	/// <param name="players">The seated player slots, with their teams already applied.</param>
 	private static PlayerRelationshipMatrix BuildTeamRelationshipMatrix(ScriptPlayer[] players)
 	{
 		var relationships = new PlayerRelationshipMatrix();
@@ -308,12 +293,6 @@ public static class MapWorldLoader
 		return relationships;
 	}
 
-	/// <summary>
-	///     Creates the player entities before the map places anything. A player slot is read through its entity id everywhere
-	///     the shared memory indexes a player, so the seats have to hold the first entity ids after the world entity: a board
-	///     that places a thousand props first would otherwise put every player beyond the arrays that describe them.
-	/// </summary>
-	/// <param name="loaded">The map that is being loaded.</param>
 	private static void ReservePlayerEntities(LoadedMap loaded)
 	{
 		EcsWorld world = loaded.World;

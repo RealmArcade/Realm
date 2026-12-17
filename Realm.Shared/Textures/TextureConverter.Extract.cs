@@ -6,7 +6,6 @@ using SkiaSharp;
 
 namespace Realm.Shared.Textures;
 
-/// <summary>pulling images and webp back out of an rtex, and the metadata parsing it needs.</summary>
 public static partial class TextureConverter
 	{
 	public static SKBitmap? ExtractImageFromRtex(string rtexPath, int layer = 0)

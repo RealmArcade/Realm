@@ -7,6 +7,13 @@ namespace Realm.Ecs.Common;
 /// </summary>
 public static class IdExtensions
 {
+	/// <summary>
+	///     Creates a type-safe TagId wrapper from a string.
+	///     Performs a runtime check to ensure the ID is registered with the DefinitionManager.
+	/// </summary>
+	/// <param name="id">The tag name the map authored.</param>
+	/// <param name="manager">The definitions the loaded map registered.</param>
+	/// <returns>The tag's identifier, ready to store in a component.</returns>
 	public static TagId AsTagId(this string id, DefinitionManager manager)
 	{
 		var tag = manager.GetTag(id);

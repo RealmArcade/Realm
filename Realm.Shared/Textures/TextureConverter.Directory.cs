@@ -6,7 +6,6 @@ using SkiaSharp;
 
 namespace Realm.Shared.Textures;
 
-/// <summary>converting every texture in a directory.</summary>
 public static partial class TextureConverter
 	{
 	public static int ConvertTextureDirectory(

@@ -5,12 +5,6 @@ using static Godot.Control;
 
 namespace Realm.Client.UI;
 
-/// <summary>
-///     The first screen of a launch that could not reach Steam. It is a choice rather than a dead end: the player retries
-///     Steam, continues into a local-only installation that still plays single-player and runs the editor, or quits. It
-///     states what is missing before the player decides, because a menu that silently dropped every Steam-backed action would
-///     look like a broken build.
-/// </summary>
 [GlobalClass]
 public partial class SteamStartupGate : Control
 {
@@ -19,10 +13,8 @@ public partial class SteamStartupGate : Control
 	private Button _continueButton = null!;
 	private Button _quitButton = null!;
 
-	/// <summary>Raised once the player has a usable Steam identity, or has chosen to carry on without one.</summary>
 	public event Action? Resolved;
 
-	/// <summary>Raised when the player chose to quit instead of continuing.</summary>
 	public event Action? QuitRequested;
 
 	public override void _Ready()

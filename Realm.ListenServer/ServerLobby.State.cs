@@ -10,13 +10,10 @@ using Realm.Shared.Simulation;
 
 namespace Realm.ListenServer;
 
-/// <summary>describing the lobby state and publishing link statistics.</summary>
 public partial class ServerLobby
 	{
 	public void SendStateTo(int peerId)
 	{
-		// A member standing in the room without a seat still reads the room: that is what tells it the lobby gates its seats
-		// with a code and offers it the field to type it in.
 		if (!TryGetSeat(peerId, out _) && !_waitingJoins.ContainsKey(peerId)) return;
 
 		_send(peerId, NetworkFrameKind.LobbyState, SerializeStateFor(DescribeState(), peerId), FrameDelivery.Reliable);
@@ -91,8 +88,6 @@ public partial class ServerLobby
 		};
 	}
 
-	/// <summary>Copies which player slots this lobby leaves open, indexed by slot.</summary>
-	/// <returns>One entry per player slot, where true means the slot accepts a player.</returns>
 	private bool[] CopyOpenSlots()
 	{
 		var openSlots = new bool[_openSlots.Length];
@@ -100,8 +95,6 @@ public partial class ServerLobby
 		return openSlots;
 	}
 
-	/// <summary>Describes the match settings the lobby's map declared, which every seat reads to show them.</summary>
-	/// <returns>One entry per declared setting, in the order their identifiers name them.</returns>
 	private LobbyMatchSettingMessage[] DescribeMatchSettings()
 	{
 		if (_matchSettings.Count == 0) return Array.Empty<LobbyMatchSettingMessage>();
@@ -126,17 +119,8 @@ public partial class ServerLobby
 		return settings;
 	}
 
-	/// <summary>
-	///     Whether a player who joins while the match is running watches for a delay before the board is described to them.
-	///     It starts at the core game's answer - on - and follows the map's own default and then the host from the moment
-	///     either states one.
-	/// </summary>
 	public bool SpectatorDelay { get; private set; } = true;
 
-	/// <summary>
-	///     Republishes the measured link of every seat on an interval, because nothing else in a quiet lobby changes: the
-	///     round trip a peer is waiting on is not an event the lobby is told about.
-	/// </summary>
 	private void RefreshLinkStatistics(double deltaSeconds)
 	{
 		_linkStatisticsTimer += Math.Max(0.0, deltaSeconds);
@@ -173,8 +157,6 @@ public partial class ServerLobby
 			changed |= PublishSeatLink(seat, statistics.Value.RoundTripMilliseconds, statistics.Value.JitterMilliseconds, statistics.Value.PacketLossPercent);
 		}
 
-		// The administrator runs its own authority, so no transit belongs to its own row: it states the average of the links
-		// it serves, and nothing at all while it serves nobody.
 		foreach (var pair in _seats)
 		{
 			LobbySeat seat = pair.Value;

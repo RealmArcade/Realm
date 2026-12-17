@@ -7,7 +7,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>the linear rgb to oklab conversions the despill works in.</summary>
 public static partial class GlbInMemoryColorPreprocessor
 	{
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]

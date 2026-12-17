@@ -3,11 +3,6 @@ using Realm.Ecs.Components.Core;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Remembers the last brush shape, rotation, scale and brush size the editor's sliders were set to, and reports
-///     whether a new value actually differs. The HUD writes through here so a re-layout or a reopened panel does not
-///     apply the same value twice, and the editor does not record an undo entry for a setting that did not change.
-/// </summary>
 public sealed class EditorPlacementSettings
 {
 	private bool _hasLastBrushShape;
@@ -23,7 +18,6 @@ public sealed class EditorPlacementSettings
 
 	public float LastBrushSize { get; private set; } = float.NaN;
 
-	/// <summary>Returns false when the HUD is repeating the shape it already set.</summary>
 	public bool TrySetBrushShape(bool isSquare)
 	{
 		if (_hasLastBrushShape && _lastBrushShapeIsSquare == isSquare) return false;

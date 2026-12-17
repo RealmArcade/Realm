@@ -5,11 +5,6 @@ using ZstdSharp;
 
 namespace Realm.Shared.Network;
 
-/// <summary>
-///     The compressors and scratch buffer one publish lane encodes with. A lane keeps its own for the life of the match
-///     and disposes them with it, so encoding no longer depends on which pool thread happens to run a lane's work, and
-///     the native compressors have an owner that can release them instead of living until the process ends.
-/// </summary>
 public class SnapshotCompressor : IDisposable
 {
 	private Compressor? _deltaCompressor;
@@ -44,11 +39,6 @@ public class SnapshotCompressor : IDisposable
 	}
 }
 
-/// <summary>
-///     The decompressor and scratch buffer one screen reads descriptions with. It belongs to the session that reads them
-///     and is disposed with it, so the native decompressor has an owner rather than living on whichever thread happened
-///     to decode first.
-/// </summary>
 public class SnapshotDecompressor : IDisposable
 {
 	private Decompressor? _decompressor;
@@ -87,12 +77,6 @@ public static class SnapshotWireFormat
 
 	public const int DeltaCompressionLevel = 1;
 
-	/// <summary>
-	///     Frames one compressed description. The frame is a fresh array rather than a slice of the scratch buffer on purpose:
-	///     the match hands it to the transport and keeps it in the peer's frame ring for repair, so it has to outlive the next
-	///     description that reuses the scratch buffer. One allocation per peer per tick is the price of that lifetime, and the
-	///     serialized buffer beside it is not allocated at all.
-	/// </summary>
 	public static byte[] EncodeWith(Compressor compressor, ref byte[]? compressionBuffer, ReadOnlySpan<byte> serialized)
 	{
 		int bound = Compressor.GetCompressBound(serialized.Length);
@@ -107,11 +91,6 @@ public static class SnapshotWireFormat
 		return frame;
 	}
 
-	/// <summary>
-	///     Decompresses a frame into a buffer the caller keeps, so a screen reading thirty descriptions a second does not
-	///     hand the allocator a new buffer of the frame's own size for each of them. A baseline is over a hundred kilobytes,
-	///     which is a large-object allocation every time one arrives.
-	/// </summary>
 	public static ReadOnlySpan<byte> DecodeWith(Decompressor decompressor, byte[] frame, ref byte[] serializedBuffer)
 	{
 		if (frame.Length == 0) return ReadOnlySpan<byte>.Empty;

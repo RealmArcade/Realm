@@ -3,11 +3,6 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-/// The in-match hotkey reference: the artwork frame, the four shortcut groups and their rows, and the plate's own
-/// placement, which has to sit over the playfield rather than the console. The panel builds itself into the HUD it is
-/// given and owns whether it is showing, so the HUD only toggles it and tells it how much room the playfield has.
-/// </summary>
 public sealed class HotkeyReferencePanel
 {
 	private const float PanelHalfWidth = 240f;
@@ -76,10 +71,6 @@ public sealed class HotkeyReferencePanel
 
 	public bool Visible => Root?.Visible ?? false;
 
-	/// <summary>
-	/// Builds the plate and parents it to the HUD. Nothing is shown until <see cref="Toggle"/> is called, because the
-	/// reference is opened from the minimap's key button.
-	/// </summary>
 	public void Build(Node owner)
 	{
 		Root = new PanelContainer();
@@ -135,14 +126,6 @@ public sealed class HotkeyReferencePanel
 		if (Root != null) Root.Visible = false;
 	}
 
-	/// <summary>
-	/// Centres the plate on the playfield, which is the area above the bottom console rather than the whole window. The
-	/// offsets are relative to the centre anchor, so a taller console pushes the plate up.
-	/// </summary>
-	/// <summary>
-	/// Centres the reference over the playfield rather than the screen, so the console artwork never cuts through it. The
-	/// console height follows the same 1920-scaled rule the console layout uses.
-	/// </summary>
 	public void CenterInPlayfield(float viewportWidth, float viewportHeight)
 	{
 		float vpW = viewportWidth <= 0f ? 1920f : viewportWidth;
@@ -162,10 +145,6 @@ public sealed class HotkeyReferencePanel
 		Root.OffsetBottom = Root.OffsetTop + PanelHeight;
 	}
 
-	/// <summary>
-	/// HUD scaling pivots on the plate's own centre so it grows away from the playfield centre instead of from its
-	/// corner.
-	/// </summary>
 	public void ApplyScale(float scale)
 	{
 		if (Root == null) return;
@@ -272,10 +251,6 @@ public sealed class HotkeyReferencePanel
 		return catHeader;
 	}
 
-	/// <summary>
-	/// One shortcut: the key badge keeps a fixed width so the descriptions line up down the column, and the rows
-	/// alternate their background so a long group stays readable.
-	/// </summary>
 	private static PanelContainer CreateRow(string key, string desc, int rowIndex)
 	{
 		var rowPanel = new PanelContainer();

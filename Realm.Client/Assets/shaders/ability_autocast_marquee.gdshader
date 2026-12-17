@@ -1,9 +1,5 @@
 shader_type canvas_item;
 
-// A dashed frame drawn over an ability card whose ability supports auto-cast. The dashes travel on their own, from the
-// renderer's clock, so no script walks this overlay per frame, and they stand still while that auto-cast is off so the
-// frame says "this card can cast itself" whether or not it currently is. A still frame is also drawn dimmer, so on and
-// off are told apart at a glance rather than by noticing that nothing is moving.
 
 uniform vec4 accent_color : source_color = vec4(1.0, 0.83, 0.32, 1.0);
 uniform vec4 shade_color : source_color = vec4(0.05, 0.04, 0.02, 0.9);

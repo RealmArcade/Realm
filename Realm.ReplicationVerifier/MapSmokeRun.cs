@@ -151,10 +151,6 @@ public static class MapSmokeRun
 		return failures > 0 ? 1 : 0;
 	}
 
-	/// <summary>
-	///     Runs the draft far enough for the map to withhold what it withholds, then states what one peer would be told
-	///     about each unit: whether an exception is addressed by slot or by name, and how many of each the unit carries.
-	/// </summary>
 	private static void DescribeAbilityHiding(LoadedMap map, ServerSimulation simulation, int seconds)
 	{
 		simulation.ApplyConsoleCommand(1, new ScriptConsoleCommand { Command = "-unlockTiles", SelectedUnitEntityId = 0 });

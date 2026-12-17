@@ -6,11 +6,6 @@ using Realm.Ecs.Components.Meta;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     What the editor has loaded for decals: the decoded asset per cache key, the packed ORM and normal maps drawn
-///     from the same files, and the metadata lookups that decide which file a decal id names. The maps are keyed by
-///     the pair of source textures they were packed from, so replacing one decal does not throw away the other's.
-/// </summary>
 public sealed class EditorDecalAssets
 {
 	public Dictionary<string, DecalAssetData> Assets { get; } = new();
@@ -61,7 +56,6 @@ public sealed class EditorDecalAssets
 		EditorDecalMetadata.ParseExternalDecalMetadata(meta, ref cols, ref rows);
 	}
 
-	/// <summary>Whether the caller supplied any frame layout of its own, which outranks the file's own metadata.</summary>
 	public static bool HasOverrides(int overrideCols, int overrideRows, float overrideFps, bool? overrideSubframeBlend)
 	{
 		return overrideCols > 0 || overrideRows > 0 || overrideFps > 0.001f || overrideSubframeBlend.HasValue;

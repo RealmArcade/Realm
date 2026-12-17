@@ -3,11 +3,6 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Making a splat map reference its neighbours' textures: after an edit, every touched cell adopts
-///     the indices its four neighbours blend so that adjacent quads can share a texture slot instead of
-///     falling back to a blend of two different slots. A pure pass over the matrix it is handed.
-/// </summary>
 public static class EditorSplatAlignment
 {
 	public static void AlignSplatMapMatrix(TerrainSplatWeights[,] splatMatrix, int minX, int minZ, int maxX, int maxZ)

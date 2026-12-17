@@ -6,12 +6,6 @@ using Realm.Ecs.Components.Core;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-/// Scattering a prop, unit or decal clump inside the brush: random or square jitter, a terrain height under
-/// each piece, scale variation, and a spacing check against both the pieces of this clump and the points
-/// already placed in the drag, so the pieces do not overlap. It is a pure function of its arguments - the
-/// clump session hands it the points it has collected and the editor hands it the symmetry settings.
-/// </summary>
 public static class EditorClumpPlacement
 {
 

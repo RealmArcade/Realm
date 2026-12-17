@@ -38,6 +38,7 @@ public partial class MapEditorHUD
 		if (GetNodeOrNull<Control>("GenerationOverlay") != null) return true;
 		if (GetNodeOrNull<Control>("AgreementOverlay") != null) return true;
 		if (_scaleMapDialog != null && _scaleMapDialog.IsVisibleInTree()) return true;
+		if (WasmConsoleWindow.IsAnyConsoleUnderPoint(mousePos)) return true;
 		if (FloatingDialogBase.IsMouseOverAnyDialogOpen(mousePos)) return true;
 		return false;
 	}
@@ -132,11 +133,6 @@ public partial class MapEditorHUD
 		return false;
 	}
 
-	/// <summary>
-	/// Scrolls the sidebar column under the mouse with the wheel. The columns hold cards that grow to their content
-	/// rather than clip it, so a stack taller than the screen is reachable by scrolling it; the wheel is taken here
-	/// because the cards themselves cover the column and swallow the event before the scroller can see it.
-	/// </summary>
 	public bool TryScrollSidebarUnderMouse(InputEventMouseButton wheelEvent)
 	{
 		if (wheelEvent.ButtonIndex != MouseButton.WheelUp && wheelEvent.ButtonIndex != MouseButton.WheelDown) return false;

@@ -3,11 +3,6 @@ using Godot;
 
 namespace Realm.Client.Utils;
 
-/// <summary>
-///     Stand-in artwork for things that have no real icon yet. Each entry is generated once at runtime and cached, and
-///     is addressed by a <c>placeholder://</c> path so tooltip markup can reference it exactly like a file icon.
-///     Replace an entry with the real asset path once the art exists.
-/// </summary>
 public static class PlaceholderIcons
 {
 	public const string ManaPath = "placeholder://mana";
@@ -48,7 +43,6 @@ public static class PlaceholderIcons
 				float dy = y - center;
 				float distance = MathF.Sqrt((dx * dx) + (dy * dy));
 
-				// One pixel of coverage at the edge keeps the circle from looking stepped at 16 px.
 				float coverage = Math.Clamp(radius - distance + 0.5f, 0f, 1f);
 				if (coverage <= 0f) continue;
 

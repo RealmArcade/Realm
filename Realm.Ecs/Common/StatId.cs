@@ -9,13 +9,18 @@ namespace Realm.Ecs.Common;
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public readonly record struct StatId
 {
+	/// <summary>The string registry id of the stat's name.</summary>
 	public int StringId { get; }
 
+	/// <summary>Wraps a stat name that a definition or a map script authored.</summary>
+	/// <param name="value">The name of the stat.</param>
 	public StatId(string value)
 	{
 		StringId = StringRegistry.GetOrAdd(value);
 	}
 
+	/// <summary>Wraps a primary attribute under the name the engine stores it as.</summary>
+	/// <param name="attribute">The attribute to name.</param>
 	public StatId(AttributeType attribute)
 	{
 		string val = attribute switch
@@ -31,6 +36,11 @@ public readonly record struct StatId
 		StringId = StringRegistry.GetOrAdd(val);
 	}
 
+	/// <summary>
+	///     Wraps a combat stat under the name the engine stores it as, so a few aliases such as damage resolve to the shared
+	///     stat keys instead of a second name for the same number.
+	/// </summary>
+	/// <param name="combatStat">The combat stat to name.</param>
 	public StatId(CombatStatType combatStat)
 	{
 		string val = combatStat switch
@@ -61,5 +71,6 @@ public readonly record struct StatId
 		StringId = StringRegistry.GetOrAdd(val);
 	}
 
+	/// <summary>The stat's name, resolved through the string registry.</summary>
 	public string Value => StringRegistry.Get(StringId);
 }

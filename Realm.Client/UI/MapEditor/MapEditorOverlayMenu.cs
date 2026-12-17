@@ -7,20 +7,11 @@ using Realm.Ecs.Components.Core;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the overlay menu needs from the editor: the viewport panel that owns the popup and its grid button, and the polar
-/// configuration row, which the viewport panel builds but the editor keeps because the symmetry pass also shows it.
-/// </summary>
 public sealed record OverlayMenuHooks(
 	Node Owner,
 	Func<ViewportPanel?> Viewport,
 	Func<Control?> PolarConfigRow);
 
-/// <summary>
-/// The overlay (grid / polar / camera bounds / wireframe) menu and the readouts on its button. The popup's items are
-/// indexed by position, so the four update paths all go through one checked-setter rather than four copies of the
-/// item-index dance.
-/// </summary>
 public sealed class MapEditorOverlayMenu
 {
 	private const int GridItem = 0;
@@ -32,10 +23,6 @@ public sealed class MapEditorOverlayMenu
 
 	public MapEditorOverlayMenu(OverlayMenuHooks hooks) => _hooks = hooks;
 
-	/// <summary>
-	/// Rebuilds the checkmarks from the live editor state before showing, so a shortcut or the symmetry pass that changed
-	/// a mode while the popup was closed is reflected when it opens.
-	/// </summary>
 	public void Open()
 	{
 		var viewport = _hooks.Viewport();
@@ -54,10 +41,6 @@ public sealed class MapEditorOverlayMenu
 		viewport.OverlayPopup.Popup();
 	}
 
-	/// <summary>
-	/// Called by the game host when the grid mode changes anywhere else. The button keeps its glyph; only the checkmarks
-	/// and the polar row follow.
-	/// </summary>
 	public void UpdateExternal(GridOverlayMode mode)
 	{
 		var viewport = _hooks.Viewport();
@@ -73,10 +56,6 @@ public sealed class MapEditorOverlayMenu
 		UpdatePolarSubControls(mode);
 	}
 
-	/// <summary>
-	/// The polar options are only meaningful while the polar grid is drawn, and the pivot reset is also useful with any
-	/// symmetry mode because that is what re-centres the mirrored selection.
-	/// </summary>
 	public void UpdatePolarSubControls(GridOverlayMode mode)
 	{
 		var viewport = _hooks.Viewport();

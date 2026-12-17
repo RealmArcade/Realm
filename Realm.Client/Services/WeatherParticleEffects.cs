@@ -4,10 +4,6 @@ using Realm.Client.UI;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-/// Owns the single particle node that draws rain or snow around the camera, and the fog side-effects of a weather
-/// change. <see cref="EnvironmentService"/> keeps the public weather surface and forwards here.
-/// </summary>
 public sealed class WeatherParticleEffects
 {
 	private CpuParticles3D? _weatherParticles = null;
@@ -171,10 +167,6 @@ public sealed class WeatherParticleEffects
 		_activeParticleDensity = 0;
 	}
 
-	/// <summary>
-	/// Applies a weather's particles, and turns fog off on the host for clear weather. Non-clear fog is left to
-	/// <see cref="EnvironmentService.UpdateEnvironmentalFog"/>.
-	/// </summary>
 	public void ApplyWeatherToTarget(Node3D? targetHost, string weather, int particleDensity)
 	{
 		if (targetHost == null) return;

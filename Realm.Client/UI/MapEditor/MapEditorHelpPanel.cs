@@ -5,19 +5,10 @@ using static Godot.Control;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the manual needs from the editor: the node it parents itself to, and the button styling. The member keeps the
-/// wrapper's name because the localization generator only extracts keys from call sites naming a registered wrapper.
-/// </summary>
 public sealed record HelpPanelHooks(
 	Node Owner,
 	Action<Button, string, Action, int> SetupButton);
 
-/// <summary>
-/// The editor's reference manual: the overlay, the manual artwork behind it, the hotkey grid grouped by section, and the
-/// close button. It owns its overlay so a second toggle closes it, and reports whether it was open so the Escape path can
-/// use the same close.
-/// </summary>
 public sealed class MapEditorHelpPanel
 {
 	private readonly HelpPanelHooks _hooks;
@@ -30,7 +21,6 @@ public sealed class MapEditorHelpPanel
 
 	public ColorRect? Panel => _panel;
 
-	/// <summary>Closes the manual if it is open, and reports whether it was.</summary>
 	public bool Close()
 	{
 		if (_panel == null) return false;

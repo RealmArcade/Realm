@@ -60,12 +60,6 @@ public static class PlayerColorPalette
 
 	public static string GetName(int playerIndex) => GetEntry(playerIndex).Name;
 
-	/// <summary>
-	///     Reads one palette colour packed as 0xRRGGBBAA, which is how a lobby states a seat's colour and how a match that
-	///     never had a lobby still names the colour its players wear.
-	/// </summary>
-	/// <param name="playerIndex">The palette index.</param>
-	/// <returns>The colour, packed as 0xRRGGBBAA.</returns>
 	public static uint GetColorRgba(int playerIndex)
 	{
 		PlayerColorEntry entry = GetEntry(playerIndex);

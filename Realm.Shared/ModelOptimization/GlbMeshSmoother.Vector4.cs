@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>reading vec4 accessor arrays and single components.</summary>
 public static unsafe partial class GlbMeshSmoother
 	{
 	private static Vector4[]? ExtractVector4Array(int accessorIndex, JsonArray accessors, JsonArray bufferViews, byte[] binChunk, bool isNormalized)

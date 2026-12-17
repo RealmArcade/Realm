@@ -351,16 +351,25 @@ public unsafe class LobbyAPI_WasmModule : ILobbyAPI
 		return settingId <= 0 ? 0 : LobbyImports.GetMatchSettingValue(settingId);
 	}
 
+	/// <summary>
+	///     Sets the default for whether spectators watch the match on a delay. The host still chooses the value for the
+	///     lobby it creates; this only decides what the lobby starts with.
+	/// </summary>
+	/// <param name="enabled">Whether the default keeps spectators behind the live match.</param>
 	public void SetSpectatorDelayDefault(bool enabled)
 	{
 		LobbyImports.SetSpectatorDelayDefault(enabled ? 1 : 0);
 	}
 
+	/// <summary>Sets the shroud mode a new lobby starts with, which decides how much of the map a player's vision reveals.</summary>
+	/// <param name="shroudMode">The shroud mode the lobby offers as its default.</param>
 	public void SetShroudModeDefault(MatchShroudMode shroudMode)
 	{
 		LobbyImports.SetShroudModeDefault((int)shroudMode);
 	}
 
+	/// <summary>Sets the default for whether players of one team share their vision. The host still chooses it per lobby.</summary>
+	/// <param name="teamsTogether">Whether teammates start with shared vision.</param>
 	public void SetTeamsTogetherDefault(bool teamsTogether)
 	{
 		LobbyImports.SetTeamsTogetherDefault(teamsTogether);

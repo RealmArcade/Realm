@@ -204,8 +204,6 @@ namespace Realm.Client.UI
 			_animationPreviewDialog.OpenForUnitId(unitId, modelPath);
 		}
 
-		// The test button's handler, and the confirmation dialog's callback, both have to be void, and both awaited
-		// ProceedToTestMap with no catch: a fault launching the test map was unobserved, so the editor just stayed put.
 		private async void TestMapAction()
 		{
 			try
@@ -247,14 +245,6 @@ namespace Realm.Client.UI
 			}
 		}
 
-		/// <summary>
-		///     Reports whether the seat the player will test from has anything on the board, which is what decides whether a
-		///     run has anything to show through the shroud. The seat is read from the map's own test settings with the same
-		///     plan the run is seated by, so a run that randomizes its slots is warned about the seat it will actually take
-		///     rather than the first one. A run that randomizes without a seed rolls the seat when it starts, so any seat the
-		///     roll could land on counts: the warning then holds only when no seat could show anything.
-		/// </summary>
-		/// <returns>True when the board holds a unit for a seat the player could test from.</returns>
 		private bool LocalTestSeatHasUnits()
 		{
 			GameHost? host = GameContext.Host;
@@ -269,7 +259,6 @@ namespace Realm.Client.UI
 			}
 			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
 			{
-				// A map whose settings cannot be read is not a map this warning can be right about, so it says nothing.
 				GameLog.LogError($"[MapEditorHUD] The map's test settings could not be read, so the shroud warning was skipped: {exception.Message}");
 				return true;
 			}
@@ -283,8 +272,6 @@ namespace Realm.Client.UI
 				if (!world.IsAlive(unit.Entity)) continue;
 				if (!world.TryGet<UnitOwnerPlayer>(unit.Entity, out UnitOwnerPlayer owner)) continue;
 
-				// The neutral entry is the palette's own default owner, so a board an author never gave a seat to is a board
-				// they consider populated: warning there would call their scenery unplaced.
 				if (owner.PlayerIndex == PlayerColorConfig.NEUTRAL_PLAYER_INDEX) return true;
 				if (MapTestSeating.CouldSeatLocalPlayer(owner.PlayerIndex, in seating, playableSlots)) return true;
 			}

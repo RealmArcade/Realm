@@ -2,10 +2,6 @@ using Realm.Shared.Serialization;
 
 namespace Realm.Shared.Terrain;
 
-/// <summary>
-///     One item the map places on the ground, waiting for a unit to walk over and collect it. The entry names the item
-///     template and where it lies; the item's own template states what it looks like and how much of it one pickup grants.
-/// </summary>
 [SchemaDescription("One item the map places on the ground, waiting for a unit to walk over and collect it.")]
 public class ItemSaveData
 {

@@ -13,11 +13,6 @@ using Realm.Shared.Textures;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Keeping a workspace's manifest.json texture table and its metadata in step with the files on disk:
-///     plain hash strings are turned into entries, every entry gets a swatch slot and a luminance scale
-///     factor, and the model and animation hashes are rewritten when an asset is reimported.
-/// </summary>
 public static class MapTextureMetadata
 {
 	public static float ExtractRtexScaleFactor(string rtexPath)

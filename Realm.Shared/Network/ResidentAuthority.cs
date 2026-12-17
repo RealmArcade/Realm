@@ -14,22 +14,10 @@ public record ServerLaunchTarget(string ExecutablePath, string? ProjectDirectory
 	public bool IsProject => !string.IsNullOrEmpty(ProjectDirectory);
 }
 
-/// <summary>
-///     What a screen needs to know to bring its own authority up. A match is not part of it: the authority comes up with
-///     nothing to run and is handed one over its control channel, so the same process serves every session the screen
-///     has until the screen itself ends.
-/// </summary>
 public record ResidentAuthorityLaunchRequest(ServerLaunchTarget Target, string LogPath, string DataFolderPath)
 {
 	public int ParentProcessId { get; init; } = Environment.ProcessId;
 
-	/// <summary>
-	///     The Steam application the screen is running as, or <c>0</c> when the screen has no Steam identity. The
-	///     authority is a process of its own, and the Steamworks SDK looks for the application id in the directory that
-	///     process starts from - which is the authority's own folder rather than the screen's. Stating the id here keeps both
-	///     processes on the one application Steam launched, instead of asking for a second app id file beside the authority
-	///     that could disagree with the screen's.
-	/// </summary>
 	public uint SteamAppId { get; init; }
 
 	public int ReadyTimeoutMilliseconds { get; init; } = 60000;
@@ -44,12 +32,6 @@ public readonly record struct ResidentAuthorityLaunchAttempt(ResidentAuthority? 
 	public bool Started => Authority != null;
 }
 
-/// <summary>
-///     The authority this screen runs itself, kept for as long as the screen runs. It is started once and never
-///     restarted between sessions: a match is put on it, paused in place, resumed or replaced through
-///     <see cref="ServerControlProtocol" />, which leaves the cost of coming up - a process, a runtime, a warm load of the
-///     engine - paid once rather than once per match.
-/// </summary>
 public class ResidentAuthority : IDisposable
 {
 	private const int ReadinessGraceAfterExitMilliseconds = 250;
@@ -150,17 +132,6 @@ public class ResidentAuthority : IDisposable
 		return new ResidentAuthorityLaunchAttempt(authority, string.Empty);
 	}
 
-	/// <summary>
-	///     Hands one command over and waits for the answer that belongs to it. The command travels on a queue a writer
-	///     thread drains, so a screen asking for a match is never held by the authority's input pipe.
-	/// </summary>
-	/// <param name="command">The command to hand over.</param>
-	/// <param name="timeoutMilliseconds">
-	///     How long to wait for its answer, or zero to use the authority's own bound. A debug match waits without one,
-	///     because the answer is written after the map script starts and a breakpoint there can hold it for as long as a
-	///     person leaves it. A process that ends still answers, so the wait is not unbounded in the one case it should not
-	///     be.
-	/// </param>
 	public Task<ServerControlReply> SendAsync(ServerControlCommand command, int timeoutMilliseconds = 0)
 	{
 		if (_disposed || !IsRunning) return Task.FromResult(Refused(command.RequestId, DescribeStop()));
@@ -280,8 +251,6 @@ public class ResidentAuthority : IDisposable
 
 	private static Thread StartCommandWriter(Process process, BlockingCollection<string> pendingCommandLines)
 	{
-		// The queue this thread drains is the authority's only door, and it is drained here rather than on the caller's
-		// thread so a match starting never waits on the pipe that carries its own start.
 		var writer = new Thread(() =>
 		{
 			try
@@ -393,8 +362,6 @@ public class ResidentAuthority : IDisposable
 		Task finished = await Task.WhenAny(ready, exited, Task.Delay(timeoutMilliseconds, cancellationToken)).ConfigureAwait(false);
 		if (finished == ready) return await ready.ConfigureAwait(false);
 
-		// A resident that is exiting says so on its output a moment before the process is gone; waiting that moment is
-		// what turns a start failure into the reason rather than a missing answer.
 		Task grace = await Task.WhenAny(ready, Task.Delay(ReadinessGraceAfterExitMilliseconds, cancellationToken)).ConfigureAwait(false);
 		return grace == ready && await ready.ConfigureAwait(false);
 	}

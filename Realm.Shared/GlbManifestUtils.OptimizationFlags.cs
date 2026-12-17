@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>reading the optimization extras the pipeline writes.</summary>
 public static partial class GlbManifestUtils
 	{
 	private static bool TryGetTrue(JsonObject? container, string propertyName)

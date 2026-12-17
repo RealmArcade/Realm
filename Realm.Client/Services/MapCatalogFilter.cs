@@ -5,10 +5,6 @@ using Realm.Client.UI;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Which maps a discovery grid shows for the category tab and the search box. It lives here because "Featured"
-///     having a rating floor is a catalogue rule, not a layout decision.
-/// </summary>
 public static class MapCatalogFilter
 {
 	private const string AllCategory = "All";

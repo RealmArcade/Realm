@@ -17,13 +17,6 @@ public class MapManifest
 		"WasmEntryPoint.g.cs"
 	};
 
-	/// <summary>
-	///     Answers whether a path names code a workspace writes for itself from the map's own content, which is never
-	///     packaged and never hashed into a manifest: a package that carried one would carry another workspace's generated
-	///     types, and a hash over it would move the map's published identity whenever a workspace was rebuilt.
-	/// </summary>
-	/// <param name="relativePath">A path inside a map folder.</param>
-	/// <returns>True for the generated workspace code.</returns>
 	public static bool IsGeneratedWorkspaceFile(string relativePath)
 	{
 		string fileName = Path.GetFileName(relativePath);
@@ -446,9 +439,6 @@ public class MapManifest
 			{
 				string sourceKey = itemPair.Key;
 
-				// The scan ignores build output and the code a workspace generates for itself, so an entry an older manifest
-				// stated for one of those is not carried forward: it would put the generated file back in the published
-				// identity of a map whose content never changed.
 				if (IsIgnoredPath(sourceKey))
 				{
 					continue;
@@ -606,8 +596,6 @@ public class MapManifest
 		if (string.Equals(relativePath, MapMetadataMerger.MetadataPartialFileName, StringComparison.OrdinalIgnoreCase))
 			return true;
 
-		// Generated workspace code is written from the map's own merge on every workspace setup and is never taken from a
-		// referenced map, so hashing it would move the package pin whenever a workspace was rebuilt.
 		if (IsGeneratedWorkspaceFile(relativePath))
 			return true;
 

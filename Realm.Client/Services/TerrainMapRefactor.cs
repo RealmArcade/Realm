@@ -16,10 +16,6 @@ public enum TerrainMapLayers
 	All = Heights | Water | Textures | Pathing
 }
 
-/// <summary>
-/// The settings one run of the map filters applies. Every value has a neutral default: a height scale of 1, a
-/// strength of 0 and a step count of 0 leave that filter off, so an untouched dialog is a no-op.
-/// </summary>
 public class TerrainMapFilters
 {
 	public TerrainMapLayers Layers = TerrainMapLayers.All;
@@ -49,22 +45,12 @@ public class TerrainMapFilters
 	public bool RebuildPathing;
 }
 
-/// <summary>
-/// The map refactor filters: whole-map passes that read the terrain as one image and change heights, water,
-/// pathing and textures together. Every filter is a function of the snapshot it is handed, so the dialog can
-/// restore the snapshot and re-run the whole chain in a fixed order on each change instead of stacking edits.
-/// </summary>
 public static class TerrainMapRefactor
 {
 	public const float HeightRangeTolerance = 0.001f;
 	public const float PlaneHeightStep = 1.0f;
 	public const int TextureIndicesPerHeightStep = 2;
 
-	/// <summary>
-	/// Height difference across a cell above which the cell counts as a cliff face. Pathing rebuilds use it to
-	/// clear <see cref="TerrainPathingFlags.Buildable"/> on slopes, so the threshold is a constant rather than
-	/// another slider to tune.
-	/// </summary>
 	public const float SteepSlopeHeight = TerrainCell.TIER_HEIGHT * 0.70f;
 
 	private const float ErosionTalusHeight = 0.6f;
@@ -85,11 +71,6 @@ public static class TerrainMapRefactor
 		}
 	}
 
-	/// <summary>
-	/// Runs every enabled filter in the canonical order: warp, smooth, despeckle, erode, sharpen, slope gain,
-	/// terrace, tilt, radial bend, edge falloff, then water, pathing and finally the texture passes. Each pass
-	/// stays in place, so the chain composes without allocating a second grid per filter.
-	/// </summary>
 	public static void Apply(
 		TerrainCell[,] cells,
 		TerrainSplatWeights[,] ground,
@@ -141,12 +122,6 @@ public static class TerrainMapRefactor
 		}
 	}
 
-	/// <summary>
-	/// Runs the filter chain over one rectangular selection only: the selected cells and their corner nodes are
-	/// copied out, filtered as if they were the whole map, and copied back. Heights, water and pathing live on
-	/// cells, so nothing outside the selection can move; only the selection's trailing corner row and column are
-	/// written back, which is the same one-node overlap a brush stroke leaves.
-	/// </summary>
 	public static void ApplyToSelection(
 		TerrainCell[,] cells,
 		TerrainSplatWeights[,] ground,
@@ -367,10 +342,6 @@ public static class TerrainMapRefactor
 		}
 	}
 
-	/// <summary>
-	/// Rebuilds every cell's pathing from its terrain state and clears <see cref="TerrainPathingFlags.Buildable"/>
-	/// on cells steeper than <see cref="SteepSlopeHeight"/>. One pass, constant threshold.
-	/// </summary>
 	public static void RebuildPathing(TerrainCell[,] cells, int[,] pathing)
 	{
 		int width = Math.Min(cells.GetLength(0), pathing.GetLength(0));

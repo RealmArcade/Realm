@@ -5,11 +5,6 @@ using static Godot.Control;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the fade needs from the editor: the node it creates tweens from, the chrome that should step aside while a tool
-/// is in use, the cards (which the drag controller owns and keeps up to date), and the preference that decides whether
-/// the chrome steps aside at all.
-/// </summary>
 public sealed record HudFadeHooks(
 	Node Owner,
 	Control? TopLeftBox,
@@ -21,11 +16,6 @@ public sealed record HudFadeHooks(
 	IReadOnlyCollection<Control> Cards,
 	Func<bool> HideHudDuringToolUsage);
 
-/// <summary>
-/// The transient "the pointer is driving the 3D view" state: while a tool drag is in progress the chrome stops taking
-/// mouse input and fades out, then both come back when the drag ends. The saved filters and the running tween are the
-/// only state, so the first call after construction starts from the resting state.
-/// </summary>
 public sealed class MapEditorHudFade
 {
 	private readonly HudFadeHooks _hooks;
@@ -34,16 +24,8 @@ public sealed class MapEditorHudFade
 
 	public MapEditorHudFade(HudFadeHooks hooks) => _hooks = hooks;
 
-	/// <summary>
-	/// True while the chrome is stepped aside. The editor's hover test asks this rather than the nodes, because the
-	/// chrome still occupies the same space and only its input has been taken away.
-	/// </summary>
 	public bool IsActive { get; private set; }
 
-	/// <summary>
-	/// Entering or leaving 3D interaction. Leaving always restores input and visibility even when the preference has
-	/// turned fades off in the meantime, which is why the early return only applies on the way in.
-	/// </summary>
 	public void SetInteractionActive(bool active)
 	{
 		if (IsActive == active) return;
@@ -58,10 +40,6 @@ public sealed class MapEditorHudFade
 		Animate(active);
 	}
 
-	/// <summary>
-	/// Drops the running tween and gives every control its filter back. The editor calls this when it leaves the tree, so
-	/// a fade interrupted by a scene change cannot leave the chrome permanently transparent.
-	/// </summary>
 	public void Release()
 	{
 		if (_tween != null && _tween.IsValid())
@@ -72,10 +50,6 @@ public sealed class MapEditorHudFade
 		RestoreFilters();
 	}
 
-	/// <summary>
-	/// Takes the chrome's mouse input away while a drag is in flight. Every control whose filter changes is remembered
-	/// with its original value, so restoring cannot flatten a control that was deliberately transparent.
-	/// </summary>
 	private void UpdateMouseFilters(bool active)
 	{
 		if (active)

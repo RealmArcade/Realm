@@ -88,6 +88,23 @@ public partial class ServerGameAPI
 		return Items.Equip(entity, itemId, charges, soulbound: true);
 	}
 
+	public void SetUnitInventorySlots(UnitId unit, int slots)
+	{
+		Entity entity = ResolveUnit(unit);
+		if (entity == Entity.Null) return;
+
+		int unlocked = Math.Clamp(slots, 0, InventorySlotArray.Capacity);
+		if (!_context.World.Has<Inventory>(entity))
+		{
+			_context.World.Add(entity, new Inventory { UnlockedSlots = unlocked, SlotLimitStated = true });
+			return;
+		}
+
+		ref Inventory inventory = ref _context.World.Get<Inventory>(entity);
+		inventory.UnlockedSlots = unlocked;
+		inventory.SlotLimitStated = true;
+	}
+
 	public bool RemoveItemFromUnit(UnitId unit, string itemId)
 	{
 		Entity entity = ResolveUnit(unit);
@@ -112,12 +129,6 @@ public partial class ServerGameAPI
 		return DistinctItemIds(Items.List(entity));
 	}
 
-	/// <summary>
-	///     Names each carried item once, however many slots it fills. A script reading the list to copy or reroll a unit
-	///     would otherwise meet the same item again for every slot of it and grant its charges that many times over.
-	/// </summary>
-	/// <param name="carriedSlots">The carried item ids in slot order, which repeats an item that spills across slots.</param>
-	/// <returns>The distinct item ids, keeping the order they were first carried in.</returns>
 	private static List<string> DistinctItemIds(List<string> carriedSlots)
 	{
 		var distinct = new List<string>(carriedSlots.Count);

@@ -49,19 +49,14 @@ public partial class GameHost
 
 		StopRecording();
 
-		// Only the screen that joined this match may end it: the editor's screen leaves as the playtest's arrives, and
-		// the session under it belongs to the playtest, which would be left playing a world nothing runs.
 		if (_joinedSession != null && ReferenceEquals(GameContext.ServerSession, _joinedSession))
 		{
 			GameContext.ServerSession?.Stop();
 			GameContext.DetachServerSession();
 		}
 
-		// A removal held against a clock this screen no longer has would free a node of whatever match comes next.
 		_pendingUnitViewRemovals.Clear();
 
-		// A cutscene's bars, line and fade belong to this match. The overlay is a child of this host, so it leaves the tree
-		// with it; clearing it first means the frame that tears the match down is not drawn through a fade.
 		if (GodotObject.IsInstanceValid(_cinematicOverlay)) _cinematicOverlay!.ClearContent();
 		_cinematicOverlay = null;
 
@@ -227,14 +222,10 @@ public partial class GameHost
 		}
 		else
 		{
-			// No skybox, or a file that could not be read: the gradient sky is still drawn, and the path stays recorded so
-			// the map could not silently be left under an old sky.
 			if (!string.IsNullOrEmpty(path)) GD.PushWarning($"[Skybox] '{path}' could not be loaded, drawing the gradient sky instead.");
 			material.SetShaderParameter("use_panorama", false);
 		}
 
-		// The sky always reads the whole shading state, so a skybox built after a preset was applied is drawn under the
-		// same clouds, sun and haze the gradient was.
 		GameContext.EnvironmentService?.ApplyCurrentSkyParameters(material);
 
 		worldEnv.Environment.Sky = new Sky { SkyMaterial = material, RadianceSize = Sky.RadianceSizeEnum.Size64, ProcessMode = Sky.ProcessModeEnum.Incremental };
@@ -292,10 +283,6 @@ public partial class GameHost
 		return standardImg != null ? ImageTexture.CreateFromImage(standardImg) : null;
 	}
 
-	/// <summary>
-	///     Puts the map's own sky back in front of the environment, which is also how a sky that something else replaced
-	///     finds its way back.
-	/// </summary>
 	public void SetupSkybox()
 	{
 		SetSkyboxTexture(EditorSkyboxPath);
@@ -380,17 +367,10 @@ public partial class GameHost
 		return closest;
 	}
 
-	private const float ResourceNodeClickReach = 3.5f;
+	private const float ResourceNodeClickReach = 10f;
 
-	private const float LootClickReach = 1.5f;
+	private const float LootClickReach = 5f;
 
-	/// <summary>
-	///     Finds the resource node a right-click landed on. A static prop is drawn by a multimesh and has no node of its
-	///     own to hit, so the click is resolved against the replicated props around the point it landed on.
-	/// </summary>
-	/// <param name="worldPosition">The point on the ground the click landed at.</param>
-	/// <param name="nodeEntity">The resource node nearest that point, or <see cref="Entity.Null" />.</param>
-	/// <returns>True when a resource node stands within reach of the click.</returns>
 	public bool TryFindResourceNodeAt(Vector3 worldPosition, out Entity nodeEntity)
 	{
 		Entity found = Entity.Null;
@@ -413,20 +393,6 @@ public partial class GameHost
 		return nodeEntity != Entity.Null;
 	}
 
-	/// <summary>
-	///     Sends a gather order for a click that landed on a resource node, which is how a right-click on a mine or a tree
-	///     line reaches the selected workers without a node to hit.
-	/// </summary>
-	/// <param name="worldPosition">The point on the ground the click landed at.</param>
-	/// <param name="isQueued">Whether the order is appended behind the units' current ones.</param>
-	/// <returns>True when the click named a resource node and a selected unit can gather from it.</returns>
-	/// <summary>
-	///     Finds the ground item a click landed on, which is the item the order is about. A drop is small, so the reach
-	///     is tighter than a resource node's: clicking the ground beside a mine should gather, not pick something up.
-	/// </summary>
-	/// <param name="worldPosition">The point on the ground the click landed at.</param>
-	/// <param name="lootItem">The nearest ground item within reach of that point, or nothing.</param>
-	/// <returns>True when a dropped item lies within reach of the click.</returns>
 	public bool TryFindLootItemAt(Vector3 worldPosition, out LootItem3D? lootItem)
 	{
 		LootItem3D? closest = null;
@@ -448,13 +414,6 @@ public partial class GameHost
 		return lootItem != null;
 	}
 
-	/// <summary>
-	///     Sends a pickup order for a click that landed beside a ground item rather than on it, which is the same
-	///     forgiveness a click beside a resource node gets.
-	/// </summary>
-	/// <param name="worldPosition">The point on the ground the click landed at.</param>
-	/// <param name="isQueued">Whether the order is appended behind the units' current ones.</param>
-	/// <returns>True when the click named a ground item and a selected unit can walk to it.</returns>
 	public bool TryIssuePickupCommandAt(Vector3 worldPosition, bool isQueued = false)
 	{
 		if (GameContext.PerspectiveFilter.IsSpectating) return false;
@@ -464,12 +423,6 @@ public partial class GameHost
 		return true;
 	}
 
-	/// <summary>
-	///     Sends the selected units to walk over a dropped item and take it. The authority owns the walk and the
-	///     collection, so this only names the item: a unit that cannot carry it stops at it and keeps its hands free.
-	/// </summary>
-	/// <param name="lootItem">The dropped item the units are sent to collect.</param>
-	/// <param name="isQueued">Whether the order is appended behind the units' current ones.</param>
 	public void IssuePickupCommand(LootItem3D lootItem, bool isQueued = false)
 	{
 		if (GameContext.PerspectiveFilter.IsSpectating) return;
@@ -496,15 +449,7 @@ public partial class GameHost
 		SubmitOrderCommand(isQueued ? "pickup_queued" : "pickup", targetIds, lootPosition, lootServerEntityId, string.Empty);
 	}
 
-	/// <summary>
-	///     Sends the focused unit to a spot so it can put down the item it was told to drop. The authority owns the walk
-	///     and the handover, so this names the item, the pieces and the spot only: the pieces leave the inventory as one
-	///     ground item at the unit's feet once it arrives.
-	/// </summary>
-	/// <param name="position">The spot the unit walks to before it lets go.</param>
-	/// <param name="itemId">The item the unit carries and should put down.</param>
-	/// <param name="charges">How many pieces of it the clicked slot holds.</param>
-	public void IssueDropItemCommand(Vector3 position, string itemId, int charges)
+	public void IssueDropItemCommand(Vector3 position, string itemId, int charges, Unit3D? recipient = null)
 	{
 		if (GameContext.PerspectiveFilter.IsSpectating) return;
 		if (string.IsNullOrWhiteSpace(itemId)) return;
@@ -518,9 +463,29 @@ public partial class GameHost
 		int serverEntityId = GetServerEntityId(focusedUnit.Entity);
 		if (serverEntityId <= 0) return;
 
+		int recipientEntityId = 0;
+		string itemName = itemId;
+		if (recipient != null)
+		{
+			if (recipient.Entity == focusedUnit.Entity)
+			{
+				GameContext.InGameHud?.ShowFeedbackText(TranslationServer.Translate("A unit cannot hand an item to itself, click the ground to put it down"), new Color(0.9f, 0.4f, 0.1f));
+				return;
+			}
+
+			recipientEntityId = GetServerEntityId(recipient.Entity);
+		}
+
 		var targetIds = new List<int> { serverEntityId };
 		SpawnTargetIndicator(position, new Color(0.85f, 0.75f, 0.25f));
-		SubmitOrderCommand("drop_item", targetIds, position, 0, DropItemArgument.Compose(itemId, charges));
+		SubmitOrderCommand("drop_item", targetIds, position, 0, DropItemArgument.Compose(itemId, charges, recipientEntityId));
+
+		if (recipient != null && GameContext.InGameHud != null)
+		{
+			if (ItemRegistry.TryGetValue(itemId, out var itemMeta) && !string.IsNullOrEmpty(itemMeta.Name)) itemName = MapText.TranslateName(itemMeta.Name);
+			string recipientName = MapText.TranslateName(UnitRegistry.TryGetValue(recipient.UnitId, out var unitMeta) && !string.IsNullOrEmpty(unitMeta.Name) ? unitMeta.Name : recipient.UnitId);
+			GameContext.InGameHud.ShowFeedbackText(string.Format(TranslationServer.Translate("Handing {0} to {1}"), itemName, recipientName), new Color(0.85f, 0.75f, 0.25f));
+		}
 	}
 
 	public bool TryIssueGatherCommandAt(Vector3 worldPosition, bool isQueued = false)
@@ -594,11 +559,6 @@ public partial class GameHost
 		}
 	}
 
-	/// <summary>
-	///     Answers whether a right-click on this building is the player asking a selected unit to work on it: the building has
-	///     to be a site still being raised or a standing building that has lost health, and one of the selected units has to
-	///     carry the repair rate that makes building work its job.
-	/// </summary>
 	private bool HasSelectedRepairerFor(Unit3D building)
 	{
 		if (building == null || !GodotObject.IsInstanceValid(building) || !building.IsBuilding) return false;
@@ -617,10 +577,6 @@ public partial class GameHost
 		return false;
 	}
 
-	/// <summary>
-	///     Answers whether a building still has work left in it: a site that has not been raised yet, or a repairable building
-	///     short of its maximum health. A whole building offers no work, so a right-click on it is not a build order.
-	/// </summary>
 	private bool IsBuildingWorkAvailable(Entity buildingEntity)
 	{
 		if (World.Has<UnderConstruction>(buildingEntity)) return World.Has<ConstructionState>(buildingEntity);
@@ -629,7 +585,6 @@ public partial class GameHost
 		return World.TryGet(buildingEntity, out Health health) && health.Current < health.Max;
 	}
 
-	/// <summary>Asks the selected units that can work on buildings to raise a site or mend a standing one.</summary>
 	public void IssueRepairCommand(Unit3D building, bool isQueued = false)
 	{
 		if (GameContext.PerspectiveFilter.IsSpectating) return;

@@ -163,14 +163,6 @@ public partial class GameHost
 
 		if (string.IsNullOrEmpty(targetPath) || !File.Exists(targetPath)) return false;
 
-		// The assets are taken as they were published and downloaded: re-optimizing them here walks every file the map
-		// holds while the lobby screen waits, and changes nothing, because this machine's copy is the copy the authority
-		// published.
-		//
-		// A client is told every unit by the authority, so the units the map file places are not loaded here or each of
-		// them would arrive twice. The props and decals a map places are never replicated, so they are the scenery this
-		// screen is the only thing drawing: skipping them for a client leaves the world with its pathing but none of the
-		// trees, rocks and crystals that pathing describes.
 		bool unitsFromAuthority = (_multiplayerActive && !Multiplayer.IsServer()) || GameContext.ServerSession != null;
 		return BeginMapWorldLoad(targetPath, false, true, false, unitsFromAuthority);
 	}

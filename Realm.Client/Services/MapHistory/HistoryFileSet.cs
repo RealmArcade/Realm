@@ -5,11 +5,6 @@ using Realm.Shared.Services;
 
 namespace Realm.Client.Services.MapHistory;
 
-/// <summary>
-///     Which files a map folder offers to history, and reading one of them without catching a file
-///     mid-write. The exclusion rules are the workspace's ignored paths plus the editor's own scratch files
-///     and the repository's per-user artefacts.
-/// </summary>
 public static class HistoryFileSet
 {
 	private static readonly string[] _historyOnlyDirectoryNames = { ".vscode" };

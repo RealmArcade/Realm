@@ -155,6 +155,8 @@ public class MinimapPanel
 
 		if (GameContext.Host.ActiveSpellTargeting != null)
 		{
+			if (GameContext.Host.GetAbilityDefinition(GameContext.Host.ActiveSpellTargeting)?.TargetType == Realm.Shared.Metadata.TargetType.Item) return;
+
 			GameContext.Host.CastSpellAt(GameContext.Host.ActiveSpellTargeting, minimapWorldPos);
 			GameContext.Host.ClearTargetingModes();
 			return;

@@ -21,6 +21,9 @@ public static partial class WasmHostBindingEmitter
 		EmitMethodCallAndReturn(sb, method, retKind, gameApiSymbol, entityParams, callExpr);
 	}
 
+	private static bool IsListParam(PrmKind kind) =>
+		kind is PrmKind.StringListParam or PrmKind.FloatListParam or PrmKind.IntListParam;
+
 	private static void ReadStringParameters(StringBuilder sb, List<ParamInfo> paramInfos)
 	{
 		foreach (var p in paramInfos)
@@ -31,6 +34,8 @@ public static partial class WasmHostBindingEmitter
 				sb.AppendLine($"            string[] {p.Name} = ReadGuestStringList(caller, {p.Name}Ptr, {p.Name}Len);");
 			else if (p.Kind == PrmKind.FloatListParam)
 				sb.AppendLine($"            float[] {p.Name} = ReadGuestFloatList(caller, {p.Name}Ptr, {p.Name}Len);");
+			else if (p.Kind == PrmKind.IntListParam)
+				sb.AppendLine($"            int[] {p.Name} = ReadGuestIntList(caller, {p.Name}Ptr, {p.Name}Len);");
 		}
 	}
 

@@ -183,7 +183,9 @@ public static class ComponentTypeRegistry
 			typeof(PickupTask),
 			typeof(DropItemTask),
 			typeof(SoulboundItems),
-			typeof(IncludeInDefaultHotkeySelection)
+			typeof(IncludeInDefaultHotkeySelection),
+			typeof(StandardCommandsHidden),
+			typeof(SelectionRadius)
 		};
 
 		for (int i = 0; i < canonicalTypes.Length; i++)
@@ -235,7 +237,8 @@ public static class ComponentTypeRegistry
 			(typeof(AnimationsFrozen), ComponentIds.AnimationsFrozen),
 			(typeof(OverheadBarsHidden), ComponentIds.OverheadBarsHidden),
 			(typeof(PlayerDamageEffectiveness), ComponentIds.PlayerDamageEffectiveness),
-			(typeof(PlayerOrdersLocked), ComponentIds.PlayerOrdersLocked)
+			(typeof(PlayerOrdersLocked), ComponentIds.PlayerOrdersLocked),
+			(typeof(StandardCommandsHidden), ComponentIds.StandardCommandsHidden)
 		};
 
 		for (int index = 0; index < sharedComponents.Length; index++)
@@ -249,8 +252,17 @@ public static class ComponentTypeRegistry
 		}
 	}
 
+	/// <summary>Reads the identifier a component type already holds, without registering a new one.</summary>
+	/// <typeparam name="T">The component type.</typeparam>
+	/// <returns>The identifier the type holds.</returns>
 	public static int GetId<T>() => ComponentType<T>.Id;
 
+	/// <summary>
+	/// Assigns the identifier a component type is known by, or returns the one it already holds. A type outside the
+	/// canonical list takes the next free identifier, which ties that identifier to the order types are first touched.
+	/// </summary>
+	/// <typeparam name="T">The component type.</typeparam>
+	/// <returns>The identifier the type is registered under.</returns>
 	public static int AssignId<T>()
 	{
 		string key = typeof(T).FullName ?? typeof(T).Name;
@@ -271,6 +283,7 @@ public static class ComponentTypeRegistry
 		}
 	}
 
+	/// <summary>How many component types this process has registered.</summary>
 	public static int Count
 	{
 		get
@@ -283,7 +296,13 @@ public static class ComponentTypeRegistry
 	}
 }
 
+/// <summary>
+/// The identifier one component type is registered under, resolved once when the type is first touched so every read of
+/// it costs nothing and every reader sees the same value.
+/// </summary>
+/// <typeparam name="T">The component type.</typeparam>
 public static class ComponentType<T>
 {
+	/// <summary>The identifier the component type is registered under in this process.</summary>
 	public static readonly int Id = ComponentTypeRegistry.AssignId<T>();
 }

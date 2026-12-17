@@ -148,6 +148,7 @@ public class UnitSpawnService
 			AttributeStatCalculator.RecalculateEntityStats(world, entity);
 
 			world.SetOrAdd(entity, new CollisionRadius(UnitEntityFactory.ResolveUnitCollisionRadius(regMeta)));
+			world.SetOrAdd(entity, new SelectionRadius(regMeta.SelectionCircle));
 		}
 		else
 		{

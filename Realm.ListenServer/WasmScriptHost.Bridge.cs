@@ -17,7 +17,6 @@ using FileAccess = System.IO.FileAccess;
 
 namespace Realm.ListenServer;
 
-/// <summary>the debug chat command, formula evaluation, shared memory, seeds and snapshot import.</summary>
 public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisposable
 	{
 	private void HandleDebugChatCommand(string message, int senderPlayerIndex)
@@ -40,12 +39,6 @@ public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisp
 		return ExecuteCustomFormula(context.WASMFunctionName, baseValue, modifierValue, level);
 	}
 
-	/// <summary>
-	///     States the seated players into the player array the map reads directly. The world states its roster before the
-	///     guest's memory exists, and binding hands the world a region of the guest's own, so without this the map would
-	///     read an empty array: every slot would report team zero and no founder, and a map that allies the players sharing
-	///     a team would ally all of them.
-	/// </summary>
 	private void PublishSharedPlayerSlots()
 	{
 		EcsWorld? world = _world;
@@ -75,11 +68,6 @@ public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisp
 		}
 	}
 
-	/// <summary>
-	///     States the seed this script draws from. A module the lobby warmed is instantiated before its match has a seed,
-	///     so the match restates it here before the script initializes.
-	/// </summary>
-	/// <param name="seed">The seed the match's script draws from.</param>
 	public void PublishRandomSeed(int seed)
 	{
 		var memory = _instance.GetMemory("memory");

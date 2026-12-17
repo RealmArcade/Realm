@@ -109,6 +109,7 @@ COMPONENT_IDS = {
     "Resistances": 50,
     "RotationY": 114,
     "ScriptPlayer": 33,
+    "StandardCommandsHidden": 144,
     "Unit": 105,
     "UnitOwnerPlayer": 39,
     "Worker": 139,
@@ -263,7 +264,7 @@ HOST_TYPES = {
 
 # Generated debugger script metadata
 REALM_LLDB_SCRIPT_VERSION = "1"
-REALM_LLDB_SCRIPT_HASH = "dd10a3660b2f428f599fddfd1ef102a0edb4775feeed7014598556c423b3721b"
+REALM_LLDB_SCRIPT_HASH = "ed3882e3c2ccac470ac1b7ed1febad2ff33280a923e2701602a259e9083fe3aa"
 REALM_LLDB_SOURCE_COMMIT = "unknown"
 
 INSPECTION_REQUIRES_THREADS = "Inspection requires threads to execute. Copy value to local variable to inspect"

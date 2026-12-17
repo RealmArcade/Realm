@@ -160,11 +160,6 @@ namespace Realm.Client.UI
 			}
 		}
 
-		/// <summary>
-		///     Writes the map state an export archives. The export has to write across the whole folder, so the read-only mark
-		///     on the files a save copied in is lifted here and put back once the export is done: the paths lifted are returned
-		///     so the export can mark exactly those again.
-		/// </summary>
 		private async Task<List<string>> SaveMapStateAsync(ProgressBar progressBar, Label statusLabel)
 		{
 			progressBar.Value = 10;
@@ -347,8 +342,6 @@ namespace Realm.Client.UI
 			if (logMessage != null) AppendWasmConsoleLog(logMessage);
 		}
 
-		// Runs after the export itself has already committed, so the work here is only the confirmation. It had no catch:
-		// a fault while the tree was tearing down left the success dialog unborn with nothing in the log.
 		private async void FinalizeSuccessfulExport(Panel popup, string destinationPath, Label statusLabel, ProgressBar progressBar)
 		{
 			try

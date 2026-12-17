@@ -9,10 +9,6 @@ using Realm.Shared.Services;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Reads and writes the metadata document a template import merges into: the source and destination files, the
-///     section containers entries are added to, and the identity a template is known by.
-/// </summary>
 public static class MapTemplateDocument
 {
 		public const string TemplatesRootKey = "Templates";

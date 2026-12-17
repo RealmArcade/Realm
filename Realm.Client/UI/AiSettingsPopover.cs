@@ -7,11 +7,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Client.UI;
 
-/// <summary>
-///     The card one computer seat's settings are changed in. It is opened from the seat's row, names the seat it edits so a
-///     host with several of them knows which one changed, and carries every setting a computer seat has; the difficulty is
-///     the only one it offers so far, and each setting applies as it is changed rather than on a confirmation.
-/// </summary>
 [GlobalClass]
 public partial class AiSettingsPopover : Control
 {
@@ -25,7 +20,6 @@ public partial class AiSettingsPopover : Control
 	private OptionButton _difficultySelect = null!;
 	private Action<LobbyBotDifficulty>? _onDifficultyChanged;
 
-	/// <inheritdoc />
 	public override void _Ready()
 	{
 		EnsureBuilt();
@@ -114,12 +108,6 @@ public partial class AiSettingsPopover : Control
 		return row;
 	}
 
-	/// <summary>
-	///     Every setting the card holds, one line each, which is what the row states when the seat's name is hovered. A
-	///     setting added to the card is added here, so the row can never describe an older set of settings than the card.
-	/// </summary>
-	/// <param name="difficulty">The difficulty the seat plays on.</param>
-	/// <returns>The card's values, one per line.</returns>
 	public static string BuildSummary(LobbyBotDifficulty difficulty)
 	{
 		var lines = new List<string>
@@ -153,11 +141,6 @@ public partial class AiSettingsPopover : Control
 		_onDifficultyChanged?.Invoke(difficulty);
 	}
 
-	/// <summary>Opens the card for one computer seat, next to the row that asked for it.</summary>
-	/// <param name="anchor">The control the card is placed beside.</param>
-	/// <param name="seatName">The name the seat is drawn under, which is what the card titles itself with.</param>
-	/// <param name="difficulty">The difficulty the seat plays on now.</param>
-	/// <param name="onDifficultyChanged">Receives the difficulty the seat is switched to.</param>
 	public void ShowFor(Control anchor, string seatName, LobbyBotDifficulty difficulty, Action<LobbyBotDifficulty> onDifficultyChanged)
 	{
 		EnsureBuilt();
@@ -176,7 +159,6 @@ public partial class AiSettingsPopover : Control
 		PositionPanelNear(anchor);
 	}
 
-	/// <summary>Closes the card without changing anything further.</summary>
 	public void Close()
 	{
 		Visible = false;
@@ -210,7 +192,6 @@ public partial class AiSettingsPopover : Control
 		GetViewport().SetInputAsHandled();
 	}
 
-	/// <inheritdoc />
 	public override void _UnhandledKeyInput(InputEvent @event)
 	{
 		if (!Visible) return;

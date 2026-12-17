@@ -1,5 +1,3 @@
-﻿// The downloaded-map list and its detail side: refresh from disk, render one card per map, keep the
-// selection, and build the version rows for the selected map.
 
 using System;
 using System.Collections.Generic;

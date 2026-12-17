@@ -25,20 +25,14 @@ public class ScriptAbilityRegistry
 	private readonly List<AbilityStateDelta> _deltas = new();
 	private readonly Dictionary<(int UnitId, short AbilityIndex), byte> _currentFlags = new();
 	private readonly Dictionary<(int UnitId, short AbilityIndex), string> _currentSlotIds = new();
+
+	private readonly Dictionary<(int UnitId, short AbilityIndex), string> _slotDeclaredIds = new();
 	private readonly Dictionary<(int UnitId, string AbilityId), byte> _currentIdFlags = new();
 	private readonly Dictionary<int, Dictionary<(int UnitId, short AbilityIndex), byte>> _toldByPeer = new();
 	private readonly Dictionary<int, Dictionary<(int UnitId, string AbilityId), byte>> _toldIdFlagsByPeer = new();
 	private readonly Dictionary<int, Dictionary<(int UnitId, short AbilityIndex), int>> _restatementsByPeer = new();
 	private readonly Dictionary<int, Dictionary<(int UnitId, string AbilityId), int>> _namedRestatementsByPeer = new();
 
-	/// <summary>
-	///     How many descriptions a peer is told the same exception for. A component that changes is restated while it keeps
-	///     differing, but an exception the map declared once has nothing left to say after the description that carried it —
-	///     and that one description is not a delivery. It can be lost, or arrive for a unit this screen is still building, and
-	///     the match had already recorded it as told, so the grid offered every ability the map withheld for the rest of the
-	///     match. Stating it a few times is what makes a lost one cost a description rather than the match, which is the same
-	///     allowance a component removal is given.
-	/// </summary>
 	private const int RestatedDescriptionCount = 4;
 	private readonly List<(int UnitId, short AbilityIndex)> _clearedKeys = new();
 	private readonly List<int> _changedAbilityListUnitIds = new();
@@ -63,11 +57,6 @@ public class ScriptAbilityRegistry
 
 	public bool Knows(string abilityId) => !string.IsNullOrWhiteSpace(abilityId);
 
-	/// <summary>
-	///     Answers what the authority needs to accept a cast of this ability. A definition the map registered while it ran
-	///     is as real as one a template declared, and returning false only for the latter is what made every
-	///     script-created card a command the gate called undefined.
-	/// </summary>
 	public bool TryGetRules(string abilityId, out AbilityRules rules)
 	{
 		rules = default;
@@ -226,12 +215,6 @@ public class ScriptAbilityRegistry
 
 	public static string OwnerKey(string kind, int id) => $"{kind}:{id}";
 
-	/// <summary>
-	///     Records what a map declared about one unit's ability. A map restates the same declaration every time it
-	///     re-applies a tile or recomputes an offer, which is many times a tick, so a call that repeats the state already
-	///     recorded is dropped before it normalizes the identifier: normalizing allocates a string per spelling, and the
-	///     table it writes into is walked once a tick for as long as the match runs.
-	/// </summary>
 	public void SetUnitAbilityState(int unitId, string abilityId, bool disabled, bool hidden)
 	{
 		if (unitId <= 0 || string.IsNullOrWhiteSpace(abilityId)) return;
@@ -247,8 +230,7 @@ public class ScriptAbilityRegistry
 		_statesChanged = true;
 		foreach (string candidate in NormalizedAbilityIds(abilityId))
 		{
-			var key = (unitId, candidate);
-			_unitAbilityStates[key] = new ScriptAbilityState(disabled, hidden, abilityId);
+			_unitAbilityStates[(unitId, candidate)] = new ScriptAbilityState(disabled, hidden, abilityId);
 		}
 	}
 
@@ -302,11 +284,6 @@ public class ScriptAbilityRegistry
 		return null;
 	}
 
-	/// <summary>
-	///     Collects what every peer's deltas are computed from, once per tick rather than once per peer. The ability list a
-	///     unit publishes and the disabled/hidden flags it carries are the same for every screen, and rebuilding them for
-	///     each of twelve peers cost a full room five milliseconds of every thirty-three when they were collected that way.
-	/// </summary>
 	public void PrepareTick(EcsWorld world)
 	{
 		long handlesStarted = LagProbe.IsEnabled ? LagProbe.Timestamp() : 0L;
@@ -315,15 +292,6 @@ public class ScriptAbilityRegistry
 		bool abilityListsChanged = CollectChangedAbilityListUnits();
 		_abilityListsPublished = true;
 
-		// A list that changed renumbers every slot the exceptions were addressed by, so what every peer was told about
-		// those slots stops meaning what it said: the units whose list moved forget what they were told by slot, and are
-		// stated again in full. What every peer was told about those units by name is kept, because a name is not a slot
-		// and a list moving cannot change what it means - and it is the only record of which exceptions a screen holds, so
-		// dropping it lost the change that makes an ability visible again, since a state the map stopped withholding is
-		// stated by the delta that clears it and by nothing else. It is kept, but the unit owes those names again too: a
-		// screen that a replaced list makes forget a unit's exceptions cannot tell the renumbered ones from the rest, so
-		// it drops the exceptions the list never touched, and a withheld build option the map declared by name stayed
-		// withheld on the screen that kept them and was offered again on the screen that lost them.
 		if (abilityListsChanged)
 		{
 			for (int index = 0; index < _changedAbilityListUnitIds.Count; index++)
@@ -338,9 +306,6 @@ public class ScriptAbilityRegistry
 		foreach (var entry in _abilityListHandles) _publishedAbilityListHandles[entry.Key] = entry.Value;
 		if (handlesStarted != 0L) LagProbe.Add(LagStage.AuthorityPrepareAbilityListHandlesMilliseconds, LagProbe.ElapsedMilliseconds(handlesStarted));
 
-		// What a peer is told about an ability is a function of what the map declared and of the ability list it resolves
-		// against, and neither of those moves on most ticks: the table is rebuilt only when one of them did. Rebuilding it
-		// every tick was the largest single cost a full room paid, five milliseconds of every thirty-three.
 		if (!_statesChanged && !abilityListsChanged) return;
 
 		long flagsStarted = LagProbe.IsEnabled ? LagProbe.Timestamp() : 0L;
@@ -355,11 +320,6 @@ public class ScriptAbilityRegistry
 		return CollectDeltas(peerId, world, includeAll, _deltas);
 	}
 
-	/// <summary>
-	///     Fills the caller's list with the ability deltas one peer is owed. The list is the caller's because every peer in
-	///     a room is collected in the same tick before any lane reads them: one shared list left every peer holding the last
-	///     peer's deltas, so a screen was told about another screen's units and never told about its own.
-	/// </summary>
 	public List<AbilityStateDelta> CollectDeltas(int peerId, EcsWorld world, bool includeAll, List<AbilityStateDelta> deltas)
 	{
 		deltas.Clear();
@@ -374,13 +334,6 @@ public class ScriptAbilityRegistry
 			bool alreadyStatedOnce = told.TryGetValue(entry.Key, out byte toldFlags) && toldFlags == entry.Value;
 			if (!restateEverything && !restatedForUnit && alreadyStatedOnce && !IsOwedAnotherStatement(restatements, entry.Key)) continue;
 
-			// A slot only names an ability against the list it was numbered in, and a unit whose list just moved is owed
-			// these because this screen cannot know which list the peer applies them against: a description's unit
-			// records, its ability list and its exceptions travel together, and the exception that arrives first is
-			// resolved against whatever list the screen still holds. Placed on the list the unit had before, every one of
-			// them hides an ability the unit no longer lists and leaves the ones it does list offered, which is the grid
-			// drawing every ability the map withheld until the exception is stated again. A name has no such trouble, so a
-			// list that moved is stated by name until it settles.
 			string? slotAbilityId = null;
 			bool addressByName = (restateEverything || restatedForUnit)
 			                    && _currentSlotIds.TryGetValue(entry.Key, out slotAbilityId)
@@ -396,9 +349,6 @@ public class ScriptAbilityRegistry
 
 			told[entry.Key] = entry.Value;
 
-			// Only a statement the peer does not already hold, or one a restatement asked for, arms the repeat count. An
-			// emission that is spending the count leaves it to be spent: refilling it there stated the same exception in
-			// every delta for as long as it existed, since the count it reset was never allowed to run out.
 			if (restateEverything || restatedForUnit || !alreadyStatedOnce) restatements[entry.Key] = RestatedDescriptionCount;
 		}
 
@@ -420,11 +370,16 @@ public class ScriptAbilityRegistry
 				restatements[entry.Key] = RestatedDescriptionCount;
 			}
 
+			string? clearedAbilityId = null;
+			bool clearNamesTheAbility = _slotDeclaredIds.TryGetValue(entry.Key, out clearedAbilityId)
+				&& !string.IsNullOrEmpty(clearedAbilityId);
+
 			deltas.Add(new AbilityStateDelta
 			{
 				ServerEntityId = entry.Key.UnitId,
-				AbilityIndex = entry.Key.AbilityIndex,
-				Flags = 0
+				AbilityIndex = clearNamesTheAbility ? (short)-1 : entry.Key.AbilityIndex,
+				Flags = 0,
+				AbilityId = clearNamesTheAbility ? clearedAbilityId : null
 			});
 		}
 
@@ -456,9 +411,6 @@ public class ScriptAbilityRegistry
 
 		foreach (var entry in _currentIdFlags)
 		{
-			// A unit whose ability list moved is restated by name as well as by slot, because a screen throws away what it
-			// holds for a unit whose list was replaced: it cannot tell which of those exceptions the list renumbered and
-			// which it did not, so it drops both, and a name-only exception it drops is one no slot restatement brings back.
 			bool restatedForUnit = !restateEverything && _unitsOwedAbilityRestatement.Contains(entry.Key.UnitId);
 			bool alreadyStatedOnce = told.TryGetValue(entry.Key, out byte toldFlags) && toldFlags == entry.Value;
 			if (!restateEverything && !restatedForUnit && alreadyStatedOnce && !IsOwedAnotherStatement(restatements, entry.Key)) continue;
@@ -611,6 +563,7 @@ public class ScriptAbilityRegistry
 			}
 
 			var key = (entry.Key.UnitId, abilityIndex);
+			_slotDeclaredIds[key] = entry.Value.DeclaredId;
 			_currentFlags[key] = (byte)(_currentFlags.TryGetValue(key, out byte existing) ? existing | flags : flags);
 			_currentSlotIds[key] = entry.Value.DeclaredId;
 		}
@@ -633,6 +586,14 @@ public class ScriptAbilityRegistry
 			_unitAbilityStates.Remove(_forgottenKeys[index]);
 		}
 
+		_forgottenSlotKeys.Clear();
+		foreach (var key in _slotDeclaredIds.Keys)
+		{
+			if (key.UnitId == unitId) _forgottenSlotKeys.Add(key);
+		}
+
+		for (int index = 0; index < _forgottenSlotKeys.Count; index++) _slotDeclaredIds.Remove(_forgottenSlotKeys[index]);
+
 		_forgottenKeys.Clear();
 		foreach (var key in _unitAbilityManaCosts.Keys)
 		{
@@ -646,11 +607,6 @@ public class ScriptAbilityRegistry
 		ForgetToldAbilityStateForUnit(unitId);
 	}
 
-	/// <summary>
-	///     Drops what every peer is remembered as having been told about one unit's exceptions, by slot and by name, so the
-	///     next description states them again. Nobody is left to hold them: the unit that held them is gone, and the
-	///     identifier it held now belongs to another unit.
-	/// </summary>
 	private void ForgetToldAbilityStateForUnit(int unitId)
 	{
 		ForgetToldAbilityStateSlotsForUnit(unitId);
@@ -667,12 +623,6 @@ public class ScriptAbilityRegistry
 		}
 	}
 
-	/// <summary>
-	///     Drops what every peer is remembered as having been told about one unit's slot-addressed exceptions. A slot only
-	///     names an ability while the unit's list is the list it was numbered against, so a list that moved makes those
-	///     records meaningless, while the records addressed by name - which no renumbering can touch - are the only
-	///     statement of what a screen holds for an ability the unit does not list.
-	/// </summary>
 	private void ForgetToldAbilityStateSlotsForUnit(int unitId)
 	{
 		foreach (var told in _toldByPeer.Values)
@@ -688,6 +638,7 @@ public class ScriptAbilityRegistry
 	}
 
 	private readonly List<(int UnitId, string AbilityId)> _forgottenKeys = new();
+	private readonly List<(int UnitId, short AbilityIndex)> _forgottenSlotKeys = new();
 	private readonly List<(int UnitId, short AbilityIndex)> _toldKeys = new();
 
 	private void CollectAbilityListHandles(EcsWorld world)
@@ -700,11 +651,6 @@ public class ScriptAbilityRegistry
 		}
 	}
 
-	/// <summary>
-	///     Names the units whose ability list is no longer the one this process described, and answers whether there are
-	///     any. The list is the key its exceptions were addressed against, so a list that moved renumbers every slot they
-	///     named: these are the units whose recorded state stopped meaning what it said.
-	/// </summary>
 	private bool CollectChangedAbilityListUnits()
 	{
 		_changedAbilityListUnitIds.Clear();
@@ -724,11 +670,6 @@ public class ScriptAbilityRegistry
 		return _changedAbilityListUnitIds.Count > 0;
 	}
 
-	/// <summary>
-	///     Ends a tick's collection. Every seated peer has been handed the state it was owed, so a restatement owed for a
-	///     list that moved is not asked for again. A peer the tick told nothing is not collected at all, but it is owed a
-	///     description built from scratch instead, and that states every exception its units hold.
-	/// </summary>
 	public void CompleteTick() => _unitsOwedAbilityRestatement.Clear();
 
 	private static bool TryResolveAbilityIndex(EcsWorld world, int unitId, string abilityId, out short abilityIndex)

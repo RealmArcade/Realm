@@ -2,10 +2,6 @@ using System.Text;
 
 namespace Realm.Shared.Distribution;
 
-/// <summary>
-///     What one save of a referencing map did to its folder, so an author is told which files were taken from another map
-///     and which of their own edits that replaced.
-/// </summary>
 public sealed class MapReferenceResolutionResult
 {
 	public bool Success { get; init; }
@@ -33,25 +29,6 @@ public sealed class MapReferenceResolutionResult
 	}
 }
 
-/// <summary>
-///     Applies the maps a map folder references to that folder, which is what makes a referencing map an ordinary map
-///     everywhere else: testing, exporting, publishing and playing all read the parent's own folder.
-/// </summary>
-/// <remarks>
-///     The parent's <c>metadata.json</c> is merged by <see cref="MapMetadataMerger" />. Every other file is taken whole
-///     from one map: a file only one map carries is simply that map's, and a file the parent and a referenced map both
-///     carry is decided by the priority stated for it, or, when none is stated, by keeping the parent's. A collision
-///     between two referenced maps that no priority settles is an error, because either choice would silently drop the
-///     other map's file.
-///     <para />
-///     Files taken from a referenced map are made read-only, since an edit to one would be reverted by the next save. They
-///     are only rewritten when their bytes differ, so a save of a map nothing changed in copies nothing and leaves every
-///     modification time alone.
-///     <para />
-///     The generated code a workspace compiles with is never taken from a referenced map. <c>MapTemplates.g.cs</c> is
-///     written from the map's own merged metadata and <c>WasmEntryPoint.g.cs</c> from the engine's current template, so a
-///     referenced map's copy would describe another map's templates or another engine build.
-/// </remarks>
 public static class MapReferenceResolver
 {
 	private static readonly string[] SkippedDirectoryPrefixes =
@@ -78,15 +55,6 @@ public static class MapReferenceResolver
 		"WasmEntryPoint.g.cs"
 	};
 
-	/// <summary>
-	///     Applies the references a map folder keeps.
-	/// </summary>
-	/// <param name="mapFolder">The map folder being saved.</param>
-	/// <param name="storeFolderLookup">
-	///     Finds the folder a referenced map was imported into, used when the reference names no helper folder or that
-	///     folder no longer exists.
-	/// </param>
-	/// <returns>What the save took from the referenced maps, or why it could not be applied.</returns>
 	public static MapReferenceResolutionResult Apply(string mapFolder, Func<MapReference, string?> storeFolderLookup = null)
 	{
 		if (string.IsNullOrWhiteSpace(mapFolder) || !Directory.Exists(mapFolder))
@@ -284,13 +252,6 @@ public static class MapReferenceResolver
 		};
 	}
 
-	/// <summary>
-	///     Removes what a composition left behind once a folder references nothing. Its generated sources would otherwise
-	///     keep compiling the rules the author just removed, and the files an earlier save copied in would stay read-only
-	///     even though no reference decides them any more, which is the same ownership a file a remaining reference stopped
-	///     carrying gets.
-	/// </summary>
-	/// <param name="mapFolder">The map folder that no longer references anything.</param>
 	private static void DiscardComposedOutput(string mapFolder)
 	{
 		string composedDirectory = Path.Combine(mapFolder, MapScriptComposer.ComposedDirectoryName);
@@ -308,24 +269,11 @@ public static class MapReferenceResolver
 		}
 	}
 
-	/// <summary>
-	///     Answers whether a path is a C# source, which is composed rather than copied whole.
-	/// </summary>
-	/// <param name="relativePath">The path inside a map folder.</param>
-	/// <returns>True for a <c>.cs</c> file.</returns>
 	private static bool IsComposedSource(string relativePath)
 	{
 		return relativePath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase);
 	}
 
-	/// <summary>
-	///     Takes back the root scripts an earlier save copied in from a referenced map. A copied script is read-only, so
-	///     the author never owned it; it now lives under <c>composed/</c> in its own namespace instead, and leaving a copy
-	///     at the root would compile the same map twice and could even become the entry script.
-	/// </summary>
-	/// <param name="mapFolder">The map folder being saved.</param>
-	/// <param name="parentPaths">Every content path the folder holds.</param>
-	/// <param name="parentOwnedPaths">The paths the parent owns, which this adds the adopted scripts to.</param>
 	private static void AdoptRootScripts(string mapFolder, HashSet<string> parentPaths, HashSet<string> parentOwnedPaths)
 	{
 		foreach (string relativePath in parentPaths.ToList())
@@ -399,9 +347,6 @@ public static class MapReferenceResolver
 		string parentMetadataPath = Path.Combine(mapFolder, MapMetadataMerger.MetadataFileName);
 		string partialPath = Path.Combine(mapFolder, MapMetadataMerger.MetadataPartialFileName);
 
-		// The merged metadata.json always states every field a referenced map states, so diffing it against a newer
-		// referenced map would read every field that map has changed since the last save as a parent override and pin the
-		// parent to the old value. The saved override file is the parent's own intent, so it is what a later save merges.
 		byte[] parentMetadata = File.Exists(partialPath)
 			? File.ReadAllBytes(partialPath)
 			: File.Exists(parentMetadataPath) ? File.ReadAllBytes(parentMetadataPath) : Array.Empty<byte>();
@@ -494,12 +439,6 @@ public static class MapReferenceResolver
 		return files;
 	}
 
-	/// <summary>
-	///     Lists the files a map folder carries as content, which is everything outside its build, its history and the
-	///     files the reference mechanism itself owns.
-	/// </summary>
-	/// <param name="folder">The map folder.</param>
-	/// <returns>Every relative path of the folder, in no particular order.</returns>
 	public static List<string> EnumeratePackageFiles(string folder)
 	{
 		var found = new List<string>();
@@ -583,10 +522,6 @@ public static class MapReferenceResolver
 		return storeFolderLookup?.Invoke(reference);
 	}
 
-	/// <summary>
-	///     Answers whether the file at one path was copied in by an earlier save, which a read-only attribute marks:
-	///     the author cannot edit such a file, so it is the referenced map's content and not the parent's own.
-	/// </summary>
 	private static bool IsCopiedFromReference(string mapFolder, string relativePath)
 	{
 		string path = Path.Combine(mapFolder, relativePath.Replace('/', Path.DirectorySeparatorChar));
@@ -693,12 +628,6 @@ public static class MapReferenceResolver
 		}
 	}
 
-	/// <summary>
-	///     Lists the files a save copied in, which the read-only attribute marks. A step that has to make the whole folder
-	///     writable, such as export, collects them first and marks exactly these again afterwards.
-	/// </summary>
-	/// <param name="folder">The map folder.</param>
-	/// <returns>Every path under the folder that is marked read-only.</returns>
 	public static List<string> CollectReadOnlyPaths(string folder)
 	{
 		var paths = new List<string>();
@@ -724,10 +653,6 @@ public static class MapReferenceResolver
 		return paths;
 	}
 
-	/// <summary>
-	///     Marks the files <see cref="CollectReadOnlyPaths" /> listed as read-only again.
-	/// </summary>
-	/// <param name="paths">The paths to mark.</param>
 	public static void RestoreReadOnly(IEnumerable<string> paths)
 	{
 		foreach (string path in paths)
@@ -784,7 +709,6 @@ public static class MapReferenceResolver
 
 		public string SourcePath { get; }
 
-		/// <summary>Whether the parent map authored this file, rather than a previous save copying it in.</summary>
 		public bool ParentOwned { get; }
 	}
 }

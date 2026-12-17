@@ -4,12 +4,6 @@ using Realm.Client.Services;
 
 namespace Realm.Client.UI;
 
-/// <summary>
-///     The one leaderboard screen. It reads Steam's lifetime-wins board and draws it in the game's own style: the global
-///     board or the reader's friends, each row's Steam persona where Steam has one to hand, and the reader's own rank.
-///     There is no Realm ranking server behind it and no per-map board, so this screen only ever shows the fixed board the
-///     client's own stats feed.
-/// </summary>
 [GlobalClass]
 public partial class SteamLeaderboardDialog : Control
 {

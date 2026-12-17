@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -19,6 +19,7 @@ using Realm.Ecs.Components.Tags;
 using Realm.Ecs.Components.Terrain;
 using Realm.Ecs.Services;
 using Realm.Shared.Animation;
+using Realm.Shared.Metadata;
 
 namespace Realm.Client;
 public partial class Unit3D
@@ -343,6 +344,63 @@ public partial class Unit3D
 		Aabb aabb = CalculateModelLocalAabb();
 		bool isNonRigged = IsBuilding || FindSkeleton(GetParentModelNode()) == null;
 		return new PseudoSocketPoint(canonicalId, canonicalId, CalculateLegacyPseudoSocketAnchorPos(canonicalId, aabb, isNonRigged), Vector3.Zero, PseudoSocketSource.Generated);
+	}
+
+	public bool IsRiggedModel()
+	{
+		return FindSkeleton(GetParentModelNode()) != null;
+	}
+
+	public Vector3 GetWeaponSocketWorldPosition(string? socketId)
+	{
+		if (!string.IsNullOrWhiteSpace(socketId))
+		{
+			return TryGetWeaponSocketWorldPosition(socketId.Trim(), out Vector3 socketPosition)
+				? socketPosition
+				: GetModelCenterWorldPosition();
+		}
+
+		string defaultId = IsRiggedModel() ? PlaceableMetadata.DefaultHumanoidWeaponSocket : PlaceableMetadata.DefaultWeaponSocket;
+		if (TryGetWeaponSocketWorldPosition(defaultId, out Vector3 defaultPosition)) return defaultPosition;
+
+		if (!string.Equals(defaultId, PlaceableMetadata.DefaultWeaponSocket, StringComparison.Ordinal)
+			&& TryGetWeaponSocketWorldPosition(PlaceableMetadata.DefaultWeaponSocket, out Vector3 centerPosition))
+		{
+			return centerPosition;
+		}
+
+		return GetModelCenterWorldPosition();
+	}
+
+	private Vector3 GetModelCenterWorldPosition()
+	{
+		Node3D visual = GetVisualModelNode();
+		return visual.GlobalTransform * CalculateModelLocalAabb().GetCenter();
+	}
+
+	public bool TryGetWeaponSocketWorldPosition(string socketId, out Vector3 position)
+	{
+		position = GlobalPosition;
+		if (string.IsNullOrWhiteSpace(socketId)) return false;
+
+		Node3D? parentModel = _modelNode != null && GodotObject.IsInstanceValid(_modelNode) ? _modelNode : null;
+		if (parentModel == null) return false;
+
+		if (TryResolveHumanoidSocket(socketId, out HumanoidBone bone))
+		{
+			var skeleton = FindSkeleton(parentModel);
+			int boneIdx = skeleton != null ? HumanoidBoneExtensions.FindBoneInSkeleton(skeleton, bone) : -1;
+			if (skeleton == null || boneIdx < 0) return false;
+
+			position = skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(boneIdx).Origin;
+			return true;
+		}
+
+		Node3D visual = GetVisualModelNode();
+		if (!PseudoSocketCache.TryGetSocket(visual, ModelPath, GetAuthorPseudoSockets(), GetRealSocketIds(), socketId, out var socketPoint)) return false;
+
+		position = visual.GlobalTransform * socketPoint.LocalPosition;
+		return true;
 	}
 
 	private static bool IsGroundSocket(string normSocket)

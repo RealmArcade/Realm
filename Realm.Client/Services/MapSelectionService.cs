@@ -6,10 +6,6 @@ using Realm.Shared;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Chooses which installed map a host lobby opens with, and whether that map was built for this game build.
-///     The rules are here rather than in the lobby screen because they are about maps, not about controls.
-/// </summary>
 public static class MapSelectionService
 {
 	public static int ResolvePreferredMapIndex(IReadOnlyList<MapBriefingDetails> maps, string? requestedMapName)
@@ -61,24 +57,11 @@ public static class MapSelectionService
 		return false;
 	}
 
-	/// <summary>
-	///     Whether this build is too old for a map. A map states the engine generation it was authored for, and only a
-	///     newer generation is a refusal: an older one is played from a private copy whose data is migrated forward, so a
-	///     map's build number no longer decides whether it opens.
-	/// </summary>
-	/// <param name="mapEngineGeneration">The generation the map declares.</param>
-	/// <returns>Whether the map was made for a newer engine than this build.</returns>
 	public static bool IsEngineGenerationUnsupported(int mapEngineGeneration)
 	{
 		return mapEngineGeneration > RealmVersion.EngineGeneration;
 	}
 
-	/// <summary>
-	///     Whether a map was authored for an older generation this build still upgrades, which the map details state as a
-	///     note rather than as a warning.
-	/// </summary>
-	/// <param name="mapEngineGeneration">The generation the map declares.</param>
-	/// <returns>Whether the map predates this engine generation.</returns>
 	public static bool IsOlderEngineGeneration(int mapEngineGeneration)
 	{
 		return mapEngineGeneration < RealmVersion.EngineGeneration;

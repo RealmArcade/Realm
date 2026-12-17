@@ -123,13 +123,6 @@ public partial class PropMultiMeshManager : Node3D
 		}
 	}
 
-	/// <summary>
-	///     Reads the world bounds every mesh of one placed prop covers. A prop is drawn as instances inside a shared
-	///     multi mesh, so its bounds are the merge of each sub mesh's local box under that instance's transform.
-	/// </summary>
-	/// <param name="entity">The prop whose placed instance is read.</param>
-	/// <param name="bounds">The world bounds the prop covers, when it is placed.</param>
-	/// <returns>Whether the prop is currently drawn by a chunk group.</returns>
 	public bool TryGetPropWorldBounds(Entity entity, out Aabb bounds)
 	{
 		bounds = default;

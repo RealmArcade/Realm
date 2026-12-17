@@ -367,12 +367,6 @@ public class ShroudService
 		return IsWorldPointVisibleOnMinimap(new Vector3(position.Value.X, position.Value.Y, position.Value.Z));
 	}
 
-	/// <summary>
-	///     Answers whether the observed player can see a point on the board, which is what decides whether an overhead
-	///     reading of a placed node is drawn: a node under unrevealed ground is not read out for that player.
-	/// </summary>
-	/// <param name="worldPosition">The point on the board to read.</param>
-	/// <returns>True when the point lies under the observed player's vision, or when no shroud is presented at all.</returns>
 	public bool IsWorldPointVisibleOnMinimap(Vector3 worldPosition)
 	{
 		if (_isRevealAll || !_hasPresentedShroud) return true;

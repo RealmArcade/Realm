@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>resolving the chroma key from the options or the image.</summary>
 public static partial class GlbPlayerColorProcessor
 	{
 	private static string ResolveChromaKey(GlbPlayerColorOptions options, SKBitmap albedoImg)

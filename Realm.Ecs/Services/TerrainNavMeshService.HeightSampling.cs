@@ -1,4 +1,3 @@
-// Extracted from TerrainNavMeshService.cs (task 6 decomposition).
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -14,6 +13,7 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Ecs.Services;
 
+/// <inheritdoc/>
 public partial class TerrainNavMeshService
 {
 	private float GetVertexHeight(in TerrainState state, int x, int z)
@@ -31,6 +31,15 @@ public partial class TerrainNavMeshService
 		return cells[w - 1, d - 1].Y_SE;
 	}
 
+	/// <summary>
+	///     Reads the ground height and surface normal at a place in the world by blending the four terrain vertices around
+	///     it, which is what a moving unit is placed on and what steers it along a slope.
+	/// </summary>
+	/// <param name="state">The terrain to sample.</param>
+	/// <param name="worldX">The world X to sample.</param>
+	/// <param name="worldZ">The world Z to sample.</param>
+	/// <param name="height">The ground height at that place.</param>
+	/// <param name="normal">The unit-length normal of the ground at that place.</param>
 	public void GetHeightAndNormal(in TerrainState state, float worldX, float worldZ, out float height, out Vector3 normal)
 	{
 		float halfW = state.Width / 2.0f * state.QuadSize;

@@ -1,3 +1,4 @@
+using Realm.Ecs.Components.Combat;
 using Realm.Shared.Serialization;
 using Realm.Shared.Terrain;
 
@@ -33,6 +34,9 @@ public class WeaponMetadata
 	[SchemaDescription("How fast the projectile travels. Zero hits its target immediately.")]
 	[SchemaUnit("m/s")]
 	public float ProjectileSpeed { get; set; }
+
+	[SchemaDescription("How a shot reaches its target: Instant hits at once with no projectile, Homing follows the target and lands wherever it stands, and SkillShot flies to the point the target stood on when the shot was fired.")]
+	public ProjectileTargetMode TargetMode { get; set; } = ProjectileTargetMode.Homing;
 
 	[SchemaDescription("The visual effect attached to the projectile or the swing.")]
 	[SchemaReference("Vfx")]
@@ -77,7 +81,7 @@ public class WeaponMetadata
 	[SchemaUnit("m")]
 	public float ArcHeight { get; set; }
 
-	[SchemaDescription("How strongly a homing projectile steers after a target that moves. Zero flies the path it started on.")]
+	[SchemaDescription("How strongly a homing projectile steers after a target that moves, which scales its turn rate limit. Zero steers at the full turn rate limit.")]
 	public float HomingWeight { get; set; }
 
 	[SchemaDescription("How sharply a homing projectile may turn.")]

@@ -4,10 +4,6 @@ using Realm.Client.Services;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-///     The agreement a creator reads and accepts before their first publish. It summarises the UGC licence, links the full
-///     text and Valve's Workshop agreement, and reports the answer once so the publish can continue or stop.
-/// </summary>
 [GlobalClass]
 public partial class UgcLicenseDialog : Control
 {

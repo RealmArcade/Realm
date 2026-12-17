@@ -8,10 +8,6 @@ public partial class CommandCardButton : Button
 {
 	public TooltipContext TooltipContext = TooltipContext.ForUnit(Realm.Ecs.Entity.Null);
 
-	/// <summary>
-	///     Raised when the player right-clicks the card, which is how an auto-cast ability is switched on or off. A plain
-	///     press stays the cast the card already describes.
-	/// </summary>
 	public event Action? RightClicked;
 
 	public override GodotObject _MakeCustomTooltip(string forText)

@@ -13,6 +13,10 @@ public class DefinitionManager
 	private readonly Dictionary<string, (StatDefinition Definition, Type ComponentType)> _stats = new();
 	private readonly Dictionary<string, (TagDefinition Definition, Type ComponentType)> _tags = new();
 
+	/// <summary>
+	/// Loads every definition the executing assembly declares, so the manager answers from the attributes it found rather
+	/// than from a list a caller maintains.
+	/// </summary>
 	public DefinitionManager()
 	{
 		var assembly = Assembly.GetExecutingAssembly();
@@ -53,31 +57,49 @@ public class DefinitionManager
 		}
 	}
 
+	/// <summary>Reports whether a tag identifier is defined, ignoring case.</summary>
+	/// <param name="tagId">The tag identifier to look for.</param>
+	/// <returns>Whether a definition states the tag.</returns>
 	public bool IsValidTag(string tagId)
 	{
 		return _tags.ContainsKey(tagId.ToLowerInvariant());
 	}
 
+	/// <summary>Finds the definition of a tag and the component type that carries it.</summary>
+	/// <param name="tagId">The tag identifier to look for.</param>
+	/// <returns>The definition and its component type, or null when nothing defines the tag.</returns>
 	public (TagDefinition Definition, Type ComponentType)? GetTag(string tagId)
 	{
 		return _tags.TryGetValue(tagId.ToLowerInvariant(), out var tagInfo) ? tagInfo : null;
 	}
 
+	/// <summary>Reports whether a resource identifier is defined, ignoring case.</summary>
+	/// <param name="resourceId">The resource identifier to look for.</param>
+	/// <returns>Whether a definition states the resource.</returns>
 	public bool IsValidResource(string resourceId)
 	{
 		return _resources.ContainsKey(resourceId.ToLowerInvariant());
 	}
 
+	/// <summary>Finds the definition of a resource and the component type that carries it.</summary>
+	/// <param name="resourceId">The resource identifier to look for.</param>
+	/// <returns>The definition and its component type, or null when nothing defines the resource.</returns>
 	public (ResourceDefinition Definition, Type ComponentType)? GetResource(string resourceId)
 	{
 		return _resources.TryGetValue(resourceId.ToLowerInvariant(), out var resourceInfo) ? resourceInfo : null;
 	}
 
+	/// <summary>Reports whether a stat identifier is defined, ignoring case.</summary>
+	/// <param name="statId">The stat identifier to look for.</param>
+	/// <returns>Whether a definition states the stat.</returns>
 	public bool IsValidStat(string statId)
 	{
 		return _stats.ContainsKey(statId.ToLowerInvariant());
 	}
 
+	/// <summary>Finds the definition of a stat and the component type that carries it.</summary>
+	/// <param name="statId">The stat identifier to look for.</param>
+	/// <returns>The definition and its component type, or null when nothing defines the stat.</returns>
 	public (StatDefinition Definition, Type ComponentType)? GetStat(string statId)
 	{
 		return _stats.TryGetValue(statId.ToLowerInvariant(), out var statInfo) ? statInfo : null;

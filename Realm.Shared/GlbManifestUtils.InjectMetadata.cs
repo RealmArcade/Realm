@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>injecting the optimization metadata.</summary>
 public static partial class GlbManifestUtils
 	{
 	public static byte[] InjectOptimizationMetadata(

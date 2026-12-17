@@ -64,6 +64,8 @@ public partial class GameHost
 
 		World.SetOrAdd(entity, new ModelScale(scale));
 
+		World.SetOrAdd(entity, new SelectionRadius(meta.SelectionCircle));
+
 		return unit3D;
 	}
 
@@ -120,14 +122,6 @@ public partial class GameHost
 		return prop;
 	}
 
-	/// <summary>
-	///     Places an item on the ground as the map's terrain describes it, which is an object a unit can be sent to collect
-	///     rather than a prop. The item's own template states the model the drop is drawn with, so the placed node is the
-	///     same drop the authority spawns from the same entry.
-	/// </summary>
-	/// <param name="itemId">The item template the drop holds, by template id or bare name.</param>
-	/// <param name="position">Where on the ground the item lies.</param>
-	/// <returns>The placed drop, or null when the map declares no such item.</returns>
 	public LootItem3D? SpawnItemExternal(string itemId, Vector3 position)
 	{
 		if (string.IsNullOrWhiteSpace(itemId)) return null;
@@ -160,7 +154,6 @@ public partial class GameHost
 		return null;
 	}
 
-	/// <summary>Removes every placed drop this screen drew, which is how a map load replaces the items the previous one held.</summary>
 	public void ClearPlacedLootItems()
 	{
 		ClearSelectedLootItem();

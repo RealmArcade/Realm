@@ -11,6 +11,8 @@ public class MovementService
 {
 	private readonly SimulationContext _context;
 
+	/// <summary>Creates the service for one simulation context, which owns the world the orders are written into.</summary>
+	/// <param name="context">The context that owns the world the service writes to.</param>
 	public MovementService(SimulationContext context)
 	{
 		_context = context;

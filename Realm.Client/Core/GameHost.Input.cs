@@ -25,11 +25,6 @@ namespace Realm.Client.Core;
 
 public partial class GameHost
 {
-	/// <summary>
-	/// The HUD this host reports through and, for the resource deductions below, reads and
-	/// writes game state through. It exists for the lifetime of a match, so reaching this
-	/// without one is a programming error rather than a state to survive.
-	/// </summary>
 	private static InGameHUD Hud => GameContext.InGameHud
 		?? throw new InvalidOperationException("GameHost used the HUD before it existed.");
 

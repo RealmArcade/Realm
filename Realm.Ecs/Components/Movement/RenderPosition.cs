@@ -9,8 +9,11 @@ namespace Realm.Ecs.Components.Movement;
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct RenderPosition
 {
+	/// <summary>The position the presentation draws the unit at this frame.</summary>
 	public Vector3 Value;
 
+	/// <summary>Creates the render position from the world position it draws.</summary>
+	/// <param name="value">The position to draw at.</param>
 	public RenderPosition(Vector3 value)
 	{
 		Value = value;

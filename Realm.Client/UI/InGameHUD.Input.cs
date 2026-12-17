@@ -1,5 +1,3 @@
-﻿// Keyboard and pointer handling the HUD owns directly: the unit-selection buttons, the focus/space/
-// enter/tilde key cases, and the chat submit and receive paths.
 
 using System;
 using System.Collections.Generic;
@@ -51,10 +49,6 @@ public partial class InGameHUD
 		}
 	}
 
-	/// <summary>
-	/// The idle button's pulse: the panel owns the button, so it owns the blink, and the HUD only supplies the count and
-	/// the once-per-wave notice.
-	/// </summary>
 	private void UpdateIdlePulse(double delta) => MinimapControls.UpdateIdlePulse(delta, _viewModel.IdleCount, OnUnitsBecameIdle);
 
 	private void OnUnitsBecameIdle(int idleCount) =>

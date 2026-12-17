@@ -9,11 +9,6 @@ using Realm.Ecs.Components.Stats;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-///     The health and mana readouts of the selected unit, drawn into the two bar slots the match view's bottom
-///     console artwork reserves for them. Positions are the slot rectangles of the artwork, so the bars scale with
-///     the console instead of floating over it.
-/// </summary>
 public class UnitVitalsBars
 {
 	private const float ArtworkHeight = 240f;
@@ -103,11 +98,6 @@ public class UnitVitalsBars
 		_root.Visible = hasHealth || hasMana;
 	}
 
-	/// <summary>
-	///     Writes a placed resource node into the console: what it still holds against what it held, which is the capacity
-	///     its health component states. A node stores no mana, so the second slot stays hidden for it.
-	/// </summary>
-	/// <param name="entity">The placed node the local player selected.</param>
 	public void UpdateResourceNode(Entity entity)
 	{
 		var world = GameContext.World;

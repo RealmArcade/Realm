@@ -4,35 +4,10 @@ using Godot;
 
 namespace Realm.Client.UI;
 
-/// <summary>
-///     Translates the text a map writes in its metadata.json - unit, ability, item and upgrade names, descriptions and
-///     tooltips - for the language the local player picked in the settings menu. The lookup runs on the client, so every
-///     player in a match reads the same map in their own language.
-/// </summary>
-/// <remarks>
-///     <para>
-///         The catalog is the map's own <c>locale/{language}.json</c>, which
-///         <see cref="LocalizationManager.SetupTranslations"/> merges into the TranslationServer next to the game's own
-///         catalogs whenever a map loads. An entry's key is the English text exactly as metadata.json writes it, so a map
-///         needs no key naming scheme: an ability description is translated by an entry whose key is that description.
-///     </para>
-///     <para>
-///         Nothing here parses or formats the text, so it cannot damage what a metadata string carries. A <c>{{token}}</c>
-///         is looked up and returned untouched along with the rest of the sentence, and is only replaced afterwards by
-///         <see cref="TooltipTemplate.Resolve"/>, so a translation is free to move its placeholders around. BBCode is
-///         left alone for the same reason: <see cref="TranslateName"/> only ever rewrites the text between tags, which
-///         keeps colour markup out of the keys a translator has to copy.
-///     </para>
-/// </remarks>
 public static class MapText
 {
-	// Anything that makes a leading "[...]" something other than a plain role word: BBCode markup, a path, or a phrase.
 	private static readonly char[] s_roleTagRejected = { '[', ']', '=', '/', ' ' };
 
-	/// <summary>
-	///     Translates a whole metadata string, such as an ability description or an item blurb. The string is used as the
-	///     catalog key, placeholders and markup included, and is returned unchanged when the map does not translate it.
-	/// </summary>
 	public static string Translate(string? text)
 	{
 		if (string.IsNullOrEmpty(text)) return string.Empty;
@@ -41,11 +16,6 @@ public static class MapText
 		return MapStringTable.Resolve(translated);
 	}
 
-	/// <summary>
-	///     Translates a tooltip template, which additionally understands a leading role tag: a map can tag an ability with
-	///     a role and the client renders "[Damage] Deals 5 damage". Translating the role and the sentence as two entries
-	///     keeps the tag out of the key a translator copies; a whole-text entry for the rendered tooltip still wins.
-	/// </summary>
 	public static string TranslateTemplate(string? template)
 	{
 		if (string.IsNullOrEmpty(template)) return string.Empty;
@@ -55,10 +25,6 @@ public static class MapText
 		return MapStringTable.Resolve(TranslateRolePrefix(template));
 	}
 
-	/// <summary>
-	///     Translates a short name that may carry BBCode, such as a template name a map colours by element. Tags are
-	///     copied verbatim and only the visible runs are looked up, so the entry a translator writes is the plain name.
-	/// </summary>
 	public static string TranslateName(string? name)
 	{
 		if (string.IsNullOrEmpty(name)) return string.Empty;
@@ -87,7 +53,6 @@ public static class MapText
 			int close = name.IndexOf(']', nextTag + 1);
 			if (close < 0)
 			{
-				// An unclosed '[' is part of the name, not markup, so the rest is looked up as one run.
 				AppendTranslatedRun(builder, name, nextTag, name.Length);
 				break;
 			}
@@ -136,10 +101,6 @@ public static class MapText
 		return $"[{translatedRole}] {translatedBody}";
 	}
 
-	/// <summary>
-	///     Looks one string up in the loaded catalogs. A missing key comes back as itself, which is how an untranslated
-	///     map reads in English and how the caller tells that nothing was found.
-	/// </summary>
 	private static bool TryLookup(string text, out string translated)
 	{
 		translated = TranslationServer.Translate(text);

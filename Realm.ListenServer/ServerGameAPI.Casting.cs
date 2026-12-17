@@ -11,12 +11,20 @@ namespace Realm.ListenServer;
 
 public partial class ServerGameAPI
 {
+	private int _activeSpellTargetInventorySlot = -1;
+	private int _activeSpellTargetCasterId;
+
 	public void CastAbility(UnitId unit, string abilityId, Vector3 targetPosition)
 	{
-		CastAbility(unit, abilityId, targetPosition, UnitId.Invalid);
+		CastAbility(unit, abilityId, targetPosition, UnitId.Invalid, -1);
 	}
 
 	public void CastAbility(UnitId unit, string abilityId, Vector3 targetPosition, UnitId target)
+	{
+		CastAbility(unit, abilityId, targetPosition, target, -1);
+	}
+
+	public void CastAbility(UnitId unit, string abilityId, Vector3 targetPosition, UnitId target, int targetInventorySlot)
 	{
 		Entity caster = ResolveUnit(unit);
 		if (caster == Entity.Null) return;
@@ -24,10 +32,27 @@ public partial class ServerGameAPI
 		AbilityDefinition definition = _abilities.GetDefinition(abilityId);
 		Vector3 casterPosition = _context.World.TryGet<Position>(caster, out Position position) ? position.Value : targetPosition;
 
-		if (AbilityEffectRunner.HasEffects(definition)) _effects.Execute(caster, casterPosition, definition, targetPosition);
-		else OnSpellCast?.Invoke(unit, abilityId, targetPosition, target);
+		int previousSlot = _activeSpellTargetInventorySlot;
+		int previousCasterId = _activeSpellTargetCasterId;
+		_activeSpellTargetInventorySlot = targetInventorySlot;
+		_activeSpellTargetCasterId = unit.Value;
+		try
+		{
+			if (AbilityEffectRunner.HasEffects(definition)) _effects.Execute(caster, casterPosition, definition, targetPosition);
+			else OnSpellCast?.Invoke(unit, abilityId, targetPosition, target);
 
-		PublishCast(caster, unit, definition, casterPosition, targetPosition);
+			PublishCast(caster, unit, definition, casterPosition, targetPosition);
+		}
+		finally
+		{
+			_activeSpellTargetInventorySlot = previousSlot;
+			_activeSpellTargetCasterId = previousCasterId;
+		}
+	}
+
+	public int GetSpellTargetInventorySlot(UnitId caster)
+	{
+		return caster.IsValid && caster.Value == _activeSpellTargetCasterId ? _activeSpellTargetInventorySlot : -1;
 	}
 
 	public void IssueCastOrder(UnitId caster, string abilityId, UnitId target)
@@ -52,11 +77,8 @@ public partial class ServerGameAPI
 
 	private void PublishCast(Entity caster, UnitId unit, AbilityDefinition definition, Vector3 casterPosition, Vector3 targetPosition)
 	{
-		// A unit takes its casting pose towards the point it cast at, which is the pose a player reads a spell by. A building's
-		// abilities are its production, which is not something it poses for, so a building casts without one.
 		if (!_context.World.Has<Building>(caster)) PulseUnitAnimation(unit, nameof(RealmAnimationType.Spell_Cast));
 
-		// An ability that names a projectile fires it as its own visual, and its landing is reported back to the map.
 		LaunchAbilityProjectile(unit, definition, casterPosition, targetPosition);
 
 		if (!string.IsNullOrEmpty(definition.VisualEffect))

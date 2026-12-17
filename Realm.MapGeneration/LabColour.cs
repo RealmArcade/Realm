@@ -2,11 +2,6 @@ using System;
 
 namespace Realm.MapGeneration;
 
-/// <summary>
-/// CIELAB colour used to compare minimap pixels against terrain textures.
-/// Euclidean distance in this space tracks perceived colour difference, so a dark olive
-/// pixel is far from dark purple even though both are equally dark in RGB.
-/// </summary>
 public readonly record struct LabColour(float L, float A, float B)
 {
 	private const float Epsilon = 0.008856f;
@@ -52,11 +47,6 @@ public readonly record struct LabColour(float L, float A, float B)
 		return delta > 180f ? 360f - delta : delta;
 	}
 
-	/// <summary>
-	/// CIEDE2000 colour difference (Sharma, Wu and Dalal). Unlike plain XYZ distance it judges
-	/// hue, chroma and lightness independently, so a dark olive pixel keeps matching olive
-	/// textures instead of drifting to whichever texture happens to share its brightness.
-	/// </summary>
 	public float DeltaE2000(LabColour other)
 	{
 		const float power25To7 = 6103515625f;

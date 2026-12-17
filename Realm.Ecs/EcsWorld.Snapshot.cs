@@ -1,4 +1,3 @@
-// Extracted from EcsWorld.cs (task 6 decomposition).
 using System;
 using System.Buffers.Binary;
 using System.Numerics;
@@ -10,6 +9,7 @@ using Realm.Ecs.Services;
 
 namespace Realm.Ecs;
 
+/// <inheritdoc />
 public partial class EcsWorld
 {
 	private const int SnapshotFormatVersion = 1;
@@ -21,6 +21,13 @@ public partial class EcsWorld
 		return headerSize + freeListBytes + EcsSharedMemory.TOTAL_SIZE_BYTES;
 	}
 
+	/// <summary>
+	///     Writes the whole world into a caller supplied buffer: the header, the free list and the shared memory the
+	///     component arrays live in. A buffer too small is refused rather than partly filled, so a caller can size one
+	///     pass from the returned length.
+	/// </summary>
+	/// <param name="destination">The buffer to write into.</param>
+	/// <returns>The number of bytes written, or the negated number of bytes needed when the buffer is too small.</returns>
 	public unsafe int ExportBinarySnapshot(Span<byte> destination)
 	{
 		int headerSize = 32;
@@ -100,6 +107,8 @@ public partial class EcsWorld
 		}
 	}
 
+	/// <summary>Writes the whole world into a new array, sized from the world as it stands.</summary>
+	/// <returns>The snapshot bytes.</returns>
 	public unsafe byte[] ExportBinarySnapshot()
 	{
 		byte[] buffer = new byte[ComputeSnapshotByteCount()];
@@ -107,6 +116,11 @@ public partial class EcsWorld
 		return buffer;
 	}
 
+	/// <summary>
+	///     Replaces this world's contents with a snapshot. A payload that is too short, carries the wrong marker or states
+	///     a format version this build does not read leaves the world untouched instead of half restored.
+	/// </summary>
+	/// <param name="snapshotPayload">The bytes an export produced.</param>
 	public unsafe void ImportBinarySnapshot(ReadOnlySpan<byte> snapshotPayload)
 	{
 		if (snapshotPayload.Length < 32) return;

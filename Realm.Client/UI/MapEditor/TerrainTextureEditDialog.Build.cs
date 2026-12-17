@@ -1,6 +1,3 @@
-﻿// Scene construction, one method per section of the dialog: identity, colour, heightmap, tiling,
-// pathing, decal rules, VFX rules. The decal and VFX sections also own their in-place event
-// handlers, because a rule row's controls only make sense against the list it was built from.
 
 using System;
 using System.Collections.Generic;

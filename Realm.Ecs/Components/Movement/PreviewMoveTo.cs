@@ -11,6 +11,7 @@ namespace Realm.Ecs.Components.Movement;
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct PreviewMoveTo
 {
+	/// <summary>Where the locally issued order aimed, which the planning pass routes to.</summary>
 	public Vector3 Target;
 
 	/// <summary>Which order drew this route, so an answer about that order can take it back.</summary>

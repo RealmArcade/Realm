@@ -7,7 +7,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>the mask test and the despill entry that runs over decoded images.</summary>
 public static partial class GlbInMemoryColorPreprocessor
 	{
 	private static bool TryGetGlbArrays(JsonObject root, out JsonArray textures, out JsonArray materials, out JsonArray images, out JsonArray bufferViews)

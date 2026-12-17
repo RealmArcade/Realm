@@ -4,12 +4,6 @@ using Realm.Ecs.Components.Core;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-/// The editor's live tool settings: which tool is active, the brush, placement, clump, grid and polar
-/// values its sliders drive, the paste options, and the selection, pending and drag state those tools keep
-/// between clicks. It is a plain state object with no behaviour beyond the paste-reflection cycle, so the
-/// editor can hold one and hand out the values without carrying them as its own fields.
-/// </summary>
 public sealed class EditorToolSettings
 {
 	public const float MinBrushRadius = 1.0f;
@@ -93,7 +87,6 @@ public sealed class EditorToolSettings
 
 	public Godot.Vector3 LastRaycastPos { get; set; } = new(float.MinValue, float.MinValue, float.MinValue);
 
-	/// <summary>Steps the paste reflection through none, horizontal, vertical and back.</summary>
 	public PasteReflection CyclePasteReflection()
 	{
 		var next = PasteReflectionMode switch

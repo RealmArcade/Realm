@@ -1,4 +1,3 @@
-// Extracted from IGameAPI.cs (task 6 decomposition).
 using System.Numerics;
 
 

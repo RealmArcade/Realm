@@ -160,11 +160,6 @@ public partial class RuntimeTerrain
 		mat.SetShaderParameter("foam_color", foam);
 	}
 
-	/// <summary>
-	///     Water is the only part of the look whose cost is per pixel rather than per mesh, so the graphics preset has
-	///     to reach into its shader. 0 keeps the colour ramp, shore foam and wave normals; 1 adds the surface pattern;
-	///     2 adds caustics and refraction. Everything else the profile declares applies at every level.
-	/// </summary>
 	public void ApplyWaterQuality(int qualityIdx)
 	{
 		_waterQuality = Math.Clamp(qualityIdx, 0, 2);
@@ -807,10 +802,6 @@ public partial class RuntimeTerrain
 		return (vList, profileNorms[pIdx], profileUvs[pIdx], profileIndices[pIdx]);
 	}
 
-	// The shader needs the direction the shore distance grows in at every fragment. It used to take it from the
-	// screen-space derivative of the shore distance, which is one constant per triangle, so the value jumped across
-	// each quad diagonal and the foam wash and breaker slope stepped along it. Sampling the field on the CPU instead
-	// gives a value per vertex, which interpolates smoothly and leaves no seam to see.
 	private Vector2 ShoreGradientAtWorld(Vector3 position)
 	{
 		if (_shoreDistance.Length == 0 || _shoreStride <= 0) return Vector2.Zero;
@@ -851,10 +842,6 @@ public partial class RuntimeTerrain
 		return uv2;
 	}
 
-	// The vertex shader displaces water by its distance from the shore, so every vertex has to carry that distance
-	// where it actually sits. Walls used to carry a 0..1 parameterisation instead, which both stopped them following
-	// the wave and fed the shore terms the wrong number; sampling the field by position gives a wall vertex the same
-	// value as the surface vertex it meets, which is what keeps a waterfall lip welded to the face under it.
 	private Vector2[] BuildShoreDistanceUvs(List<Vector3> verts, List<Vector2> uvs)
 	{
 		var shoreUvs = new Vector2[verts.Count];

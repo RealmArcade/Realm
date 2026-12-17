@@ -39,9 +39,6 @@ public partial class ServerGameAPI
 		UnitMetadata? unit = ability == null ? _map.Catalog.FindUnitOrBuilding(abilityId) : null;
 		AbilityDefinition definition = _abilities.GetDefinition(abilityId);
 
-		// A script that registered the ability first owns its name and tooltip. Handing that same ability to a unit
-		// type publishes the registration again so every peer sees it on the unit, and taking the catalog's fallback
-		// there would replace the wording the script wrote with the identifier of an ability the catalog never held.
 		string displayName = !string.IsNullOrWhiteSpace(definition.DisplayName)
 			? definition.DisplayName
 			: ability?.Name ?? unit?.Name ?? GetUnitName(abilityId);
@@ -50,9 +47,6 @@ public partial class ServerGameAPI
 			: ability?.Description ?? unit?.Description ?? string.Empty;
 		string iconPath = !string.IsNullOrWhiteSpace(definition.IconPath) ? definition.IconPath : ability?.IconPath ?? string.Empty;
 
-		// A template ability the map hands to a unit keeps whatever the map or the ability template said about it,
-		// including whether it is a self cast. Publishing it as a location spell took the instant flag away from
-		// every ability a script added to a template, so an instant ability asked the player for a target instead.
 		bool isInstant = definition.IsInstant;
 
 		_presentation.Write(PresentationKind.AbilityRegistered, AllPlayers, 0, abilityId, displayName, tooltip, iconPath, null,
@@ -216,11 +210,41 @@ public partial class ServerGameAPI
 		_abilities.SetUnitAbilityState(unit.Value, abilityId, disabled, hidden);
 	}
 
-	public void SetAbilityManaCost(UnitId unit, string abilityId, float manaCost)
+	public void SetAbilityCosts(UnitId unit, string abilityId, int[] resourceKinds, float[] resourceCosts)
 	{
 		if (string.IsNullOrWhiteSpace(abilityId)) return;
+		if (resourceKinds == null || resourceCosts == null) return;
 
-		_abilities.SetUnitAbilityManaCost(unit.IsValid ? unit.Value : 0, abilityId, Math.Max(0f, manaCost));
+		int count = Math.Min(resourceKinds.Length, resourceCosts.Length);
+		for (int index = 0; index < count; index++)
+		{
+			float cost = Math.Max(0f, resourceCosts[index]);
+			switch ((AbilityResource)resourceKinds[index])
+			{
+				case AbilityResource.Mana:
+					// Mana is the one price the engine takes, so it becomes the ability's cost as well as its card text.
+					_abilities.SetUnitAbilityManaCost(unit.IsValid ? unit.Value : 0, abilityId, cost);
+					break;
+				case AbilityResource.Gold:
+					StateAbilityResourceCost(unit, abilityId, AbilityCostKeys.Gold, cost);
+					break;
+				case AbilityResource.Wood:
+					StateAbilityResourceCost(unit, abilityId, AbilityCostKeys.Wood, cost);
+					break;
+				case AbilityResource.Stone:
+					StateAbilityResourceCost(unit, abilityId, AbilityCostKeys.Stone, cost);
+					break;
+			}
+		}
+	}
+
+	// A card reads the price of its ability from this published value, so a price a map states here paints the
+	// tooltip on every client instead of the cost the ability's metadata states.
+	private void StateAbilityResourceCost(UnitId unit, string abilityId, string costKey, float cost)
+	{
+		if (!unit.IsValid) return;
+
+		WriteTooltipNumber(UnitOwnerKind, unit.Value.ToString(), AbilityCostKeys.ForAbility(abilityId, costKey), cost);
 	}
 
 	public float? AbilityManaCostFor(Entity caster, string abilityId)

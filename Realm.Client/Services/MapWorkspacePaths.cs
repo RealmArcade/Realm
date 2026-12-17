@@ -7,12 +7,6 @@ using Realm.Shared.Services;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Where the workspace is and where the repository's shared files are: the active map folder (editor or
-///     game), the user's default save folder, and the repository root that holds MapTemplate and the MapAPI
-///     binary. The root lookup walks up from the Godot project once and caches the answer, because every
-///     scaffolding step asks for a template file.
-/// </summary>
 public static class MapWorkspacePaths
 {
 	public static string DefaultMapFolderGlobalPath()
@@ -98,10 +92,6 @@ public static class MapWorkspacePaths
 		return Path.Combine(repoRoot, relativePath).Replace("\\", "/");
 	}
 
-	/// <summary>
-	///     The absolute path to a file in the map template. <see cref="string.Empty" /> when the template is not on this
-	///     machine, which is what the <c>File.Exists</c>/<c>Directory.Exists</c> guards at every copy site test for.
-	/// </summary>
 	public static string TemplatePath(string fileName)
 	{
 		return FindRootFile("MapTemplate/" + fileName) ?? string.Empty;
@@ -118,10 +108,6 @@ public static class MapWorkspacePaths
 		return FindRootFile("Realm.MapAPI/wit/game.g.wit");
 	}
 
-	/// <summary>
-	///     A path inside a folder that is generated or vendored - build output, the editor's caches, the SDK
-	///     copies - and therefore never a map asset. Spelled with forward slashes.
-	/// </summary>
 	public static bool IsBuildOutputPath(string path)
 	{
 		string normalized = path.Replace('\\', '/');

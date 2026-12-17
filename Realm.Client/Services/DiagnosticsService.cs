@@ -11,12 +11,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The local half of what the admin server used to report: the game writes its own logs, and this is the way a player
-///     hands them to the developer. It builds one archive of the current session's logs and a short environment summary,
-///     writes it beside the logs and reveals it. Nothing is uploaded, there is no telemetry, no session counter and no
-///     player identifier in an exported file unless the player asks for the SteamID to be included.
-/// </summary>
 public static class DiagnosticsService
 {
 	private const int RetainedSessions = 10;
@@ -29,20 +23,10 @@ public static class DiagnosticsService
 
 	private const string AcknowledgedCrashFileName = "crash.acknowledged";
 
-	/// <summary>The folder every session log, crash file and diagnostics archive is written to.</summary>
 	public static string LogDirectory => Path.Combine(OS.GetUserDataDir(), "logs");
 
-	/// <summary>
-	///     The one-line result of the last match this screen finished, which an exported summary carries because a player who
-	///     reports "the match ended badly" is usually reporting this line. It is empty until a match ends.
-	/// </summary>
 	public static string LastMatchSummary { get; set; } = string.Empty;
 
-	/// <summary>
-	///     The crash file a previous session left behind and the player has not been offered yet, or <c>null</c> when the last
-	///     session ended normally. The offer is shown once: acknowledging it records that it was seen, so a crash from a week
-	///     ago cannot greet a player on every launch.
-	/// </summary>
 	public static string? UnacknowledgedCrashReport
 	{
 		get
@@ -74,8 +58,6 @@ public static class DiagnosticsService
 		}
 	}
 
-	/// <summary>Records that the player has seen the last session's crash, so the offer is not repeated.</summary>
-	/// <param name="crashPath">The crash file that was offered.</param>
 	public static void AcknowledgeCrashReport(string crashPath)
 	{
 		try
@@ -89,12 +71,6 @@ public static class DiagnosticsService
 		}
 	}
 
-	/// <summary>
-	///     Writes one archive holding the session's logs and a short environment summary, then reveals it. The summary
-	///     includes the SteamID only when the player asked for it.
-	/// </summary>
-	/// <param name="includeSteamId">Whether the player chose to include their SteamID64 in the summary.</param>
-	/// <returns>The path of the archive, or an empty string when it could not be written.</returns>
 	public static string ExportDiagnostics(bool includeSteamId)
 	{
 		try
@@ -143,14 +119,6 @@ public static class DiagnosticsService
 		}
 	}
 
-	/// <summary>
-	///     Writes a crash file for a failure that took the process down or escaped every handler. It is deliberately small:
-	///     the exception, its managed stack, the last lines of the newest log and the environment summary. Nothing here runs on
-	///     a simulation tick.
-	/// </summary>
-	/// <param name="source">Which process and subsystem failed, such as "client" or "authority".</param>
-	/// <param name="exception">The failure that escaped.</param>
-	/// <returns>The path of the crash file, or an empty string when it could not be written.</returns>
 	public static string RecordCrash(string source, Exception exception)
 	{
 		try
@@ -197,11 +165,6 @@ public static class DiagnosticsService
 		}
 	}
 
-	/// <summary>
-	///     Installs the process-wide handlers that turn an unexpected failure into a crash file instead of a window that
-	///     disappears. A crash record is written once per failure and the process keeps its ordinary shutdown.
-	/// </summary>
-	/// <param name="source">Which process is installing the handlers, such as "client" or "authority".</param>
 	public static void InstallCrashHandlers(string source)
 	{
 		AppDomain.CurrentDomain.UnhandledException += (_, arguments) =>
@@ -216,11 +179,6 @@ public static class DiagnosticsService
 		};
 	}
 
-	/// <summary>
-	///     Keeps the log folder bounded: the newest sessions are kept and the oldest are deleted once either the session count
-	///     or the folder's total size passes its cap. It runs at startup, before the new session writes anything, so a
-	///     player's disk cannot fill up from the game alone.
-	/// </summary>
 	public static void TrimLogFolder()
 	{
 		try
@@ -238,8 +196,6 @@ public static class DiagnosticsService
 
 			foreach (FileInfo file in files)
 			{
-				// A crash file and the archive built from it are one session's record, so the session budget is counted by
-				// the crash files and the size budget covers everything the folder holds.
 				if (file.Name.StartsWith(CrashFilePrefix, StringComparison.Ordinal))
 				{
 					keptSessions++;

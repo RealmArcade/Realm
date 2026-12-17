@@ -5,24 +5,8 @@ using System.Net.Sockets;
 
 namespace Realm.Client.Network;
 
-/// <summary>
-///     Answers whether an address sits on a network this machine is attached to, which is the only evidence that makes a
-///     direct connection worth attempting before the lobby's public endpoint.
-/// </summary>
-/// <remarks>
-///     Nothing about the host's public address can answer this: two players behind one carrier-grade NAT, one office router
-///     or one VPN exit share a public address and cannot reach each other's private ones. What can answer it is the
-///     machine's own interface table, which states the networks it is actually on.
-/// </remarks>
 public static class LocalNetwork
 {
-	/// <summary>
-	///     Whether this machine holds an address in the same subnet as <paramref name="address" />. An address that cannot be
-	///     read, an IPv6 address, and a machine with no usable interface all answer false, because none of them is evidence
-	///     of a local route.
-	/// </summary>
-	/// <param name="address">The address to place, as the lobby stated it.</param>
-	/// <returns>Whether a directly attached network contains the address.</returns>
 	public static bool Contains(string? address)
 	{
 		if (!IPAddress.TryParse(address ?? string.Empty, out IPAddress? candidate)) return false;

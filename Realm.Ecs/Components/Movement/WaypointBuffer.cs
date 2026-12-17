@@ -11,6 +11,7 @@ namespace Realm.Ecs.Components.Movement;
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct WaypointBuffer
 {
+	/// <summary>The first waypoint, which starts the inline run of sixteen the buffer holds.</summary>
 	public Vector3 Element0;
 	public const int Length = 16;
 }

@@ -12,10 +12,6 @@ using Realm.Shared.Services;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Reading a template's JSON for search terms: finding the object a slug names, collecting the text a
-///     template carries, and following the asset references it makes into the asset index's names.
-/// </summary>
 public static class TemplateJsonSearch
 {
 	public static JsonObject? FindTemplateOrEntryObject(JsonObject rootObj, string templateSlug)

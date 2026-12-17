@@ -17,6 +17,7 @@ namespace Realm.Ecs.Components.Terrain
 
 		private float _centerHeight;
 
+		/// <summary>The height of the cell's centre, averaged from its four corners and kept within the tier range.</summary>
 		public float CenterHeight
 		{
 			[MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -25,6 +26,10 @@ namespace Realm.Ecs.Components.Terrain
 
 		private sbyte _macroTier;
 
+		/// <summary>
+		///     The centre height rounded to the nearest tier. It groups cells of one step height together, which is what a
+		///     renderer reads to decide how much detail a stretch of ground needs.
+		/// </summary>
 		public sbyte MacroTier
 		{
 			[MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -40,6 +45,7 @@ namespace Realm.Ecs.Components.Terrain
 
 		private float _yNW;
 
+		/// <summary>The height of the north-west corner, clamped to the tier range. Writing it recomputes the centre and tier.</summary>
 		public float Y_NW
 		{
 			[MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -53,6 +59,7 @@ namespace Realm.Ecs.Components.Terrain
 
 		private float _yNE;
 
+		/// <summary>The height of the north-east corner, clamped to the tier range. Writing it recomputes the centre and tier.</summary>
 		public float Y_NE
 		{
 			[MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -66,6 +73,7 @@ namespace Realm.Ecs.Components.Terrain
 
 		private float _ySE;
 
+		/// <summary>The height of the south-east corner, clamped to the tier range. Writing it recomputes the centre and tier.</summary>
 		public float Y_SE
 		{
 			[MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -79,6 +87,7 @@ namespace Realm.Ecs.Components.Terrain
 
 		private float _ySW;
 
+		/// <summary>The height of the south-west corner, clamped to the tier range. Writing it recomputes the centre and tier.</summary>
 		public float Y_SW
 		{
 			[MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -90,10 +99,23 @@ namespace Realm.Ecs.Components.Terrain
 			}
 		}
 
+		/// <summary>How this cell carries water, which the renderer reads to build the water surface over it.</summary>
 		public WaterType WaterMode;
+
+		/// <summary>Which water profile the cell draws with, so neighbouring cells of one body of water share its look.</summary>
 		public byte WaterProfileIndex;
+
+		/// <summary>The height of the water surface over this cell, which is zero when the cell carries none.</summary>
 		public float WaterHeight;
 
+		/// <summary>States a cell's four corner heights and the water it carries.</summary>
+		/// <param name="nw">The height of the north-west corner.</param>
+		/// <param name="ne">The height of the north-east corner.</param>
+		/// <param name="se">The height of the south-east corner.</param>
+		/// <param name="sw">The height of the south-west corner.</param>
+		/// <param name="waterMode">How the cell carries water.</param>
+		/// <param name="waterProfileIndex">Which water profile the cell draws with.</param>
+		/// <param name="waterHeight">The height of the water surface over the cell.</param>
 		public TerrainCell(float nw, float ne, float se, float sw, WaterType waterMode = WaterType.None, byte waterProfileIndex = 0, float waterHeight = 0f)
 		{
 			_yNW = Math.Clamp(nw, MIN_Y, MAX_Y);
@@ -107,6 +129,11 @@ namespace Realm.Ecs.Components.Terrain
 			WaterHeight = waterHeight;
 		}
 
+		/// <summary>States a flat cell, whose four corners all take the same height.</summary>
+		/// <param name="uniformHeight">The height of every corner.</param>
+		/// <param name="waterMode">How the cell carries water.</param>
+		/// <param name="waterProfileIndex">Which water profile the cell draws with.</param>
+		/// <param name="waterHeight">The height of the water surface over the cell.</param>
 		public TerrainCell(float uniformHeight, WaterType waterMode = WaterType.None, byte waterProfileIndex = 0, float waterHeight = 0f)
 			: this(uniformHeight, uniformHeight, uniformHeight, uniformHeight, waterMode, waterProfileIndex, waterHeight)
 		{

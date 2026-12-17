@@ -13,8 +13,13 @@ public static class BuffService
 {
 	public const string ModifierSourcePrefix = "buff:";
 
+	/// <summary>Builds the modifier source tag one buff contributes under, so only that buff's modifiers are replaced.</summary>
+	/// <param name="buffId">The buff whose modifiers are tagged.</param>
 	public static string ModifierSource(string buffId) => ModifierSourcePrefix + buffId;
 
+	/// <summary>Answers whether a buff changes a stat at all, so a buff that only marks the unit costs no recalculation.</summary>
+	/// <param name="buffId">The buff to ask about, which may be null.</param>
+	/// <returns>True when the buff registry holds at least one modifier for the buff.</returns>
 	public static bool HasRegisteredModifiers(string? buffId)
 	{
 		return !string.IsNullOrEmpty(buffId)

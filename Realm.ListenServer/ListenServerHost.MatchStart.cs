@@ -14,7 +14,6 @@ using Realm.Shared.Simulation;
 
 namespace Realm.ListenServer;
 
-/// <summary>turning a lobby roster into a running match.</summary>
 public partial class ListenServerHost
 	{
 	private string? StartMatchFromLobby(IReadOnlyList<MatchRosterSeat> roster, IReadOnlyList<(int PeerId, int Slot)> assignments, IReadOnlyDictionary<ulong, int> sessionSlots, int seed)
@@ -59,8 +58,6 @@ public partial class ListenServerHost
 				_scriptLogSink = null;
 			}
 
-			// The lobby reads this line to every member, so it names the map and the half that failed instead of sending
-			// players to a log file most of them cannot open. The authority's log still holds the line that failed.
 			string failingMap = string.IsNullOrEmpty(_lobby?.MapName) ? "the map" : $"'{_lobby?.MapName}'";
 			return $"The map {failingMap} could not start: its world or its script failed to load. The host's log names the failure.";
 		}
@@ -86,8 +83,6 @@ public partial class ListenServerHost
 			BeginSeatedPeerBookkeeping(peerId, slot, _simulation.TickCount);
 			if (_peerLanguages.TryGetValue(peerId, out string? language)) _simulation.SetPlayerLanguage(slot, language);
 
-			// A lobby connection carries its Steam account from the hello it was admitted with, so the match inherits it: the
-			// seat does not say hello again when the lobby hands it over.
 			if (_lobby != null && _lobby.TryGetSeat(peerId, out LobbySeat lobbySeat)) _simulation.SetPeerSteamId(peerId, lobbySeat.SteamId);
 
 			PeerRosterAssignment assignment = DescribeSeatFor(peerId, slot, _simulation.ReadTeam(slot));
@@ -116,11 +111,6 @@ public partial class ListenServerHost
 		return null;
 	}
 
-	/// <summary>
-	///     The seat a match is hosted from: the lobby's administrator, named by the assignment it was seated under. A lobby
-	///     whose administrator was not seated (it dropped before the countdown ended) hosts the match from nowhere, which
-	///     is what a map reads to refuse an administrative command.
-	/// </summary>
 	private int ResolveLobbyHostPlayerSlot(IReadOnlyList<(int PeerId, int Slot)> assignments)
 	{
 		int adminPeerId = _lobby?.AdminPeerId ?? 0;
@@ -135,11 +125,6 @@ public partial class ListenServerHost
 		return 0;
 	}
 
-	/// <summary>Describes the seat a peer is taking, which both ways of starting a match send the same way.</summary>
-	/// <param name="peerId">The peer taking the seat.</param>
-	/// <param name="playerSlot">The player slot it holds.</param>
-	/// <param name="team">The team the slot plays on.</param>
-	/// <returns>The assignment this peer is sent.</returns>
 	private static PeerRosterAssignment DescribeSeatFor(int peerId, int playerSlot, int team)
 	{
 		return new PeerRosterAssignment
@@ -150,12 +135,6 @@ public partial class ListenServerHost
 		};
 	}
 
-	/// <summary>
-	///     States this match's seat table to one peer, which is what a screen reads a map's own player colours and
-	///     standing-in statements from. It is the state an open lobby broadcasts, sent to the seat instead of to a room that
-	///     a started match does not hold.
-	/// </summary>
-	/// <param name="peerId">The peer being seated.</param>
 	private void SendMapSeatState(int peerId)
 	{
 		if (_mapSeatTable == null) return;
@@ -163,10 +142,6 @@ public partial class ListenServerHost
 		_transport.Send(peerId, NetworkFrameKind.LobbyState, MemoryPackSerializer.Serialize(_mapSeatTable.DescribeState()), FrameDelivery.Reliable);
 	}
 
-	/// <summary>
-	///     States this match's seat table to every seated peer, which a map's lobby rules raise whenever they change it.
-	/// </summary>
-	/// <param name="state">The state the seat table described.</param>
 	private void BroadcastMapSeatState(LobbyStateMessage state)
 	{
 		if (_seatedPeers.Count == 0) return;

@@ -308,10 +308,6 @@ public partial class CompositeMapDialog : FloatingDialogBase
 		}
 	}
 
-	/// <summary>
-	///     States whether a conflict can be decided at all: with one referenced map every file already has exactly one
-	///     outcome, because this map keeps the file when it carries it and the referenced map supplies the rest.
-	/// </summary>
 	private void UpdateConflictResolutionButton()
 	{
 		if (_btnConflictResolution == null)

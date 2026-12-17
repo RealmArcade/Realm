@@ -6,11 +6,6 @@ using Realm.Shared.Network;
 
 namespace Realm.ListenServer;
 
-/// <summary>
-///     The cinematic surface of the map API: camera shots, camera holds and the presentation that dresses a cutscene. The
-///     authority owns no camera, so each call is written as a request the addressed screens apply; a request naming
-///     <see cref="IGameAPI.EveryPlayer" /> travels to every screen in the match.
-/// </summary>
 public partial class ServerGameAPI
 {
 	public void LockPlayerCamera(int playerIndex, bool locked)
@@ -41,8 +36,6 @@ public partial class ServerGameAPI
 		Entity followTarget = unit.IsValid ? ResolveUnit(unit) : Entity.Null;
 		if (followTarget == Entity.Null)
 		{
-			// An invalid unit is the documented way to stop following, which holds the camera where it stands rather than
-			// leaving a shot running after the unit a map meant to follow is gone.
 			StopPlayerCameraFollow(playerIndex);
 			return;
 		}
@@ -93,31 +86,10 @@ public partial class ServerGameAPI
 			null, Vector3.Zero, Vector3.Zero, Vector3.Zero, 0, 0, clampedAlpha, 0f, MathF.Max(durationSeconds, 0f), false);
 	}
 
-	/// <summary>
-	///     Whether a call that takes a player's camera can be addressed anywhere: a camera belongs to a seat, so a call naming
-	///     nobody, or a slot beyond the ones a match may seat, is dropped rather than queued for a screen that will never exist.
-	///     A computer seat is accepted and simply has no screen to apply it.
-	/// </summary>
-	/// <param name="playerIndex">The seat the call names, or <see cref="IGameAPI.EveryPlayer" />.</param>
-	/// <param name="description">What the call does, for the log line.</param>
-	/// <returns>True when the call may be sent.</returns>
 	private bool CanAddressCamera(int playerIndex, string description) => CanAddressSeat(playerIndex, description);
 
-	/// <summary>
-	///     Whether a call that dresses the screen can be addressed anywhere. Framing and dialogue belong to a screen rather
-	///     than to a camera, so a computer seat is accepted: nothing is drawn for it and nothing is lost.
-	/// </summary>
-	/// <param name="playerIndex">The seat the call names, or <see cref="IGameAPI.EveryPlayer" />.</param>
-	/// <param name="description">What the call does, for the log line.</param>
-	/// <returns>True when the call may be sent.</returns>
 	private bool CanAddressPresentation(int playerIndex, string description) => CanAddressSeat(playerIndex, description);
 
-	/// <summary>
-	///     Whether a request can be addressed to the seat it names, or to every seat in the match.
-	/// </summary>
-	/// <param name="playerIndex">The seat the request names, or <see cref="IGameAPI.EveryPlayer" />.</param>
-	/// <param name="description">What the request does, for the log line.</param>
-	/// <returns>True when the request may be sent.</returns>
 	private bool CanAddressSeat(int playerIndex, string description)
 	{
 		if (playerIndex == IGameAPI.EveryPlayer) return true;

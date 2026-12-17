@@ -29,15 +29,6 @@ public partial class GameHost
 		EnterBuildingPlacement(type, needsBuilder: true);
 	}
 
-	/// <summary>
-	///     Arms the standard placement preview for one template: the coloured silhouette that follows the cursor and turns
-	///     red over ground the match would refuse.
-	/// </summary>
-	/// <param name="type">The template the click raises.</param>
-	/// <param name="needsBuilder">
-	///     Whether the order has to name one of this player's builders. A placement the player's own card makes raises the
-	///     template directly and names no unit, which is the order the match places without a construction task.
-	/// </param>
 	public void EnterBuildingPlacement(string type, bool needsBuilder)
 	{
 		if (GameContext.PerspectiveFilter.IsSpectating) return;
@@ -114,11 +105,6 @@ public partial class GameHost
 		Input.SetDefaultCursorShape(Input.CursorShape.Arrow);
 	}
 
-	/// <summary>
-	///     The unit that should carry out a placement order: one of this player's selection when it can build the type,
-	///     otherwise the player's own builder nearest the spot. A placement is ordered from a builder's build menu, so the
-	///     order must not be lost when that builder is not selected the frame the click lands.
-	/// </summary>
 	private Unit3D? FindWorkerForPlacement(string type, Vector3 position)
 	{
 		Unit3D? selectedWorker = SelectedUnits.Find(u => CanUnitConstructType(u, type));
@@ -170,8 +156,6 @@ public partial class GameHost
 			return;
 		}
 
-		// A building this player has no food to hold is refused by the match before it is charged for, so the click says
-		// so here rather than paying for a site the match would never raise.
 		if (!CanPlaceWithinFoodCap(type))
 		{
 			GameContext.InGameHud?.ShowFeedbackWarning(TranslationServer.Translate("Cannot construct: food cap exceeded!"));
@@ -181,9 +165,6 @@ public partial class GameHost
 
 		if ((_multiplayerActive && !Multiplayer.IsServer()) || GameContext.ServerSession != null)
 		{
-			// The worker is resolved before the order is announced or paid for: an order the screen cannot name a worker for
-			// is one the match will refuse, and telling the player it is constructing something it never asked for is worse
-			// than saying nothing.
 			Unit3D? placementWorker = _buildingPlacementNeedsBuilder ? FindWorkerForPlacement(type, position) : null;
 			int placementWorkerServerId = placementWorker != null ? GetServerEntityId(placementWorker.Entity) : -1;
 			if (_buildingPlacementNeedsBuilder && placementWorkerServerId <= 0)
@@ -318,12 +299,6 @@ public partial class GameHost
 		GameContext.InGameHud?.ExitBuildSubMenu();
 	}
 
-	/// <summary>
-	///     Takes down one of this player's own unfinished sites and has the match pay back what the placement charged.
-	///     A site is not a building yet, so it is taken down rather than demolished: nothing about it was ever whole, and
-	///     the order gives back the whole price instead of a share of it.
-	/// </summary>
-	/// <param name="buildingEntity">The site the player is looking at.</param>
 	public void CancelConstruction(Entity buildingEntity)
 	{
 		if (GameContext.PerspectiveFilter.IsSpectating) return;

@@ -1,5 +1,3 @@
-﻿// Scene construction: the source-file row, the reference-image row with its mask-colour picker, the
-// sub-category and options, and the progress footer.
 
 using System;
 using System.IO;
@@ -219,10 +217,6 @@ public partial class ConvertGlbDialog
 		ApplyButton.Text = "🔄 " + TranslationServer.Translate("Convert & Import");
 	}
 
-	/// <summary>
-	/// The dialog's own buttons carry FontAwesome glyphs in their text, so they need the face that draws them; without
-	/// it the glyph resolves through the default font and reads as a broken image instead of an icon.
-	/// </summary>
 	private void ApplyFontAwesomeFont(Button button)
 	{
 		var font = Hud?.GetFontAwesomeFont();

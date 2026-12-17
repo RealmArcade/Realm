@@ -6,10 +6,6 @@ using Godot;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The UGC licence version this machine's creator accepted, recorded once beside the player's other local state. The
-///     editor asks before the first publish and never again until the licence version changes.
-/// </summary>
 public static class UgcLicenseAcceptance
 {
 	public static string AcceptancePath => ProjectSettings.GlobalizePath("user://ugc_license_acceptance.json");

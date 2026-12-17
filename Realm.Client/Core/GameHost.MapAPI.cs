@@ -289,12 +289,6 @@ public partial class GameHost
 		return false;
 	}
 
-	/// <summary>
-	///     An ability delta names a slot in the unit's own ability list rather than an ability id, because an id is a
-	///     string the peer already holds and restating every id made the ability list 87.5 KB of a 173 KB baseline. A slot
-	///     only means the same ability while the list is unchanged, so a list that gained or lost an ability makes every
-	///     existing slot meaningless and each exception has to be restated against the new list.
-	/// </summary>
 	private void AppendAbilityStateDelta(List<AbilityStateDelta> deltas, int unitUniqueId, string abilityId, bool disabled, bool hidden, bool exceptionsOnly, bool warnOnMiss)
 	{
 		byte flags = (byte)((disabled ? 1 : 0) | (hidden ? 2 : 0));
@@ -391,8 +385,6 @@ public partial class GameHost
 		var hud = GameContext.InGameHud;
 		if (hud == null || !GodotObject.IsInstanceValid(hud))
 		{
-			// A screen seated on an authority that is already running is told its boards before its HUD is built, which
-			// is how testing a map from the editor starts. Keep them for the HUD that is about to exist.
 			if (_pendingLeaderboardOperations.Count > MaximumPendingLeaderboardOperations)
 			{
 				_pendingLeaderboardOperations.RemoveRange(0, _pendingLeaderboardOperations.Count - MaximumPendingLeaderboardOperations);
@@ -446,12 +438,6 @@ public partial class GameHost
 		}
 	}
 
-	/// <summary>
-	///     Reports whether a player index is computer-controlled, as the map itself published it: the answer is read
-	///     from <see cref="ScriptPlayersState" /> when the map maintains it, and otherwise from the lobby roster, where a
-	///     player without a peer (a negative <c>PeerId</c>) is a bot. No seat is special-cased; seat 0 is answered like
-	///     any other, so a map script that asks about it gets the same state every RPC caller sees.
-	/// </summary>
 	public bool IsPlayerComputer(int playerIndex)
 	{
 		if (GameContext.World != null && GameContext.World.IsAlive(GameContext.Simulation.WorldEntity) && GameContext.World.Has<ScriptPlayersState>(GameContext.Simulation.WorldEntity))

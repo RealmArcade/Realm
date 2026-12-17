@@ -4,11 +4,6 @@ using static Godot.Control;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// The chooser shown before an external image is converted. Terrain and decal conversion derives PBR layers from the
-/// source image, every other type stores it as a single layer, so the kind is asked for instead of inferred from the
-/// asset filter that happened to be selected.
-/// </summary>
 public sealed class AssetImageConvertDialog
 {
 	private static readonly string[] ImageCategories =

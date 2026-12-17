@@ -12,7 +12,6 @@ using Realm.Shared.Network;
 
 namespace Realm.ListenServer;
 
-/// <summary>collecting the units a viewer can see and describing the whole board.</summary>
 public partial class AuthoritativeSnapshotBuilder
 	{
 	private void CollectDescribedUnits(Entity viewerPlayer, int tick)
@@ -41,10 +40,6 @@ public partial class AuthoritativeSnapshotBuilder
 		AppendVisibleCandidates();
 	}
 
-	/// <summary>
-	///     Collects the units a whole-board description covers, once for the sequence, on the tick thread before the
-	///     lanes are forked. Every lane then copies the same published list instead of taking a lock to read it.
-	/// </summary>
 	public WholeBoardDescription PrepareWholeBoard(int sequence)
 	{
 		WholeBoardDescription? published = _descriptions.ReadWholeBoard(sequence);
@@ -75,8 +70,6 @@ public partial class AuthoritativeSnapshotBuilder
 		bool visible = true;
 		if (_world.TryGet<Owner>(entity, out Owner entityOwner))
 		{
-			// A side sees its own units and its allies' units, and both are what lifts its shroud: an ally is never hidden
-			// from a player it is fighting beside, and a shared front sees the same enemies wherever its units stand.
 			if (IsOnViewersSide(entityOwner.PlayerEntity.Value))
 			{
 				float radius = _world.TryGet<TargetIntel>(entity, out TargetIntel intel) && intel.SightRange > 0f
@@ -101,10 +94,6 @@ public partial class AuthoritativeSnapshotBuilder
 		unitsInCell.Add(candidateIndex);
 	}
 
-	/// <summary>
-	///     Whether a player entity stands on the viewer's side: the viewer itself, or a player the board's relationship table
-	///     calls an ally. A board with no table has no allies, and an owner that names no player is nobody's ally.
-	/// </summary>
 	private bool IsOnViewersSide(Entity ownerPlayerEntity)
 	{
 		if (ownerPlayerEntity == Entity.Null) return false;

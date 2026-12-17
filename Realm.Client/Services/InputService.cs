@@ -19,11 +19,6 @@ namespace Realm.Client.Services;
 
 public class InputService
 {
-	/// <summary>
-	/// The world this service reads input state from. Every member below is an input path that
-	/// only runs while a world exists, so reaching one without a world is a programming error;
-	/// stating that once keeps fifty reads from each re-proving it.
-	/// </summary>
 	private readonly ProductionQueueCommands _productionQueue = new();
 
 	private static EcsWorld World => GameContext.World

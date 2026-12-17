@@ -14,11 +14,6 @@ using JsonSerializer = System.Text.Json.JsonSerializer;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Changing the record of one indexed asset: retagging it or retyping it, writing the change back to the
-///     file's metadata headers, and keeping the sidecar in step - through the CAS sidecar cache for a
-///     content-addressed file, and through a plain .json next to the file otherwise.
-/// </summary>
 public static class AssetIndexAssetWrites
 {
 	public static void UpdateTags(ILiteCollection<IndexedAsset> assets, LiteDatabase database, object syncLock, string globalCasDirectory, string filePath, List<string> newTags)

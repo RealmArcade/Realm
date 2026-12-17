@@ -39,11 +39,6 @@ namespace Realm.Client.Core;
 [GlobalClass]
 public partial class GameHost : Node3D
 {
-	/// <summary>
-	/// The world this host drives. Every simulation, entity and replication path below runs
-	/// only while a world exists, so reaching one without a world is a programming error;
-	/// stating that once keeps each path from re-deriving it from a property getter.
-	/// </summary>
 	private static EcsWorld World => GameContext.World
 		?? throw new InvalidOperationException("GameHost used before a world existed.");
 
@@ -64,7 +59,6 @@ public partial class GameHost : Node3D
 			int depth = GroundTerrain.Depth;
 			float quadSize = GroundTerrain.QuadSize;
 
-			// Force coordinate corners to separate cells so small coordinates still render
 			int minX = Mathf.Clamp((int)Mathf.Floor(coord.MinX / quadSize + width / 2.0f), 0, width);
 			int minZ = Mathf.Clamp((int)Mathf.Floor(coord.MinZ / quadSize + depth / 2.0f), 0, depth);
 			int maxX = Mathf.Clamp((int)Mathf.Ceil(coord.MaxX / quadSize + width / 2.0f), 0, width);
@@ -102,8 +96,6 @@ public partial class GameHost : Node3D
 			return;
 		}
 
-		// The authority's seat decides what this client plays as, and it can arrive after this scene does: until it
-		// does, the screen stays with the first player and moves to the seat when the authority answers.
 		ClientServerSession? session = GameContext.ServerSession;
 		if (session != null)
 		{
@@ -311,12 +303,6 @@ public partial class GameHost : Node3D
 	public Entity HoveredPropEntity { get; private set; } = Entity.Null;
 	public string HoveredPropId { get; private set; } = "";
 
-	/// <summary>
-	///     Selects a placed resource node for inspection. A node is drawn by a shared multi mesh and owns no node of its
-	///     own, so it is named by the entity it is placed as and the shared prop ring marks where it stands.
-	/// </summary>
-	/// <param name="entity">The placed prop entity of the node.</param>
-	/// <param name="propId">The template the node is placed from.</param>
 	public void SelectResourceNode(Entity entity, string propId)
 	{
 		SelectedResourceNodeEntity = entity;
@@ -338,11 +324,6 @@ public partial class GameHost : Node3D
 		}
 	}
 
-	/// <summary>
-	///     Selects a ground item for inspection, which is how a player reads what a drop is worth before sending a unit
-	///     to collect it. The drop marks itself, so no selection ring has to be placed for it.
-	/// </summary>
-	/// <param name="lootItem">The drop that was clicked.</param>
 	public void SelectLootItem(LootItem3D lootItem)
 	{
 		ClearSelectedLootItem();

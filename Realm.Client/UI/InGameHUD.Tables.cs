@@ -1,5 +1,3 @@
-﻿// The leaderboard and summary-table API the simulation calls: set, clear and group boards, add rows,
-// and the visibility flip the scoreboard panel watches.
 
 using System;
 using System.Collections.Generic;

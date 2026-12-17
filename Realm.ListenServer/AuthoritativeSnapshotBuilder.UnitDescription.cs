@@ -12,7 +12,6 @@ using Realm.Shared.Network;
 
 namespace Realm.ListenServer;
 
-/// <summary>the unit snapshot itself and the text and owner it resolves.</summary>
 public partial class AuthoritativeSnapshotBuilder
 	{
 	private UnitSnapshot DescribeUnit(Entity entity, Vector3 position)
@@ -26,9 +25,6 @@ public partial class AuthoritativeSnapshotBuilder
 			UnitId = _world.TryGet<DefinitionId>(entity, out DefinitionId definition) ? ResolveDefinitionText(definition.StringId) : string.Empty,
 			OwnerPlayerEntityId = ResolveOwnerPeerId(entity),
 			OwnerPlayerIndex = _world.TryGet<UnitOwnerPlayer>(entity, out UnitOwnerPlayer owner) ? owner.PlayerIndex : -1,
-			// Snapped to the precision the wire states a unit in, so what a peer is told is the value this match compares its
-			// own copy against: separation and formation nudge a unit by fractions it cannot show, and unsnapped every such
-			// nudge would cost a record in every peer's frame.
 			Position = new NetworkVector3(
 				UnitQuantization.SnapPosition(position.X),
 				UnitQuantization.SnapPosition(position.Y),

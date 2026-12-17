@@ -4,12 +4,6 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Sampling a terrain grid at a world position: the interpolated ground height across the cell's
-///     four corners, and the water mode, profile and height of the cell the position falls in. Every
-///     member is a pure function of the grid it is handed, so the brush paths and the cursor readout
-///     ask the same questions of the same terrain without touching editor state.
-/// </summary>
 public static class EditorTerrainQueries
 {
 	public static float GetHeightAt(in TerrainState terrain, Vector3 worldPos)
@@ -42,10 +36,6 @@ public static class EditorTerrainQueries
 		return (1 - tx) * (1 - tz) * hNW + tx * (1 - tz) * hNE + (1 - tx) * tz * hSW + tx * tz * hSE;
 	}
 
-	/// <summary>
-	/// The same sample for callers that do not already hold the terrain: resolves the editor's terrain state
-	/// first and returns zero when there is none, which is what a cursor readout before a map loads sees.
-	/// </summary>
 	public static float GetHeightAt(Vector3 worldPos)
 	{
 		if (!EditorService.TryGetTerrainState(out _))

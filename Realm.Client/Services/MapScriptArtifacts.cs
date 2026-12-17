@@ -5,12 +5,6 @@ using Realm.Shared.Services;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The compiled scripts a map workspace runs: which artifact of each flavor is present, the one-time move of an
-///     artifact built under the older per-configuration folders into the single output folder, and whether an artifact
-///     still carries the debug information a debugger needs. The folder and file names themselves belong to
-///     MapFileService, which both sides of the script pipeline already read.
-/// </summary>
 public static class MapScriptArtifacts
 {
 	private static readonly byte[] DebugInformationSectionNameBytes = Encoding.ASCII.GetBytes(".debug_info");
@@ -20,14 +14,6 @@ public static class MapScriptArtifacts
 		return FindCompiledScriptInBin(Path.Combine(workspace, "bin"), isDebug);
 	}
 
-	/// <summary>
-	///     Finds the compiled script of one flavor in the folder a build writes it to, and nowhere else. There is no second
-	///     location and no newest-file guess: a compile overwrites the artifact of its own flavor, so the one present is the
-	///     last one built in that configuration, and the other flavor's artifact is left as it was.
-	/// </summary>
-	/// <param name="binDirectory">The workspace's <c>bin</c> folder.</param>
-	/// <param name="isDebug">Whether the artifact carrying debug information is the one being looked for.</param>
-	/// <returns>The compiled script of that flavor, or nothing when the workspace has never been compiled for it.</returns>
 	public static string? FindCompiledScriptInBin(string binDirectory, bool isDebug = false)
 	{
 		string scriptDirectory = Path.Combine(binDirectory, MapFileService.ScriptOutputDirectoryName);
@@ -43,13 +29,6 @@ public static class MapScriptArtifacts
 		return null;
 	}
 
-	/// <summary>
-	///     Reports whether a compiled script still carries DWARF debug information. A playtest build keeps it so a debugger can
-	///     attach and inspect the script; a build meant to ship drops it, and the artifact that still has it is what makes a
-	///     package large enough to be refused.
-	/// </summary>
-	/// <param name="wasmPath">The compiled script to inspect.</param>
-	/// <returns>Whether the artifact carries debug information.</returns>
 	public static bool ContainsDebugInformation(string wasmPath)
 	{
 		if (string.IsNullOrEmpty(wasmPath) || !File.Exists(wasmPath)) return false;
@@ -65,13 +44,6 @@ public static class MapScriptArtifacts
 		}
 	}
 
-	/// <summary>
-	///     Brings a workspace that was built before the script had a single output folder onto it: the last compiled
-	///     artifact built under the older per-configuration folders is moved into the script output folder under the name
-	///     its own debug information says it belongs to, and the folders it came from are removed so nothing can run or
-	///     ship a second, staler copy.
-	/// </summary>
-	/// <param name="workspace">The map workspace.</param>
 	public static void EnsureSingleScriptOutput(string workspace)
 	{
 		string binDirectory = Path.Combine(workspace, "bin");
@@ -110,13 +82,6 @@ public static class MapScriptArtifacts
 		}
 	}
 
-	/// <summary>
-	///     Makes the names in the script output folder state what the artifacts are, which is what every reader relies on: a
-	///     script built with debug information in it is named as the playtest build, so a match cannot mistake it for the
-	///     optimized one a workspace built before the two flavors had separate names may still hold. The retired marker that
-	///     recorded the flavor of a single artifact is removed with it.
-	/// </summary>
-	/// <param name="scriptDirectory">The folder a map's scripts are published into.</param>
 	private static void RepairArtifactNames(string scriptDirectory)
 	{
 		if (!Directory.Exists(scriptDirectory)) return;

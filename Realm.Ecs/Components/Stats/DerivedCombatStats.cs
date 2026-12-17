@@ -36,10 +36,18 @@ public record struct DerivedCombatStats(
 	/// <summary>Armor points.</summary>
 	public readonly float Armor => TotalArmor;
 
+	/// <summary>The attack damage, under the name a definition states it by.</summary>
 	public readonly float Attack => TotalAttackDamage;
+
+	/// <summary>The attack damage, under the name a weapon states it by.</summary>
 	public readonly float Damage => TotalAttackDamage;
+
+	/// <summary>The movement speed, under the name a definition states it by.</summary>
 	public readonly float Speed => MovementSpeed;
 
+	/// <summary>Reads one derived number by the stat it is asked for, so a caller that reads a stat by kind needs no switch.</summary>
+	/// <param name="statType">The stat to read.</param>
+	/// <returns>The value of that stat, or zero for a kind this component does not carry.</returns>
 	public readonly float Get(CombatStatType statType) => statType switch
 	{
 		CombatStatType.MaxHp => MaxHp,

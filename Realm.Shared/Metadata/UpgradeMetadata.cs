@@ -43,10 +43,6 @@ public class UpgradeMetadata
 	[SchemaDescription("How many times the upgrade may be researched, each level stacking its modifiers again.")]
 	public int MaxLevel { get; set; } = 1;
 
-	/// <summary>
-	///     The unit templates this upgrade applies to. Null or empty means the player's whole army, now and for units
-	///     fielded later; "*" says the same thing explicitly.
-	/// </summary>
 	[SchemaDescription("The unit templates the upgrade applies to. Absent or empty means the player's whole army, now and for units fielded later; a single star says the same thing explicitly.")]
 	[SchemaReference("Units")]
 	public string[]? AffectedUnitIds { get; set; }

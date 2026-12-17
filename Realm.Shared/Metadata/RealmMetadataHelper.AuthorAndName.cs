@@ -10,7 +10,6 @@ using Realm.Shared.Textures;
 
 namespace Realm.Shared.Metadata;
 
-/// <summary>the author and preferred file name fields.</summary>
 public static partial class RealmMetadataHelper
 	{
 	public static bool SetAssetType(string filePath, string assetType)

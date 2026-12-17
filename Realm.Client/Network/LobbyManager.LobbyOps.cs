@@ -117,11 +117,6 @@ public partial class LobbyManager
 		});
 	}
 
-	/// <summary>
-	///     Asks the lobby to group each team's players into consecutive player slots when the match starts. Only the host
-	///     may change it, and the authority's answer is what every seat reads back.
-	/// </summary>
-	/// <param name="enabled">Whether the match should group each team's players.</param>
 	public void UpdateTeamsTogether(bool enabled)
 	{
 		if (!IsHost) return;
@@ -135,12 +130,6 @@ public partial class LobbyManager
 		});
 	}
 
-	/// <summary>
-	///     Sets one of the match settings the lobby's map declared. Only the host may change one, and the authority's answer
-	///     is what every seat reads back.
-	/// </summary>
-	/// <param name="settingId">The identifier the map declared the setting under.</param>
-	/// <param name="value">The value to play.</param>
 	public void SetLobbySetting(int settingId, int value)
 	{
 		if (!IsHost) return;
@@ -153,11 +142,6 @@ public partial class LobbyManager
 		});
 	}
 
-	/// <summary>
-	///     Chooses the shroud mode the next match plays. Only the host may change it, and the authority's answer is what
-	///     every seat reads back.
-	/// </summary>
-	/// <param name="shroudMode">The mode the match should play.</param>
 	public void UpdateShroudMode(MatchShroudMode shroudMode)
 	{
 		if (!IsHost) return;
@@ -170,12 +154,6 @@ public partial class LobbyManager
 		});
 	}
 
-	/// <summary>
-	///     Opens or closes one player slot, which is how the host decides which seats the board offers. Only the host may do
-	///     it, and the authority's answer is what every seat reads back.
-	/// </summary>
-	/// <param name="slot">The player slot.</param>
-	/// <param name="open">Whether the slot should accept a player.</param>
 	public void SetSlotOpen(int slot, bool open)
 	{
 		if (!IsHost) return;
@@ -192,9 +170,6 @@ public partial class LobbyManager
 	{
 		if (!IsHost) return;
 
-		// The lobby closes when the match starts. There is no join-in-progress here, so a member arriving after the start
-		// would stand in a room whose match they cannot enter; Steam stops admitting them at the same moment the countdown
-		// begins.
 		if (SteamLobbyId != 0) SteamLobbyDirectory.SetJoinable(SteamLobbyId, false);
 
 		_lobbySession?.SendLobbyCommand(new LobbyCommand
@@ -211,13 +186,6 @@ public partial class LobbyManager
 		_lobbySession?.SendLobbyCommand(new LobbyCommand { Kind = LobbyCommandKind.CancelCountdown });
 	}
 
-	/// <summary>
-	///     Seats a computer player in one player slot. Only the host may do it, the slot is opened first when the host had
-	///     closed it, and the authority's answer - which refuses a slot its map keeps or somebody still holds - is what
-	///     every seat reads back.
-	/// </summary>
-	/// <param name="slot">The player slot the computer should play in.</param>
-	/// <returns>Whether the lobby was asked to seat a computer in that slot.</returns>
 	public bool AddAIBot(int slot)
 	{
 		if (!IsHost) return false;
@@ -279,9 +247,6 @@ public partial class LobbyManager
 
 		if (senderName == "System") return;
 
-		// The lobby's own chat carries the line whenever the lobby exists, because it is what keeps the history and the
-		// team-only channel. Steam's lobby chat is the path that works before that connection does, which is the window
-		// between entering the Steam lobby and being admitted to a seat.
 		if (_lobbySession == null)
 		{
 			if (SteamLobbyId != 0) SteamLobbyDirectory.SendChat(message);
@@ -295,19 +260,12 @@ public partial class LobbyManager
 		});
 	}
 
-	/// <summary>Whether a seat in this lobby was taken by a player Steam identified.</summary>
-	/// <param name="peerId">The connection to ask about.</param>
-	/// <returns>True when the peer holds an identified seat.</returns>
 	public bool HasIdentifiedSeat(int peerId)
 	{
 		PlayerInfo? player = PlayerList.Find(p => p.PeerId == peerId);
 		return player != null && player.SteamId != 0;
 	}
 
-	/// <summary>Finds the slot a Steam identity already holds, which is how a harness watches a reconnect.</summary>
-	/// <param name="steamId">The Steam identity to look for.</param>
-	/// <param name="slot">The slot that identity holds.</param>
-	/// <returns>Whether the identity was already seated.</returns>
 	public bool TryGetReconnectOwnerForHarness(ulong steamId, out int slot)
 	{
 		slot = -1;

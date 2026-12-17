@@ -393,7 +393,6 @@ public partial class WeaponVfxDialog : FloatingPreview3DDialogBase
 		RestartPreviewProjectile();
 	}
 
-	/// <summary>The shader presets this dialog offers. Editor state only: never read from a file.</summary>
 	private enum ShaderPreset
 	{
 		Fire,

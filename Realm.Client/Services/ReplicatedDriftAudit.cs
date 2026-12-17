@@ -10,12 +10,6 @@ using Godot;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The periodic check that this screen's copy of the authoritative state still matches what the host
-///     described: the player components and a rolling window of unit components are re-encoded from the
-///     local ECS and compared with the mirror, and a difference is reported once per unit and component.
-///     It runs only while a recording harness is watching, because that is where the report is read.
-/// </summary>
 public sealed class ReplicatedDriftAudit
 {
 	private static EcsWorld Ecs => GameContext.World
@@ -74,12 +68,6 @@ public sealed class ReplicatedDriftAudit
 	private const int UnitDriftAuditWindowEntities = 128;
 	private int _unitDriftAuditNextServerEntityId;
 
-	/// <summary>
-	///     Audits one window of the replicated unit components this screen has applied, so a whole board is swept every few
-	///     seconds rather than every tick. It runs only while a recording harness is watching, because that is where the
-	///     report is read: a unit component this screen writes itself is overwritten by the next description, which looks
-	///     exactly like a description that never arrived, and this is the only check that can say which of the two it was.
-	/// </summary>
 	private void AuditReplicatedUnitDrift(NetworkMappingState mapping)
 	{
 		if (!MultiplayerSyncDiagnostics.IsRecording) return;

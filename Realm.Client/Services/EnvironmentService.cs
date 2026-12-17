@@ -284,8 +284,6 @@ public class EnvironmentService
 
 		if (worldEnv.Environment.Sky?.SkyMaterial is not ShaderMaterial skyMaterial)
 		{
-			// A reloaded scene or a replaced environment can leave a sky that is not the map's, and then no skybox would
-			// ever be drawn again. Rebuild the map's own sky before shading it.
 			GameContext.Host?.SetupSkybox();
 			if (worldEnv.Environment.Sky?.SkyMaterial is not ShaderMaterial rebuilt) return;
 			skyMaterial = rebuilt;
@@ -294,12 +292,6 @@ public class EnvironmentService
 		ApplySkyParameters(skyMaterial, state);
 	}
 
-	/// <summary>
-	///     Shading a sky means writing every value the sky shader reads, not only its two gradient colours, so a preset
-	///     that styles its clouds or its sun is drawn the same way whether the sky was just built or is being updated.
-	/// </summary>
-	/// <param name="material">The sky material to write.</param>
-	/// <param name="state">The lighting state to read the sky values from.</param>
 	public void ApplySkyParameters(ShaderMaterial material, LiveEnvironmentState state)
 	{
 		if (material == null) return;
@@ -321,11 +313,6 @@ public class EnvironmentService
 		material.SetShaderParameter("sky_haze_strength", state.SkyHazeStrength);
 	}
 
-	/// <summary>
-	///     Shades a sky that has just been built from the state in use, so a new skybox is drawn with the active preset's
-	///     clouds, sun and haze rather than with the shader's own defaults.
-	/// </summary>
-	/// <param name="material">The freshly built sky material.</param>
 	public void ApplyCurrentSkyParameters(ShaderMaterial material)
 	{
 		if (!_stateInitialized && _presets.Count > 0)

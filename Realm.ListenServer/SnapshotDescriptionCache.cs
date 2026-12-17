@@ -4,18 +4,6 @@ using Realm.Shared.Network;
 
 namespace Realm.ListenServer;
 
-/// <summary>
-///     What this tick has already described, so a peer's description reuses another peer's work instead of recomputing
-///     it. Every entry is written into the generation that is not published and then published by moving the slot's
-///     generation index, so a value that a reader has been handed is never rewritten while it is being consumed: the
-///     reader takes one volatile read and no lock, and a payload span it holds stays the bytes it was given for the rest
-///     of the tick. Writers still serialize per stripe, because two peers describing the same unit must not both be
-///     first to describe it. A lane reads a slot without the lock first and only writes on a miss, so a stripe is taken
-///     once per changed unit per codec per tick, by whichever lane reaches it first, and a unit whose payload is already
-///     this tick's costs no lock at all. That is the contention this lock has: one short critical section per changed
-///     unit across 64 stripes, never held across a Godot call, an await or another lock, with the whole board published
-///     for the lanes by the tick thread before the fork.
-/// </summary>
 public class SnapshotDescriptionCache
 {
 	private const int StripeCount = 64;
@@ -43,20 +31,12 @@ public class SnapshotDescriptionCache
 
 	private readonly WholeBoardEntry[][] _wholeBoardBuffers = [Array.Empty<WholeBoardEntry>(), Array.Empty<WholeBoardEntry>()];
 
-	/// <summary>
-	///     The units a whole-board description covers, published once per sequence so every lane copies the same list
-	///     instead of announcing a shared one.
-	/// </summary>
 	public WholeBoardDescription? ReadWholeBoard(int sequence)
 	{
 		WholeBoardDescription? published = Volatile.Read(ref _wholeBoard);
 		return published != null && published.Sequence == sequence ? published : null;
 	}
 
-	/// <summary>
-	///     The entries a description of the given sequence is written into. The two buffers alternate with the sequence,
-	///     so the one a lane is reading is only ever rewritten two sequences later, after the fork that read it joined.
-	/// </summary>
 	public Span<WholeBoardEntry> RentWholeBoard(int sequence, int count)
 	{
 		int slot = sequence & 1;
@@ -187,8 +167,6 @@ public class SnapshotDescriptionCache
 			byte[] stored = _componentPayloads[next][slot] ?? Array.Empty<byte>();
 			if (stored.Length < payload.Length)
 			{
-				// Grown rather than replaced, so a component that changes size between ticks stops allocating once it
-				// has reached its largest payload.
 				stored = new byte[Math.Max(payload.Length, stored.Length * 2)];
 				_componentPayloads[next][slot] = stored;
 			}

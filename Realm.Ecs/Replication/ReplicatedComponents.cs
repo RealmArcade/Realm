@@ -14,10 +14,16 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Ecs.Replication;
 
+/// <summary>The kind of entity a replicated component is keyed by, which decides what a snapshot carries it against.</summary>
 public enum ReplicatedScope : byte
 {
+	/// <summary>One component set for the world itself, keyed by the world entity.</summary>
 	World = 0,
+
+	/// <summary>One component set per player, keyed by the player entity.</summary>
 	Player = 1,
+
+	/// <summary>One component set per unit, keyed by the unit entity.</summary>
 	Unit = 2
 }
 
@@ -29,25 +35,59 @@ public enum ReplicatedScope : byte
 [MemoryPackable]
 public partial struct ComponentDelta
 {
+	/// <summary>The identifier of the entity the change belongs to, read in the scope this delta names.</summary>
 	public int Key;
+	/// <summary>The component type the payload carries, which selects the codec that reads it.</summary>
 	public int ComponentTypeId;
+	/// <summary>The replication scope the key is read in, from <see cref="ReplicatedScope" />.</summary>
 	public byte Scope;
+	/// <summary>The component payload, exactly as the codec for its type writes it.</summary>
 	public byte[] Bytes;
 }
 
+/// <summary>Reads and writes one component type in the wire format a snapshot carries, and applies a payload on the receiving screen.</summary>
 public interface IReplicatedComponentCodec
 {
+	/// <summary>The wire identifier of the component this codec reads and writes.</summary>
 	int ComponentTypeId { get; }
+
+	/// <summary>The component name, which the wire table hash and the diagnostics report.</summary>
 	string ComponentName { get; }
+
+	/// <summary>The scope a key for this component is read in.</summary>
 	ReplicatedScope Scope { get; }
+
+	/// <summary>The payload size this codec writes, in bytes, which the snapshot reserves before it is written.</summary>
 	int SizeInBytes { get; }
+
+	/// <summary>Writes the component the entity holds into the destination buffer.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="destination">The buffer the payload is written into.</param>
+	/// <returns>Whether the entity carries the component, so false means nothing was written.</returns>
 	bool TryWrite(EcsWorld world, Entity entity, Span<byte> destination);
+
+	/// <summary>Reads a payload into the entity's component, adding the component when the entity does not carry it yet.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity the component is written to.</param>
+	/// <param name="source">The payload to read.</param>
 	void Apply(EcsWorld world, Entity entity, ReadOnlySpan<byte> source);
+
+	/// <summary>Removes the component from the entity, which is what a payload reporting the component gone means.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity the component is removed from.</param>
 	void Remove(EcsWorld world, Entity entity);
 }
 
+/// <summary>A codec for a component that holds an entity reference, so a screen that numbers entities differently can point the reference at the right unit.</summary>
 public interface INormalizingComponentCodec : IReplicatedComponentCodec
 {
+	/// <summary>
+	///     Reads the server entity identifier a payload refers to, so a screen can resolve it before the payload is
+	///     applied. A codec that holds no reference keeps the default and reports none.
+	/// </summary>
+	/// <param name="source">The payload to read.</param>
+	/// <returns>The referenced entity identifier, or -1 when the payload holds no reference.</returns>
 	int ReadReferencedServerEntityId(ReadOnlySpan<byte> source) => -1;
 
 	/// <summary>
@@ -62,20 +102,32 @@ public interface INormalizingComponentCodec : IReplicatedComponentCodec
 	void Repoint(EcsWorld world, Entity entity, Entity reference) { }
 }
 
+/// <summary>Transfers the ReplicatedComponent component.</summary>
 public class ReplicatedComponentCodec<T> : IReplicatedComponentCodec where T : unmanaged
 {
 	private readonly ReplicatedScope _scope;
 
+	/// <summary>Creates the codec for a component that is replicated at the given scope.</summary>
+	/// <param name="scope">The scope a key for this component is read in.</param>
 	public ReplicatedComponentCodec(ReplicatedScope scope)
 	{
 		_scope = scope;
 	}
 
+	/// <summary>The wire identifier of the component this codec reads and writes.</summary>
 	public int ComponentTypeId => ComponentType<T>.Id;
+	/// <summary>The component name, which the wire table hash and the diagnostics report.</summary>
 	public string ComponentName => typeof(T).Name;
+	/// <summary>The scope a key for this component is read in.</summary>
 	public ReplicatedScope Scope => _scope;
+	/// <summary>The payload size this codec writes, in bytes, which the snapshot reserves before it is written.</summary>
 	public int SizeInBytes => Unsafe.SizeOf<T>();
 
+	/// <summary>Writes the component the entity holds into the destination buffer, in the layout this codec reads back.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="destination">The buffer the payload is written into.</param>
+	/// <returns>Whether the entity carries the component, so false means nothing was written.</returns>
 	public bool TryWrite(EcsWorld world, Entity entity, Span<byte> destination)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<T>(entity)) return false;
@@ -84,6 +136,10 @@ public class ReplicatedComponentCodec<T> : IReplicatedComponentCodec where T : u
 		return true;
 	}
 
+	/// <summary>Reads a payload into the entity's component, adding the component when the entity does not carry it yet.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="source">The payload to read.</param>
 	public void Apply(EcsWorld world, Entity entity, ReadOnlySpan<byte> source)
 	{
 		if (world == null || !world.IsAlive(entity)) return;
@@ -91,6 +147,9 @@ public class ReplicatedComponentCodec<T> : IReplicatedComponentCodec where T : u
 		world.SetOrAdd(entity, in value);
 	}
 
+	/// <summary>Removes the component from the entity, which is what a payload reporting the component gone means.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
 	public void Remove(EcsWorld world, Entity entity)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<T>(entity)) return;
@@ -98,20 +157,32 @@ public class ReplicatedComponentCodec<T> : IReplicatedComponentCodec where T : u
 	}
 }
 
+/// <summary>Transfers the TagComponent component.</summary>
 public class TagComponentCodec<T> : IReplicatedComponentCodec where T : unmanaged
 {
 	private readonly ReplicatedScope _scope;
 
+	/// <summary>Creates the codec for a tag component that is replicated at the given scope.</summary>
+	/// <param name="scope">The scope a key for this component is read in.</param>
 	public TagComponentCodec(ReplicatedScope scope)
 	{
 		_scope = scope;
 	}
 
+	/// <summary>The wire identifier of the component this codec reads and writes.</summary>
 	public int ComponentTypeId => ComponentType<T>.Id;
+	/// <summary>The component name, which the wire table hash and the diagnostics report.</summary>
 	public string ComponentName => typeof(T).Name;
+	/// <summary>The scope a key for this component is read in.</summary>
 	public ReplicatedScope Scope => _scope;
+	/// <summary>The payload size this codec writes, in bytes, which the snapshot reserves before it is written.</summary>
 	public int SizeInBytes => 1;
 
+	/// <summary>Writes the component the entity holds into the destination buffer, in the layout this codec reads back.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="destination">The buffer the payload is written into.</param>
+	/// <returns>Whether the entity carries the component, so false means nothing was written.</returns>
 	public bool TryWrite(EcsWorld world, Entity entity, Span<byte> destination)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<T>(entity)) return false;
@@ -119,6 +190,10 @@ public class TagComponentCodec<T> : IReplicatedComponentCodec where T : unmanage
 		return true;
 	}
 
+	/// <summary>Reads a payload into the entity's component, adding the component when the entity does not carry it yet.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="source">The payload to read.</param>
 	public void Apply(EcsWorld world, Entity entity, ReadOnlySpan<byte> source)
 	{
 		if (world == null || !world.IsAlive(entity)) return;
@@ -132,6 +207,9 @@ public class TagComponentCodec<T> : IReplicatedComponentCodec where T : unmanage
 		}
 	}
 
+	/// <summary>Removes the component from the entity, which is what a payload reporting the component gone means.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
 	public void Remove(EcsWorld world, Entity entity)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<T>(entity)) return;
@@ -139,13 +217,23 @@ public class TagComponentCodec<T> : IReplicatedComponentCodec where T : unmanage
 	}
 }
 
+/// <summary>Transfers the WorldState component.</summary>
 public class WorldStateCodec : IReplicatedComponentCodec
 {
+	/// <summary>The wire identifier of the component this codec reads and writes.</summary>
 	public int ComponentTypeId => ComponentType<WorldState>.Id;
+	/// <summary>The component name, which the wire table hash and the diagnostics report.</summary>
 	public string ComponentName => nameof(WorldState);
+	/// <summary>The scope a key for this component is read in.</summary>
 	public ReplicatedScope Scope => ReplicatedScope.World;
+	/// <summary>The payload size this codec writes, in bytes, which the snapshot reserves before it is written.</summary>
 	public int SizeInBytes => 13;
 
+	/// <summary>Writes the component the entity holds into the destination buffer, in the layout this codec reads back.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="destination">The buffer the payload is written into.</param>
+	/// <returns>Whether the entity carries the component, so false means nothing was written.</returns>
 	public bool TryWrite(EcsWorld world, Entity entity, Span<byte> destination)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<WorldState>(entity)) return false;
@@ -157,6 +245,10 @@ public class WorldStateCodec : IReplicatedComponentCodec
 		return true;
 	}
 
+	/// <summary>Reads a payload into the entity's component, adding the component when the entity does not carry it yet.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="source">The payload to read.</param>
 	public void Apply(EcsWorld world, Entity entity, ReadOnlySpan<byte> source)
 	{
 		if (world == null || !world.IsAlive(entity)) return;
@@ -180,6 +272,9 @@ public class WorldStateCodec : IReplicatedComponentCodec
 		world.Add(entity, created);
 	}
 
+	/// <summary>Removes the component from the entity, which is what a payload reporting the component gone means.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
 	public void Remove(EcsWorld world, Entity entity)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<WorldState>(entity)) return;
@@ -187,13 +282,23 @@ public class WorldStateCodec : IReplicatedComponentCodec
 	}
 }
 
+/// <summary>Transfers the PlayerTeam component.</summary>
 public class PlayerTeamCodec : IReplicatedComponentCodec
 {
+	/// <summary>The wire identifier of the component this codec reads and writes.</summary>
 	public int ComponentTypeId => ComponentType<PlayerTeam>.Id;
+	/// <summary>The component name, which the wire table hash and the diagnostics report.</summary>
 	public string ComponentName => nameof(PlayerTeam);
+	/// <summary>The scope a key for this component is read in.</summary>
 	public ReplicatedScope Scope => ReplicatedScope.Player;
+	/// <summary>The payload size this codec writes, in bytes, which the snapshot reserves before it is written.</summary>
 	public int SizeInBytes => sizeof(int) * 2;
 
+	/// <summary>Writes the component the entity holds into the destination buffer, in the layout this codec reads back.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="destination">The buffer the payload is written into.</param>
+	/// <returns>Whether the entity carries the component, so false means nothing was written.</returns>
 	public bool TryWrite(EcsWorld world, Entity entity, Span<byte> destination)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<PlayerTeam>(entity)) return false;
@@ -203,6 +308,10 @@ public class PlayerTeamCodec : IReplicatedComponentCodec
 		return true;
 	}
 
+	/// <summary>Reads a payload into the entity's component, adding the component when the entity does not carry it yet.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="source">The payload to read.</param>
 	public void Apply(EcsWorld world, Entity entity, ReadOnlySpan<byte> source)
 	{
 		if (world == null || !world.IsAlive(entity)) return;
@@ -220,6 +329,9 @@ public class PlayerTeamCodec : IReplicatedComponentCodec
 		}
 	}
 
+	/// <summary>Removes the component from the entity, which is what a payload reporting the component gone means.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
 	public void Remove(EcsWorld world, Entity entity)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<PlayerTeam>(entity)) return;
@@ -227,16 +339,26 @@ public class PlayerTeamCodec : IReplicatedComponentCodec
 	}
 }
 
+/// <summary>Transfers the AttackNumbers component.</summary>
 public class AttackNumbersCodec : IReplicatedComponentCodec
 {
 	private const int FloatCount = 14;
 	private const int PayloadSize = FloatCount * 4 + 1;
 
+	/// <summary>The wire identifier of the component this codec reads and writes.</summary>
 	public int ComponentTypeId => ComponentType<Attack>.Id;
+	/// <summary>The component name, which the wire table hash and the diagnostics report.</summary>
 	public string ComponentName => nameof(Attack);
+	/// <summary>The scope a key for this component is read in.</summary>
 	public ReplicatedScope Scope => ReplicatedScope.Unit;
+	/// <summary>The payload size this codec writes, in bytes, which the snapshot reserves before it is written.</summary>
 	public int SizeInBytes => PayloadSize;
 
+	/// <summary>Writes the component the entity holds into the destination buffer, in the layout this codec reads back.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="destination">The buffer the payload is written into.</param>
+	/// <returns>Whether the entity carries the component, so false means nothing was written.</returns>
 	public bool TryWrite(EcsWorld world, Entity entity, Span<byte> destination)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<Attack>(entity)) return false;
@@ -259,6 +381,10 @@ public class AttackNumbersCodec : IReplicatedComponentCodec
 		return true;
 	}
 
+	/// <summary>Reads a payload into the entity's component, adding the component when the entity does not carry it yet.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="source">The payload to read.</param>
 	public void Apply(EcsWorld world, Entity entity, ReadOnlySpan<byte> source)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<Attack>(entity)) return;
@@ -280,6 +406,9 @@ public class AttackNumbersCodec : IReplicatedComponentCodec
 		attack.FriendlyFireByte = source[56];
 	}
 
+	/// <summary>Removes the component from the entity, which is what a payload reporting the component gone means.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
 	public void Remove(EcsWorld world, Entity entity)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<Attack>(entity)) return;
@@ -297,13 +426,23 @@ public class AttackNumbersCodec : IReplicatedComponentCodec
 	}
 }
 
+/// <summary>Transfers the ResistanceNumbers component.</summary>
 public class ResistanceNumbersCodec : IReplicatedComponentCodec
 {
+	/// <summary>The wire identifier of the component this codec reads and writes.</summary>
 	public int ComponentTypeId => ComponentType<Resistances>.Id;
+	/// <summary>The component name, which the wire table hash and the diagnostics report.</summary>
 	public string ComponentName => nameof(Resistances);
+	/// <summary>The scope a key for this component is read in.</summary>
 	public ReplicatedScope Scope => ReplicatedScope.Unit;
+	/// <summary>The payload size this codec writes, in bytes, which the snapshot reserves before it is written.</summary>
 	public int SizeInBytes => 8;
 
+	/// <summary>Writes the component the entity holds into the destination buffer, in the layout this codec reads back.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="destination">The buffer the payload is written into.</param>
+	/// <returns>Whether the entity carries the component, so false means nothing was written.</returns>
 	public bool TryWrite(EcsWorld world, Entity entity, Span<byte> destination)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<Resistances>(entity)) return false;
@@ -313,6 +452,10 @@ public class ResistanceNumbersCodec : IReplicatedComponentCodec
 		return true;
 	}
 
+	/// <summary>Reads a payload into the entity's component, adding the component when the entity does not carry it yet.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="source">The payload to read.</param>
 	public void Apply(EcsWorld world, Entity entity, ReadOnlySpan<byte> source)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<Resistances>(entity)) return;
@@ -321,6 +464,9 @@ public class ResistanceNumbersCodec : IReplicatedComponentCodec
 		resistances.Magic = BitConverter.ToSingle(source.Slice(4, 4));
 	}
 
+	/// <summary>Removes the component from the entity, which is what a payload reporting the component gone means.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
 	public void Remove(EcsWorld world, Entity entity)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<Resistances>(entity)) return;
@@ -328,15 +474,25 @@ public class ResistanceNumbersCodec : IReplicatedComponentCodec
 	}
 }
 
+/// <summary>Transfers the ConsumableAttachment component.</summary>
 public class ConsumableAttachmentCodec : IReplicatedComponentCodec
 {
 	private const int PayloadSize = 12;
 
+	/// <summary>The wire identifier of the component this codec reads and writes.</summary>
 	public int ComponentTypeId => ComponentType<ConsumableAttachment>.Id;
+	/// <summary>The component name, which the wire table hash and the diagnostics report.</summary>
 	public string ComponentName => nameof(ConsumableAttachment);
+	/// <summary>The scope a key for this component is read in.</summary>
 	public ReplicatedScope Scope => ReplicatedScope.Unit;
+	/// <summary>The payload size this codec writes, in bytes, which the snapshot reserves before it is written.</summary>
 	public int SizeInBytes => PayloadSize;
 
+	/// <summary>Writes the component the entity holds into the destination buffer, in the layout this codec reads back.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="destination">The buffer the payload is written into.</param>
+	/// <returns>Whether the entity carries the component, so false means nothing was written.</returns>
 	public bool TryWrite(EcsWorld world, Entity entity, Span<byte> destination)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<ConsumableAttachment>(entity)) return false;
@@ -368,6 +524,9 @@ public class ConsumableAttachmentCodec : IReplicatedComponentCodec
 		world.SetOrAdd(entity, in attachment);
 	}
 
+	/// <summary>Removes the component from the entity, which is what a payload reporting the component gone means.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
 	public void Remove(EcsWorld world, Entity entity)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<ConsumableAttachment>(entity)) return;
@@ -375,15 +534,25 @@ public class ConsumableAttachmentCodec : IReplicatedComponentCodec
 	}
 }
 
+/// <summary>Transfers the GroundLoot component.</summary>
 public class GroundLootCodec : IReplicatedComponentCodec
 {
 	private const int PayloadSize = 4 + 4 + 4 + 4 + 4 + 1 + 4 + 12;
 
+	/// <summary>The wire identifier of the component this codec reads and writes.</summary>
 	public int ComponentTypeId => ComponentType<GroundLoot>.Id;
+	/// <summary>The component name, which the wire table hash and the diagnostics report.</summary>
 	public string ComponentName => nameof(GroundLoot);
+	/// <summary>The scope a key for this component is read in.</summary>
 	public ReplicatedScope Scope => ReplicatedScope.Unit;
+	/// <summary>The payload size this codec writes, in bytes, which the snapshot reserves before it is written.</summary>
 	public int SizeInBytes => PayloadSize;
 
+	/// <summary>Writes the component the entity holds into the destination buffer, in the layout this codec reads back.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="destination">The buffer the payload is written into.</param>
+	/// <returns>Whether the entity carries the component, so false means nothing was written.</returns>
 	public bool TryWrite(EcsWorld world, Entity entity, Span<byte> destination)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<GroundLoot>(entity)) return false;
@@ -407,6 +576,10 @@ public class GroundLootCodec : IReplicatedComponentCodec
 		return true;
 	}
 
+	/// <summary>Reads a payload into the entity's component, adding the component when the entity does not carry it yet.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="source">The payload to read.</param>
 	public void Apply(EcsWorld world, Entity entity, ReadOnlySpan<byte> source)
 	{
 		if (world == null || !world.IsAlive(entity)) return;
@@ -429,6 +602,9 @@ public class GroundLootCodec : IReplicatedComponentCodec
 		world.SetOrAdd(entity, in position);
 	}
 
+	/// <summary>Removes the component from the entity, which is what a payload reporting the component gone means.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
 	public void Remove(EcsWorld world, Entity entity)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<GroundLoot>(entity)) return;
@@ -436,16 +612,26 @@ public class GroundLootCodec : IReplicatedComponentCodec
 	}
 }
 
+/// <summary>Transfers the AbsorbShield component.</summary>
 public class AbsorbShieldCodec : INormalizingComponentCodec
 {
 	private const int SlotSize = 16;
 	private const int PayloadSize = 1 + AbsorbShieldSlotArray.Capacity * SlotSize;
 
+	/// <summary>The wire identifier of the component this codec reads and writes.</summary>
 	public int ComponentTypeId => ComponentType<AbsorbShield>.Id;
+	/// <summary>The component name, which the wire table hash and the diagnostics report.</summary>
 	public string ComponentName => nameof(AbsorbShield);
+	/// <summary>The scope a key for this component is read in.</summary>
 	public ReplicatedScope Scope => ReplicatedScope.Unit;
+	/// <summary>The payload size this codec writes, in bytes, which the snapshot reserves before it is written.</summary>
 	public int SizeInBytes => PayloadSize;
 
+	/// <summary>Writes the component the entity holds into the destination buffer, in the layout this codec reads back.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="destination">The buffer the payload is written into.</param>
+	/// <returns>Whether the entity carries the component, so false means nothing was written.</returns>
 	public bool TryWrite(EcsWorld world, Entity entity, Span<byte> destination)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<AbsorbShield>(entity)) return false;
@@ -473,6 +659,10 @@ public class AbsorbShieldCodec : INormalizingComponentCodec
 		return true;
 	}
 
+	/// <summary>Reads a payload into the entity's component, adding the component when the entity does not carry it yet.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="source">The payload to read.</param>
 	public void Apply(EcsWorld world, Entity entity, ReadOnlySpan<byte> source)
 	{
 		if (world == null || !world.IsAlive(entity)) return;
@@ -497,6 +687,9 @@ public class AbsorbShieldCodec : INormalizingComponentCodec
 		world.SetOrAdd(entity, in shield);
 	}
 
+	/// <summary>Removes the component from the entity, which is what a payload reporting the component gone means.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
 	public void Remove(EcsWorld world, Entity entity)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<AbsorbShield>(entity)) return;
@@ -504,13 +697,23 @@ public class AbsorbShieldCodec : INormalizingComponentCodec
 	}
 }
 
+/// <summary>Transfers the BuildTask component.</summary>
 public class BuildTaskCodec : INormalizingComponentCodec
 {
+	/// <summary>The wire identifier of the component this codec reads and writes.</summary>
 	public int ComponentTypeId => ComponentType<BuildTask>.Id;
+	/// <summary>The component name, which the wire table hash and the diagnostics report.</summary>
 	public string ComponentName => nameof(BuildTask);
+	/// <summary>The scope a key for this component is read in.</summary>
 	public ReplicatedScope Scope => ReplicatedScope.Unit;
+	/// <summary>The payload size this codec writes, in bytes, which the snapshot reserves before it is written.</summary>
 	public int SizeInBytes => 12;
 
+	/// <summary>Writes the component the entity holds into the destination buffer, in the layout this codec reads back.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="destination">The buffer the payload is written into.</param>
+	/// <returns>Whether the entity carries the component, so false means nothing was written.</returns>
 	public bool TryWrite(EcsWorld world, Entity entity, Span<byte> destination)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<BuildTask>(entity)) return false;
@@ -522,6 +725,10 @@ public class BuildTaskCodec : INormalizingComponentCodec
 		return true;
 	}
 
+	/// <summary>Reads a payload into the entity's component, adding the component when the entity does not carry it yet.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="source">The payload to read.</param>
 	public void Apply(EcsWorld world, Entity entity, ReadOnlySpan<byte> source)
 	{
 		if (world == null || !world.IsAlive(entity)) return;
@@ -535,17 +742,27 @@ public class BuildTaskCodec : INormalizingComponentCodec
 		world.SetOrAdd(entity, in task);
 	}
 
+	/// <summary>Removes the component from the entity, which is what a payload reporting the component gone means.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
 	public void Remove(EcsWorld world, Entity entity)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<BuildTask>(entity)) return;
 		world.Remove<BuildTask>(entity);
 	}
 
+	/// <summary>Reads the server entity identifier a payload refers to, so a screen can resolve it before the payload is applied.</summary>
+	/// <param name="source">The payload to read.</param>
+	/// <returns>The referenced entity identifier, or -1 when the payload holds no reference.</returns>
 	public int ReadReferencedServerEntityId(ReadOnlySpan<byte> source)
 	{
 		return source.Length < sizeof(int) ? -1 : MemoryMarshal.Read<int>(source.Slice(0, sizeof(int)));
 	}
 
+	/// <summary>Points the component's entity reference at the unit an identifier now names, and keeps every other value the component carries.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="reference">The unit the reference resolves to now.</param>
 	public void Repoint(EcsWorld world, Entity entity, Entity reference)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<BuildTask>(entity)) return;
@@ -559,13 +776,23 @@ public class BuildTaskCodec : INormalizingComponentCodec
 	}
 }
 
+/// <summary>Transfers the RepairTask component.</summary>
 public class RepairTaskCodec : INormalizingComponentCodec
 {
+	/// <summary>The wire identifier of the component this codec reads and writes.</summary>
 	public int ComponentTypeId => ComponentType<RepairTask>.Id;
+	/// <summary>The component name, which the wire table hash and the diagnostics report.</summary>
 	public string ComponentName => nameof(RepairTask);
+	/// <summary>The scope a key for this component is read in.</summary>
 	public ReplicatedScope Scope => ReplicatedScope.Unit;
+	/// <summary>The payload size this codec writes, in bytes, which the snapshot reserves before it is written.</summary>
 	public int SizeInBytes => 4;
 
+	/// <summary>Writes the component the entity holds into the destination buffer, in the layout this codec reads back.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="destination">The buffer the payload is written into.</param>
+	/// <returns>Whether the entity carries the component, so false means nothing was written.</returns>
 	public bool TryWrite(EcsWorld world, Entity entity, Span<byte> destination)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<RepairTask>(entity)) return false;
@@ -575,6 +802,10 @@ public class RepairTaskCodec : INormalizingComponentCodec
 		return true;
 	}
 
+	/// <summary>Reads a payload into the entity's component, adding the component when the entity does not carry it yet.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="source">The payload to read.</param>
 	public void Apply(EcsWorld world, Entity entity, ReadOnlySpan<byte> source)
 	{
 		if (world == null || !world.IsAlive(entity)) return;
@@ -582,17 +813,27 @@ public class RepairTaskCodec : INormalizingComponentCodec
 		world.SetOrAdd(entity, new RepairTask(ReplicatedEntityReferences.Resolve(new Entity(buildingEntityId))));
 	}
 
+	/// <summary>Removes the component from the entity, which is what a payload reporting the component gone means.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
 	public void Remove(EcsWorld world, Entity entity)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<RepairTask>(entity)) return;
 		world.Remove<RepairTask>(entity);
 	}
 
+	/// <summary>Reads the server entity identifier a payload refers to, so a screen can resolve it before the payload is applied.</summary>
+	/// <param name="source">The payload to read.</param>
+	/// <returns>The referenced entity identifier, or -1 when the payload holds no reference.</returns>
 	public int ReadReferencedServerEntityId(ReadOnlySpan<byte> source)
 	{
 		return source.Length < sizeof(int) ? -1 : MemoryMarshal.Read<int>(source.Slice(0, sizeof(int)));
 	}
 
+	/// <summary>Points the component's entity reference at the unit an identifier now names, and keeps every other value the component carries.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="reference">The unit the reference resolves to now.</param>
 	public void Repoint(EcsWorld world, Entity entity, Entity reference)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<RepairTask>(entity)) return;
@@ -600,13 +841,23 @@ public class RepairTaskCodec : INormalizingComponentCodec
 	}
 }
 
+/// <summary>Transfers the Gatherer component.</summary>
 public class GathererCodec : INormalizingComponentCodec
 {
+	/// <summary>The wire identifier of the component this codec reads and writes.</summary>
 	public int ComponentTypeId => ComponentType<Gatherer>.Id;
+	/// <summary>The component name, which the wire table hash and the diagnostics report.</summary>
 	public string ComponentName => nameof(Gatherer);
+	/// <summary>The scope a key for this component is read in.</summary>
 	public ReplicatedScope Scope => ReplicatedScope.Unit;
+	/// <summary>The payload size this codec writes, in bytes, which the snapshot reserves before it is written.</summary>
 	public int SizeInBytes => 16;
 
+	/// <summary>Writes the component the entity holds into the destination buffer, in the layout this codec reads back.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="destination">The buffer the payload is written into.</param>
+	/// <returns>Whether the entity carries the component, so false means nothing was written.</returns>
 	public bool TryWrite(EcsWorld world, Entity entity, Span<byte> destination)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<Gatherer>(entity)) return false;
@@ -623,6 +874,10 @@ public class GathererCodec : INormalizingComponentCodec
 		return true;
 	}
 
+	/// <summary>Reads a payload into the entity's component, adding the component when the entity does not carry it yet.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="source">The payload to read.</param>
 	public void Apply(EcsWorld world, Entity entity, ReadOnlySpan<byte> source)
 	{
 		if (world == null || !world.IsAlive(entity)) return;
@@ -638,17 +893,27 @@ public class GathererCodec : INormalizingComponentCodec
 		world.SetOrAdd(entity, in gather);
 	}
 
+	/// <summary>Removes the component from the entity, which is what a payload reporting the component gone means.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
 	public void Remove(EcsWorld world, Entity entity)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<Gatherer>(entity)) return;
 		world.Remove<Gatherer>(entity);
 	}
 
+	/// <summary>Reads the server entity identifier a payload refers to, so a screen can resolve it before the payload is applied.</summary>
+	/// <param name="source">The payload to read.</param>
+	/// <returns>The referenced entity identifier, or -1 when the payload holds no reference.</returns>
 	public int ReadReferencedServerEntityId(ReadOnlySpan<byte> source)
 	{
 		return source.Length < sizeof(int) ? -1 : MemoryMarshal.Read<int>(source.Slice(0, sizeof(int)));
 	}
 
+	/// <summary>Points the component's entity reference at the unit an identifier now names, and keeps every other value the component carries.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="reference">The unit the reference resolves to now.</param>
 	public void Repoint(EcsWorld world, Entity entity, Entity reference)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<Gatherer>(entity)) return;
@@ -658,13 +923,23 @@ public class GathererCodec : INormalizingComponentCodec
 	}
 }
 
+/// <summary>Transfers the Follow component.</summary>
 public class FollowCodec : INormalizingComponentCodec
 {
+	/// <summary>The wire identifier of the component this codec reads and writes.</summary>
 	public int ComponentTypeId => ComponentType<Follow>.Id;
+	/// <summary>The component name, which the wire table hash and the diagnostics report.</summary>
 	public string ComponentName => nameof(Follow);
+	/// <summary>The scope a key for this component is read in.</summary>
 	public ReplicatedScope Scope => ReplicatedScope.Unit;
+	/// <summary>The payload size this codec writes, in bytes, which the snapshot reserves before it is written.</summary>
 	public int SizeInBytes => sizeof(int);
 
+	/// <summary>Writes the component the entity holds into the destination buffer, in the layout this codec reads back.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="destination">The buffer the payload is written into.</param>
+	/// <returns>Whether the entity carries the component, so false means nothing was written.</returns>
 	public bool TryWrite(EcsWorld world, Entity entity, Span<byte> destination)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<Follow>(entity)) return false;
@@ -674,6 +949,10 @@ public class FollowCodec : INormalizingComponentCodec
 		return true;
 	}
 
+	/// <summary>Reads a payload into the entity's component, adding the component when the entity does not carry it yet.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="source">The payload to read.</param>
 	public void Apply(EcsWorld world, Entity entity, ReadOnlySpan<byte> source)
 	{
 		if (world == null || !world.IsAlive(entity)) return;
@@ -682,17 +961,27 @@ public class FollowCodec : INormalizingComponentCodec
 		world.SetOrAdd(entity, in follow);
 	}
 
+	/// <summary>Removes the component from the entity, which is what a payload reporting the component gone means.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
 	public void Remove(EcsWorld world, Entity entity)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<Follow>(entity)) return;
 		world.Remove<Follow>(entity);
 	}
 
+	/// <summary>Reads the server entity identifier a payload refers to, so a screen can resolve it before the payload is applied.</summary>
+	/// <param name="source">The payload to read.</param>
+	/// <returns>The referenced entity identifier, or -1 when the payload holds no reference.</returns>
 	public int ReadReferencedServerEntityId(ReadOnlySpan<byte> source)
 	{
 		return source.Length < sizeof(int) ? -1 : MemoryMarshal.Read<int>(source.Slice(0, sizeof(int)));
 	}
 
+	/// <summary>Points the component's entity reference at the unit an identifier now names, and keeps every other value the component carries.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="reference">The unit the reference resolves to now.</param>
 	public void Repoint(EcsWorld world, Entity entity, Entity reference)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<Follow>(entity)) return;
@@ -702,13 +991,23 @@ public class FollowCodec : INormalizingComponentCodec
 	}
 }
 
+/// <summary>Transfers the AttackTarget component.</summary>
 public class AttackTargetCodec : INormalizingComponentCodec
 {
+	/// <summary>The wire identifier of the component this codec reads and writes.</summary>
 	public int ComponentTypeId => ComponentType<AttackTarget>.Id;
+	/// <summary>The component name, which the wire table hash and the diagnostics report.</summary>
 	public string ComponentName => nameof(AttackTarget);
+	/// <summary>The scope a key for this component is read in.</summary>
 	public ReplicatedScope Scope => ReplicatedScope.Unit;
+	/// <summary>The payload size this codec writes, in bytes, which the snapshot reserves before it is written.</summary>
 	public int SizeInBytes => sizeof(int);
 
+	/// <summary>Writes the component the entity holds into the destination buffer, in the layout this codec reads back.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="destination">The buffer the payload is written into.</param>
+	/// <returns>Whether the entity carries the component, so false means nothing was written.</returns>
 	public bool TryWrite(EcsWorld world, Entity entity, Span<byte> destination)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<AttackTarget>(entity)) return false;
@@ -718,6 +1017,10 @@ public class AttackTargetCodec : INormalizingComponentCodec
 		return true;
 	}
 
+	/// <summary>Reads a payload into the entity's component, adding the component when the entity does not carry it yet.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="source">The payload to read.</param>
 	public void Apply(EcsWorld world, Entity entity, ReadOnlySpan<byte> source)
 	{
 		if (world == null || !world.IsAlive(entity)) return;
@@ -726,17 +1029,27 @@ public class AttackTargetCodec : INormalizingComponentCodec
 		world.SetOrAdd(entity, in target);
 	}
 
+	/// <summary>Removes the component from the entity, which is what a payload reporting the component gone means.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
 	public void Remove(EcsWorld world, Entity entity)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<AttackTarget>(entity)) return;
 		world.Remove<AttackTarget>(entity);
 	}
 
+	/// <summary>Reads the server entity identifier a payload refers to, so a screen can resolve it before the payload is applied.</summary>
+	/// <param name="source">The payload to read.</param>
+	/// <returns>The referenced entity identifier, or -1 when the payload holds no reference.</returns>
 	public int ReadReferencedServerEntityId(ReadOnlySpan<byte> source)
 	{
 		return source.Length < sizeof(int) ? -1 : MemoryMarshal.Read<int>(source.Slice(0, sizeof(int)));
 	}
 
+	/// <summary>Points the component's entity reference at the unit an identifier now names, and keeps every other value the component carries.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="reference">The unit the reference resolves to now.</param>
 	public void Repoint(EcsWorld world, Entity entity, Entity reference)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<AttackTarget>(entity)) return;
@@ -746,13 +1059,23 @@ public class AttackTargetCodec : INormalizingComponentCodec
 	}
 }
 
+/// <summary>Transfers the LastAttacker component.</summary>
 public class LastAttackerCodec : INormalizingComponentCodec
 {
+	/// <summary>The wire identifier of the component this codec reads and writes.</summary>
 	public int ComponentTypeId => ComponentType<LastAttacker>.Id;
+	/// <summary>The component name, which the wire table hash and the diagnostics report.</summary>
 	public string ComponentName => nameof(LastAttacker);
+	/// <summary>The scope a key for this component is read in.</summary>
 	public ReplicatedScope Scope => ReplicatedScope.Unit;
+	/// <summary>The payload size this codec writes, in bytes, which the snapshot reserves before it is written.</summary>
 	public int SizeInBytes => sizeof(int);
 
+	/// <summary>Writes the component the entity holds into the destination buffer, in the layout this codec reads back.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="destination">The buffer the payload is written into.</param>
+	/// <returns>Whether the entity carries the component, so false means nothing was written.</returns>
 	public bool TryWrite(EcsWorld world, Entity entity, Span<byte> destination)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<LastAttacker>(entity)) return false;
@@ -762,6 +1085,10 @@ public class LastAttackerCodec : INormalizingComponentCodec
 		return true;
 	}
 
+	/// <summary>Reads a payload into the entity's component, adding the component when the entity does not carry it yet.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="source">The payload to read.</param>
 	public void Apply(EcsWorld world, Entity entity, ReadOnlySpan<byte> source)
 	{
 		if (world == null || !world.IsAlive(entity)) return;
@@ -770,17 +1097,27 @@ public class LastAttackerCodec : INormalizingComponentCodec
 		world.SetOrAdd(entity, in attacker);
 	}
 
+	/// <summary>Removes the component from the entity, which is what a payload reporting the component gone means.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
 	public void Remove(EcsWorld world, Entity entity)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<LastAttacker>(entity)) return;
 		world.Remove<LastAttacker>(entity);
 	}
 
+	/// <summary>Reads the server entity identifier a payload refers to, so a screen can resolve it before the payload is applied.</summary>
+	/// <param name="source">The payload to read.</param>
+	/// <returns>The referenced entity identifier, or -1 when the payload holds no reference.</returns>
 	public int ReadReferencedServerEntityId(ReadOnlySpan<byte> source)
 	{
 		return source.Length < sizeof(int) ? -1 : MemoryMarshal.Read<int>(source.Slice(0, sizeof(int)));
 	}
 
+	/// <summary>Points the component's entity reference at the unit an identifier now names, and keeps every other value the component carries.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="reference">The unit the reference resolves to now.</param>
 	public void Repoint(EcsWorld world, Entity entity, Entity reference)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<LastAttacker>(entity)) return;
@@ -790,13 +1127,23 @@ public class LastAttackerCodec : INormalizingComponentCodec
 	}
 }
 
+/// <summary>Transfers the Patrol component.</summary>
 public class PatrolCodec : IReplicatedComponentCodec
 {
+	/// <summary>The wire identifier of the component this codec reads and writes.</summary>
 	public int ComponentTypeId => ComponentType<Patrol>.Id;
+	/// <summary>The component name, which the wire table hash and the diagnostics report.</summary>
 	public string ComponentName => nameof(Patrol);
+	/// <summary>The scope a key for this component is read in.</summary>
 	public ReplicatedScope Scope => ReplicatedScope.Unit;
+	/// <summary>The payload size this codec writes, in bytes, which the snapshot reserves before it is written.</summary>
 	public int SizeInBytes => 25;
 
+	/// <summary>Writes the component the entity holds into the destination buffer, in the layout this codec reads back.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="destination">The buffer the payload is written into.</param>
+	/// <returns>Whether the entity carries the component, so false means nothing was written.</returns>
 	public bool TryWrite(EcsWorld world, Entity entity, Span<byte> destination)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<Patrol>(entity)) return false;
@@ -807,6 +1154,10 @@ public class PatrolCodec : IReplicatedComponentCodec
 		return true;
 	}
 
+	/// <summary>Reads a payload into the entity's component, adding the component when the entity does not carry it yet.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
+	/// <param name="source">The payload to read.</param>
 	public void Apply(EcsWorld world, Entity entity, ReadOnlySpan<byte> source)
 	{
 		if (world == null || !world.IsAlive(entity)) return;
@@ -819,6 +1170,9 @@ public class PatrolCodec : IReplicatedComponentCodec
 		world.SetOrAdd(entity, in patrol);
 	}
 
+	/// <summary>Removes the component from the entity, which is what a payload reporting the component gone means.</summary>
+	/// <param name="world">The world the entity lives in.</param>
+	/// <param name="entity">The entity that holds the component.</param>
 	public void Remove(EcsWorld world, Entity entity)
 	{
 		if (world == null || !world.IsAlive(entity) || !world.Has<Patrol>(entity)) return;
@@ -826,6 +1180,11 @@ public class PatrolCodec : IReplicatedComponentCodec
 	}
 }
 
+/// <summary>
+///     The registry of every replicated component, one codec per component type, which together define the wire
+///     vocabulary of a snapshot. A registered codec states how a component reaches a screen; nothing is replicated
+///     unless it is registered here.
+/// </summary>
 public static class ReplicatedComponents
 {
 	private static readonly List<IReplicatedComponentCodec> _codecs = new();
@@ -882,6 +1241,7 @@ public static class ReplicatedComponents
 		Register(new ReplicatedComponentCodec<MovementStats>(ReplicatedScope.Unit));
 		Register(new ReplicatedComponentCodec<ModelScale>(ReplicatedScope.Unit));
 		Register(new ReplicatedComponentCodec<CollisionRadius>(ReplicatedScope.Unit));
+		Register(new ReplicatedComponentCodec<SelectionRadius>(ReplicatedScope.Unit));
 		Register(new ReplicatedComponentCodec<CollisionScale>(ReplicatedScope.Unit));
 		Register(new ReplicatedComponentCodec<Level>(ReplicatedScope.Unit));
 		Register(new ReplicatedComponentCodec<Experience>(ReplicatedScope.Unit));
@@ -890,6 +1250,7 @@ public static class ReplicatedComponents
 		Register(new TagComponentCodec<Invulnerable>(ReplicatedScope.Unit));
 		Register(new TagComponentCodec<CommandsFrozen>(ReplicatedScope.Unit));
 		Register(new TagComponentCodec<PlayerOrdersLocked>(ReplicatedScope.Unit));
+		Register(new TagComponentCodec<StandardCommandsHidden>(ReplicatedScope.Unit));
 		Register(new TagComponentCodec<AnimationsFrozen>(ReplicatedScope.Unit));
 		Register(new TagComponentCodec<OverheadBarsHidden>(ReplicatedScope.Unit));
 		Register(new ReplicatedComponentCodec<OverheadBadge>(ReplicatedScope.Unit));
@@ -901,6 +1262,8 @@ public static class ReplicatedComponents
 		Register(new RepairTaskCodec());
 	}
 
+	/// <summary>Adds a codec to the registry. A second codec for a component type that is already registered is ignored, so registering twice is safe.</summary>
+	/// <param name="codec">The codec to register.</param>
 	public static void Register(IReplicatedComponentCodec codec)
 	{
 		for (int i = 0; i < _codecs.Count; i++)
@@ -910,8 +1273,11 @@ public static class ReplicatedComponents
 		_codecs.Add(codec);
 	}
 
+	/// <summary>Every registered codec, in registration order.</summary>
 	public static IReadOnlyList<IReplicatedComponentCodec> All => _codecs;
 
+	/// <summary>Folds the registered component names, identifiers, scopes and unit slots into one hash, so two screens can tell they agree on the wire table before a snapshot is read.</summary>
+	/// <returns>The hash as eight hexadecimal digits.</returns>
 	public static string ComputeWireTableHash()
 	{
 		uint hash = ReplicatedStateFingerprint.Seed;
@@ -934,6 +1300,9 @@ public static class ReplicatedComponents
 		return hash.ToString("x8");
 	}
 
+	/// <summary>Finds the codec for a component type.</summary>
+	/// <param name="componentTypeId">The wire identifier of the component type.</param>
+	/// <returns>The codec, or null when the type is not replicated.</returns>
 	public static IReplicatedComponentCodec? Find(int componentTypeId)
 	{
 		for (int i = 0; i < _codecs.Count; i++)
@@ -944,6 +1313,11 @@ public static class ReplicatedComponents
 	}
 }
 
+/// <summary>
+///     The unit scoped codecs in slot order. A unit's presence bits and payload slots are addressed by this order, so it
+///     must be identical on every screen; more unit scoped components than there are bits are refused at startup rather
+///     than silently dropped.
+/// </summary>
 public static class ReplicatedUnitComponentSlots
 {
 	public const int SlotCount = 64;
@@ -969,15 +1343,25 @@ public static class ReplicatedUnitComponentSlots
 		}
 	}
 
+	/// <summary>The unit scoped codecs, in the slot order every screen reads.</summary>
 	public static IReadOnlyList<IReplicatedComponentCodec> Slots => _slots;
 
+	/// <summary>Finds the slot a unit scoped component type occupies in a unit's payload.</summary>
+	/// <param name="componentTypeId">The wire identifier of the component type.</param>
+	/// <param name="slot">The slot the type occupies, when it has one.</param>
+	/// <returns>Whether the component type occupies a unit slot.</returns>
 	public static bool TryGetSlot(int componentTypeId, out int slot) => _slotByComponentTypeId.TryGetValue(componentTypeId, out slot);
 }
 
+/// <summary>
+///     The hash two screens compare to tell they hold the same replicated state. It is FNV-1a folded in the same order
+///     on both sides, so a component that reaches one screen and not the other shows up as a different value.
+/// </summary>
 public static class ReplicatedStateFingerprint
 {
 	public const uint Seed = 2166136261u;
 
+	/// <summary>Folds one integer into the hash, byte by byte, so the result never depends on the machine.</summary>
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	public static uint Combine(uint hash, int value)
 	{
@@ -992,6 +1376,7 @@ public static class ReplicatedStateFingerprint
 		}
 	}
 
+	/// <summary>Folds raw payload bytes into the hash.</summary>
 	public static uint Combine(uint hash, ReadOnlySpan<byte> bytes)
 	{
 		unchecked
@@ -1005,6 +1390,7 @@ public static class ReplicatedStateFingerprint
 		}
 	}
 
+	/// <summary>Folds a string into the hash one UTF-16 character at a time, so the value hashes the same on every screen.</summary>
 	public static uint Combine(uint hash, string? value)
 	{
 		if (string.IsNullOrEmpty(value)) return Combine(hash, 0);
@@ -1021,6 +1407,7 @@ public static class ReplicatedStateFingerprint
 		}
 	}
 
+	/// <summary>Folds the identity of a cold payload, its scope, key, kind, role and content, into the hash.</summary>
 	public static uint CombineColdPayload(uint hash, int scope, int key, int kind, int role, int contentId)
 	{
 		hash = Combine(hash, 7);
@@ -1031,6 +1418,7 @@ public static class ReplicatedStateFingerprint
 		return Combine(hash, contentId);
 	}
 
+	/// <summary>Folds the weather a world currently runs into the hash, and leaves the hash untouched when the world carries no weather.</summary>
 	public static uint CombineWeatherState(uint hash, EcsWorld world, Entity worldEntity)
 	{
 		if (world == null || worldEntity == Entity.Null || !world.IsAlive(worldEntity) || !world.Has<WeatherState>(worldEntity)) return hash;

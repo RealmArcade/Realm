@@ -304,4 +304,14 @@ public partial class Unit3D
 		return 1.4f;
 	}
 
+	public float GetSelectionRadius()
+	{
+		if (GameContext.Host != null)
+		{
+			return GameContext.Host.ResolveEntitySelectionRadius(Entity, UnitId);
+		}
+
+		return 1.4f;
+	}
+
 }

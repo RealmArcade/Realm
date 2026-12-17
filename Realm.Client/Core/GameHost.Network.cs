@@ -73,11 +73,6 @@ public partial class GameHost
 		GameContext.ServerSession.Submit(payload);
 	}
 
-	/// <summary>
-	///     Orders a consumable from <paramref name="building" /> and claims it for whatever unit the order lands near.
-	///     Returns false with a reason when the order could not be sent at all, so a purchase that never reaches the
-	///     authority cannot look like one the match simply ignored.
-	/// </summary>
 	public bool SubmitConsumableOrder(UnitId building, string cardId, System.Numerics.Vector3 targetPosition, out string failure)
 	{
 		failure = string.Empty;
@@ -134,7 +129,6 @@ public partial class GameHost
 
 	private int SubmitOrderCommand(string commandType, List<int> unitIds, Vector3 targetPos, int targetEntityId, string argString, bool requiresUnits = true)
 	{
-		// An entity the authority never described has no authoritative id, so it cannot be named by an order.
 		for (int index = unitIds.Count - 1; index >= 0; index--)
 		{
 			if (unitIds[index] > 0) continue;
@@ -142,8 +136,6 @@ public partial class GameHost
 			unitIds.RemoveAt(index);
 		}
 
-		// Orders that act on the player rather than on a unit - a research purchase is one - name no entity at all,
-		// so the empty list is the order, not a broken one.
 		if (requiresUnits && unitIds.Count == 0) return 0;
 
 		var targetNumerics = new System.Numerics.Vector3(targetPos.X, targetPos.Y, targetPos.Z);
@@ -154,11 +146,6 @@ public partial class GameHost
 		return commandId;
 	}
 
-	/// <summary>
-	///     Draws the route the order just sent is asking for, on the tick it was asked for. The authority decides what an
-	///     order means, so this is only ever a route to look at: the planning pass that reads it writes a path and no
-	///     position, and the match's own answer replaces it.
-	/// </summary>
 	private void PreviewRouteForOrder(int commandId, List<int> serverEntityIds, Vector3 targetPosition)
 	{
 		if (commandId <= 0 || GameContext.World == null) return;
@@ -183,11 +170,6 @@ public partial class GameHost
 		}
 	}
 
-	/// <summary>
-	///     The shortest a drawn route waits for the match to answer the order that drew it, in sequences. It is a floor
-	///     rather than the lifetime itself: a fixed lifetime a slow link cannot answer within takes the route back before
-	///     the answer arrives, so <see cref="ResolvePreviewLifetimeSequences" /> is what a route is actually held to.
-	/// </summary>
 	public const int PreviewLifetimeSequences = 20;
 
 	private readonly List<Entity> _previewRouteEntitiesToClear = new();
@@ -220,10 +202,6 @@ public partial class GameHost
 	private int _previewSweepSequence;
 	private int _previewLifetimeSequences = PreviewLifetimeSequences;
 
-	/// <summary>
-	///     How long this link's drawn routes are held, in sequences. An order is answered in one round trip, so twice the
-	///     round trip this client measures is the bound a route needs and the floor covers the first probes of a match.
-	/// </summary>
 	private static int ResolvePreviewLifetimeSequences()
 	{
 		NetworkLatencyService? latency = GameContext.Host != null ? GameContext.NetworkLatencyService : null;
@@ -233,10 +211,6 @@ public partial class GameHost
 		return Math.Max(PreviewLifetimeSequences, (int)MathF.Ceiling(roundTripSequences * 2f));
 	}
 
-	/// <summary>
-	///     Takes back the routes of orders the match has not spoken about within its lifetime. A click the match accepted
-	///     without moving anything draws a route nothing supersedes, and the planning pass would keep producing it.
-	/// </summary>
 	private void ExpirePreviewRoutes()
 	{
 		if (GameContext.World == null) return;
@@ -273,7 +247,7 @@ public partial class GameHost
 		}
 	}
 
-	private void SubmitRemoteCommand(string commandType, List<int> unitIds, Vector3 targetPos, int targetEntityId, string argString, bool allowsNoUnits = false)
+	private void SubmitRemoteCommand(string commandType, List<int> unitIds, Vector3 targetPos, int targetEntityId, string argString, bool allowsNoUnits = false, int targetInventorySlot = -1)
 	{
 		for (int index = unitIds.Count - 1; index >= 0; index--)
 		{
@@ -282,12 +256,10 @@ public partial class GameHost
 			unitIds.RemoveAt(index);
 		}
 
-		// A placement the player makes raises its template itself, so it names no unit and is still an order: every other
-		// command that arrives without one asks the match to move nothing.
 		if (unitIds.Count == 0 && !allowsNoUnits) return;
 
 		var targetNumerics = new System.Numerics.Vector3(targetPos.X, targetPos.Y, targetPos.Z);
-		var (commandId, payload) = GameContext.NetworkService.BuildClientCommand(commandType, unitIds, targetNumerics, targetEntityId, argString);
+		var (commandId, payload) = GameContext.NetworkService.BuildClientCommand(commandType, unitIds, targetNumerics, targetEntityId, argString, targetInventorySlot);
 		if (commandId <= 0) return;
 		GameContext.ServerSession?.Submit(payload);
 	}
@@ -303,8 +275,6 @@ public partial class GameHost
 
 	private void UpdateClientWorldState(float fDelta)
 	{
-		// The client's own copy of the clock keeps running: what the authority decides about the hour arrives as a
-		// presentation request, and this is the fall of light between those requests.
 		var res = GameContext.EnvironmentService.UpdateClientWorldStateDomain(fDelta, GameContext.SessionState.IsMapEditorMode, advanceSimulationClock: true);
 		if (res.UpdateVisuals)
 		{
@@ -319,9 +289,6 @@ public partial class GameHost
 
 	private void UpdateClientNavMesh()
 	{
-		// A peer refreshes the mesh only for the obstacle set it had to receive after its first bake - the map's props
-		// and pre-placed buildings. A building that appears mid-match is carved on both sides, and baking it into the
-		// geometry on one side only left the two meshes with a different polygon split.
 		UpdateNavMeshRefresh();
 	}
 
@@ -339,16 +306,10 @@ public partial class GameHost
 		GameContext.NetworkService.UpdateClientTickDomain();
 		GameContext.NetworkLatencyService.Update(fDelta);
 
-		// A stream that stops takes every other recovery path with it, because each of them is entered by a description
-		// arriving. This one is entered by the tick instead.
 		GameContext.SnapshotApply.ObserveDescriptionSilence();
 
-		// A route the match never answered is taken back before the planning pass sees it, so a click that moved nothing
-		// stops drawing rather than being planned again every tick.
 		ExpirePreviewRoutes();
 
-		// Routes are planned for the units this client controls and none of them are walked: what a unit is drawn doing
-		// comes from the descriptions, and this only gives it a path to draw and a direction to face.
 		GameContext.SimulationService.StepMovementPlanOnly(fDelta);
 
 		UpdateClientWorldState(fDelta);
@@ -365,19 +326,11 @@ public partial class GameHost
 		if (GameContext.SessionState.IsMapEditorMode || GameContext.ReplayPlayback.IsPlayingReplay) return;
 		if (!ShouldProcessPhysicsTick() || GameContext.NetworkService.IsPaused) return;
 
-		// A debugger holding the authority is not a lagging link: the description this screen holds is still the newest
-		// one the match ever wrote, so the clock is left where it is. Stepping it forward would run the presentation
-		// window dry and make the resume look like a stall to deepen the buffer for.
 		if (GameContext.ServerSession is { IsAuthorityHeldForDebug: true }) return;
 
-		// The match clock is advanced once per tick and every replicated unit is placed from it below, so this is the only
-		// thing that moves one: the client renders the authority's own timeline from a little behind it.
 		int starvationsBefore = GameContext.SnapshotTimeline.StarvationCount;
 		GameContext.SnapshotTimeline.Advance(fDelta);
 
-		// A stall is caused by the link or by this process, and the two are told apart where they are measured: the step
-		// that ran the buffer out says whether the clock was moved further in one frame than the link could answer, and
-		// the descriptions already held say whether the world was here waiting while the clock moved past it.
 		if (LagProbe.IsEnabled && GameContext.SnapshotTimeline.StarvationCount != starvationsBefore)
 		{
 			LagProbe.RecordWorst(LagEvent.ClientStarvationStepMilliseconds, fDelta * 1000d);
@@ -386,8 +339,6 @@ public partial class GameHost
 
 		if (LagProbe.IsEnabled) ObservePresentationMetrics(fDelta);
 
-		// Effects and unit removals share the cursor the units are drawn from, so an effect and the unit it is about are
-		// drawn at the same moment rather than a presentation delay apart.
 		FlushPresentationForCursor();
 		FlushUnitViewRemovalsForCursor();
 
@@ -409,11 +360,6 @@ public partial class GameHost
 		LagProbe.ObserveDrawnSequence((int)MathF.Floor(timeline.CursorSequence), nowSeconds);
 	}
 
-	/// <summary>
-	///     States how far this screen has applied the world, and how long the link took to carry it. The round trip
-	///     travels with the answer because the answer names a sequence one round trip old: the match cannot tell a peer
-	///     that is keeping up from one its link is merely slow without knowing which of the two it is measuring.
-	/// </summary>
 	public void SendSnapshotAck(int sequence, ulong appliedMask)
 	{
 		int roundTripMilliseconds = Mathf.RoundToInt(GameContext.NetworkLatencyService?.SmoothedRoundTripMilliseconds ?? 0f);
@@ -437,10 +383,6 @@ public partial class GameHost
 
 	public void FlushReplicatedSnapshotEvents()
 	{
-		// A match's first description names every unit on the board at once, and each unit that is the first of its kind
-		// costs tens of milliseconds to load, aim and dress, so building all of them in one tick froze it for close to a
-		// second. What is left over keeps its newest description and is built by the next ticks.
-		// One unit is always built when one is waiting, so a description applied outside a tick still makes progress.
 		long spawnStarted = System.Diagnostics.Stopwatch.GetTimestamp();
 		int spawned = 0;
 		while ((_replicatedUnitSpawnBudgetRemainingMilliseconds > 0 || spawned == 0)
@@ -459,10 +401,6 @@ public partial class GameHost
 			RedressReplicatedUnit(reskinnedServerEntityId, reskinnedDefinition);
 		}
 
-		// The node is not removed here. A description is applied the tick it arrives, while every other unit is drawn two
-		// to eight sequences behind it, so removing it now made a unit vanish a tenth of a second before the world
-		// reached the moment it died. The removal is held against the sequence the snapshot states and spent by the tick
-		// that draws it.
 		int removalSequence = GameContext.NetworkService.LastAppliedSnapshotSequenceForDiagnostics;
 		foreach (var localEntity in GameContext.NetworkService.FlushPendingUnitKills())
 		{
@@ -480,11 +418,6 @@ public partial class GameHost
 		}
 	}
 
-	/// <summary>
-	///     One unit node waiting for the presentation clock to reach the moment its description removed it, and whether it
-	///     leaves the world entirely or only the screen. The node is held rather than the entity because the entity behind
-	///     a recycled identifier becomes a different unit, and this has to free the one that died.
-	/// </summary>
 	private readonly record struct PendingUnitViewRemoval(Unit3D Unit, int Sequence, bool Retire);
 
 	private readonly List<PendingUnitViewRemoval> _pendingUnitViewRemovals = new();
@@ -494,8 +427,6 @@ public partial class GameHost
 		if (!GodotObject.IsInstanceValid(unit3D)) return;
 		if (sequence < 0) sequence = 0;
 
-		// A unit that dies and then leaves sight before the clock reaches either is removed once, and by the retirement:
-		// it takes the replica out of the world as well as the node off the screen.
 		for (int index = 0; index < _pendingUnitViewRemovals.Count; index++)
 		{
 			if (!ReferenceEquals(_pendingUnitViewRemovals[index].Unit, unit3D)) continue;
@@ -506,11 +437,6 @@ public partial class GameHost
 		_pendingUnitViewRemovals.Add(new PendingUnitViewRemoval(unit3D, sequence, retire));
 	}
 
-	/// <summary>
-	///     Frees every unit node whose removal the presentation clock has reached, in the order the descriptions that
-	///     removed them arrived. It is the same gate the map's effects are shown through, so a unit and the effect of its
-	///     death are drawn at the same moment instead of one presentation delay apart.
-	/// </summary>
 	private void FlushUnitViewRemovalsForCursor()
 	{
 		if (_pendingUnitViewRemovals.Count == 0) return;
@@ -543,14 +469,6 @@ public partial class GameHost
 		GameContext.InGameHud?.InvalidateReplicatedOverlays();
 	}
 
-	/// <summary>
-	///     Dresses the unit a description retemplated as the definition it now stands as. The node is the same one it was
-	///     before, so everything the player had attached to it - the selection, the control group, the health bar it wears -
-	///     stays with it while only its model, name and thumbnail change. A construction site revealed as the building it was
-	///     raised as is the case this exists for: the player keeps the site selected and reads what rose there.
-	/// </summary>
-	/// <param name="serverEntityId">The unit whose template changed.</param>
-	/// <param name="definition">The template it now stands as.</param>
 	private void RedressReplicatedUnit(int serverEntityId, string definition)
 	{
 		if (!TryGetLocalEntity(serverEntityId, out Entity entity)) return;
@@ -589,12 +507,6 @@ public partial class GameHost
 		AddMinimapPing(position);
 	}
 
-	/// <summary>
-	///     Asks the match to hold or let go of its clock, stating the state wanted rather than a change to make. A request
-	///     that only named a change had to read this screen's own belief first, so a screen that believed it was paused
-	///     while the match was already running sent a pause from the button that was meant to resume it.
-	/// </summary>
-	/// <param name="paused">True to hold the match, false to let it run.</param>
 	public void RequestPause(bool paused)
 	{
 		ClientServerSession? session = GameContext.ServerSession;
@@ -603,11 +515,6 @@ public partial class GameHost
 		GD.PushWarning("[GameHost] There is no match to ask for a pause: nothing is running this world's clock.");
 	}
 
-	/// <summary>
-	///     Asks the match for the opposite of the state this screen believes it holds. The clock belongs to the process
-	///     running the match, so this is a request: what the screen shows afterwards is the state that process answered
-	///     with.
-	/// </summary>
 	public void TogglePauseRequest() => RequestPause(!GameContext.NetworkService.IsPaused);
 
 	private void UpdatePauseUI()
@@ -663,9 +570,6 @@ public partial class GameHost
 	{
 		Callable.From(() =>
 		{
-			// A selection the authority named is a server entity id, so it resolves only through the mapping that keeps
-			// the two domains apart. Matching it against the client's own ids compared unrelated numbers, and in the first
-			// seconds of a match - where both start low and count up - it selected whatever unit reused the number.
 			if (TryGetLocalEntity(serverEntityId, out Entity targetEntity)
 				&& TryGetUnit3D(targetEntity, out var unit3D)
 				&& GodotObject.IsInstanceValid(unit3D))

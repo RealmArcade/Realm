@@ -11,11 +11,6 @@ namespace Realm.Client;
 [GlobalClass]
 public partial class CameraControl : Camera3D
 {
-	/// <summary>
-	/// The world these camera-state reads and writes need. Every member below is reached only
-	/// while HasCameraState holds, but nullable analysis cannot carry that through a property
-	/// getter, so the invariant is stated once instead of re-derived at fifty call sites.
-	/// </summary>
 	private static EcsWorld World => GameContext.World
 		?? throw new InvalidOperationException("CameraControl read the world before one existed.");
 

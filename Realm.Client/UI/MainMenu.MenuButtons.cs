@@ -1,5 +1,3 @@
-﻿// The plain and textured button factories: text, icon, stylebox and text styling for the menu buttons,
-// plus the texture-backed stylebox the main-menu column uses.
 
 using System;
 using System.Collections.Generic;

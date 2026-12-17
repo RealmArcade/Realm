@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>writing primitives, buffer views and accessors back into the glb.</summary>
 public static unsafe partial class GlbMeshSmoother
 	{
 	private static void WritePrimitiveToBin(

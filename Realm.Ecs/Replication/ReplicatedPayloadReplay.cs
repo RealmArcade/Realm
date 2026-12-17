@@ -2,8 +2,22 @@ using System.Collections.Generic;
 
 namespace Realm.Ecs.Replication;
 
+/// <summary>
+///     Applies a set of replicated deltas to a mirror in the order the authority recorded them, which is what a receiver
+///     does when it builds a unit from a record of changes that arrived before the unit existed.
+/// </summary>
 public static class ReplicatedPayloadReplay
 {
+	/// <summary>
+	///     Writes every change into the mirror, refusing a component change whose payload does not match the size the codec
+	///     states and reporting that refusal instead of writing it, so a malformed change cannot reach the rest of the state.
+	/// </summary>
+	/// <param name="mirror">The state the changes are written into.</param>
+	/// <param name="componentDeltas">The component changes to apply, or null for none.</param>
+	/// <param name="abilityStates">The ability changes to apply, or null for none.</param>
+	/// <param name="staticTexts">The text label changes to apply, or null for none.</param>
+	/// <param name="errors">The list refusals are reported to, or null to report none.</param>
+	/// <param name="coldPayloads">The cold payload changes to apply first, or null for none.</param>
 	public static void Replay(
 		ReplicatedStateMirror mirror,
 		List<ComponentDelta>? componentDeltas,

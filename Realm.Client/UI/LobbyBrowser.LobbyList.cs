@@ -1,7 +1,3 @@
-﻿// The lobby list end to end: ask Steam for the lobbies this screen could join, read each one's advertisement
-// into LobbyData, apply the tag and search filters, then render one row per surviving lobby. Every path in
-// here is about a list the user has not touched yet, which is why it is separate from the wiring in the
-// root file.
 
 using System;
 using System.Collections.Generic;
@@ -22,11 +18,6 @@ namespace Realm.Client.UI;
 
 public partial class LobbyBrowser
 {
-	/// <summary>
-	///     Asks Steam for the lobbies this screen could join and reads each one's advertisement. Steam is the directory, so
-	///     there is no server to poll, no region node to pick and nothing measured about anybody's network: a lobby is either
-	///     in Steam's answer or it does not exist.
-	/// </summary>
 	private void FetchLobbiesFromRegistry()
 	{
 		_ = FetchLobbiesFromSteamAsync();
@@ -57,12 +48,6 @@ public partial class LobbyBrowser
 		}
 	}
 
-	/// <summary>
-	///     Reads one Steam lobby's advertisement into the row the browser draws. The map's compatibility is decided here so a
-	///     lobby whose generation or build this screen cannot play is marked rather than joined and then failed.
-	/// </summary>
-	/// <param name="lobbyId">The Steam lobby id.</param>
-	/// <returns>The lobby as the browser shows it.</returns>
 	private static LobbyData ReadLobby(ulong lobbyId)
 	{
 		string map = SteamLobbyDirectory.GetData(lobbyId, SteamLobbyDirectory.MapKey);
@@ -90,13 +75,6 @@ public partial class LobbyBrowser
 		};
 	}
 
-	/// <summary>
-	///     Reads the trust mark the host stated for its map. A lobby that states none is an older host, and its map is
-	///     answered as untrusted: the browser would rather ask once than promise that something vouched for a map it was
-	///     never told about.
-	/// </summary>
-	/// <param name="lobbyId">The Steam lobby id.</param>
-	/// <returns>The mark the lobby advertises.</returns>
 	private static MapTrustState ReadTrust(ulong lobbyId)
 	{
 		bool trusted = SteamLobbyDirectory.GetData(lobbyId, SteamLobbyDirectory.MapTrustKey) == "1";
@@ -129,14 +107,6 @@ public partial class LobbyBrowser
 		}
 	}
 
-	/// <summary>
-	///     Decides whether this screen can play a lobby's map. The build is filtered by Steam before the list arrives, so
-	///     what is left to check is the generation the map declares: one newer than this game cannot be read, and one the game
-	///     still supports is upgraded on a private copy.
-	/// </summary>
-	/// <param name="map">The lobby's map path name.</param>
-	/// <param name="generationText">The engine generation the map declares.</param>
-	/// <returns>Why the lobby cannot be played, and whether it can.</returns>
 	private static (string Reason, bool Compatible) DescribeCompatibility(string map, string generationText)
 	{
 		if (string.IsNullOrEmpty(map)) return (string.Empty, true);
@@ -159,10 +129,6 @@ public partial class LobbyBrowser
 		ApplyFilters();
 	}
 
-	/// <summary>
-	///     States that Steam could not answer, which is the only way the list is unavailable now that Steam is the directory.
-	///     There is no second server to fall back to and no address to type instead.
-	/// </summary>
 	private void OnLobbiesUnavailable()
 	{
 		_connectionFailed = true;
@@ -181,8 +147,6 @@ public partial class LobbyBrowser
 
 	private void ApplyFilters()
 	{
-		// Nothing is filtered out by default. An empty browser with no explanation is a worse failure than one weak lobby, and
-		// Steam has already narrowed the list to lobbies this build can talk to.
 		_filteredLobbies = _allLobbies.ToList();
 		_hiddenUnreachableCount = 0;
 
@@ -198,14 +162,11 @@ public partial class LobbyBrowser
 			_filteredLobbies = _filteredLobbies.Where(x => activeModes.Contains(x.Mode.ToLower())).ToList();
 		}
 
-		// Off unless the player asks for it: hiding a lobby nobody vouched for is the player's choice, never the default.
 		if (_trustedOnlyCheck.ButtonPressed)
 		{
 			_filteredLobbies = _filteredLobbies.Where(x => x.Trust.IsTrusted).ToList();
 		}
 
-		// Sorted by map, because Steam supplies no distance or ping for a lobby and inventing one would be a column that looks
-		// measured and is not.
 		_filteredLobbies.Sort((left, right) => string.Compare(left.Map, right.Map, StringComparison.OrdinalIgnoreCase));
 
 		RefreshLobbyDisplay();
@@ -304,7 +265,6 @@ public partial class LobbyBrowser
 		if (!data.IsCompatible) lblMap.TooltipText = data.IncompatibleReason;
 		hBox.AddChild(lblMap);
 
-		// A lobby gated by a join code says so, because the code is what admits a seat and the lobby is still listed.
 		if (data.RequiresCode)
 		{
 			var lblCode = new Label();
@@ -359,17 +319,12 @@ public partial class LobbyBrowser
 			{
 				GameContext.UserInterface?.PlayClickSound();
 
-				// The lobby states the build it runs and Steam filters the list on that same value, so this is compared with the
-				// same field. The binary version names a release line and does not move between builds, so it can never tell two
-				// screens apart.
 				if (!string.IsNullOrEmpty(data.GameVersion) && data.GameVersion != RealmVersion.GameBuildNumber)
 				{
 					ShowDifferentBuildNotice(data.GameVersion, RealmVersion.GameBuildNumber);
 					return;
 				}
 
-				// A map made for a newer engine is refused before the join instead of opened and then failed, so the player reads
-				// which of the two is out of date.
 				if (!data.IsCompatible)
 				{
 					GameContext.UserInterface?.PlayWarningSound();
@@ -396,11 +351,6 @@ public partial class LobbyBrowser
 		return panel;
 	}
 
-	/// <summary>
-	///     Joins one lobby row, which is what both the trusted click and the click a player confirmed run.
-	/// </summary>
-	/// <param name="panel">The row, so it stops accepting clicks while the join runs.</param>
-	/// <param name="data">The lobby to join.</param>
 	private async Task JoinLobbyRowAsync(PanelContainer panel, LobbyData data)
 	{
 		panel.MouseFilter = MouseFilterEnum.Ignore;
@@ -416,10 +366,6 @@ public partial class LobbyBrowser
 		}
 	}
 
-	/// <summary>Runs the lobby join and reports its outcome on the row it was started from.</summary>
-	/// <param name="lobby">The lobby manager performing the join.</param>
-	/// <param name="panel">The row that was clicked.</param>
-	/// <param name="data">The lobby being joined.</param>
 	private async Task CompleteLobbyJoinAsync(LobbyManager lobby, PanelContainer panel, LobbyData data)
 	{
 		lobby.ActiveMapName = data.Map;

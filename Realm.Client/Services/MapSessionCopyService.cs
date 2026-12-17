@@ -14,17 +14,8 @@ using Realm.Shared.Services;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Makes the copy of a map a lobby actually plays. Steam owns the installed Workshop folder and replaces it on the next
-///     update, and a local map folder belongs to its author, so neither is written to: the package is copied into a session
-///     folder under the user data directory, the map's data is migrated forward inside that copy, and the lobby, the
-///     authority and the client all read the copy. Exactly one copy is kept - the most recently opened - and it is reused
-///     only while the key recomputed from the installed map still matches it, so a retained copy can never make a stale
-///     version of a map playable.
-/// </summary>
 public class MapSessionCopyService
 {
-	/// <summary>The folder under the user data directory that holds the retained copy.</summary>
 	public const string SessionRootFolderName = "map_sessions";
 
 	private const string CopyFolderName = "map";
@@ -33,27 +24,14 @@ public class MapSessionCopyService
 
 	private static readonly string[] IgnoredFolderNames = { ".git", ".godot", "obj", ".vscode" };
 
-	/// <summary>Why the last <see cref="TryPrepare" /> call refused a map, written for the player, or empty.</summary>
 	public string LastRefusal { get; private set; } = string.Empty;
 
-	/// <summary>
-	///     The map folder this service last handed out, which is the copy a running match reads. Empty before the first
-	///     successful call.
-	/// </summary>
 	public string LastSessionDirectory { get; private set; } = string.Empty;
 
-	/// <summary>The hash of the package the retained copy was made from, as the map itself stated it.</summary>
 	public string LastOriginalHash { get; private set; } = string.Empty;
 
-	/// <summary>The map's engine generation as its own metadata states it, or the current generation when it states none.</summary>
 	public int LastEngineGeneration { get; private set; } = RealmVersion.EngineGeneration;
 
-	/// <summary>
-	///     Answers the folder a lobby should hand to the authority for a map, which is its own private copy of the
-	///     installed package with the map's data migrated to this build.
-	/// </summary>
-	/// <param name="installedMapDirectory">The absolute folder of the installed or authored map.</param>
-	/// <returns>The session copy to play from, or null when the map cannot be played, which <see cref="LastRefusal" /> explains.</returns>
 	public string? TryPrepare(string installedMapDirectory)
 	{
 		LastRefusal = string.Empty;
@@ -119,9 +97,6 @@ public class MapSessionCopyService
 
 			WriteSessionRecord(buildingDirectory, packageSignature, identity, LastOriginalHash, complete: true);
 
-			// The new copy is whole before the old one goes, so a failed copy never leaves the player with nothing. The
-			// sweep runs last: the folder being built is a sibling of the retained folder, so a sweep before the move
-			// would delete the copy it was about to install and leave nothing to move.
 			TryDeleteDirectory(retainedDirectory);
 			Directory.Move(buildingDirectory, retainedDirectory);
 			SweepSessionFolders(sessionRoot, retainedDirectory);
@@ -138,21 +113,6 @@ public class MapSessionCopyService
 		return retainedCopy;
 	}
 
-	/// <summary>
-	///     Answers the folder a match should play, which is the folder the map already sits in whenever nothing about the
-	///     package has to change. A map whose data is already this build's needs no private copy: nothing will be written
-	///     into it and nothing has to be keyed, so the match reads it where it is instead of reading and rewriting every file
-	///     of the package first. What a hosted lobby advertises is read from that folder's manifest, which is the same file a
-	///     copy would carry, so the lobby states the same package either way.
-	/// </summary>
-	/// <remarks>
-	///     Two folders are copied instead. A folder Steam installed a Workshop item into is Steam's: it rewrites that folder
-	///     on the item's next update, and a match already running would then be reading files nobody chose to change. And a
-	///     map an older build left behind is copied because the migration that makes it playable has to happen somewhere the
-	///     author's and Steam's own folder cannot see it.
-	/// </remarks>
-	/// <param name="installedMapDirectory">The absolute folder of the installed or authored map.</param>
-	/// <returns>The folder to play from, or null when the map cannot be played, which <see cref="LastRefusal" /> explains.</returns>
 	public string? TryResolvePlayableDirectory(string installedMapDirectory)
 	{
 		if (string.IsNullOrWhiteSpace(installedMapDirectory) || !Directory.Exists(installedMapDirectory)) return TryPrepare(installedMapDirectory);
@@ -176,17 +136,6 @@ public class MapSessionCopyService
 		return fullSource;
 	}
 
-	/// <summary>
-	///     Whether a map folder is one of the folders Steam installed a subscribed Workshop item into, which is the folder
-	///     Steam owns and rewrites whenever that item is updated. A map the player downloaded by hand or authored here
-	///     belongs to nobody but them, so only an installed item's own folder counts.
-	/// </summary>
-	/// <remarks>
-	///     An item is one map folder uploaded whole, so the folder Steam installed it into is the map's own folder rather
-	///     than a folder holding it. That folder is Steam's exactly as a folder any deeper inside the item is.
-	/// </remarks>
-	/// <param name="mapDirectory">The absolute folder of the installed or authored map.</param>
-	/// <returns>Whether Steam put this map there as a Workshop subscription.</returns>
 	private static bool IsSteamOwnedFolder(string mapDirectory)
 	{
 		if (!SteamWorkshopService.IsAvailable) return false;
@@ -203,13 +152,6 @@ public class MapSessionCopyService
 		return false;
 	}
 
-	/// <summary>
-	///     Whether a map's own metadata states the build this game runs, which is what decides that its data needs no
-	///     migration and its folder can therefore be read as it stands. A map that states no build number, or one newer than
-	///     this build, answers false so that <see cref="TryPrepare" /> reads it and answers with the reason.
-	/// </summary>
-	/// <param name="mapDirectory">The map's folder.</param>
-	/// <returns>Whether the map is already the package this build plays unchanged.</returns>
 	private static bool IsCurrentBuildPackage(string mapDirectory)
 	{
 		MapSessionIdentity identity = ReadIdentity(mapDirectory);
@@ -219,10 +161,6 @@ public class MapSessionCopyService
 		return string.Equals(identity.GameBuildNumber, RealmVersion.GameBuildNumber, StringComparison.OrdinalIgnoreCase);
 	}
 
-	/// <summary>
-	///     Deletes the copies a session cannot have made, which is what a run interrupted while building one would leave
-	///     behind. Called once at startup, before any map is opened.
-	/// </summary>
 	public void SweepOrphans()
 	{
 		string sessionRoot = ProjectSettings.GlobalizePath($"user://{SessionRootFolderName}");
@@ -231,16 +169,6 @@ public class MapSessionCopyService
 		SweepSessionFolders(sessionRoot, keepDirectory: string.Empty, keepMostRecentCompleteFolder: true);
 	}
 
-	/// <summary>Reads the identity a map's own metadata states, which is what decides whether this build may play it.</summary>
-	/// <remarks>
-	///     The identity is read before any migration runs, so the document is read through a probe that carries only the
-	///     members this question asks about and skips everything else. A map authored for a newer game states members this
-	///     build does not know, and a map authored for an older one states members it has retired; reading either through
-	///     the strict metadata model would fail and answer generation zero, which is what turns "this map needs a newer
-	///     version of Realm" into a migration that fails with the wrong reason.
-	/// </remarks>
-	/// <param name="mapDirectory">The map's folder.</param>
-	/// <returns>The stated generation, package hash and build number.</returns>
 	public static MapSessionIdentity ReadIdentity(string mapDirectory)
 	{
 		string metadataPath = Path.Combine(mapDirectory, "metadata.json");
@@ -277,13 +205,6 @@ public class MapSessionCopyService
 		public int? EngineGeneration { get; set; }
 	}
 
-	/// <summary>
-	///     Reads the package hash a map folder states in its own manifest, which is the hash every machine holding the
-	///     same package computes and therefore the one a lobby may advertise. A folder with no manifest - a map being
-	///     authored, or one copied by hand - states nothing and answers empty.
-	/// </summary>
-	/// <param name="mapDirectory">The map's folder.</param>
-	/// <returns>The package hash as lowercase hex, or an empty string.</returns>
 	public static string ReadStatedPackageHash(string mapDirectory)
 	{
 		string manifestPath = Path.Combine(mapDirectory, "manifest.json");
@@ -303,13 +224,6 @@ public class MapSessionCopyService
 		}
 	}
 
-	/// <summary>
-	///     Hashes the files a map package carries, which is the key a retained copy is reused on. It is recomputed from the
-	///     installed map every time, so a copy left from an older package can only be matched by the package it was made
-	///     from. Build scaffolding that is not part of the package is skipped, because a map's own compile rewrites it.
-	/// </summary>
-	/// <param name="mapDirectory">The map's folder.</param>
-	/// <returns>The signature as lowercase hex, or an empty string when the folder holds nothing readable.</returns>
 	public static string ComputePackageSignature(string mapDirectory)
 	{
 		string[] files;
@@ -521,17 +435,13 @@ public class MapSessionCopyService
 		return candidate.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase);
 	}
 
-	/// <summary>What a map's own metadata states about the package and the engine it was authored for.</summary>
 	public readonly struct MapSessionIdentity
 	{
-		/// <summary>The engine generation the map was authored against.</summary>
 		public int EngineGeneration { get; init; }
 
-		/// <summary>The build number the map states, which only chooses its migrations.</summary>
 		public string GameBuildNumber { get; init; }
 	}
 
-	/// <summary>What a retained session folder records about the package it was made from.</summary>
 	private class SessionCopyRecord
 	{
 		public static readonly JsonSerializerOptions SerializerOptions = new() { WriteIndented = true };

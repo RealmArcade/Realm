@@ -14,7 +14,6 @@ using Realm.Shared.Simulation;
 
 namespace Realm.ListenServer;
 
-/// <summary>sending presentation events and batches.</summary>
 public partial class ListenServerHost
 	{
 	private int CopySeatedPeerIds()
@@ -36,21 +35,12 @@ public partial class ListenServerHost
 		Span<int> singlePeer = stackalloc int[1];
 		singlePeer[0] = peerId;
 
-		// What a map declares about a match is stated once to the peer that has just been seated, so all of it travels on
-		// the stream that cannot lose it: there is no later request to state it again.
 		_statePresentationBatch.Clear();
 		for (int index = 0; index < events.Length; index++) _statePresentationBatch.Add(events[index].ToMessage(PresentationMessage.StateDescriptionSequence));
 
 		SendPresentationBatch(peerId, _statePresentationBatch, FrameDelivery.Reliable);
 	}
 
-	/// <summary>
-	///     Tells each of these peers what the map raised this tick, in one frame per peer and per stream. A request that
-	///     states something the screen cannot be left without travels on the stream that cannot lose it, and a moment it is
-	///     only allowed to miss travels on the stream that would rather be current: putting an effect behind a baseline
-	///     held every effect queued after it, and giving each one its own reliable frame cost a header apiece for a shower
-	///     of sparks.
-	/// </summary>
 	private void SendPresentation(ReadOnlySpan<int> peerIds, ReadOnlySpan<ServerPresentationEvent> events, int sequence)
 	{
 		for (int peerIndex = 0; peerIndex < peerIds.Length; peerIndex++)

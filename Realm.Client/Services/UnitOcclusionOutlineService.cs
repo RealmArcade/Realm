@@ -88,8 +88,6 @@ public partial class UnitOcclusionOutlineService : Node3D
 
 	public void Tick(float delta, Camera3D camera, IReadOnlyList<Unit3D> units)
 	{
-		// The outline is a readability aid a player asks for, so it is not switched off with the quality preset. Low
-		// quality samples the terrain coarsely instead, which keeps the cost of a dense army bounded.
 		bool isEnabled = GameSettings.OccludedUnitOutlines
 		                 && !GameContext.SessionState.IsMapEditorMode;
 		if (!isEnabled || camera == null || !GodotObject.IsInstanceValid(camera) || units == null)

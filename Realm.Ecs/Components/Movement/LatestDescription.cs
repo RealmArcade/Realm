@@ -9,6 +9,8 @@ namespace Realm.Ecs.Components.Movement;
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct LatestDescription
 {
+	/// <summary>The newest position the authority put the unit at.</summary>
 	public Vector3 Position;
+	/// <summary>Facing to draw at the moment being rendered, which is where the unit looks.</summary>
 	public float RotationY;
 }

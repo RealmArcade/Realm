@@ -12,11 +12,6 @@ using Vector3 = System.Numerics.Vector3;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The bots this screen drives: one controller per player slot, its profile, the genre provider that
-///     decides what it wants, and the per-player feed of decisions a custom genre scanner reads. A script
-///     sets either a profile or a genre, and the same slot keeps its controller across both.
-/// </summary>
 public sealed class PlayerBotDirector
 {
 	private readonly Dictionary<int, BotController> _controllers = new();

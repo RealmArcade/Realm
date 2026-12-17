@@ -16,7 +16,6 @@ using FileAccess = System.IO.FileAccess;
 
 namespace Realm.ListenServer;
 
-/// <summary>exporting the jit debug elf and resolving the workspace beside the wasm.</summary>
 public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisposable
 	{
 	public void ExportJitDebugElf(string wasmPath)

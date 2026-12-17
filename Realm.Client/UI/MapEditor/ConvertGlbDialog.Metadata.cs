@@ -1,5 +1,3 @@
-﻿// Writing the converted asset's metadata: the scale and Y offset default per sub-category, then the
-// per-kind field sets (unit, building, resource, prop, item).
 
 using System;
 using System.IO;

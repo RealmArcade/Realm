@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Numerics;
 using Realm.Ecs;
+using Realm.Ecs.Components.Combat;
 using Realm.Ecs.Components.Core;
 using Realm.Ecs.Components.Movement;
 using Realm.Ecs.Components.Resources;
@@ -10,7 +11,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Shared.Simulation;
 
-/// <summary>pickup orders and the ground item they collect.</summary>
 public partial class CommandAuthorityService
 {
 	private void HandlePickupCommand(int peerId, NetworkCommand cmd, bool isQueued, List<int> rejectedServerEntityIds, ref string rejectionReason)
@@ -59,12 +59,44 @@ public partial class CommandAuthorityService
 	{
 		if (isQueued && UnitActivityHelper.IsUnitActive(_context.World, entity))
 		{
-			EnqueueCommand(entity, "pickup", lootPosition, lootEntity);
+			if (HasNonMoveOrder(entity))
+			{
+				EnqueueCommand(entity, "pickup", lootPosition, lootEntity);
+				return;
+			}
+
+			AppendPickupWaypoint(entity, lootPosition, lootEntity);
 			return;
 		}
 
 		if (!isQueued) ClearUnitOrders(entity);
 		_context.World.SetOrAdd(entity, new PickupTask(lootEntity));
 		_context.World.SetOrAdd(entity, new MoveTo(lootPosition));
+	}
+
+	private bool HasNonMoveOrder(Entity entity)
+	{
+		return _context.World.Has<BuildTask>(entity) ||
+		       _context.World.Has<AttackTarget>(entity) ||
+		       _context.World.Has<AttackMove>(entity) ||
+		       _context.World.Has<Follow>(entity) ||
+		       _context.World.Has<Patrol>(entity) ||
+		       _context.World.Has<Gatherer>(entity) ||
+		       _context.World.Has<RepairTask>(entity);
+	}
+
+	private void AppendPickupWaypoint(Entity entity, Vector3 lootPosition, Entity lootEntity)
+	{
+		if (_context.World.Has<WaypointQueue>(entity))
+		{
+			WaypointQueue queue = _context.World.Get<WaypointQueue>(entity);
+			queue.Add(lootPosition, lootEntity);
+			_context.World.Set(entity, queue);
+			return;
+		}
+
+		var pickupQueue = new WaypointQueue();
+		pickupQueue.Add(lootPosition, lootEntity);
+		_context.World.Add(entity, pickupQueue);
 	}
 }

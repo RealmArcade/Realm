@@ -29,11 +29,6 @@ public partial class RuntimeTerrain : Node3D
 	public const uint TerrainDecalCullMask = 1 << 2;
 	public static bool IsMinimapRendering { get; set; } = false;
 
-	/// <summary>
-	///     Whether editor tools may act on this terrain. It is raised while a floating dialog is on screen so a click aimed
-	///     at a control on the dialog's edge cannot reach the world behind it; camera pan and zoom are not tools and stay
-	///     available.
-	/// </summary>
 	public bool IsToolInteractionBlocked { get; private set; }
 
 	public void SetToolInteractionBlocked(bool blocked)
@@ -41,8 +36,6 @@ public partial class RuntimeTerrain : Node3D
 		IsToolInteractionBlocked = blocked;
 	}
 
-	// Terrain data lives in the ECS world; asking for it before one exists is a caller bug. State changes go through
-	// TerrainStateStore; this stays for the swatch-config writes that still edit the component in place.
 	private static EcsWorld World => GameContext.World
 		?? throw new InvalidOperationException("RuntimeTerrain used before a world existed.");
 

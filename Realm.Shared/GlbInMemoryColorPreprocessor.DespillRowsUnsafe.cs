@@ -7,7 +7,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>the despill over raw pixel rows.</summary>
 public static partial class GlbInMemoryColorPreprocessor
 	{
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]

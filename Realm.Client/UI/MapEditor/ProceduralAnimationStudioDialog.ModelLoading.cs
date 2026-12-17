@@ -1,5 +1,3 @@
-﻿// Preview model instancing. A template names an asset; this resolves it to disk, decides whether
-// it is a 2D card or a mesh, and seats the result under the preview root with the studio material.
 
 using System;
 using System.Collections.Generic;

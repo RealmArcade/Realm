@@ -1,10 +1,5 @@
 namespace Realm.Simulation.Tests;
 
-/// <summary>
-///     The identifiers MeleeRuleset declares its own match settings under, restated here because a map script's constants
-///     live inside the compiled map rather than in this assembly. A test that sets one of them is stating the value a
-///     lobby's host would have chosen, which is exactly what the rule set reads back when the match starts.
-/// </summary>
 public static class MeleeLobbySettings
 {
 	public const int DraftOptions = 1;

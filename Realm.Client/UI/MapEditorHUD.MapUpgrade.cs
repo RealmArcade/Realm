@@ -176,10 +176,6 @@ namespace Realm.Client.UI
 
 		private MapPublishController? _publishController;
 
-		/// <summary>
-		/// Publishing lives in MapPublishController; the editor supplies the node, its status surfaces and the steps
-		/// that need editor state (sign-in, authorship, naming, signing, the WASM compile and the thumbnail).
-		/// </summary>
 		private void PublishMapActionView(bool fullExport = false)
 		{
 			if (!UgcLicenseAcceptance.IsAccepted(MetadataService.UgcLicenseVersion))

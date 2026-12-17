@@ -110,9 +110,6 @@ public partial class GameHost
 			ground.Cells = (TerrainCell[,])terrain.Cells.Clone();
 		}
 
-		// The size is read after the cells land, because the cells are what states the map's size. Reading it first on a
-		// ground built from nothing but its node returned the default size and dropped the pathing codes of every map
-		// that is not that size.
 		int width = ground.Width;
 		int depth = ground.Depth;
 

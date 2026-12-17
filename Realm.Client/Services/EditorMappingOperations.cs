@@ -7,11 +7,6 @@ using Realm.EditorAPI;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The mapping partial's operations that need no editor state: they read the live host and the registries through
-///     <see cref="GameContext" /> only, so they can be called without an editor session and hold no lock. EditorService
-///     keeps each public method as a forwarder, which is the surface IEditorAPI is implemented against.
-/// </summary>
 public static class EditorMappingOperations
 {
 

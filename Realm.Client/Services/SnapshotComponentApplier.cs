@@ -17,11 +17,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Applies the component state a description carries: resolves the delta's scope to a local entity, applies or
-///     removes the payload through its codec, and holds a delta for a unit this screen has not built yet until the unit
-///     arrives, the grace for that identifier runs out, or the unit is reported as still on its way.
-/// </summary>
 public class SnapshotComponentApplier
 {
 	public delegate bool TryResolveEntity(int serverEntityId, out Entity localEntity);
@@ -115,13 +110,6 @@ public class SnapshotComponentApplier
 
 		if (targetEntity == Entity.Null || !world.IsAlive(targetEntity)) return;
 
-		// Whether a description changes which abilities this unit lists, rather than merely saying them again. The
-		// exceptions a map declares against a unit are addressed by slot in its own ability list, so they only mean
-		// anything against the list that declared them - but it is the list changing that invalidates them, not the
-		// component being stated. A description restates a unit's components when the peer stopped hearing about it and
-		// when its first description could not be placed yet, and treating those as a new list left the unit holding no
-		// exceptions at all while the match believed every one of them had been told, which is how an ability the map
-		// withheld came back on the screen.
 		bool describesUnitAbilityList = (ReplicatedScope)delta.Scope == ReplicatedScope.Unit && delta.ComponentTypeId == ComponentType<AbilityState>.Id;
 		int abilityListHandleBefore = describesUnitAbilityList && world.Has<AbilityState>(targetEntity) ? world.Get<AbilityState>(targetEntity).Handle : 0;
 
@@ -155,10 +143,6 @@ public class SnapshotComponentApplier
 			if (codec.ComponentTypeId == ComponentType<GroundLoot>.Id) GameContext.Host?.SyncReplicatedLootNode(delta.Key, targetEntity);
 		}
 
-		// Whether this unit still holds a move order is stated by the delta that changed it rather than by asking the world
-		// once the whole description is applied. A description's unit records are applied before its component state, so
-		// asking there answered what the description before it had said: the lead an order draws was acquired a sequence
-		// late and released one sequence past the moment the completion was drawn.
 		if (codec.ComponentTypeId == ComponentType<MoveTo>.Id && (ReplicatedScope)delta.Scope == ReplicatedScope.Unit)
 		{
 			NoteLocalOrderState(targetEntity, delta.Bytes.Length != 0, snapshotSequence);
@@ -173,11 +157,6 @@ public class SnapshotComponentApplier
 			int abilityListHandleAfter = world.Has<AbilityState>(targetEntity) ? world.Get<AbilityState>(targetEntity).Handle : 0;
 			if (abilityListHandleAfter != abilityListHandleBefore)
 			{
-				// The mirror holds the exceptions by slot, so the new list does invalidate it. The registry holds the same
-				// exceptions by ability identifier, which no renumbering touches: only the abilities this unit stopped
-				// listing mean nothing against the new one, and those are all that go. Clearing the unit's exceptions here
-				// instead left the grid drawing every ability the map withheld whenever a description re-registered the
-				// same list under a new identifier, and only the next description of everything brought them back.
 				_mirror.RemoveAbilitiesForEntity(delta.Key);
 
 				if (world.Has<AbilityState>(targetEntity))
@@ -210,10 +189,6 @@ public class SnapshotComponentApplier
 				continue;
 			}
 
-			// A unit this screen is still waiting to build is not one it has given up on: its description is held and will be
-			// built, so the grace below is for an identifier that resolved to nothing rather than for a spawn backlog. Those
-			// two were indistinguishable, and a full backlog spent the grace on every unit behind it and answered a slow
-			// first description with requests for the whole world.
 			if (_isWaitingForUnitSpawn(key.Key)) continue;
 
 			if (sequence - pending.FirstSeenSequence < UnplacedUnitDeltaGraceSequences) continue;

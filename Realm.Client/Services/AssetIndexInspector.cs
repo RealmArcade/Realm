@@ -8,12 +8,6 @@ using Realm.Shared.Distribution;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Reads one indexed record back against the file it describes and answers why the two disagree, or nothing when
-///     they agree. Every check is a pure function of the record, the file on disk and the CAS layout, so it takes no
-///     lock and touches no index state: the verification passes that call it keep their own lock for the query they run
-///     before inspecting, and that is unchanged by this class.
-/// </summary>
 public static class AssetIndexInspector
 {
 	public static string? Inspect(IndexedAsset asset, bool verifyContentHash)

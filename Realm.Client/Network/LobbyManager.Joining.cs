@@ -30,13 +30,6 @@ using FileAccess = System.IO.FileAccess;
 namespace Realm.Client.Network;
 public partial class LobbyManager
 {
-	/// <summary>
-	///     Joins somebody else's match. The id is a Steam lobby: entering it is Steam's decision, the host it names is a
-	///     SteamID, and the connection is Steam's peer-to-peer socket. Nothing here asks a registry, punches a router or reads
-	///     an address, because Steam owns the directory and the routing.
-	/// </summary>
-	/// <param name="lobbyId">The Steam lobby id, as the browser listed it.</param>
-	/// <returns>Whether this screen is standing in the lobby and admitted to it.</returns>
 	public async Task<bool> JoinLobbyAsync(string lobbyId)
 	{
 		InitializeClientState(lobbyId);
@@ -85,8 +78,6 @@ public partial class LobbyManager
 				ActiveMapVersion = SteamLobbyDirectory.GetData(steamLobbyId, SteamLobbyDirectory.MapVersionKey);
 			}
 
-			// The map is checked before the connection is asked for, because a screen that cannot play the map would only
-			// take a seat in the room and be refused, or worse, be admitted to a match it cannot draw.
 			ulong.TryParse(SteamLobbyDirectory.GetData(steamLobbyId, SteamLobbyDirectory.MapWorkshopIdKey), NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong advertisedWorkshopId);
 			string mapFailure = await LobbyMapCompatibilityService.EvaluateAsync(
 				mapName,
@@ -157,17 +148,10 @@ public partial class LobbyManager
 		LastLobbyWarning = null;
 		LastHostError = null;
 		_downloadingMapName = null;
-		// A copy prepared for the lobby this screen was in a moment ago belongs to that lobby's package and to nothing
-		// else, so it is dropped here rather than resolved for a map of the same name in this one.
 		ActiveMapSessionDirectory = string.Empty;
 		PlayerList.Clear();
 	}
 
-	/// <summary>
-	///     How long one join attempt waits for the lobby's authority to admit this screen. A Steam connection on a slow link
-	///     legitimately takes seconds to come up, so the budget is spent on one attempt instead of being divided between
-	///     several: a retry is for silence, and a refusal is an answer that a second attempt would only repeat.
-	/// </summary>
 	private const int JoinAttemptTimeoutMilliseconds = 15000;
 
 	private void DropLobbySession(ClientServerSession session)
@@ -183,14 +167,6 @@ public partial class LobbyManager
 		return failure;
 	}
 
-	/// <summary>
-	///     Waits for the authority to admit this screen. The second member separates a lobby that refused this join from one
-	///     that never heard it: only the second is worth asking again, because a refusal is a decision the authority already
-	///     made and a retry would put the same question to it.
-	/// </summary>
-	/// <param name="session">The session waiting for its answer.</param>
-	/// <param name="budget">How long the authority has to answer before this attempt is given up.</param>
-	/// <returns>Why the join failed or null when the authority admitted it, and whether a hello arrived at all.</returns>
 	private async Task<(string? Failure, bool Answered)> WaitForLobbyAdmissionAsync(ClientServerSession session, TimeSpan budget, string? timeoutMessage = null)
 	{
 		var decided = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -211,8 +187,6 @@ public partial class LobbyManager
 		try
 		{
 			var completed = await Task.WhenAny(decided.Task, Task.Delay(budget));
-			// The budget expiring says nothing about Steam when no Steam connection was involved, so the caller names the
-			// transport it waited on and a single-player start never reports a Steam failure on a loopback socket.
 			string? failure = completed == decided.Task
 				? decided.Task.Result
 				: timeoutMessage ?? Tr("Steam could not connect this screen to the host in time.");
@@ -253,11 +227,6 @@ public partial class LobbyManager
 		session.ServerLost -= OnLobbyAuthorityLost;
 	}
 
-	/// <summary>
-	///     Presents the join code a player typed. The authority compares it and answers with whether the seat is now held, so a
-	///     wrong code leaves the player in the room with the field still in front of them.
-	/// </summary>
-	/// <param name="code">The code the player typed.</param>
 	public void PresentJoinCode(string code)
 	{
 		_lobbySession?.SendLobbyCommand(new LobbyCommand
@@ -267,8 +236,6 @@ public partial class LobbyManager
 		});
 	}
 
-	/// <summary>Sets the code this lobby gates its seats with, or clears it when the host empties the field.</summary>
-	/// <param name="code">The new code, or empty to open the seats to everybody in the room.</param>
 	public void SetJoinCode(string code)
 	{
 		if (!IsHost) return;
@@ -320,9 +287,6 @@ public partial class LobbyManager
 
 	private void OnLobbyState(LobbyStateMessage state)
 	{
-		// A match that started without a lobby states its seat table to this screen, which is the same state a lobby
-		// broadcasts. This screen holds no room then, so it reads only the colours and the standing-in statements the
-		// match's map made: the seats, the countdown and the map preparation belong to a lobby it never had.
 		if (!HoldsLobby)
 		{
 			if (state.Revision < _matchColorRevision) return;
@@ -364,8 +328,6 @@ public partial class LobbyManager
 		{
 			ActiveMapName = state.MapName;
 			ActiveMapVersion = string.IsNullOrEmpty(state.MapVersion) ? "1.0.0" : state.MapVersion;
-			// The copy prepared for the map this lobby just stopped playing is not the one this map plays, so the room
-			// stops believing it holds a package until the new map has been prepared or arrives from the host.
 			ActiveMapSessionDirectory = string.Empty;
 			ActiveMapChanged?.Invoke(ActiveMapName);
 			if (!IsHost) _ = EnsureMapDownloadedAsync(ActiveMapName, ActiveMapVersion);
@@ -385,13 +347,6 @@ public partial class LobbyManager
 		PlayerListUpdated?.Invoke();
 	}
 
-	/// <summary>
-	///     Copies one of the colour arrays the lobby published into a table indexed by player index, replacing one that is
-	///     missing or the wrong length with an empty table, because a lobby that states no colour for an index must leave that
-	///     index to the colour its seat carries.
-	/// </summary>
-	/// <param name="published">The array the lobby published.</param>
-	/// <returns>One entry per player slot, zero for an index the lobby stated nothing for.</returns>
 	private static uint[] NormaliseColorArray(uint[]? published)
 	{
 		var colors = new uint[LobbyLimits.MaximumSeats + 1];
@@ -402,13 +357,6 @@ public partial class LobbyManager
 		return colors;
 	}
 
-	/// <summary>
-	///     Copies the standing-in index array the lobby published into a table indexed by player index, replacing one that is
-	///     missing or the wrong length with an empty table, because a lobby that states nothing for an index leaves it drawn
-	///     by its own relations.
-	/// </summary>
-	/// <param name="published">The array the lobby published.</param>
-	/// <returns>One entry per player slot, zero for an index that stands in for nobody.</returns>
 	private static int[] NormaliseIndexArray(int[]? published)
 	{
 		var owners = new int[LobbyLimits.MaximumSeats + 1];
@@ -419,11 +367,6 @@ public partial class LobbyManager
 		return owners;
 	}
 
-	/// <summary>
-	///     Reads which player slots the lobby leaves open, which is the whole of how the lobby is sized: every row it
-	///     published is drawn, and only the open ones accept a player.
-	/// </summary>
-	/// <param name="state">The lobby state the authority published.</param>
 	private void ApplyOpenSlots(LobbyStateMessage state)
 	{
 		SlotCount = state.SlotCount > 0 ? Math.Min(state.SlotCount, LobbyLimits.MaximumSeats) : LobbyLimits.MaximumSeats;
@@ -441,8 +384,6 @@ public partial class LobbyManager
 		OpenSlotCount = openSlots;
 	}
 
-	/// <summary>Reads the match settings the lobby's map declared, which the panel that edits them is drawn from.</summary>
-	/// <param name="state">The lobby state the authority published.</param>
 	private void ApplyMatchSettings(LobbyStateMessage state)
 	{
 		LobbyMatchSettingMessage[] published = state.Settings ?? Array.Empty<LobbyMatchSettingMessage>();
@@ -668,8 +609,6 @@ public partial class LobbyManager
 	private void OnLobbyAuthorityLost(string reason)
 	{
 		if (_matchStarted) return;
-		// A kicked connection drops before its reason has been read, and the reconnect that follows is refused by
-		// name. That refusal is the kick arriving late rather than a lobby that failed.
 		bool kicked = reason.Contains(LobbyLimits.KickedRejection, StringComparison.Ordinal);
 		bool wasBuilding = _matchPresentationOpen;
 		bool administeredHere = IsHost;

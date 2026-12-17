@@ -115,10 +115,11 @@ public partial class GameHost
 	{
 		var start = new Vector3(message.Position.X, message.Position.Y, message.Position.Z);
 		var target = new Vector3(message.Secondary.X, message.Secondary.Y, message.Secondary.Z);
+		Entity shooter = TryPresentUnit(message.Handle, out Unit3D? shooterUnit) ? shooterUnit.Entity : Entity.Null;
+		Entity targetEntity = TryPresentUnit(message.Count, out Unit3D? targetUnit) ? targetUnit.Entity : Entity.Null;
 
-		// Script-spawned projectiles target a fixed point the server already resolved, so the visual must fly all the way there;
-		// the weapon's MaxLifetime/FailsafeRange would otherwise cut it short on long casts.
-		Callable.From(() => GameContext.FXService.SpawnWeaponProjectile(this, start, target, message.Key, default, message.PlayerIndex, true)).CallDeferred();
+		bool honourDestination = !message.Flag;
+		Callable.From(() => GameContext.FXService.SpawnWeaponProjectile(this, start, target, message.Key, targetEntity, message.PlayerIndex, honourDestination, shooter)).CallDeferred();
 	}
 
 	private void PresentStaticText(PresentationMessage message)
@@ -149,12 +150,6 @@ public partial class GameHost
 		Callable.From(() => unit3D.ApplyModelTint(tint)).CallDeferred();
 	}
 
-	/// <summary>
-	///     Holds the animation the authority staged for a unit until one cycle of it has been drawn. The unit's own orders
-	///     choose its animation every animation step, so an animation that is merely started here would be taken back before
-	///     it could be seen; holding it is what makes a cast - or any pose a map stages - reach the screen.
-	/// </summary>
-	/// <param name="message">The authority's animation message: the animation in its key and its duration in its value.</param>
 	private void PresentUnitAnimation(PresentationMessage message)
 	{
 		if (string.IsNullOrWhiteSpace(message.Key)) return;
@@ -198,11 +193,6 @@ public partial class GameHost
 		Callable.From(() => unit3D.TriggerImpulse(strength, duration, frequency)).CallDeferred();
 	}
 
-	/// <summary>
-	///     Drops the placed node the authority exhausted. The message names the point the node stood at because both
-	///     processes load the board's props for themselves and therefore do not share an entity id for them.
-	/// </summary>
-	/// <param name="message">The authority's depletion message.</param>
 	private void PresentResourceNodeDepleted(PresentationMessage message)
 	{
 		if (!TryFindResourceNodeNear(message.Position.ToNumerics(), out Entity node)) return;
@@ -211,12 +201,6 @@ public partial class GameHost
 		RemoveResourceNodeFromBoard(node, identity.PropId);
 	}
 
-	/// <summary>
-	///     Keeps a placed node's remaining capacity as current as the authority's. A node is board content each process
-	///     loads for itself, so the authority states what is left by the point the node stands at rather than by an entity
-	///     id the two processes do not share.
-	/// </summary>
-	/// <param name="message">The authority's statement of a node's remaining capacity.</param>
 	private void PresentResourceNodeAmount(PresentationMessage message)
 	{
 		if (!TryFindResourceNodeNear(message.Position.ToNumerics(), out Entity node)) return;
@@ -238,13 +222,6 @@ public partial class GameHost
 		if (SelectedResourceNodeEntity == node) GameContext.InGameHud?.RefreshUI(SelectedUnits);
 	}
 
-	/// <summary>
-	///     Finds the placed node a message names. Both processes load the board's props for themselves, so the node is
-	///     named by the point it stands at and the nearest node to that point is the one meant.
-	/// </summary>
-	/// <param name="point">The point the message names.</param>
-	/// <param name="node">The node that stands nearest that point, when one is close enough to be it.</param>
-	/// <returns>True when a node was found.</returns>
 	private bool TryFindResourceNodeNear(System.Numerics.Vector3 point, out Entity node)
 	{
 		Entity found = Entity.Null;

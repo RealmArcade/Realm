@@ -695,8 +695,6 @@ public partial class GameHost
 			if (profiling != null) profiling.IsFunctionProfilingEnabled = true;
 		}
 
-		// Do not touch the lazy GroundTerrain getter here: InitializeGameEcs() creates the ground exactly once, and
-		// triggering it here built the whole mesh, water and navigation mesh a second time on every _Ready.
 		if (_groundTerrain != null)
 		{
 			GameContext.EditorService.Surface.AttachSplatMaps(_groundTerrain.SplatMap, _groundTerrain.CliffSplatMap);

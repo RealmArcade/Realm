@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>encoding the glb textures as webp and finding the images involved.</summary>
 public static partial class GlbManifestUtils
 	{
 	public static byte[] EncodeGlbTexturesWebp(byte[] glbBytes, int maxResolution = 1024)

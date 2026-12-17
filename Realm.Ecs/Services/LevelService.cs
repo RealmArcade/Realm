@@ -17,8 +17,10 @@ public readonly record struct LevelGrowth(
 	float Fortune,
 	float BountyMultiplier)
 {
+	/// <summary>The growth that raises nothing, for a template whose levels change no attribute.</summary>
 	public static readonly LevelGrowth None = new(0f, 0f, 0f, 0f, 0f, 0f, 0f);
 
+	/// <summary>Whether this growth raises no attribute at all, so nothing needs to be applied.</summary>
 	public bool IsZero => Strength == 0f && Agility == 0f && Vitality == 0f
 		&& Intelligence == 0f && Wisdom == 0f && Fortune == 0f && BountyMultiplier == 0f;
 }
@@ -52,6 +54,14 @@ public static class LevelService
 		return Math.Max(1, (int)Math.Round(required, MidpointRounding.AwayFromZero));
 	}
 
+	/// <summary>
+	/// Brings the unit's level modifiers up to the level it now holds. The modifiers the previous level added are removed
+	/// first, so a unit that is levelled twice carries one set of growth rather than two.
+	/// </summary>
+	/// <param name="world">The world the unit lives in.</param>
+	/// <param name="entity">The unit whose growth is applied.</param>
+	/// <param name="level">The level the unit has reached.</param>
+	/// <param name="growth">The growth one level adds to each attribute.</param>
 	public static void Apply(EcsWorld world, Entity entity, int level, in LevelGrowth growth)
 	{
 		if (!world.IsAlive(entity)) return;

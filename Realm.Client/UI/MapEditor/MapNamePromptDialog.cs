@@ -4,20 +4,11 @@ using static Godot.Control;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the name prompt needs from the editor: the node it parents itself to, the button styling, and the feedback line
-/// it complains through when the name is left empty. The member keeps the wrapper's name because the localization
-/// generator only extracts keys from call sites that name a registered translating wrapper.
-/// </summary>
 public sealed record MapNamePromptHooks(
 	Node Owner,
 	Action<Button, string, Action, int, string> SetupButton,
 	Action<string> Feedback);
 
-/// <summary>
-/// The map-name prompt: the overlay, its title and explanation, the name field that takes focus on open, and the
-/// name-it/cancel pair. It validates that a name was entered before handing it back; the caller decides what to do with it.
-/// </summary>
 public sealed class MapNamePromptDialog
 {
 	private readonly MapNamePromptHooks _hooks;
@@ -54,7 +45,6 @@ public sealed class MapNamePromptDialog
 
 		BuildButtons(vbox, overlay, submit);
 
-		// Deferred so the field takes focus after the overlay is in the tree, not before it can accept input.
 		nameInput.CallDeferred(LineEdit.MethodName.GrabFocus);
 	}
 

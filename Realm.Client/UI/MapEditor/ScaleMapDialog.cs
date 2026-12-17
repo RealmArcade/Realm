@@ -6,20 +6,11 @@ using static Godot.Control;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the scale dialog needs from the editor: the node it parents itself to, and the two button stylings the editor
-/// uses everywhere else. The members keep those names because the localization generator only extracts keys from call
-/// sites that name a registered translating wrapper.
-/// </summary>
 public sealed record ScaleDialogHooks(
 	Node Owner,
 	Action<Button, string, Action, int, string> SetupButton,
 	Action<Button, string, Action, int, string> SetupOptionButton);
 
-/// <summary>
-/// The scale-map modal: the width/depth steppers, the live target labels, and the apply/cancel pair. It owns the
-/// target depth the steppers adjust and the silhouette preview the host draws, so the editor only opens and closes it.
-/// </summary>
 public sealed class ScaleMapDialog
 {
 	private readonly ScaleDialogHooks _hooks;
@@ -36,10 +27,6 @@ public sealed class ScaleMapDialog
 
 	public PanelContainer? Panel => _panel;
 
-	/// <summary>
-	/// Sets the targets the dialog edits. The width lives on the editor service because the map settings dialog and the
-	/// silhouette both read it there; the depth is this dialog's own because nothing else adjusts it.
-	/// </summary>
 	public void SetTargets(int width, int depth)
 	{
 		GameContext.EditorService.Tools.ScaleDialogTargetWidth = width;
@@ -162,7 +149,6 @@ public sealed class ScaleMapDialog
 		}
 	}
 
-	/// <summary>Width row above depth row: a live label on the left and the two steppers on the right.</summary>
 	private GridContainer BuildSizeGrid()
 	{
 		var sizeGrid = new GridContainer();

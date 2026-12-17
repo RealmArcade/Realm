@@ -8,12 +8,6 @@ using Realm.Shared.Maps;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-/// Writing a unit's or building's object attachments and pseudo sockets back into the registries and the map
-/// metadata, which is what an undo or a cancel of an attachment edit has to do. Every entry point applies
-/// the snapshot to both stores and reports the metadata write time, so the caller decides whether to track
-/// it; nothing here holds state.
-/// </summary>
 public static class EditorAttachmentWrites
 {
 	private static string ResolveUnitOrBuildingKey(string id, RegistryService registryService, out bool isBuildingMeta)

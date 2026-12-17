@@ -10,14 +10,6 @@ using Realm.Shared.Services;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Building a map workspace out of the template: the editor's schema files and agent skills, the WIT
-///     file and lldb script, the map's csproj with its trimmer root and global using, NuGet.config,
-///     Directory.Build.targets and the MapAPI library, the map script and its source-map attribution, the
-///     wasm entry point and the solution. Each step is idempotent and keeps what the map already has; the
-///     file operations retry briefly, because a workspace is also held open by dotnet watch and the ld
-///     toolchain.
-/// </summary>
 public static class MapWorkspaceScaffolding
 {
 	private static string? FindBuiltApiDll()
@@ -73,11 +65,6 @@ public static class MapWorkspaceScaffolding
 		}
 	}
 
-	/// <summary>
-	///     Copies the template's agent skills into a map workspace, so a new map arrives with the skills its author's agent
-	///     needs (asset assignment, translation) instead of instructions to fetch them. A file that already exists is kept:
-	///     a skill a map has adapted to its own pipeline is never overwritten by the next workspace setup.
-	/// </summary>
 	public static void EnsureAgentSkills(string directory)
 	{
 		string templateSkills = MapWorkspacePaths.TemplatePath(".agent/skills");

@@ -17,10 +17,6 @@ namespace Realm.Shared.Maps;
 
 public static class UnitEntityFactory
 {
-	/// <summary>
-	///     What a template that states neither a sight range nor a scan radius sees over. It is the same fifteen metres the
-	///     shroud has always fallen back to, so a unit authored with no numbers at all still lifts the ground around it.
-	/// </summary>
 	private const float DefaultSightRange = 15f;
 
 	public static Entity CreateFromMetadata(
@@ -115,6 +111,7 @@ public static class UnitEntityFactory
 		world.SetOrAdd(entity, new RotationY(rotationY));
 		world.SetOrAdd(entity, new ModelScale(modelScale));
 		world.SetOrAdd(entity, new CollisionScale(placedScale));
+		world.SetOrAdd(entity, new SelectionRadius(metadata.SelectionCircle));
 		if (metadata.IncludeInDefaultHotkeySelection) world.SetOrAdd(entity, new IncludeInDefaultHotkeySelection());
 
 		if (bypassPopulation) world.Add(entity, new BypassPopulationTag());
@@ -131,28 +128,12 @@ public static class UnitEntityFactory
 		return entity;
 	}
 
-	/// <summary>
-	///     The distance a template sees over, which is the radius its owner's shroud is lifted by. A template states it as
-	///     its sight range; one that states none keeps the scan radius it has always been measured by, so a map authored
-	///     before sight was separate still sees something.
-	/// </summary>
 	private static float ResolveSightRange(UnitMetadata metadata, float scanRadius)
 	{
 		if (metadata.SightRange > 0f) return metadata.SightRange;
 		return scanRadius > 0f ? scanRadius : DefaultSightRange;
 	}
 
-	/// <summary>
-	///     Gives a unit that already stands another template: it keeps its identity, its position, its owner and the share
-	///     of its health it had, and everything its template states — name, health, resistances, attack, mana, abilities,
-	///     model scale and whether it is a building — is written from the new template. This is how a site that has not
-	///     said what it is yet becomes the building it was raised as, without a screen ever seeing it leave the board.
-	/// </summary>
-	/// <param name="world">The world the unit belongs to.</param>
-	/// <param name="catalog">The templates the map defines.</param>
-	/// <param name="entity">The unit to write the template onto.</param>
-	/// <param name="templateId">The template the unit becomes.</param>
-	/// <returns>True when the unit now stands as that template, or false when the template is not one the map defines.</returns>
 	public static bool ApplyTemplate(EcsWorld world, DefinitionCatalog catalog, Entity entity, string templateId)
 	{
 		if (world == null || !world.IsAlive(entity) || string.IsNullOrEmpty(templateId)) return false;
@@ -251,6 +232,7 @@ public static class UnitEntityFactory
 
 		world.SetOrAdd(entity, new ModelScale(metadata.Scale));
 		world.SetOrAdd(entity, new CollisionScale(1f));
+		world.SetOrAdd(entity, new SelectionRadius(metadata.SelectionCircle));
 
 		if (metadata.IncludeInDefaultHotkeySelection) world.SetOrAdd(entity, new IncludeInDefaultHotkeySelection());
 		else if (world.Has<IncludeInDefaultHotkeySelection>(entity)) world.Remove<IncludeInDefaultHotkeySelection>(entity);
@@ -281,9 +263,6 @@ public static class UnitEntityFactory
 
 		AttributeStatCalculator.RecalculateEntityStats(world, entity);
 
-		// A template applied to an entity that already exists is how a site becomes the building it was raised as, so the
-		// new template's starting level and growth belong on it too. Without them the revealed building carried no Level
-		// at all, and a map that granted it experience watched the points pile up without a level ever being reached.
 		ApplySpawnLevel(world, entity, metadata);
 
 		if (world.TryGet<Health>(entity, out Health health) && health.Max > 0f)
@@ -295,22 +274,12 @@ public static class UnitEntityFactory
 		return true;
 	}
 
-	/// <summary>
-	///     Gives a unit the level it is placed at and the share of strength, vitality and the other attributes that level
-	///     earns. A placement states its own level, so two instances of one template can start at different levels.
-	/// </summary>
-	/// <param name="world">The world the unit belongs to.</param>
-	/// <param name="entity">The unit to level.</param>
-	/// <param name="metadata">The template the unit stands as, which states the growth a level earns.</param>
-	/// <param name="level">The level the unit is placed at, or zero to stand at the level its template states.</param>
 	public static void ApplySpawnLevel(EcsWorld world, Entity entity, UnitMetadata metadata, int level = 0)
 	{
 		bool statedLevel = level > 0;
 		LevelGrowth growth = metadata.LevelGrowth?.ToLevelGrowth() ?? LevelGrowth.None;
 		int spawnLevel = Math.Max(1, statedLevel ? level : metadata.Level);
 
-		// A placement that states a level keeps the statement even when it earns no growth from it, so the level it was
-		// placed at is still on the unit when the map is saved. Only a level that changes the unit's stats is applied.
 		if (!statedLevel && spawnLevel <= 1 && growth.IsZero) return;
 
 		world.SetOrAdd(entity, new Level(spawnLevel));
@@ -341,12 +310,12 @@ public static class UnitEntityFactory
 
 	public static float ResolveCollisionRadius(UnitMetadata metadata)
 	{
-		return GameplayConstants.ResolveContactRadius(metadata.CollisionCircle, 1f, GameplayConstants.DefaultBuildingCollisionRadius);
+		return GameplayConstants.ResolveContactRadius(metadata.CollisionCircle, 1f);
 	}
 
 	public static float ResolveUnitCollisionRadius(UnitMetadata metadata)
 	{
-		return GameplayConstants.ResolveContactRadius(metadata.CollisionCircle, 1f, GameplayConstants.DefaultCollisionRadius);
+		return GameplayConstants.ResolveContactRadius(metadata.CollisionCircle, 1f);
 	}
 
 	public static Entity CreateCore(

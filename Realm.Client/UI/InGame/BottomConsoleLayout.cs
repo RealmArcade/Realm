@@ -4,10 +4,6 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-/// The console's nodes, read through accessors because half of them are created during the HUD's own setup and the
-/// layout runs from a resize callback. Passing the nodes themselves would capture whichever existed first.
-/// </summary>
 public sealed record ConsoleLayoutNodes(
 	Control Owner,
 	Func<Control?> BottomConsole,
@@ -24,15 +20,8 @@ public sealed record ConsoleLayoutNodes(
 	Func<Control?> ControlGroupsContainer,
 	Func<Control?> CustomUIPanel);
 
-/// <summary>
-/// Positions the bottom console and everything drawn on it. The artwork is authored at 1920x1080, so every slot is a
-/// proportion of the console height and the whole plate is laid out absolutely: anchors are pinned to the top-left and the
-/// offsets carry the scaled positions. That is what keeps the minimap, portrait, selection and command slots aligned with
-/// the painted frame at any resolution.
-/// </summary>
 public sealed class BottomConsoleLayout
 {
-	/// <summary>The console height at the 1920-wide authoring size; everything else scales from this.</summary>
 	public const float BaseConsoleHeight = 240f;
 
 	private const float ConsoleArtworkHeight = 240f;
@@ -103,7 +92,6 @@ public sealed class BottomConsoleLayout
 			commandFrame.OffsetBottom = Mathf.Round(415f * s);
 		}
 
-		// The chat log sits just above the console rather than inside it, so it tracks the console's top edge.
 		if (nodes.ChatPanel() is { } chatPanel)
 		{
 			const float chatHeight = 240f;
@@ -112,10 +100,6 @@ public sealed class BottomConsoleLayout
 		}
 	}
 
-	/// <summary>
-	/// Applies the user's HUD scale. Each element pivots on the edge that is meant to stay put - the console scales up from
-	/// its bottom centre, the chat from its bottom left - so scaling does not move them off the frame they sit in.
-	/// </summary>
 	public void ApplyHudScale(ConsoleLayoutNodes nodes, float scale)
 	{
 		if (nodes.ResourceContainer() is { } resourceContainer)
@@ -151,10 +135,6 @@ public sealed class BottomConsoleLayout
 		}
 	}
 
-	/// <summary>
-	/// The portrait slot is a hole in the artwork, so it scales from the artwork's own height rather than from the 433-unit
-	/// console grid the other slots use.
-	/// </summary>
 	private static void PlacePortrait(ConsoleLayoutNodes nodes, float proportionalHeight)
 	{
 		if (nodes.PortraitFrame() is not { } portraitFrame) return;
@@ -186,7 +166,6 @@ public sealed class BottomConsoleLayout
 		control.OffsetBottom = Mathf.Round(bottom * scale);
 	}
 
-	/// <summary>Pins a slot to the console's top-left corner so the offsets are plain pixel positions.</summary>
 	private static void Pin(Control control)
 	{
 		control.AnchorLeft = 0;

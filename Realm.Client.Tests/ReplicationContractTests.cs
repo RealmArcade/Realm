@@ -178,12 +178,6 @@ public partial class ReplicationContractTests
 		Assertions.AssertThat(problems).OverrideFailureMessage($"RPC channel field coverage is incomplete: {string.Join("; ", problems)}").IsEmpty();
 	}
 
-	/// <summary>
-	///     The wire component ids are a contract with every peer and with every map that already shipped: a joiner reads a
-	///     description by id, and a map's compiled script reads a component by id. So the table may only grow. This compares
-	///     the running table with the committed baseline instead of a git tag, because the release workflow checks out at
-	///     depth 1, where tags are absent and every comparison would pass vacuously.
-	/// </summary>
 	[TestCase]
 	public void ReplicatedComponentTableIsAppendOnly()
 	{

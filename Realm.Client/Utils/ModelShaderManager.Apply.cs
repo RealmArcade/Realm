@@ -60,12 +60,6 @@ public static partial class ModelShaderManager
 		geometryInstance.SetMeta(OverlayMaterialMetaName, true);
 	}
 
-	/// <summary>
-	///     Marks a quad whose material already samples its albedo texture with the shared shader. Such a quad is drawn
-	///     with the material it was built with, so a refresh may change its instance parameters but must not replace the
-	///     material: a replacement built from the mesh would drop the albedo and the alpha blend the ground plane needs.
-	/// </summary>
-	/// <param name="geometryInstance">The textured ground plane instance.</param>
 	public static void MarkGroundPlaneMaterialMesh(GeometryInstance3D geometryInstance)
 	{
 		if (geometryInstance == null || !GodotObject.IsInstanceValid(geometryInstance)) return;
@@ -117,9 +111,6 @@ public static partial class ModelShaderManager
 
 	private static void ApplyPlayerColorShaderToSurfaces(MeshInstance3D meshInst, bool normalizeLuminance)
 	{
-		// An instance override draws every surface, and it is converted on its own right after this call. A mesh with that
-		// override set has no surface material to read, so a surface override built here would be a shader with no albedo
-		// in front of the textured one: that is how a ground plane drawn from a texture read as a flat quad.
 		if (meshInst.MaterialOverride != null) return;
 
 		int surfaceCount = meshInst.Mesh != null ? meshInst.Mesh.GetSurfaceCount() : 1;
@@ -197,22 +188,14 @@ public static partial class ModelShaderManager
 		}
 	}
 
-	/// <summary>
-	///     Colours a silhouette, which is how a site that cannot be raised reads in red while a dormant or ruined building
-	///     keeps the dark fill it has always had.
-	/// </summary>
-	/// <param name="rootNode">The model whose meshes the colour is written to.</param>
-	/// <param name="tint">The fill colour, with its alpha stating how brightly it glows.</param>
 	public static void SetSilhouetteTint(Node rootNode, Color tint)
 	{
 		if (rootNode == null || !GodotObject.IsInstanceValid(rootNode)) return;
 		SetSilhouetteTintRecursive(rootNode, tint);
 	}
 
-	/// <summary>The dark fill a silhouette wears unless something gives it a reason to wear another.</summary>
 	public static Color DefaultSilhouetteTint { get; } = new(0.030f, 0.028f, 0.040f, 0.0f);
 
-	/// <summary>The red a site that cannot be raised dresses its silhouette in, glowing enough to read at night.</summary>
 	public static Color BlockedSilhouetteTint { get; } = new(0.75f, 0.10f, 0.08f, 1.2f);
 
 	private static void SetSilhouetteTintRecursive(Node node, Color tint)

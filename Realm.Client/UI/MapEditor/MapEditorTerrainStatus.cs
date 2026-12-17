@@ -6,10 +6,6 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// The status line under the cursor: the terrain point under the mouse, and the tool/place description for it. Runs every
-/// frame, so it keeps the last rounded position, tool and place and only rebuilds the string when one of them moves.
-/// </summary>
 public sealed class MapEditorTerrainStatus
 {
 	private readonly Node _owner;

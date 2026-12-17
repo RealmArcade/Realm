@@ -4,10 +4,6 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the file panel needs from the editor: its node tree, the shared accordion and button styling, and the map
-/// actions each button fires. The popup buttons close their own popup, so nothing else is needed for them.
-/// </summary>
 public sealed record FileOperationsHooks(
 	Node Owner,
 	Action<Button> StyleAccordionHeader,
@@ -24,11 +20,6 @@ public sealed record FileOperationsHooks(
 	Action OpenEditorSettings,
 	Action OpenMapVersions);
 
-/// <summary>
-/// The File accordion in the editor's left panel: load and save with their "more" popups (import archive on the
-/// load side; save as, publish and export on the save side), the reset-map button, and the editor settings and map
-/// versions entries. It owns those nodes; the map actions themselves stay on the editor.
-/// </summary>
 public sealed class FileOperationsPanel
 {
 	private const string AccordionPath = "LeftSlidePanel/LeftScroll/LeftVBox/FileAccordion";
@@ -157,10 +148,6 @@ public sealed class FileOperationsPanel
 		Content.MoveChild(MapVersionsButton, 2);
 	}
 
-	/// <summary>
-	/// Stretches every control in the file card to the card's full width. The card's children are built by several
-	/// helpers, so the editor calls this once the whole accordion exists rather than each helper opting in.
-	/// </summary>
 	public void ExpandContentChildren()
 	{
 		var target = MapEditorStyle.ContentTarget(Content);
@@ -196,8 +183,6 @@ public sealed class FileOperationsPanel
 			MapEditorStyle.SubContainer(targetFile.GetNodeOrNull<Control>("BoxGenOps"), "Generation & Imports");
 		}
 
-		// Load and save are the wide pair with a narrow "more" button beside each, so they take the row look with
-		// tightened side padding to leave room for the label inside half the column.
 		StyleCompactRow(LoadButton);
 		StyleCompactRow(SaveButton);
 		StyleCompactRow(LoadMoreButton);

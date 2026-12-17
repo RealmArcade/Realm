@@ -7,11 +7,6 @@ using Realm.Ecs;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the tool accordion needs from the editor: its node tree, the shared accordion and button styling, the
-/// tool-selection broadcast every card fires, the FontAwesome face the icon glyphs use, and the handful of
-/// editor actions the object and coordinate cards invoke.
-/// </summary>
 public sealed record ToolAccordionHooks(
 	Node Owner,
 	Action<Button> StyleAccordionHeader,
@@ -28,12 +23,6 @@ public sealed record ToolAccordionHooks(
 	Action OpenSpawnAnchors,
 	Action OpenReplaceObjectDialog);
 
-/// <summary>
-/// The tool accordion in the editor's right panel: the per-module card grids (terrain, texture, pathing, objects,
-/// clipboard) and the named-coordinate panel. It builds the card views and owns the resulting buttons, which the
-/// editor still reads for tool highlighting and sidebar morphing; selection itself stays with
-/// <see cref="ToolAccordionHooks.SelectTool"/>.
-/// </summary>
 public sealed class ToolAccordionPanel
 {
 	private const string BasePath = "RightSlidePanel/RightScroll/AccordionContainer/ToolAccordion";
@@ -223,10 +212,6 @@ public sealed class ToolAccordionPanel
 		hooks.SetupButton(OpenSpawnAnchorsButton, $"{UnicodeIcons.PIN} SPAWN ANCHORS", () => hooks.OpenSpawnAnchors(), 11, "Seat players in the coordinates they begin a match inside");
 	}
 
-	/// <summary>
-	/// Builds one tool card: a flat icon button with its caption stacked underneath, added to the module grid.
-	/// The button is returned so the editor can read it back for tool highlighting.
-	/// </summary>
 	public Button CreateToolCard(ToolAccordionHooks hooks, Control cardParent, string buttonName, string iconGlyph, string labelText, Action onClick, string tooltip = "")
 	{
 		var btn = new Button();

@@ -4,11 +4,6 @@ using System.IO;
 
 namespace Realm.Client.Services.MapHistory;
 
-/// <summary>
-///     Writing a restore onto disk so that a failure leaves the folder as it was: every file is staged
-///     beside its target first, each original is kept as a backup before it is replaced, and either the
-///     backups are deleted on success or every touched path is put back on failure.
-/// </summary>
 public static class HistoryRestoreTransaction
 {
 	private const string RestoreStagingSuffix = ".realm-restore.tmp";

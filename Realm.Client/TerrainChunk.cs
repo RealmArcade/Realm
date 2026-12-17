@@ -14,8 +14,6 @@ public class TerrainChunk
 	public int StartZ;
 	public int EndX;
 	public int EndZ;
-	// The caches start empty and are sized by the mesh builder, so clearing a chunk releases the
-	// arrays without ever leaving a null the writer paths would have to check.
 	public Vector3[] VerticesCache = Array.Empty<Vector3>();
 	public Color[] ColorsCache = Array.Empty<Color>();
 	public float[] TexIndicesCache = Array.Empty<float>();

@@ -6,7 +6,6 @@ using SkiaSharp;
 
 namespace Realm.Shared.Textures;
 
-/// <summary>converting and saving one texture per asset type.</summary>
 public static partial class TextureConverter
 	{
 	public static TextureConversionResult ProcessAndSaveTerrainTexture(

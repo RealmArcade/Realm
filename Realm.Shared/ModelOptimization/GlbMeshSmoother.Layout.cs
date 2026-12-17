@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>laying the smoothed vertices out for the buffer.</summary>
 public static unsafe partial class GlbMeshSmoother
 	{
 	private static void OptimizeMeshLayout(List<SmoothedVertexData> vertices, List<uint> indices)

@@ -8,13 +8,6 @@ using Realm.Shared.Distribution;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Making a map archive and the content-addressed store agree, without the index database: every
-///     manifest entry whose file is missing from the store is restored from the map folder (or from a hard
-///     link of a file that already matches), every file the store has and the map does not is linked back
-///     into the map, and every restored file gets a sidecar cache next to it that carries the asset type
-///     from its metadata headers.
-/// </summary>
 public static class AssetIndexCasSynchronization
 {
 	public static void Synchronize(IProgress<AssetIndexProgressUpdate>? progress = null)

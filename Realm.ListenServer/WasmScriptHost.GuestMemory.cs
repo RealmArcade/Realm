@@ -16,7 +16,6 @@ using FileAccess = System.IO.FileAccess;
 
 namespace Realm.ListenServer;
 
-/// <summary>reading and writing guest memory for the marshaling helpers.</summary>
 public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisposable
 	{
 	private int AllocateInGuest(int size)
@@ -103,6 +102,21 @@ public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisp
 			int strPtr = ReadInt32(memory, address + i * 8);
 			int strLen = ReadInt32(memory, address + i * 8 + 4);
 			result[i] = memory.ReadString(strPtr, strLen, Encoding.UTF8);
+		}
+
+		return result;
+	}
+
+	private int[] ReadGuestIntList(Caller caller, int address, int count)
+	{
+		var memory = caller.GetMemory("memory");
+		if (memory == null || count <= 0) return Array.Empty<int>();
+
+		ReadOnlySpan<byte> source = memory.GetSpan(address, count * 4);
+		var result = new int[count];
+		for (int i = 0; i < count; i++)
+		{
+			result[i] = BinaryPrimitives.ReadInt32LittleEndian(source.Slice(i * 4, 4));
 		}
 
 		return result;

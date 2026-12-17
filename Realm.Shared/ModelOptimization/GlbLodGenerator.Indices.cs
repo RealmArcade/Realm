@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Shared.ModelOptimization;
 
-/// <summary>validating positions and reading the original index buffer.</summary>
 public static unsafe partial class GlbLodGenerator
 	{
 	private static (int posByteOffset, int posCount, int posStride)? ValidateAndCreatePositionData(JsonObject posAcc, JsonObject posBv, byte[] binBytes)

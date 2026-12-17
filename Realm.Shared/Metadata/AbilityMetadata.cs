@@ -54,11 +54,6 @@ public class AbilityMetadata
 	[SchemaReference("Vfx")]
 	public string? VisualEffect { get; set; }
 
-	/// <summary>
-	///     A weapon template this ability fires as its own visual, from the caster towards the point it was cast at. The
-	///     engine flies it at the weapon's own speed and reports the landing through OnSpellImpact, so a map neither
-	///     repeats a speed its weapon template already carries nor guesses how long the flight takes.
-	/// </summary>
 	[SchemaDescription("A weapon template the ability fires as its own visual, flown from the caster to the point it was cast at and reported back through onSpellImpact as an impact.")]
 	[SchemaReference("Weapons")]
 	public string? ProjectileId { get; set; }
@@ -66,11 +61,6 @@ public class AbilityMetadata
 	[SchemaDescription("The sound played when the ability is cast.")]
 	public string? CastSound { get; set; }
 
-	/// <summary>
-	///     The template this card places on the board instead of casting at a point. Pressing it arms the standard
-	///     construction placement - the coloured silhouette of the template that follows the cursor - and clicking
-	///     finishes the order, so a map that raises a site needs no targeting cross-hair of its own.
-	/// </summary>
 	[SchemaDescription("The template this card places on the board instead of casting at a point, using the standard construction placement that follows the cursor.")]
 	[SchemaReference("Units", "Buildings")]
 	public string? PlacementTemplateId { get; set; }

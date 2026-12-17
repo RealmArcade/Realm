@@ -22,6 +22,9 @@ public class ColdPayloadStore<T> where T : class
 	private T?[] _published = new T?[1];
 	private int _nextHandle = 1;
 
+	/// <summary>Stores a payload and answers the handle that points at it, so a component carries an integer.</summary>
+	/// <param name="payload">The payload to store.</param>
+	/// <returns>The handle, or zero when there was nothing to store.</returns>
 	public int Register(T? payload)
 	{
 		if (payload == null) return 0;
@@ -32,6 +35,13 @@ public class ColdPayloadStore<T> where T : class
 		}
 	}
 
+	/// <summary>
+	///     Stores a payload under a content key, so two components whose content is the same point at one payload and one copy
+	///     is released only after the last of them lets go.
+	/// </summary>
+	/// <param name="payload">The payload to store.</param>
+	/// <param name="contentKey">The key that identifies the content, or empty for a payload nobody shares.</param>
+	/// <returns>The handle, or zero when there was nothing to store.</returns>
 	public int Share(T? payload, string contentKey)
 	{
 		if (payload == null) return 0;
@@ -80,6 +90,11 @@ public class ColdPayloadStore<T> where T : class
 		}
 	}
 
+	/// <summary>
+	///     Drops one reference to a handle and frees the payload when it was the last, so a payload stays readable while any
+	///     component still carries its handle.
+	/// </summary>
+	/// <param name="handle">The handle to release.</param>
 	public void Free(int handle)
 	{
 		if (handle <= 0) return;
@@ -109,6 +124,9 @@ public class ColdPayloadStore<T> where T : class
 		}
 	}
 
+	/// <summary>Reads the payload behind a handle without taking the writer's lock, or null when the handle holds nothing.</summary>
+	/// <param name="handle">The handle to resolve.</param>
+	/// <returns>The payload, or null.</returns>
 	public T? Get(int handle)
 	{
 		if (handle <= 0) return null;
@@ -117,6 +135,12 @@ public class ColdPayloadStore<T> where T : class
 		return (uint)handle < (uint)published.Length ? published[handle] : null;
 	}
 
+	/// <summary>
+	///     Replaces the payload behind a handle, which publishes a new table so a reader that already resolved the handle keeps
+	///     the payload it read and no reader waits for the writer.
+	/// </summary>
+	/// <param name="handle">The handle to write.</param>
+	/// <param name="payload">The payload to store.</param>
 	public void Set(int handle, T payload)
 	{
 		if (handle <= 0) return;
@@ -126,6 +150,7 @@ public class ColdPayloadStore<T> where T : class
 		}
 	}
 
+	/// <summary>Frees every payload and forgets every content key, which the world runs when it is disposed.</summary>
 	public void Reset()
 	{
 		lock (_writeLock)
@@ -174,6 +199,8 @@ public class ShroudGridStore
 	private readonly List<ShroudGridData?> _store = new List<ShroudGridData?> { null };
 	private readonly Queue<int> _freeHandles = new Queue<int>();
 
+	/// <summary>Creates a grid and answers its handle, reusing a released handle before it grows the store.</summary>
+	/// <returns>The handle that now holds a fresh grid.</returns>
 	public int Create()
 	{
 		var grid = new ShroudGridData();
@@ -190,12 +217,17 @@ public class ShroudGridStore
 		return handle;
 	}
 
+	/// <summary>Reads the grid behind a handle, or null when the handle holds no grid.</summary>
+	/// <param name="handle">The handle to resolve.</param>
+	/// <returns>The grid, or null.</returns>
 	public ShroudGridData? Get(int handle)
 	{
 		if (handle <= 0 || handle >= _store.Count) return null;
 		return _store[handle];
 	}
 
+	/// <summary>Releases the grid behind a handle and returns the handle to the free list, so the grid's memory is freed.</summary>
+	/// <param name="handle">The handle to release.</param>
 	public void Release(int handle)
 	{
 		if (handle <= 0 || handle >= _store.Count) return;
@@ -208,6 +240,7 @@ public class ShroudGridStore
 		_freeHandles.Enqueue(handle);
 	}
 
+	/// <summary>Releases every grid the store holds, which the world runs when it is disposed.</summary>
 	public void Reset()
 	{
 		for (int handle = 1; handle < _store.Count; handle++)
@@ -234,14 +267,22 @@ public class WorldPayloadStores
 	private readonly List<Action> _resetActions = new List<Action>();
 	private readonly object _lock = new object();
 
+	/// <summary>The shroud grids this world owns, which the world entity points at through its shroud state.</summary>
 	public ShroudGridStore ShroudGrids { get; }
 
+	/// <summary>Creates the stores a world owns, with the shroud grid store ready for the first grid.</summary>
 	public WorldPayloadStores()
 	{
 		ShroudGrids = new ShroudGridStore();
 		_resetActions.Add(ShroudGrids.Reset);
 	}
 
+	/// <summary>
+	///     Returns the store for one payload type, creating it the first time that type is used, so a world only holds the stores
+	///     the components it actually has ask for.
+	/// </summary>
+	/// <typeparam name="T">The payload type.</typeparam>
+	/// <returns>The store for that payload type.</returns>
 	public ColdPayloadStore<T> GetOrCreateColdPayloadStore<T>() where T : class
 	{
 		lock (_lock)
@@ -258,11 +299,9 @@ public class WorldPayloadStores
 		}
 	}
 
+	/// <summary>Clears every store, so no payload or grid of the disposed world stays reachable.</summary>
 	public void Reset()
 	{
-		// The actions are taken under the lock and run outside it. Running them here held this lock while every store's
-		// own write lock was taken beneath it, which is a lock order between a world and its stores that nothing else in the
-		// process needs to know about - and one that made a reset wait for a lane reading a payload.
 		Action[] actions;
 		lock (_lock)
 		{

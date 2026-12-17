@@ -69,8 +69,6 @@ public partial class ObjectAttachmentDialog : FloatingPreview3DDialogBase
 	private List<string> _availableAttachments = new();
 	private bool _isUpdatingUI;
 
-	// Applied is signalled without an orientation: the dialog commits the stored attachment,
-	// and the caller only needs to know that something changed.
 	private Action<HandAttachmentOrientation?>? _onApplied;
 	private UnitObjectAttachments? _initialSnapshot;
 	private UnitObjectAttachments? _workingAttachments;

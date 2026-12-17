@@ -9,11 +9,6 @@ using Realm.Shared.Metadata;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-///     Edits one item template: the identity and icon every template has, the 3D model the drop is drawn with where the
-///     map places it on the terrain, and the weapons, abilities and upgrades the item grants. The model is optional - an
-///     item that states none is drawn as the drop's gem placeholder, so no map has to author a mesh to place an item.
-/// </summary>
 [GlobalClass]
 public partial class ItemEditDialog : IconTemplateEditDialogBase
 {
@@ -163,12 +158,6 @@ public partial class ItemEditDialog : IconTemplateEditDialogBase
 		return meta.GetItem(fullId) != null;
 	}
 
-	/// <summary>
-	///     Puts the edited item back on the terrain: the registry a drop reads its model from is reloaded, and every placed
-	///     drop of this template is rebuilt, which is what makes a model chosen here show on the ground the author is
-	///     still looking at.
-	/// </summary>
-	/// <param name="newTemplateID">The item template id the properties were written to.</param>
 	protected override void OnTemplateApplied(string newTemplateID)
 	{
 		if (GameContext.Host is { } host) host.LoadUnitMetadata(MapWorkspaceService.GetActiveWorkspacePath());

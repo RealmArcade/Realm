@@ -100,9 +100,6 @@ public readonly record struct HotkeySpec(Key Key, KeyModifierMask Modifiers)
 		if (trimmed.Length == 0) return false;
 		if (trimmed.Contains(',') || trimmed.Contains('|') || trimmed.Contains(' ')) return false;
 
-		// A numbered command row is the ordinary way an RTS card is driven, and the grid slots themselves are
-		// written as digits by every map author. Rejecting the digit the map wrote sent those cards to a hotkey
-		// nobody could press instead of the key the player sees printed on them.
 		if (trimmed.Length == 1 && trimmed[0] >= '0' && trimmed[0] <= '9')
 		{
 			key = (Key)((int)Key.Key0 + (trimmed[0] - '0'));

@@ -12,13 +12,21 @@ using Realm.Ecs.Components.Tags;
 
 namespace Realm.Ecs.AI.Genres;
 
+/// <summary>
+/// The genre of a hero arena, played by a handful of heroes rather than by an army. A bot judges a fight by kill threat,
+/// survival risk and last-hit priority, and it retreats to its fountain instead of holding a line.
+/// </summary>
 public class HeroArenaGenreProvider : IAiGenreProvider
 {
 	public const int FeatureVectorLength = 8;
+
+	/// <summary>The genre name a bot profile states to select this provider.</summary>
 	public string GenreName => "hero_arena";
 
+	/// <summary>How many features an affordance carries, which sizes the bot's weight vector.</summary>
 	public int FeatureCount => FeatureVectorLength;
 
+	/// <summary>The feature names, in the order an affordance vector fills them.</summary>
 	public IReadOnlyList<string> FeatureNames { get; } = new string[]
 	{
 		"KillThreat",
@@ -44,21 +52,26 @@ public class HeroArenaGenreProvider : IAiGenreProvider
 	private readonly QueryDescription _allPositionQuery = new QueryDescription().WithAll<Position>().WithNone<Dead>();
 	private readonly QueryDescription _playerResourcesQuery = new QueryDescription().WithAll<PlayerResources>();
 
+	/// <summary>Returns the weights a hero-arena bot starts with, which favour survival and kills over shopping.</summary>
+	/// <returns>The weights for this genre, one per feature.</returns>
 	public float[] GetDefaultWeights()
 	{
 		return new float[FeatureVectorLength]
 		{
-			0.9f, // KillThreat
-			0.95f, // SurvivalRisk
-			0.8f, // ManaEfficiency
-			0.85f, // LastHitPriority
-			0.7f, // CrowdControlOpportunity
-			0.6f, // ShopItemUrgency
-			0.5f, // PowerupProximity
-			-0.3f // FountainDistance
+			0.9f,
+			0.95f,
+			0.8f,
+			0.85f,
+			0.7f,
+			0.6f,
+			0.5f,
+			-0.3f
 		};
 	}
 
+	/// <summary>Creates the profile a hero-arena bot runs before map tuning or training.</summary>
+	/// <param name="mapName">The map the profile belongs to, which the profile states for the bot's record.</param>
+	/// <returns>A profile carrying this genre's default weights.</returns>
 	public BotProfile CreateDefaultProfile(string mapName)
 	{
 		return new BotProfile
@@ -69,6 +82,11 @@ public class HeroArenaGenreProvider : IAiGenreProvider
 		};
 	}
 
+	/// <summary>
+	/// Reads the map's own arena settings: where its fountain sits and how far it heals, when a hero should retreat, and
+	/// which runes and shop items it offers. A setting the map does not state keeps the value this genre started with.
+	/// </summary>
+	/// <param name="parameters">The settings the map, a lobby or a bot profile carries.</param>
 	public void ConfigureFromParameters(IReadOnlyDictionary<string, string> parameters)
 	{
 		ConfigureFountainPosition(parameters);
@@ -155,6 +173,14 @@ public class HeroArenaGenreProvider : IAiGenreProvider
 		}
 	}
 
+	/// <summary>
+	/// Fills the destination list with what the player's heroes can do right now: retreat, fight a hero, last-hit a creep,
+	/// take a rune or buy from the shop.
+	/// </summary>
+	/// <param name="world">The world the player plays in.</param>
+	/// <param name="playerIndex">The player the bot decides for.</param>
+	/// <param name="destinationList">The list to fill. It is cleared first, so a caller may reuse it every tick.</param>
+	/// <param name="customContext">What the genre may read to judge the world, which this genre does not use.</param>
 	public void ScanAffordances(EcsWorld world, int playerIndex, List<GenericAffordance> destinationList, object? customContext = null)
 	{
 		destinationList.Clear();
@@ -361,6 +387,14 @@ public class HeroArenaGenreProvider : IAiGenreProvider
 		}
 	}
 
+	/// <summary>
+	/// Performs one chosen affordance: attack, walk, cast. A shopping or interacting action is reported to the caller,
+	/// because only the map knows what its own shop and props mean.
+	/// </summary>
+	/// <param name="world">The world the player plays in.</param>
+	/// <param name="playerIndex">The player the bot decides for.</param>
+	/// <param name="aff">The affordance the bot chose.</param>
+	/// <param name="customActionCallback">The callback that reports an action this genre does not perform itself.</param>
 	public void ExecuteAction(EcsWorld world, int playerIndex, in GenericAffordance aff, Action<int, string, Vector3, string, string>? customActionCallback = null)
 	{
 		if (IsCustomAction(aff.Intent))

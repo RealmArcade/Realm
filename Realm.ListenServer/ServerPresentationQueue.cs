@@ -153,8 +153,6 @@ public class ServerPresentationQueue
 				or PresentationKind.PlayerKeyBindingSet or PresentationKind.PlayerKeyBindingsCleared
 				or PresentationKind.SelectionChanged or PresentationKind.InstructionsSectionAdded
 
-				// A map declares its instructions and the card its standings share once, as the match starts, and never
-				// again. A peer seated after that - a test run, a late join - is told them here or not at all.
 				or PresentationKind.LeaderboardBoard or PresentationKind.SummaryTableVisible
 				or PresentationKind.SummaryTableHeaders => true,
 			_ => false
@@ -177,8 +175,6 @@ public class ServerPresentationQueue
 	{
 		if (!IsDurable(request.Kind)) return;
 
-		// A clear is the absence of the bindings it clears, so what a later peer is replayed is their absence rather than
-		// an event ordered after bindings the map has stated since. Retaining it would let it arrive last and unbind them.
 		if (request.Kind == PresentationKind.PlayerKeyBindingsCleared)
 		{
 			ForgetKeyBindingsFor(request.PlayerIndex);
@@ -218,11 +214,6 @@ public class ServerPresentationQueue
 		_durableOrder.RemoveAt(0);
 	}
 
-	/// <summary>
-	///     Hands out what the tick raised. The view is read by the tick that publishes it and is gone when that tick
-	///     ends, so it is filled into one buffer kept here rather than into an array built again on every tick that
-	///     raised anything.
-	/// </summary>
 	public ReadOnlySpan<ServerPresentationEvent> Drain()
 	{
 		int count = _events.Count;

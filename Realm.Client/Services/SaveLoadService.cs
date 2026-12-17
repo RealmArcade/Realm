@@ -35,8 +35,6 @@ public class SaveLoadService
 
 	public bool IsLoadingMap { get; set; }
 
-	// A save or load is meaningless before a world exists, and this makes that failure name itself
-	// instead of surfacing as a NullReferenceException from somewhere inside a query.
 	private static EcsWorld World => GameContext.World
 		?? throw new InvalidOperationException("SaveLoadService used before a world existed.");
 
@@ -263,13 +261,6 @@ public class SaveLoadService
 		}
 	}
 
-	/// <summary>
-	///     Carries the placements the editor does not author into the terrain it is about to write: the neutral objective
-	///     site declarations the board holds. The file is rewritten whole, so anything the save does not read back from
-	///     disk is lost, and a site belongs to the board rather than to a script.
-	/// </summary>
-	/// <param name="saveData">The terrain being written.</param>
-	/// <param name="absolutePath">The terrain file the map currently holds.</param>
 	private static TerrainCell[,]? CloneTerrainCells(TerrainCell[,]? cells)
 	{
 		return cells == null ? null : (TerrainCell[,])cells.Clone();
@@ -376,8 +367,6 @@ public class SaveLoadService
 			float scale = World.Has<ModelScale>(entity) ? World.Get<ModelScale>(entity).Value : 1f;
 			int level = ReadStatedPlacementLevel(entity, propId.PropId);
 
-			// One placement is one entry. Two props that agree on everything the file records are the same thing drawn
-			// twice, and writing both would double it again the next time the file is read.
 			if (!savedPlacements.Add(PropPlacementKey(propId.PropId, pos.Value.X, pos.Value.Y, pos.Value.Z, scale, level))) return;
 
 			props.Add(new PropSaveData
@@ -395,16 +384,6 @@ public class SaveLoadService
 		return props;
 	}
 
-	/// <summary>
-	///     The level a placement states for itself, or zero when it states none. A placement that states nothing starts at
-	///     its template's level, and the match gives it that level as an effective one; writing that effective level back
-	///     into the map would freeze the placement at the level the template happened to have the day the map was saved,
-	///     and every later change to the template's level would stop reaching it. Only a level that differs from the
-	///     template is something the placement itself said.
-	/// </summary>
-	/// <param name="entity">The placement whose level is being written.</param>
-	/// <param name="templateId">The template the placement stands.</param>
-	/// <returns>The level to record, or zero to record none.</returns>
 	public static int ReadStatedPlacementLevel(Entity entity, string templateId)
 	{
 		var world = GameContext.World;
@@ -496,8 +475,6 @@ public class SaveLoadService
 		foreach (var lootItem in lootItems)
 		{
 			if (lootItem == null || !GodotObject.IsInstanceValid(lootItem) || lootItem.IsDespawned) continue;
-			// A drop a map script or the authority spawned while a match ran is that match's content, not the map's: only a
-			// placement the terrain file or the editor authored is written back to terrain.json.
 			if (!lootItem.IsAuthoredPlacement) continue;
 			if (!MapAssetSync.IsValidItemObjectId(lootItem.ItemTypeId, directory)) continue;
 
@@ -590,12 +567,6 @@ public class SaveLoadService
 		World.Query(in worldQuery2, (Entity entity, ref TerrainState t, ref EditorState e) => { World.Set(entity, updatedEditor); });
 	}
 
-	/// <summary>
-	///     Removes every placed entity a map's file describes: units, props, decals and any spawn request still waiting to
-	///     become one. The ECS is the source of truth for what the map holds, so a restore has to empty it rather than only
-	///     the Godot nodes it drew them with: a static prop is placed as a multimesh instance with no node of its own, and
-	///     clearing the nodes alone leaves its entity behind to be counted and saved a second time.
-	/// </summary>
 	public void ClearPlacedEntities()
 	{
 		var unitQuery = QueryCache.AllDefinitionIdAndPositionAndOwnerQuery;
@@ -628,8 +599,6 @@ public class SaveLoadService
 		World.Query(in req3, (Entity entity) => req3List.Add(entity));
 		foreach (var ent in req3List) World.Destroy(ent);
 
-		// A placed item is drawn as a drop node this screen owns rather than as a prop entity, so the nodes are what a new
-		// map has to replace. Loot the authority replicates reaches this screen afterwards and is not part of the file.
 		GameContext.Host?.ClearPlacedLootItems();
 	}
 
@@ -679,15 +648,6 @@ public class SaveLoadService
 		return foundEntity;
 	}
 
-	/// <summary>
-	///     Loads the world a map folder describes.
-	/// </summary>
-	/// <param name="absolutePath">The terrain file to read.</param>
-	/// <param name="terrainOnly">Whether to load only the terrain, leaving the map's own entities alone.</param>
-	/// <param name="unitsFromAuthority">
-	///     Whether the authority is already telling this screen about the units the map places. The props and decals a
-	///     map places are never replicated, so they are loaded either way.
-	/// </param>
 	public bool LoadMapFromFile(string absolutePath, bool terrainOnly = false, bool unitsFromAuthority = false)
 	{
 		if (!File.Exists(absolutePath)) return false;
@@ -750,8 +710,6 @@ public class SaveLoadService
 		MapTerrainLoad.LoadTerrainWater(directory, width, depth, ref ts, ref unscaledCells, ref unscaledW, ref unscaledH);
 		MapTerrainLoad.LoadTerrainPathing(directory, width, depth, ref ts);
 
-		// A ref-returned struct's fields are not flow-tracked across statements, so the grids the
-		// call needs are named here, where the null checks below are visible to the compiler.
 		var scaledCells = ts.Cells;
 		var scaledPathing = ts.PathingCodes;
 		if (unscaledCells != null && scaledCells != null && scaledPathing != null)
@@ -866,10 +824,6 @@ public class SaveLoadService
 		}
 	}
 
-	/// <summary>
-	///     Names one prop placement by everything a save records about it. A second entry that names the same placement is
-	///     the same prop, so the file and the world hold it once however many times a restore read it.
-	/// </summary>
 	private static string PropPlacementKey(string templateId, float x, float y, float z, float scale, int level)
 	{
 		return $"{templateId}_{x:F3}_{y:F3}_{z:F3}_{scale:F3}_{level}";

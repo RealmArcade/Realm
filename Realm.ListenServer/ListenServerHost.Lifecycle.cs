@@ -15,7 +15,6 @@ using Realm.Shared.Simulation;
 
 namespace Realm.ListenServer;
 
-/// <summary>construction, start and the lobby bring-up.</summary>
 public partial class ListenServerHost
 	{
 	public ListenServerHost(ServerArguments arguments, ServerLog log, IServerTransport transport)
@@ -31,11 +30,6 @@ public partial class ListenServerHost
 
 	public int Port => _transport.Port;
 
-	/// <summary>
-	///     The map this match was started on, hashed the same way every other process hashes it. The screen that put the
-	///     match here is told it in the answer to its start command, so its handshake states the map it expects rather than
-	///     recomputing one it just handed over.
-	/// </summary>
 	public string MapHash => _mapHash;
 
 	public ServerLog Log => _log;
@@ -127,18 +121,6 @@ public partial class ListenServerHost
 		}
 	}
 
-	/// <summary>
-	///     Runs the map's own lobby rules over a match that starts without a lobby. The seats the match was handed are the
-	///     seats those rules apply to, so a map states the roster it would state to an open lobby - its factions, its team
-	///     count and, for a match that was started for one screen, which players share a side - and the match starts on the
-	///     roster the map left behind. Nothing is shown and nobody is admitted, so the acceptance and the dismissal an open
-	///     lobby would have are this one pass.
-	/// </summary>
-	/// <param name="world">The map, loaded but not yet seated, which the map's lobby rules run on.</param>
-	/// <param name="paths">Where this match's map, data and logs live.</param>
-	/// <param name="roster">The seats the match was handed.</param>
-	/// <param name="lobbyScript">The warmed script the match takes over, when the map brought one.</param>
-	/// <returns>The seats the match plays, as the map's rules left them.</returns>
 	private MatchRosterSeat[] ApplyMapLobbyRules(LoadedMap world, ServerMatchPaths paths, MatchRosterSeat[] roster, out ServerLobbyScript? lobbyScript)
 	{
 		lobbyScript = null;

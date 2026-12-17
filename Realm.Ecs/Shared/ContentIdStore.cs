@@ -519,8 +519,6 @@ public static class ContentIdStore
 		(int Id, string Text)[] entries = published.Entries;
 		if (published.Count == entries.Length)
 		{
-			// Only the entries the old view covers are copied, and no reader can read past its own view's count, so
-			// the slot this resize leaves free is one no reader has been told about.
 			entries = new (int Id, string Text)[Math.Max(8, entries.Length * 2)];
 			Array.Copy(published.Entries, entries, published.Count);
 		}
@@ -531,14 +529,19 @@ public static class ContentIdStore
 
 	private class TextTableView
 	{
+		/// <summary>Takes ownership of an entry array and states how much of it is filled.</summary>
+		/// <param name="entries">The array the view publishes.</param>
+		/// <param name="count">The number of filled entries at the start of the array.</param>
 		public TextTableView((int Id, string Text)[] entries, int count)
 		{
 			Entries = entries;
 			Count = count;
 		}
 
+		/// <summary>The published array, which a later registration copies into a longer one rather than writing in place.</summary>
 		public (int Id, string Text)[] Entries { get; }
 
+		/// <summary>How many entries at the start of the array are filled.</summary>
 		public int Count { get; }
 	}
 
@@ -573,6 +576,11 @@ public static class ContentIdStore
 	/// </summary>
 	private readonly struct ContentIdEntry
 	{
+		/// <summary>States one row of the table.</summary>
+		/// <param name="id">The identifier the row stands for.</param>
+		/// <param name="kind">The kind tag that says how to read the row.</param>
+		/// <param name="text">The text a text entry stands for, or empty for any other kind.</param>
+		/// <param name="bytes">The payload bytes a structured entry stands for, or null for a text entry.</param>
 		public ContentIdEntry(int id, byte kind, string text, byte[]? bytes = null)
 		{
 			Id = id;
@@ -581,9 +589,16 @@ public static class ContentIdStore
 			Bytes = bytes;
 		}
 
+		/// <summary>The identifier this row stands for.</summary>
 		public int Id { get; }
+
+		/// <summary>The kind tag that says how to read the payload.</summary>
 		public byte Kind { get; }
+
+		/// <summary>The text this row stands for, or empty when the row carries a structured payload instead.</summary>
 		public string Text { get; }
+
+		/// <summary>The payload bytes this row stands for, or null when the row carries text.</summary>
 		public byte[]? Bytes { get; }
 	}
 }

@@ -2,10 +2,6 @@ using Godot;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// The two readouts the editor prints while the pointer is on the map: the tape measure's distance/slope line and the
-/// paste pivot line. Pure formatting - the callers own the panels and the labels, so this only turns numbers into text.
-/// </summary>
 public static class MapEditorTelemetryText
 {
 	public static string Measure(float eucTiles, float eucWorld, float manhattanTiles, float dx, float dz, float dy,
@@ -27,11 +23,6 @@ public static class MapEditorTelemetryText
 		string.Format("ΔX: {0:+0;-0;0}, ΔZ: {1:+0;-0;0} | Pivot: {2:F1}T ({3:F1}m) @ {4:F1}°",
 			deltaX, deltaZ, distTiles, distWorld, angleDeg);
 
-	/// <summary>
-	/// The slope as a ratio the way players read it. A purely vertical drag has no horizontal component and a purely
-	/// horizontal one has no rise, so both get their own wording; anything else snaps to a whole ratio when it is within
-	/// five percent of one, because a hand-dragged selection never lands on exactly 1:1.
-	/// </summary>
 	private static string Slope(float dx, float dz)
 	{
 		float absDx = Mathf.Abs(dx);

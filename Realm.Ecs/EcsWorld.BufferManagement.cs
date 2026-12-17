@@ -1,4 +1,3 @@
-// Extracted from EcsWorld.cs (task 6 decomposition).
 using System;
 using System.Buffers.Binary;
 using System.Numerics;
@@ -10,6 +9,10 @@ using Realm.Ecs.Services;
 
 namespace Realm.Ecs;
 
+/// <summary>
+///     The world's buffer management: it creates a component buffer the first time its type is used, attaches the cleanup a
+///     component's payloads need, and clears an entity's components when it is destroyed.
+/// </summary>
 public partial class EcsWorld
 {
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -33,8 +36,6 @@ public partial class EcsWorld
 			var buffer = new ComponentBuffer<T>();
 			AttachCleanupHandler(buffer);
 
-			// The bitset is published before the buffer that indexes it, so a reader that sees the buffer can never
-			// find the membership bitset missing beside it.
 			Volatile.Write(ref _componentBitsets[cId], new ulong[BITSET_CHUNKS]);
 			Volatile.Write(ref _buffers[cId], buffer);
 			return buffer;

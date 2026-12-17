@@ -21,13 +21,6 @@ namespace Realm.Client.UI;
 [GlobalClass]
 public partial class LobbyRoom : Control
 {
-	/// <summary>
-	/// The lobby this screen is bound to. LobbyRoom is only mounted while a lobby is
-	/// registered and it unsubscribes on the way out, so an unguarded read here is a
-	/// programming error rather than a state the screen has to survive. Stating that once
-	/// also stops the compiler reporting each individual read, which the property getter
-	/// cannot prove is non-null no matter how many checks precede it.
-	/// </summary>
 	private static LobbyManager Lobby => GameContext.Lobby
 		?? throw new InvalidOperationException("LobbyRoom read the lobby before one was registered.");
 
@@ -99,11 +92,6 @@ public partial class LobbyRoom : Control
 	private const int RowColumnSeparation = 10;
 	private const int RowContentInset = 8;
 
-	/// <summary>
-	///     The width the player column takes: what the row has left once the columns that are always there have taken
-	///     theirs. A map that offers factions spends that width on them, and a map that offers none leaves the player's
-	///     name the room instead.
-	/// </summary>
 	private static int NameCellWidth => HasFactions ? NameColumnWidth : NameColumnWidth + FactionColumnWidth + RowColumnSeparation;
 
 	private static IReadOnlyList<string> FactionList => GameContext.Lobby?.LobbyFactions ?? Array.Empty<string>();
@@ -210,9 +198,6 @@ public partial class LobbyRoom : Control
 
 		PopulatePlayersList();
 
-		// The lobby is drawn first and covers the screen only while this screen has no seat in it yet. Once the authority
-		// has described the lobby there is nothing left to connect to: the map package and the world are prepared behind
-		// a lobby the player can already read and chat in, so the cover is not raised over them.
 		if (!Lobby.IsHost && !Lobby.HasLobbyState)
 		{
 			ShowConnectingPopup();
@@ -225,8 +210,6 @@ public partial class LobbyRoom : Control
 		_chatLog.Text = $"[color=#ffd700]{Tr("System: Connected to Lobby.")}[/color]\n";
 		_chatInput.TextSubmitted += OnChatSubmitted;
 
-		// A lobby whose network has already refused it opens the notice the moment its host arrives, so the restriction is
-		// explained before the host starts setting up a match players cannot reach.
 
 
 		var mapImage = new TextureRect();
@@ -318,21 +301,15 @@ public partial class LobbyRoom : Control
 	{
 		bool invitesPlayers = !Lobby.IsSinglePlayer;
 
-		// One door for inviting a player: Steam's own invitation window, which is also where the friends list lives. A
-		// lobby's listing is a separate choice, so nothing about it hides the invitation.
 		_invitePlayersButton.Visible = invitesPlayers;
 		_unlistedLobbyHint.Visible = invitesPlayers && Lobby.IsHost && Lobby.IsUnlisted;
 		_unlistedLobbyCheck.Visible = invitesPlayers && Lobby.IsHost;
 
-		// The code is set by the host and asked of the players arriving without one, so only a host of a lobby that seats
-		// other people has a use for the button. A joiner's field opens by itself when the lobby asks for a code.
 		_joinCodeButton.Visible = invitesPlayers && Lobby.IsHost;
 		if (!_joinCodeButton.Visible && _joinCodePanel is not null) _joinCodePanel.Visible = false;
 
 		UpdateUnlistedLobbyCheck();
 
-		// A disabled overlay is not a failure and does not hide the invitation: Steam still holds the lobby, the friends
-		// list and the invitation, and the game simply says so instead of pretending the window opened.
 		if (invitesPlayers && GameContext.Steam.IsAvailable && !GameContext.Steam.IsOverlayEnabled)
 		{
 			ShowInviteFeedback(Tr("The Steam overlay is off, so invitations and your friends list open in the Steam client itself."));
@@ -363,11 +340,6 @@ public partial class LobbyRoom : Control
 		}
 	}
 
-	/// <summary>
-	///     Opens Steam's own invitation window for this lobby. Any member may invite, not only the host: a friends-only
-	///     Steam lobby admits friends of whoever invited them, so a player who brought their own friend does not have to
-	///     route the invitation through the host.
-	/// </summary>
 	private void OpenInvitePlayersDialog()
 	{
 		if (Lobby.SteamLobbyId == 0) return;
@@ -626,9 +598,6 @@ public partial class LobbyRoom : Control
 		row.QueueFree();
 	}
 
-	/// <summary>Releases every row above the number of slots the lobby now carries.</summary>
-	/// <param name="existingRows">The rows that were on screen, keyed by slot.</param>
-	/// <param name="slotCount">The number of slots the lobby carries.</param>
 	private void ReleaseStalePlayerRows(Dictionary<int, PanelContainer> existingRows, int slotCount)
 	{
 		var stale = new List<int>();
@@ -645,9 +614,6 @@ public partial class LobbyRoom : Control
 		}
 	}
 
-	/// <summary>Answers the seat one player slot holds, or nothing while nobody sits in it.</summary>
-	/// <param name="slot">The player slot.</param>
-	/// <returns>The seat in that slot, when one is seated.</returns>
 	private static PlayerInfo? FindPlayerInSlot(int slot)
 	{
 		return Lobby.PlayerList.Find(candidate => candidate.Slot == slot);
@@ -669,8 +635,6 @@ public partial class LobbyRoom : Control
 		string timestamp = ChatPanel.FormatTimestamp(timestampUtcTicks);
 		_chatLog.Text += $"[color=#a0a0a0][{timestamp}][/color] [color={color}]{senderName}[/color]: {message}\n";
 
-		// A player's failed join reaches this host as a chat line, and it is the one report that can say a lobby needs the
-		// notice: it disproves a lobby the lobby server measured as reachable.
 	}
 
 	private void OnLobbyConnectionFailed(string reason)
@@ -755,11 +719,6 @@ public partial class LobbyRoom : Control
 
 	}
 
-	/// <summary>
-	///     Offers the lobby's host the one button the match settings are reached through. The settings themselves are the
-	///     panel's, and it is the same panel the lobby was confirmed with before it was published, so the two places a host
-	///     meets them cannot drift apart.
-	/// </summary>
 	private void CreateMatchSettingsUI()
 	{
 		if (!GameContext.Lobby.IsHost) return;
@@ -806,10 +765,6 @@ public partial class LobbyRoom : Control
 		_matchSettingsPanel = null;
 	}
 
-	/// <summary>
-	///     A setting the lobby changed is redrawn in the panel, which is the only surface those settings are edited on: the
-	///     host's own change and another seat's arrive the same way, so the panel always reads what the match will play.
-	/// </summary>
 	private void OnMatchSettingsChanged()
 	{
 		if (_matchSettingsPanel != null && GodotObject.IsInstanceValid(_matchSettingsPanel)) _matchSettingsPanel.RefreshFromLobby();

@@ -202,6 +202,7 @@ public static class ItemGrantingUtility
 							maxRange: wMeta.Range,
 							attackInterval: wMeta.AttackCooldown > 0 ? wMeta.AttackCooldown : 1.5f,
 							projectileSpeed: wMeta.ProjectileSpeed > 0 ? wMeta.ProjectileSpeed : 20f,
+							targetMode: wMeta.TargetMode,
 							damageType: string.IsNullOrEmpty(wMeta.DamageType) ? "physical" : wMeta.DamageType
 						));
 

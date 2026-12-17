@@ -5,11 +5,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The fallback templates the 0.0.4 migration writes for assets that its manifest pass finds without a
-///     matching template: a unit, building, prop, resource, decal, terrain texture, spritesheet, icon or
-///     shader entry generated from the asset's file name, plus the small lookups those checks share.
-/// </summary>
 public static class Migration_0_0_4_TemplateDefaults
 {
 	public static JsonObject CreateDefaultShaderConfig(

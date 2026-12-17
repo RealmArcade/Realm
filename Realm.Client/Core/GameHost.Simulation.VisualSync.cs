@@ -44,8 +44,6 @@ public partial class GameHost
 
 		if (GameContext.SimulationService.WarnedNonFinitePositions.Add(entity))
 		{
-			// Past the limit, warnings for entities that no longer exist are swept so a recycled entity id gets a fresh
-			// warning later rather than being remembered as already reported.
 			if (GameContext.SimulationService.WarnedNonFinitePositions.Count > SimulationService.WarnedNonFinitePositionsLimit)
 			{
 				GameContext.SimulationService.WarnedNonFinitePositions.RemoveWhere(warned => !World.IsAlive(warned));
@@ -87,9 +85,15 @@ public partial class GameHost
 		float interpRotY = Mathf.LerpAngle(prevRot, currRot, fraction);
 
 		bool hasMoveTo = world.Has<MoveTo>(entity);
+		bool hasCombatFacing = TryGetCombatFacingDirection(entity, nextPos, out Godot.Vector3 combatDir);
+		bool isCombatFacing = !hasMoveTo && hasCombatFacing;
 		if (hasDir && hasMoveTo)
 		{
 			return ComputeDirectionalRotationBasisParallel(ref item, entity, nextPos, dir, fDelta, out targetRotY);
+		}
+		else if (isCombatFacing)
+		{
+			return ComputeDirectionalRotationBasisParallel(ref item, entity, nextPos, combatDir, fDelta, out targetRotY);
 		}
 		else if (world.Has<LatestDescription>(entity))
 		{
@@ -117,6 +121,36 @@ public partial class GameHost
 			                && ((TerrainPathingFlags)world.Get<TraversableTerrain>(entity).Value & TerrainPathingFlags.Flying) != 0;
 			return BuildOrientedBasis(ref item, targetRotY, nextPos, isFlying, fDelta);
 		}
+	}
+
+	private bool TryGetCombatFacingDirection(Entity entity, Godot.Vector3 ownPos, out Godot.Vector3 direction)
+	{
+		direction = Godot.Vector3.Zero;
+
+		if (!World.Has<AttackTarget>(entity) || !World.Has<Attack>(entity)) return false;
+
+		var attack = World.Get<Attack>(entity);
+		if (attack.Damage <= 0f) return false;
+
+		Entity target = World.Get<AttackTarget>(entity).Target;
+		if (!TryGetTargetPosition(target, out Godot.Vector3 targetPos)) return false;
+
+		if (World.Has<Dead>(target) || World.Has<Dormant>(target)) return false;
+
+		if (World.Has<Invulnerable>(entity)) return false;
+
+		Godot.Vector3 toTarget = targetPos - ownPos;
+		toTarget.Y = 0f;
+		if (toTarget.LengthSquared() < 0.0001f) return false;
+
+		float engageRadius = Mathf.Max(attack.Range, 1f);
+		float targetRadius = World.Has<CollisionRadius>(target) ? World.Get<CollisionRadius>(target).Value : 0f;
+		engageRadius += Mathf.Max(targetRadius, 0f);
+
+		if (toTarget.LengthSquared() > engageRadius * engageRadius) return false;
+
+		direction = toTarget;
+		return true;
 	}
 
 	private bool TryGetLookTarget(Entity entity, out Godot.Vector3 lookTargetPos)

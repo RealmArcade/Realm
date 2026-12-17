@@ -5,10 +5,6 @@ using Realm.Client.Services;
 
 namespace Realm.Client;
 
-/// <summary>
-///     Undoes and redoes the seat anchors the coordinate tool authored, the way <see cref="CoordinateAction" /> does for
-///     the coordinates themselves.
-/// </summary>
 public class SpawnAnchorAction : IEditorAction
 {
 	private readonly List<EditorSpawnAnchor> _oldAnchors;

@@ -4,11 +4,6 @@ using System.Text.Json.Nodes;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The 0.0.4 migration's entity pass: the legacy per-type containers (customUnits, customProps and
-///     the rest) fold into Templates under their canonical key, each entity's id becomes a TemplateID
-///     and its model path a bare file name, and decals get the same treatment with their defaults.
-/// </summary>
 public static class Migration_0_0_4_EntityTemplates
 {
 	public static void MigrateEntityCategories(JsonObject metadataRoot, JsonObject templatesObj)

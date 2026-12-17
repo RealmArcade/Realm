@@ -382,6 +382,12 @@ public static class ModelConverter
 		{
 			var (rawGlbBytes, metaJson) = ParseInputBytes(inputBytes, existingMetadataJson);
 
+			if (options.HasValue && options.Value.CanonicalSizeTargetMeters > 0f
+				&& GlbSizeNormalizer.TryNormalizeToTargetSize(rawGlbBytes, options.Value.CanonicalSizeTargetMeters, out byte[] normalizedGlbBytes))
+			{
+				rawGlbBytes = normalizedGlbBytes;
+			}
+
 			JsonObject metaObj = ParseExistingMetadata(metaJson);
 			string? effectiveAssetType = DetermineEffectiveAssetType(assetType, metaObj);
 

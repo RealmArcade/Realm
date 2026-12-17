@@ -1,4 +1,3 @@
-// Extracted from MovementAndPathfindingService.cs (task 6 decomposition).
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -16,6 +15,10 @@ using Realm.Ecs.Services;
 
 namespace Realm.Ecs.Services
 {
+	/// <summary>
+	///     The arithmetic and pooling the movement service reuses: stepping a position along a direction and leasing the scratch
+	///     lists the crowd checks fill.
+	/// </summary>
 	public partial class MovementAndPathfindingService
 	{
 		private static Vector3 MoveTowards(Vector3 from, Vector3 to, float maxDelta)

@@ -5,11 +5,6 @@ using Realm.Shared.Simulation;
 
 namespace Realm.Simulation.Tests;
 
-/// <summary>
-///     Holds the roster file a match is started from to the settings the host configured: the settings and the shroud mode
-///     are written beside the seats, read back by the authority that plays the match, and a file that does not state them
-///     is refused rather than played as a roster that configured nothing.
-/// </summary>
 [TestFixture]
 [NonParallelizable]
 public class MatchRosterOptionTests

@@ -6,11 +6,6 @@ using Realm.Shared.Services;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Working out which decal or spritesheet a map's metadata describes, what frame grid it uses, and
-///     which files on disk could hold its texture. All of it reads metadata.json and the workspace, so
-///     the answers depend only on the arguments.
-/// </summary>
 public static class EditorDecalMetadata
 {
 	public static DecalMetadata? FindDecalMetadata(MapMetadata metadata, string decalId, string filename, string baseKey)

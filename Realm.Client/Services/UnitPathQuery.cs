@@ -8,16 +8,10 @@ using Realm.Ecs.Services;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Reads a unit's ordered paths out of the simulation for drawing: the movement path it is following, and the
-///     rally path a producer sends new units along. Both answer in ECS vectors and leave the scene-graph conversion
-///     to the caller, so the rules hold without a node.
-/// </summary>
 public static class UnitPathQuery
 {
 	private const float DefaultRallyAimDistance = 8f;
 
-	/// <summary>Where the entity stands, or the node's own position when the world has no answer.</summary>
 	private static Vector3 EcsOrFallback(Entity entity, Vector3 fallbackPosition)
 	{
 		if (GameContext.Host != null && GameContext.World != null && entity != default
@@ -29,11 +23,6 @@ public static class UnitPathQuery
 		return fallbackPosition;
 	}
 
-	/// <summary>
-	///     The ordered movement path: the followed path from its current waypoint, or the single move/preview target
-	///     when no path exists yet, followed by anything still queued. <paramref name="isAttackPath" /> reports whether
-	///     the order was an attack, which is what the caller colours the path by.
-	/// </summary>
 	public static void FillMovementPath(Entity entity, Vector3 fallbackOrigin, List<Vector3> points, out bool isAttackPath)
 	{
 		points.Clear();
@@ -79,10 +68,6 @@ public static class UnitPathQuery
 		}
 	}
 
-	/// <summary>
-	///     The rally path: the producer's position followed by its rally waypoints, or — for a producer that was never
-	///     given one — the point it aims at by default. A caller that sees two points has something to draw.
-	/// </summary>
 	public static void FillRallyPath(Entity entity, Vector3 fallbackOrigin, List<Vector3> points)
 	{
 		points.Clear();

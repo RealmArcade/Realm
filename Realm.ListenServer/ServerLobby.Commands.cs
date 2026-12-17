@@ -11,7 +11,6 @@ using Realm.Shared.Simulation;
 
 namespace Realm.ListenServer;
 
-/// <summary>lobby commands from a seated peer.</summary>
 public partial class ServerLobby
 	{
 	public void HandleCommand(int peerId, LobbyCommand command)

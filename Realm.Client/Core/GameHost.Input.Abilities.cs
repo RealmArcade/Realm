@@ -29,13 +29,6 @@ public partial class GameHost
 		ExecuteSpellCast(spellId, position, 0);
 	}
 
-	/// <summary>
-	///     Casts an ability at a point while naming the unit or building the player aimed at, which the map hears as the
-	///     target of the order instead of having to guess it from where the ground was hit.
-	/// </summary>
-	/// <param name="spellId">The ability being cast.</param>
-	/// <param name="position">The point the ability was aimed at.</param>
-	/// <param name="targetEntityId">The server entity id under the cursor, or zero when the ability was aimed at open ground.</param>
 	public void CastSpellAt(string spellId, Vector3 position, int targetEntityId)
 	{
 		ExecuteSpellCast(spellId, position, targetEntityId);
@@ -54,26 +47,24 @@ public partial class GameHost
 
 		if (GameContext.InGameHud != null)
 		{
-			Hud.ShowFeedbackText($"Casting: Select Location for {spellId.ToUpper()}", new Color(1f, 0.7f, 0.1f));
+			AbilityDefinition? def = GetAbilityDefinition(spellId);
+			string prompt = def != null && def.TargetType == Realm.Shared.Metadata.TargetType.Item
+				? $"Casting: Select Inventory Slot for {spellId.ToUpper()}"
+				: $"Casting: Select Location for {spellId.ToUpper()}";
+			Hud.ShowFeedbackText(prompt, new Color(1f, 0.7f, 0.1f));
 		}
 	}
 
-	/// <summary>The ring drawn around the unit the armed ability is pointed at, blue when it accepts it and red when it does not.</summary>
 	private Node3D? _spellTargetRing;
 
 	private static readonly Color SpellTargetValidColor = new(0.25f, 0.75f, 1f, 0.85f);
 	private static readonly Color SpellTargetInvalidColor = new(1f, 0.3f, 0.25f, 0.85f);
 
-	/// <summary>
-	///     Marks the unit or building under the cursor while an ability that accepts a target is armed, so a player reads
-	///     whether the click will land before making it instead of learning it from the refusal afterwards. An ability
-	///     aimed at open ground draws nothing, because there is no unit it could accept.
-	/// </summary>
 	private void UpdateSpellTargetHighlight()
 	{
 		string? armed = ActiveSpellTargeting;
 		AbilityDefinition? def = string.IsNullOrEmpty(armed) ? null : GetAbilityDefinition(armed);
-		if (def == null || def.TargetType == Realm.Shared.Metadata.TargetType.None || GameContext.PerspectiveFilter.IsSpectating)
+		if (def == null || def.TargetType is Realm.Shared.Metadata.TargetType.None or Realm.Shared.Metadata.TargetType.Item || GameContext.PerspectiveFilter.IsSpectating)
 		{
 			HideSpellTargetRing();
 			return;
@@ -100,11 +91,6 @@ public partial class GameHost
 		return FindUnit3DInParentChain(hit["collider"].As<Node>());
 	}
 
-	/// <summary>
-	///     Whether the unit belongs to a side the ability accepts. A player always counts as allied to itself, and the
-	///     relationship table answers for every other seat, so a co-op ally's tower reads as valid for a swap and an
-	///     opponent's reads as invalid.
-	/// </summary>
 	private bool IsValidSpellTarget(Realm.Shared.Metadata.TargetType targetType, int playerIndex)
 	{
 		if (playerIndex <= 0) return false;
@@ -115,6 +101,7 @@ public partial class GameHost
 			Realm.Shared.Metadata.TargetType.Ally => allied,
 			Realm.Shared.Metadata.TargetType.Enemy => !allied,
 			Realm.Shared.Metadata.TargetType.Any => true,
+			Realm.Shared.Metadata.TargetType.Item => false,
 			_ => false,
 		};
 	}
@@ -147,22 +134,34 @@ public partial class GameHost
 		if (_spellTargetRing != null && GodotObject.IsInstanceValid(_spellTargetRing)) _spellTargetRing.Visible = false;
 	}
 
-	private void ExecuteSpellCast(string spellId, Vector3 position, int targetEntityId)
+	public void CastSpellOnInventorySlot(string spellId, int slotIndex)
+	{
+		if (GameContext.PerspectiveFilter.IsSpectating) return;
+		AbilityDefinition? def = GetAbilityDefinition(spellId);
+		if (def == null || def.TargetType != Realm.Shared.Metadata.TargetType.Item) return;
+
+		Unit3D? focused = GetFocusedSelectedUnit();
+		if (focused == null || !GodotObject.IsInstanceValid(focused) || !World.IsAlive(focused.Entity)) return;
+		if (!GameContext.PerspectiveFilter.CanControl(focused.Player)) return;
+
+		Vector3 position = focused.GlobalPosition;
+		ActiveSpellTargeting = null;
+		Input.SetCustomMouseCursor(null);
+		Input.SetDefaultCursorShape(Input.CursorShape.Arrow);
+		ExecuteSpellCast(spellId, position, 0, slotIndex);
+	}
+
+	private void ExecuteSpellCast(string spellId, Vector3 position, int targetEntityId, int targetInventorySlot = -1)
 	{
 		if (GameContext.PerspectiveFilter.IsSpectating) return;
 
-		// A card that sells a consumable is not a spell to resolve: it is a purchase order aimed at the unit under the
-		// cursor, which only the authority can price and attach. Offered here so a client buys it too, not just a host.
 		if (ExecuteConsumablePurchase(GetFocusedSelectedUnitId(), spellId, position)) return;
 
 		var def = GetAbilityDefinition(spellId);
 
-		// A screen that renders a match running in another process has no Godot peer of its own, so the peer check
-		// alone left every cast to resolve locally and the authority never heard it. The session is what names a
-		// match this screen does not simulate, and it is the stream the command has to travel on.
 		if ((_multiplayerActive && !Multiplayer.IsServer()) || GameContext.ServerSession != null)
 		{
-			ExecuteClientMultiplayerSpellCast(spellId, def, position, targetEntityId);
+			ExecuteClientMultiplayerSpellCast(spellId, def, position, targetEntityId, targetInventorySlot);
 			return;
 		}
 
@@ -183,7 +182,7 @@ public partial class GameHost
 			: UnitId.Invalid;
 	}
 
-	private void ExecuteClientMultiplayerSpellCast(string spellId, AbilityDefinition? def, Vector3 position, int targetEntityId)
+	private void ExecuteClientMultiplayerSpellCast(string spellId, AbilityDefinition? def, Vector3 position, int targetEntityId, int targetInventorySlot)
 	{
 		if (def != null)
 		{
@@ -196,7 +195,7 @@ public partial class GameHost
 			targetIds.Add(GetServerEntityId(SelectedUnits[0].Entity));
 		}
 
-		SubmitRemoteCommand("spell", targetIds, position, targetEntityId, spellId);
+		SubmitRemoteCommand("spell", targetIds, position, targetEntityId, spellId, targetInventorySlot: targetInventorySlot);
 	}
 
 	private void ExecuteLocalSpellCast(string spellId, AbilityDefinition? def, Vector3 position, int targetEntityId)
@@ -214,8 +213,6 @@ public partial class GameHost
 			casterEntity = focusedUnit.Entity;
 		}
 
-		// Affordability and cooldown are settled before the script hears about the cast, matching the authoritative server
-		// path. Raising OnSpellCast first let a refused cast still run its map-side effects and left a cooldown behind.
 		if (IsSpellOnCooldown(spellId, def, casterEntity)) return;
 
 		if (!GameContext.InputService.TryExecuteSpellCast(casterEntity, spellId, out float maxCd))
@@ -290,15 +287,6 @@ public partial class GameHost
 
 	private readonly List<ScriptKeyBinding> _scriptKeyBindings = new();
 
-	/// <summary>
-	///     Binds one key this screen reads to the pair of abilities a map named, replacing whatever that key was bound to
-	///     before. The key is a name a player would read, such as A, D or Space, and a name this screen does not know is
-	///     refused rather than guessed at, so a map's control never lands on a key the player did not expect.
-	/// </summary>
-	/// <param name="serverUnitId">The unit the bound abilities are cast on.</param>
-	/// <param name="keyName">The key by the name printed on it.</param>
-	/// <param name="pressAbilityId">The ability cast while the key goes down.</param>
-	/// <param name="releaseAbilityId">The ability cast when the key comes back up.</param>
 	public void BindScriptKeyToAbility(int serverUnitId, string keyName, string pressAbilityId, string releaseAbilityId)
 	{
 		if (string.IsNullOrWhiteSpace(keyName)) return;
@@ -317,14 +305,6 @@ public partial class GameHost
 		_scriptKeyBindings.Add(new ScriptKeyBinding(serverUnitId, boundKey, pressAbilityId ?? string.Empty, releaseAbilityId ?? string.Empty));
 	}
 
-	/// <summary>
-	///     Reads a key name as the key it names. A single digit is the key printed with that digit rather than the
-	///     character code the enum happens to hold, a longer number is not a key name at all, and a name the enum does not
-	///     define is refused rather than read as a raw keycode.
-	/// </summary>
-	/// <param name="keyName">The trimmed name a map bound.</param>
-	/// <param name="key">The key the name reads as, or <see cref="Key.None" />.</param>
-	/// <returns>True when the name is a key this screen knows.</returns>
 	private static bool TryResolveBoundKey(string keyName, out Key key)
 	{
 		key = Key.None;
@@ -357,19 +337,11 @@ public partial class GameHost
 		return true;
 	}
 
-	/// <summary>Gives the player's own commands back every key a map bound on this screen.</summary>
 	public void ClearScriptKeyBindings()
 	{
 		_scriptKeyBindings.Clear();
 	}
 
-	/// <summary>
-	///     Casts the abilities a map bound to a key, if this screen holds that key. It answers whether the key belongs to a
-	///     binding, and it is read before the player's own commands, because a key a map bound is a control that map asked
-	///     for; a combination beginning with Ctrl or Alt is left to those commands.
-	/// </summary>
-	/// <param name="keyEvent">The key event being handled.</param>
-	/// <returns>True when the event belongs to a binding and the caller should stop handling it.</returns>
 	private bool TryHandleScriptKeyBinding(InputEventKey keyEvent)
 	{
 		if (_scriptKeyBindings.Count == 0) return false;
@@ -420,13 +392,6 @@ public partial class GameHost
 		public string ReleaseAbilityId { get; }
 	}
 
-	/// <summary>
-	///     Turns one ability's auto-cast on or off for every selected unit that carries it. The authority owns the state,
-	///     so this is an order like any other: a match running in another process hears it as a command and the card's
-	///     marquee follows the replicated state rather than the click. The toggle reads the state of the first unit it can
-	///     act for, so a mixed selection is brought to the same state in one click.
-	/// </summary>
-	/// <param name="abilityId">The ability the selected units should auto-cast, or stop auto-casting.</param>
 	public void ToggleAbilityAutoCast(string abilityId)
 	{
 		if (GameContext.PerspectiveFilter.IsSpectating) return;

@@ -10,7 +10,6 @@ using Realm.Shared.Services;
 
 namespace Realm.ListenServer;
 
-/// <summary>the start warning, countdown and the match hand-off.</summary>
 public partial class ServerLobby
 	{
 	private bool TryDescribeStartWarning(out string warning)
@@ -24,12 +23,6 @@ public partial class ServerLobby
 		return warning.Length > 0;
 	}
 
-	/// <summary>
-	///     Sends the map's start warning to the host alone, because the host is the only player who can start or abandon
-	///     the match it warns about.
-	/// </summary>
-	/// <param name="peerId">The host's connection.</param>
-	/// <param name="warning">The text the host has to accept.</param>
 	private void SendStartWarning(int peerId, string warning)
 	{
 		_log.Write($"the lobby's map asks its host to read a warning before the match starts; the countdown waits for it");
@@ -97,16 +90,12 @@ public partial class ServerLobby
 			if (!seat.IsComputer && !seat.IsDisconnected && seat.PeerId > 0) assignments.Add((seat.PeerId, seat.Slot));
 		}
 
-		// Teams Together is a seating rule rather than a match parameter: the seats are permuted before the match reads
-		// them, so every player index the match and its script see already reads as one block per team.
 		if (Roster?.TeamsTogether == true)
 		{
 			GroupTeamsTogether(roster, assignments, sessionSeats);
 			_log.Write("this lobby groups each team's players into consecutive player slots");
 		}
 
-		// The shroud the lobby plays is a core setting, so the match is told which mode it plays before the match exists: the
-		// host's own choice when it made one, and otherwise the mode the map's lobby script stated.
 		MatchShroudMode shroudMode = EffectiveShroudMode;
 		if (shroudMode != MatchShroudMode.FromMap) _log.Write($"this lobby plays with the shroud mode {shroudMode}");
 
@@ -138,15 +127,6 @@ public partial class ServerLobby
 		return null;
 	}
 
-	/// <summary>
-	///     Groups each team's players into consecutive player slots, which is what the lobby's Teams Together setting
-	///     asks for: the seats of one team then hold 1 through n, the next team n+1 through m, and so on, so a match and
-	///     the script that seats it read a side as one run of player indices. Seats are permuted rather than added, so
-	///     nobody gains or loses a seat, and a seat on no team keeps the slot it already held.
-	/// </summary>
-	/// <param name="roster">The seats the match is being started with, in slot order.</param>
-	/// <param name="assignments">The peer to slot assignments the match seats its connections by.</param>
-	/// <param name="sessionSlots">The Steam identity to slot assignments a reconnecting peer is recognised by.</param>
 	private static void GroupTeamsTogether(List<MatchRosterSeat> roster, List<(int PeerId, int Slot)> assignments, Dictionary<ulong, int> sessionSlots)
 	{
 		var playing = new List<MatchRosterSeat>(roster.Count);
@@ -189,15 +169,6 @@ public partial class ServerLobby
 		foreach (var pair in groupedSessions) sessionSlots[pair.Key] = pair.Value;
 	}
 
-	/// <summary>
-	///     Names the faction a seat plays the match as: the faction it holds, or, for a seat that left the choice to the
-	///     match, one of the factions its map offers drawn from the match seed. A map that offers no factions leaves a
-	///     random seat without one, exactly as a seat that chose nothing holds none.
-	/// </summary>
-	/// <param name="faction">The faction the seat holds in the lobby.</param>
-	/// <param name="offeredFactions">The factions the lobby's map offers.</param>
-	/// <param name="factionPicker">The draw this match resolves its random seats from.</param>
-	/// <returns>The faction the seat enters the match with.</returns>
 	private static string ResolveSeatFaction(string faction, IReadOnlyList<string> offeredFactions, Random factionPicker)
 	{
 		if (!LobbyLimits.IsRandomFaction(faction)) return faction;

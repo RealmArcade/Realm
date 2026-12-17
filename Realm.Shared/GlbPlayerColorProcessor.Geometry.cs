@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>point in triangle, edge keys and the bt601 conversions.</summary>
 public static partial class GlbPlayerColorProcessor
 	{
 	private static bool PointInTriangle(Vector2 p, Vector2 a, Vector2 b, Vector2 c)

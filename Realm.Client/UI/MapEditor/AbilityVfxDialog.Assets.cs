@@ -1,5 +1,3 @@
-﻿// Asset resolution for the preview: sounds and textures are looked up in the workspace first, then in
-// res:// candidates, and each route reports the first candidate that actually loads.
 
 using System;
 using System.IO;

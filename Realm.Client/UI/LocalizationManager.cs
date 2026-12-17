@@ -20,11 +20,6 @@ public static class LocalizationManager
 
 	private static readonly List<Translation> InstalledTranslations = new();
 
-	/// <summary>
-	///     Installs the game's catalogs plus the loaded map's own locale/*.json for every language, then applies the
-	///     language chosen in the settings menu. It runs again whenever a map loads, so the catalogs installed last time
-	///     are dropped first: the map that was open must not answer for the one that replaces it.
-	/// </summary>
 	public static void SetupTranslations()
 	{
 		RemoveInstalledTranslations();
@@ -51,10 +46,6 @@ public static class LocalizationManager
 
 		UpdateLocale(GameSettings.Language);
 
-		// A map's own catalog is installed here, and the text it answers is already on screen: the map's name and
-		// description are read before its catalog exists, and a map page the player is reading is a string this screen
-		// already holds. Asking the screen for its text again in the language it is showing is what turns those strings into
-		// the map's translations the moment the catalog arrives.
 		RetranslateCurrentScene(BuildTranslationKeyLookup());
 		LocalizedText.RefreshAll();
 	}
@@ -127,11 +118,6 @@ public static class LocalizationManager
 
 	public static event Action<GameLanguage>? LanguageChanged;
 
-	/// <summary>
-	///     Bumped once each time the language actually changes. A screen that draws its own text from state it keeps, and
-	///     so cannot be reached by re-asking the scene for its strings, compares this against the value it last drew with
-	///     and rebuilds when it differs.
-	/// </summary>
 	public static int LanguageRevision { get; private set; }
 
 	public static void UpdateLocale(GameLanguage language)
@@ -157,13 +143,6 @@ public static class LocalizationManager
 		if (keysByTranslatedText != null) RetranslateCurrentScene(keysByTranslatedText);
 	}
 
-	/// <summary>
-	///     Every string this screen can be showing, read back to the key it came from. The installed catalogs are the whole
-	///     of the vocabulary, so each entry contributes both the key and the text its language renders for it, and the English
-	///     catalog contributes every key as its own text. A language change can then reach text that was built before it,
-	///     whichever language it was built in: a label holding a translation is read back to its key and asked for again,
-	///     and one holding a key - English, or a language with no entry for it yet - is asked for again as it stands.
-	/// </summary>
 	private static Dictionary<string, string> BuildTranslationKeyLookup()
 	{
 		var lookup = new Dictionary<string, string>(StringComparer.Ordinal);

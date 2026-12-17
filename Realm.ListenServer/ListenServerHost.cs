@@ -35,10 +35,6 @@ public partial class ListenServerHost : IServerTransportSink
 
 	private ServerLobbyScript? _lobbyScript;
 
-	/// <summary>
-	///     The roster a match started without a lobby ran its map's lobby rules on, which is where the map's team spawn
-	///     assignments are read from when that match is built. An open lobby keeps its own roster instead.
-	/// </summary>
 	private ServerLobbyRoster? _mapLobbyRoster;
 	private MatchRosterSeatTable? _mapSeatTable;
 
@@ -66,18 +62,6 @@ public partial class ListenServerHost : IServerTransportSink
 
 	private readonly Dictionary<int, int> _roundTripMillisecondsPerPeer = new();
 
-	/// <summary>
-	///     How long a peer may go without acknowledging a description it had not acknowledged before. An acknowledgement is
-	///     what proves a screen is still holding a world, so a peer that has stopped answering is the only peer the safety
-	///     refresh is still for.
-	///     <para>
-	///         It is a span of match time rather than an absence of fresh answers, because a screen working through the
-	///         description it was just sent answers nothing in the meantime, and the refresh shares one cooldown with the
-	///         resync a peer that far behind is owed. A stall short enough to spend that cooldown on a screen that was only
-	///         catching up left the resync to starve: the peer was skipped every tick, re-described from scratch once per
-	///         cooldown, and never described in between.
-	///     </para>
-	/// </summary>
 	private const int SnapshotRefreshStallTicks = MatchTiming.SimulationTickRateHz * 10;
 	private readonly Dictionary<int, int> _obstacleSignaturePerPeer = new();
 	private readonly int[] _seatedPeerIds = new int[EcsWorld.MAX_PLAYERS];
@@ -93,23 +77,16 @@ public partial class ListenServerHost : IServerTransportSink
 	private PublishLaneWorkers? _publishLaneWorkers;
 	private readonly Dictionary<int, SnapshotFrameRing> _frameRings = new();
 
-	/// <summary>Peers that have asked for a description they never received, and are therefore sent each one twice.</summary>
 	private readonly HashSet<int> _peersThatLoseDescriptions = new();
 
 	private readonly Dictionary<int, int> _descriptionsLostByPeer = new();
 
 	private readonly Dictionary<int, long> _lossWindowStartedTickPerPeer = new();
 
-	/// <summary>When each peer last named a loss, which is what the repeat above is kept alive for.</summary>
 	private readonly Dictionary<int, long> _lastLossNamedTickPerPeer = new();
 
 	private int _startupSettlesAtSequence;
 
-	/// <summary>
-	///     How long a peer that has lost a description keeps being sent every description twice after the last one it asked
-	///     for. A link that has stopped naming lost descriptions has stopped losing them; keeping the repeat on after that
-	///     doubles its bandwidth for a fault that has gone.
-	/// </summary>
 	private const long LossyPeerMemoryTicks = MatchTiming.SimulationTickRateHz * 5;
 
 	private const int LossyPeerMinimumLostDescriptions = 3;
@@ -177,11 +154,6 @@ public partial class ListenServerHost : IServerTransportSink
 		}
 	}
 
-	/// <summary>
-	///     Asks the lobby's map whether its host must read a warning before the match starts. The script is started after
-	///     the lobby that asks about it, so this resolves the script every time rather than holding it.
-	/// </summary>
-	/// <returns>The text the host has to accept, or nothing when the map has no warning.</returns>
 	private string? DescribeLobbyStartWarning()
 	{
 		ServerLobbyScript? script = _lobbyScript;
@@ -190,18 +162,11 @@ public partial class ListenServerHost : IServerTransportSink
 		return script.TryGetStartWarning(out string warning) ? warning : null;
 	}
 
-	/// <summary>
-	///     Starts the lobby's script at tick zero, on the world the lobby prepared, so the roster it states is already in
-	///     force while the lobby fills and the match has nothing left to initialize when it starts.
-	/// </summary>
-	/// <param name="world">The world the lobby prepared.</param>
 	private void StartLobbyScript(LoadedMap world)
 	{
 		ServerLobbyRoster? roster = _lobby?.Roster;
 		if (roster == null) return;
 
-		// The board's coordinates are in place before the script runs, because a map seats its teams in them while its
-		// lobby starts and the roster refuses a team seated in ground the board does not author.
 		roster.BindBoardCoordinates(world.SaveData.Coordinates);
 
 		var paths = ServerMatchPaths.From(_arguments);

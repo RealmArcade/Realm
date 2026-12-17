@@ -16,7 +16,6 @@ using FileAccess = System.IO.FileAccess;
 
 namespace Realm.ListenServer;
 
-/// <summary>the partial binding hooks and the hand-written linker registrations.</summary>
 public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisposable
 	{
 	private partial void InitializeAutoBindings();
@@ -27,10 +26,6 @@ public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisp
 
 	private const string LobbyImportModule = "custom:game/game-api";
 
-	/// <summary>
-	///     Binds the roster orders a lobby script places. They are hand written because the roster itself is published in
-	///     shared memory the script reads directly, so only the orders it places cross into this process.
-	/// </summary>
 	private partial void InitializeManualBindings()
 	{
 		_linker.DefineFunction(LobbyImportModule, "add-lobby-faction", (Caller caller, int namePtr, int nameLength) =>

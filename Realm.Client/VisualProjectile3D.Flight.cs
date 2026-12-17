@@ -8,7 +8,9 @@ using Realm.Client.Services;
 using Realm.Client.Services.ModelOptimization;
 using Realm.Client.Utils;
 using Realm.Client.VFX;
+using Realm.Ecs.Components.Combat;
 using Realm.Ecs.Components.Core;
+using Realm.Ecs.Components.Tags;
 using Realm.Ecs.Services;
 using Realm.Shared.Textures;
 using FileAccess = Godot.FileAccess;
@@ -69,20 +71,26 @@ public partial class VisualProjectile3D : Node3D
 		return false;
 	}
 
+	private bool IsHomingTargetLost()
+	{
+		if (_weapon.TargetMode != ProjectileTargetMode.Homing || _targetEntity == default) return false;
+		EcsWorld? world = GameContext.Host != null ? GameContext.World : null;
+		if (world == null) return false;
+		if (!world.IsAlive(_targetEntity) || world.Has<Dead>(_targetEntity)) return true;
+		if (world.Has<Health>(_targetEntity) && world.Get<Health>(_targetEntity).Current <= 0f) return true;
+		return false;
+	}
+
 	private Vector3 GetCurrentTargetPosition()
 	{
-		Vector3 currentTarget = _initialTargetPosition;
 		EcsWorld? world = GameContext.Host != null ? GameContext.World : null;
-		if (_targetEntity != default && world != null && world.IsAlive(_targetEntity))
+		if (_targetEntity != default && world != null && world.IsAlive(_targetEntity) && !world.Has<Dead>(_targetEntity) && world.Has<Position>(_targetEntity))
 		{
-			if (world.Has<Position>(_targetEntity))
-			{
-				var posComp = world.Get<Position>(_targetEntity);
-				currentTarget = new Vector3(posComp.Value.X, posComp.Value.Y + 1.2f, posComp.Value.Z);
-			}
+			var posComp = world.Get<Position>(_targetEntity);
+			_lastTargetPosition = new Vector3(posComp.Value.X, posComp.Value.Y + 1.2f, posComp.Value.Z);
 		}
 
-		return currentTarget;
+		return _lastTargetPosition;
 	}
 
 	private bool UpdateFlightTrajectory(ProjectileTrajectoryType trajType, Vector3 currentTarget, float currentSpeed, float dt, float rawT)
@@ -90,15 +98,20 @@ public partial class VisualProjectile3D : Node3D
 		System.Numerics.Vector3 position = ToEcsVector(_currentFlightPosition);
 		System.Numerics.Vector3 direction = ToEcsVector(_currentFlightDirection);
 
+		bool followTarget = _weapon.TargetMode == ProjectileTargetMode.Homing;
+		float homingWeight = followTarget && _weapon.HomingWeight <= 0.0f ? 1.0f : _weapon.HomingWeight;
+
 		bool finished = trajType switch
 		{
-			ProjectileTrajectoryType.Linear => ProjectileTrajectorySolver.StepLinear(direction, currentSpeed, dt, rawT, ref position),
+			ProjectileTrajectoryType.Linear => followTarget
+				? ProjectileTrajectorySolver.StepHoming(ToEcsVector(currentTarget), currentSpeed, dt, _weapon.TurnRateLimit, ref position, ref direction)
+				: ProjectileTrajectorySolver.StepLinear(direction, currentSpeed, dt, rawT, ref position),
 			ProjectileTrajectoryType.Boomerang => ProjectileTrajectorySolver.StepBoomerang(
 				_elapsedTime, _totalFlightDuration, _weapon.BoomerangReturnDelay, _easeCurve,
 				ToEcsVector(_startPosition), ToEcsVector(currentTarget), ref position),
 			_ => ProjectileTrajectorySolver.StepHomingOrParabolic(
 				ToEcsVector(_startPosition), ToEcsVector(_initialTargetPosition), ToEcsVector(currentTarget),
-				currentSpeed, dt, rawT, _weapon.TurnRateLimit, _weapon.HomingWeight, _easeCurve,
+				currentSpeed, dt, rawT, _weapon.TurnRateLimit, homingWeight, _easeCurve, followTarget,
 				ref position, ref direction),
 		};
 

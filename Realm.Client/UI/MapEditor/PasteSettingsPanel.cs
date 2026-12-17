@@ -5,10 +5,6 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// What the paste panel needs from the editor: its node tree to look the scene controls up in, the shared button
-/// and symmetry styling, the two cycles that own paste anchor and reflection state, and the status/drag plumbing.
-/// </summary>
 public sealed record PasteSettingsHooks(
 	Node Owner,
 	Action<Button, string, Action?, int, string> SetupOptionButton,
@@ -19,12 +15,6 @@ public sealed record PasteSettingsHooks(
 	Action<string> Feedback,
 	Action<bool> SetSliderDragging);
 
-/// <summary>
-/// The paste section of the editor's tool settings: which layers a paste covers, the rotation slider, the
-/// clipboard brush shape and symmetry, the reflection and anchor cycles, and the telemetry line. It builds and
-/// owns those controls; the state they drive stays where it already lives, in the editor's tool settings and on
-/// the clipboard, so this class only reads and writes through the hooks it is given.
-/// </summary>
 public sealed class PasteSettingsPanel
 {
 	private const string ContainerPath =
@@ -162,10 +152,6 @@ public sealed class PasteSettingsPanel
 		}
 	}
 
-	/// <summary>
-	/// Plate and control sizing for the paste card. Every node here belongs to this panel, so the pass lives with
-	/// them instead of on the editor that used to walk them by hand.
-	/// </summary>
 	public void StyleOptions()
 	{
 		if (Container != null)

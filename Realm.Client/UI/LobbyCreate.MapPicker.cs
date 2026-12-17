@@ -1,6 +1,3 @@
-﻿// The map picker overlay: the grid of tiles, the tag/search filters behind it, the thumbnail load,
-// and the version list for whichever map is selected. Kept out of the lobby flow because it is a
-// self-contained browser that only reports a selection back.
 
 using System;
 using System.Collections.Generic;

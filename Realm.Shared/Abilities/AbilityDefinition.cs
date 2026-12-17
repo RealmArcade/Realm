@@ -14,16 +14,8 @@ public class AbilityDefinition
 	public string IconPath { get; set; } = "";
 	public bool IsInstant { get; set; }
 
-	/// <summary>
-	///     A passive ability is part of a unit's kit without being castable: its card shows the icon and tooltip a
-	///     player reads, and pressing it does nothing because there is no cast to begin.
-	/// </summary>
 	public bool IsPassive { get; set; }
 
-	/// <summary>
-	///     Which units the ability accepts as its target, which the targeting screen colours the unit under the cursor
-	///     by. <see cref="Metadata.TargetType.None" /> is an ability aimed at open ground alone.
-	/// </summary>
 	public Metadata.TargetType TargetType { get; set; } = Metadata.TargetType.None;
 	public string Hotkey { get; set; } = "";
 	public int GridX { get; set; } = -1;
@@ -46,15 +38,8 @@ public class AbilityDefinition
 	public float AutoCastMinManaPercent { get; set; }
 	public string? VisualEffect { get; set; }
 
-	/// <summary>
-	///     The weapon template this ability flies as its visual, if any. A cast spawns it and its landing is reported
-	///     through <c>OnSpellImpact</c>.
-	/// </summary>
 	public string? ProjectileId { get; set; }
 
-	/// <summary>
-	///     The template this card places with the standard construction placement, or null when the card is a cast.
-	/// </summary>
 	public string? PlacementTemplateId { get; set; }
 	public string? CastSound { get; set; }
 }

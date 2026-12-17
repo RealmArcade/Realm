@@ -6,12 +6,6 @@ using Realm.Shared;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Moves a map from the portal's idea of a dependency to Steam's idea of an identity. The unused
-///     <c>Dependencies</c> list is removed, because reuse is vendored into the map when it is authored and nothing
-///     resolves another map at load time, and the map states the engine generation its data belongs to so a lobby can
-///     tell a newer game's map apart from one this build still upgrades.
-/// </summary>
 public class Migration_0_0_7_WorkshopIdentity : IMapMigration
 {
 	public string FromVersion => "v0.0.6";

@@ -21,10 +21,6 @@ public sealed class EditorWorkspace
 		Directory = string.Empty;
 	}
 
-	/// <summary>
-	///     Takes the folder the editor currently has as its source folder, if it has one and it still
-	///     exists, and reports whether the workspace now points at it.
-	/// </summary>
 	public bool EnsureDirectory(string? sourceFolder)
 	{
 		if (HasDirectory) return false;

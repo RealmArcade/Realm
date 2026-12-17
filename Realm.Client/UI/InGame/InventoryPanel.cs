@@ -1,4 +1,5 @@
 using Realm.Client.Services;
+using Realm.Client.Utils;
 using System;
 using Godot;
 using Realm.Client.Core;
@@ -10,10 +11,13 @@ namespace Realm.Client.UI.InGame;
 
 public class InventoryPanel
 {
+	private const int InventorySlotCount = 6;
+
 	private struct SlotControls
 	{
 		public Control SlotRoot;
 		public Panel BlackTile;
+		public Label LockLabel;
 		public Button ItemButton;
 		public Label CountLabel;
 		public string? LastItemId;
@@ -32,11 +36,12 @@ public class InventoryPanel
 	}
 
 	private readonly GridContainer _inventoryGrid = null!;
-	private readonly SlotControls[] _slots = new SlotControls[6];
+	private readonly SlotControls[] _slots = new SlotControls[InventorySlotCount];
 
 	private struct SlotStyles
 	{
 		public StyleBoxFlat BlackTile;
+		public StyleBoxFlat LockedTile;
 		public StyleBoxFlat Normal;
 		public StyleBoxFlat Hover;
 		public StyleBoxFlat Pressed;
@@ -44,21 +49,24 @@ public class InventoryPanel
 	}
 
 	private static SlotStyles? s_styles;
+	private SlotStyles _styles;
 
 	private Entity _lastFocusedEntity = Entity.Null;
 	private int _lastFocusIdx = -1;
 	private int _currentFocusIdx = 0;
 	private bool _lastVisible = false;
 	private int _lastItemCount = -1;
-	private readonly ItemSlotData[] _lastItemSlots = new ItemSlotData[6];
-	private readonly ItemSlotData[] _scratchItems = new ItemSlotData[6];
+	private int _lastUsableSlots = -1;
+	private readonly ItemSlotData[] _lastItemSlots = new ItemSlotData[InventorySlotCount];
+	private readonly ItemSlotData[] _scratchItems = new ItemSlotData[InventorySlotCount];
 
 	public InventoryPanel(GridContainer inventoryGrid)
 	{
 		_inventoryGrid = inventoryGrid;
 		if (_inventoryGrid == null) return;
 
-		InitializeSlots(EnsureStyles());
+		_styles = EnsureStyles();
+		InitializeSlots(_styles);
 	}
 
 	private static SlotStyles EnsureStyles()
@@ -70,9 +78,15 @@ public class InventoryPanel
 			new Color(UIStyle.ColorBronze.R, UIStyle.ColorBronze.G, UIStyle.ColorBronze.B, 0.25f),
 			3);
 
+		var lockedTile = UIStyle.CreateButtonPlate(
+			new Color(0.015f, 0.015f, 0.02f, 0.7f),
+			new Color(UIStyle.ColorBronze.R, UIStyle.ColorBronze.G, UIStyle.ColorBronze.B, 0.08f),
+			3);
+
 		var styles = new SlotStyles
 		{
 			BlackTile = blackTile,
+			LockedTile = lockedTile,
 			Normal = UIStyle.CreateHUDButtonStyle(false, false),
 			Hover = UIStyle.CreateHUDButtonStyle(true, false),
 			Pressed = UIStyle.CreateHUDButtonStyle(false, true),
@@ -89,7 +103,7 @@ public class InventoryPanel
 			child.QueueFree();
 		}
 
-		for (int i = 0; i < 6; i++)
+		for (int i = 0; i < InventorySlotCount; i++)
 		{
 			var slotRoot = new Control();
 			slotRoot.Name = $"Slot_{i}";
@@ -105,8 +119,6 @@ public class InventoryPanel
 			blackTile.MouseFilter = Control.MouseFilterEnum.Ignore;
 			slotRoot.AddChild(blackTile);
 
-			// Item and consumable tooltips are map text, which can carry [color] tags, so the slot needs the rich tooltip
-			// panel rather than the plain tooltip a bare Button draws.
 			var btn = new RichTooltipButton();
 			btn.Name = "Btn_Button";
 			btn.Flat = false;
@@ -137,6 +149,20 @@ public class InventoryPanel
 			btn.AddChild(countLabel);
 
 			slotRoot.AddChild(btn);
+
+			var lockLabel = new Label();
+			lockLabel.Name = "LockedLabel_Label";
+			lockLabel.MouseFilter = Control.MouseFilterEnum.Ignore;
+			lockLabel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+			lockLabel.HorizontalAlignment = HorizontalAlignment.Center;
+			lockLabel.VerticalAlignment = VerticalAlignment.Center;
+			lockLabel.Text = UnicodeIcons.LOCK;
+			lockLabel.Modulate = new Color(1f, 1f, 1f, 0.55f);
+			if (UIStyle.FontAwesome != null) lockLabel.AddThemeFontOverride("font", UIStyle.FontAwesome);
+			lockLabel.AddThemeFontSizeOverride("font_size", 16);
+			lockLabel.Visible = false;
+			slotRoot.AddChild(lockLabel);
+
 			_inventoryGrid.AddChild(slotRoot);
 
 			int slotIndex = i;
@@ -147,6 +173,7 @@ public class InventoryPanel
 			{
 				SlotRoot = slotRoot,
 				BlackTile = blackTile,
+				LockLabel = lockLabel,
 				ItemButton = btn,
 				CountLabel = countLabel,
 				LastItemId = null,
@@ -159,42 +186,55 @@ public class InventoryPanel
 
 	private void OnSlotPressed(int slotIndex)
 	{
-		if (_slots[slotIndex].LastIsCarriedConsumable) return;
-
 		string? itemId = _slots[slotIndex].LastItemId;
 		if (string.IsNullOrEmpty(itemId)) return;
 
 		if (GameContext.Host is not { } host) return;
+
+		if (host.ActiveSpellTargeting is { Length: > 0 } armed
+			&& host.GetAbilityDefinition(armed)?.TargetType == TargetType.Item)
+		{
+			if (!_slots[slotIndex].LastIsCarriedConsumable)
+			{
+				host.CastSpellOnInventorySlot(armed, slotIndex);
+			}
+			return;
+		}
+
+		if (_slots[slotIndex].LastIsCarriedConsumable) return;
+
 		var selected = host.SelectedUnits;
-		int localPlayer = GameContext.PerspectiveFilter.ControlledPlayerIndex;
 		int focusIdx = _currentFocusIdx;
-		if (selected.Count > focusIdx && selected[focusIdx].Player == localPlayer)
+		if (selected.Count > focusIdx && GameContext.PerspectiveFilter.CanControl(selected[focusIdx].Player))
 		{
 			host.UseItem(selected[focusIdx], itemId);
 		}
 	}
 
-	/// <summary>
-	///     Starts a drop from the clicked slot: the next left-click on the ground walks the focused unit there and puts
-	///     the pieces that slot holds down as one ground item. A consumable is a card rather than an inventory item, so it
-	///     has nothing to put down and keeps its card behaviour only.
-	/// </summary>
-	/// <param name="slotIndex">The inventory slot the pointer was over.</param>
-	/// <param name="@event">The input event the slot received.</param>
 	private void OnSlotGuiInput(int slotIndex, InputEvent @event)
 	{
 		if (@event is not InputEventMouseButton mouseButton) return;
 		if (mouseButton.ButtonIndex != MouseButton.Right || !mouseButton.Pressed) return;
+		if (GameContext.Host is not { } host) return;
+
+		if (host.ActiveSpellTargeting is { Length: > 0 } armed
+			&& host.GetAbilityDefinition(armed)?.TargetType == TargetType.Item)
+		{
+			host.ClearTargetingModes();
+			Input.SetDefaultCursorShape(Input.CursorShape.Arrow);
+			_slots[slotIndex].ItemButton.AcceptEvent();
+			return;
+		}
+
 		if (_slots[slotIndex].LastIsCarriedConsumable) return;
 
 		string? itemId = _slots[slotIndex].LastItemId;
 		if (string.IsNullOrEmpty(itemId)) return;
-		if (GameContext.Host is not { } host) return;
 
 		var selected = host.SelectedUnits;
 		int focusIdx = _currentFocusIdx;
 		if (selected.Count <= focusIdx) return;
-		if (selected[focusIdx].Player != GameContext.PerspectiveFilter.ControlledPlayerIndex) return;
+		if (!GameContext.PerspectiveFilter.CanControl(selected[focusIdx].Player)) return;
 
 		host.EnterItemDropTargeting(itemId, _slots[slotIndex].LastCount);
 		_slots[slotIndex].ItemButton.AcceptEvent();
@@ -216,20 +256,21 @@ public class InventoryPanel
 
 		int carriedConsumableCount = focusedUnit.CarriedConsumables?.Count ?? 0;
 		bool showsNothing = (focusedUnit.InventoryItems == null || focusedUnit.InventoryItems.Count == 0) && carriedConsumableCount == 0;
-		if (focusedUnit.IsEnemy || (focusedUnit.IsBuilding && !focusedUnit.HasInventory && showsNothing))
+		if (focusedUnit.IsBuilding && !focusedUnit.HasInventory && showsNothing)
 		{
 			HideAllSlots();
 			return;
 		}
 
 		_currentFocusIdx = focusIdx;
+		int usableSlots = UsableSlotsOf(focusedUnit);
 
 		int currentItemCount = 0;
 		if (focusedUnit.InventoryItems != null)
 		{
 			for (int slotIndex = 0; slotIndex < focusedUnit.InventoryItems.Count; slotIndex++)
 			{
-				if (currentItemCount >= 6) break;
+				if (currentItemCount >= InventorySlotCount) break;
 
 				CarriedItemInfo carried = focusedUnit.InventoryItems[slotIndex];
 				if (carried.Count <= 0) continue;
@@ -248,7 +289,7 @@ public class InventoryPanel
 		{
 			foreach (CarriedConsumableInfo carried in focusedUnit.CarriedConsumables)
 			{
-				if (currentItemCount >= 6) break;
+				if (currentItemCount >= InventorySlotCount) break;
 				if (string.IsNullOrEmpty(carried.DefinitionId)) continue;
 
 				_scratchItems[currentItemCount] = new ItemSlotData { ItemId = carried.DefinitionId, Count = 1, IsCarriedConsumable = true };
@@ -256,7 +297,8 @@ public class InventoryPanel
 			}
 		}
 
-		bool dirty = !_lastVisible || focusedUnit.Entity != _lastFocusedEntity || focusIdx != _lastFocusIdx || currentItemCount != _lastItemCount;
+		bool dirty = !_lastVisible || focusedUnit.Entity != _lastFocusedEntity || focusIdx != _lastFocusIdx
+			|| currentItemCount != _lastItemCount || usableSlots != _lastUsableSlots;
 		if (!dirty)
 		{
 			for (int i = 0; i < currentItemCount; i++)
@@ -278,12 +320,14 @@ public class InventoryPanel
 		_lastFocusedEntity = focusedUnit.Entity;
 		_lastFocusIdx = focusIdx;
 		_lastItemCount = currentItemCount;
+		_lastUsableSlots = usableSlots;
 
-		for (int i = 0; i < 6; i++)
+		for (int i = 0; i < InventorySlotCount; i++)
 		{
 			_slots[i].SlotRoot.Visible = true;
+			bool locked = i >= usableSlots;
 
-			if (i < currentItemCount)
+			if (i < currentItemCount && !locked)
 			{
 				var itemData = _scratchItems[i];
 				_lastItemSlots[i] = itemData;
@@ -295,6 +339,7 @@ public class InventoryPanel
 
 				_slots[i].BlackTile.Visible = false;
 				_slots[i].ItemButton.Visible = true;
+				_slots[i].LockLabel.Visible = false;
 			}
 			else
 			{
@@ -305,18 +350,20 @@ public class InventoryPanel
 				_slots[i].LastIsCarriedConsumable = false;
 
 				_slots[i].BlackTile.Visible = true;
+				_slots[i].BlackTile.AddThemeStyleboxOverride("panel", locked ? _styles.LockedTile : _styles.BlackTile);
 				_slots[i].ItemButton.Visible = false;
+				_slots[i].LockLabel.Visible = locked;
 			}
 		}
 	}
 
-	/// <summary>
-	///     Adds up every slot that holds one item, which is what a tooltip reports as the amount carried rather than the
-	///     pieces of the one slot the cursor is over.
-	/// </summary>
-	/// <param name="focusedUnit">The unit whose inventory is being read.</param>
-	/// <param name="itemId">The item definition identifier to add up.</param>
-	/// <returns>The number of pieces of that item across every slot, or zero when it is not carried.</returns>
+	private static int UsableSlotsOf(SelectedUnitInfo focusedUnit)
+	{
+		if (!focusedUnit.HasInventory) return InventorySlotCount;
+
+		return Math.Clamp(focusedUnit.UsableInventorySlots, 0, InventorySlotCount);
+	}
+
 	private static int TotalCarriedOf(SelectedUnitInfo focusedUnit, string itemId)
 	{
 		int total = 0;
@@ -359,7 +406,7 @@ public class InventoryPanel
 		}
 
 		string statBlock = TooltipStatBlock.ForItem(itemMeta, itemData.Total);
-		string rawTooltip = string.Format(TranslationServer.Translate("{0} (Have: {1})\n{2}"), name, itemData.Total, desc);
+		string rawTooltip = string.Format(TranslationServer.Translate("{0}\n{1}"), name, desc);
 		if (statBlock.Length > 0) rawTooltip += "\n" + statBlock;
 
 		slot.ItemButton.Icon = !string.IsNullOrEmpty(iconPath) ? RtexIconLoader.Load(iconPath) : null;
@@ -403,8 +450,9 @@ public class InventoryPanel
 		_lastFocusedEntity = Entity.Null;
 		_lastFocusIdx = -1;
 		_lastItemCount = -1;
+		_lastUsableSlots = -1;
 
-		for (int i = 0; i < 6; i++)
+		for (int i = 0; i < InventorySlotCount; i++)
 		{
 			_slots[i].SlotRoot.Visible = false;
 			_slots[i].LastItemId = null;

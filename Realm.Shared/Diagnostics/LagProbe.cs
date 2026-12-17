@@ -268,8 +268,6 @@ public static class LagProbe
 			current = observed;
 		}
 
-		// A worst is not a counter, so the steady window keeps its own: the mark states what had already happened, and a
-		// peak from the startup window must not be reported as one the session went on to pay.
 		if (Volatile.Read(ref _startupMarked) == 0 || !(magnitude > _steadyEventWorst[index])) return;
 
 		_steadyEventWorst[index] = magnitude;
@@ -306,11 +304,6 @@ public static class LagProbe
 		return total / count;
 	}
 
-	/// <summary>
-	///     Draws a line under a match's first seconds, once. Everything sampled up to this call is kept and reported as
-	///     the startup window, and the report from here on is the steady window, so a join cost is never read as a
-	///     cadence the session keeps while the cost itself stays visible.
-	/// </summary>
 	public static void MarkStartupComplete()
 	{
 		if (!IsEnabled) return;

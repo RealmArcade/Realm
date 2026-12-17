@@ -19,12 +19,6 @@ using Realm.Shared.Metadata;
 
 namespace Realm.Client.UI.InGame;
 
-/// <summary>
-///     The stat breakdown a single selected unit shows: the six core attributes, its vitals, the derived combat
-///     stats the authority computed for it, the status effects it currently carries and the upgrades its owner
-///     has researched. Values are read from the replicated world where the authority published them, so the panel
-///     describes the unit as it is at the moment it is drawn rather than the template it was authored from.
-/// </summary>
 public class UnitStatsPanel
 {
 	private const int ValueFontSize = 13;
@@ -74,7 +68,7 @@ public class UnitStatsPanel
 	private static readonly StatId BountyMultiplierStat = new(StatKeys.BountyMultiplier);
 
 	private readonly VBoxContainer _root;
-	private readonly Label _messageLabel;
+	private readonly RichTextLabel _messageLabel;
 	private readonly VBoxContainer _content;
 	private readonly HBoxContainer _categoryStrip;
 	private readonly List<StatCategory> _categories = new();
@@ -124,7 +118,6 @@ public class UnitStatsPanel
 	private string _lastGroundItemId = string.Empty;
 	private int _lastGroundItemCharges = -1;
 	private int _lastGroundItemSecondsRemaining = -1;
-	private bool _lastGroundItemAutomaticPickup;
 	private bool _showingGroundItemSheet;
 	private StatCategory? _popupCategory;
 	private ulong _lastSignature;
@@ -139,14 +132,21 @@ public class UnitStatsPanel
 		_root.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin;
 		_root.AddThemeConstantOverride("separation", SectionSpacing);
 
-		_messageLabel = new Label();
-		_messageLabel.Name = "UnitStatsMessage_Label";
+		_messageLabel = new RichTextLabel();
+		_messageLabel.Name = "UnitStatsMessage_RichTextLabel";
 		_messageLabel.Visible = false;
+		_messageLabel.BbcodeEnabled = true;
+		_messageLabel.FitContent = true;
+		_messageLabel.ScrollActive = false;
+		_messageLabel.MouseFilter = Control.MouseFilterEnum.Ignore;
 		_messageLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		_messageLabel.CustomMinimumSize = new Vector2(280f, 0f);
 		_messageLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-		_messageLabel.AddThemeFontSizeOverride("font_size", ValueFontSize);
-		_messageLabel.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
+		_messageLabel.AddThemeFontSizeOverride("normal_font_size", ValueFontSize);
+		_messageLabel.AddThemeFontSizeOverride("bold_font_size", ValueFontSize);
+		_messageLabel.AddThemeFontSizeOverride("italics_font_size", ValueFontSize);
+		_messageLabel.AddThemeFontSizeOverride("bold_italics_font_size", ValueFontSize);
+		_messageLabel.AddThemeColorOverride("default_color", UIStyle.ColorGoldDull);
 		_root.AddChild(_messageLabel);
 
 		_content = new VBoxContainer();
@@ -156,10 +156,6 @@ public class UnitStatsPanel
 		_content.AddThemeConstantOverride("separation", SectionSpacing);
 		_root.AddChild(_content);
 
-		// The panel lists what a player checks at a glance as one icon per category rather than every stat at once: the
-		// rows themselves live in the popup a category opens on hover, so the frame stays a short strip instead of a wall
-		// of labels. Buffs and upgrades below keep their own sections because they are the map's own statements about the
-		// unit rather than the engine's generic stat sheet.
 		var statsSection = new VBoxContainer();
 		statsSection.Name = "UnitStatsCategories_VBoxContainer";
 		statsSection.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -180,8 +176,6 @@ public class UnitStatsPanel
 		_root.AddChild(_categoryPopup);
 		_root.VisibilityChanged += HideCategoryPopupWhenHidden;
 
-		// Moving from an icon into its popup crosses a small gap, so the close is delayed by a moment and cancelled when
-		// the pointer arrives; a row's own tooltip stays readable instead of vanishing the instant the icon is left.
 		_popupCloseDelay = new Timer();
 		_popupCloseDelay.Name = "UnitStatsCategoryPopupCloseTimer";
 		_popupCloseDelay.OneShot = true;
@@ -260,9 +254,6 @@ public class UnitStatsPanel
 		_footer.AddThemeConstantOverride("separation", SectionSpacing);
 		_content.AddChild(_footer);
 
-		// A building that fields units from auto-cast abilities has no queue to show, so what it maintains is stated here
-		// instead: the reading is the map's own count against the capacity that building contributes, and a building whose
-		// map publishes neither reading draws no section at all.
 		_capacitySection = new VBoxContainer();
 		_capacitySection.Name = "UnitStatsCapacity_VBoxContainer";
 		_capacitySection.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -324,12 +315,6 @@ public class UnitStatsPanel
 		if (_content.Visible == false) HideCategoryPopup();
 	}
 
-	/// <summary>
-	///     Writes the readings of a placed resource node: what it is worth, what is left of it, and the resistances that
-	///     decide how much of a worker's hit it keeps. A node carries the same health and resistance components a unit
-	///     does, so the panel reads it the same way rather than through a second sheet.
-	/// </summary>
-	/// <param name="entity">The placed prop entity of the node.</param>
 	public void UpdateResourceNode(Entity entity)
 	{
 		var world = GameContext.World;
@@ -362,19 +347,11 @@ public class UnitStatsPanel
 		_capacitySection.Visible = false;
 	}
 
-	/// <summary>
-	///     Writes the sheet of a ground item: how many pieces of it lie there, what its template states it is, what
-	///     carrying a piece grants, and how long it has left before it goes. A drop is not a unit, so its readings come
-	///     from the replicated <see cref="Realm.Ecs.Components.Core.GroundLoot" /> state and its template rather than from
-	///     the stat rows a unit fills in.
-	/// </summary>
-	/// <param name="lootItem">The drop the local player selected.</param>
 	public void UpdateGroundItem(LootItem3D lootItem)
 	{
 		int charges = lootItem.Charges;
 		float lifetime = lootItem.Lifetime;
 		float remainingLifetime = lootItem.RemainingLifetime;
-		bool automaticPickup = lootItem.AutoPickup;
 
 		var world = GameContext.World;
 		if (world != null && lootItem.Entity != Entity.Null && world.IsAlive(lootItem.Entity)
@@ -383,20 +360,17 @@ public class UnitStatsPanel
 			charges = groundLoot.Charges;
 			lifetime = groundLoot.Lifetime;
 			remainingLifetime = groundLoot.RemainingLifetime;
-			automaticPickup = groundLoot.AutoPickup;
 		}
 
 		int secondsRemaining = lifetime > 0f ? Mathf.Max(0, Mathf.CeilToInt(remainingLifetime)) : -1;
 		bool sheetChanged = !string.Equals(_lastGroundItemId, lootItem.ItemTypeId, StringComparison.Ordinal)
 		                    || _lastGroundItemCharges != charges
-		                    || _lastGroundItemSecondsRemaining != secondsRemaining
-		                    || _lastGroundItemAutomaticPickup != automaticPickup;
+		                    || _lastGroundItemSecondsRemaining != secondsRemaining;
 		if (_showingGroundItemSheet && !sheetChanged) return;
 
 		_lastGroundItemId = lootItem.ItemTypeId;
 		_lastGroundItemCharges = charges;
 		_lastGroundItemSecondsRemaining = secondsRemaining;
-		_lastGroundItemAutomaticPickup = automaticPickup;
 
 		ItemMetadata? metadata = null;
 		GameContext.RegistryService?.ItemRegistry.TryGetValue(lootItem.ItemTypeId, out metadata);
@@ -458,14 +432,10 @@ public class UnitStatsPanel
 			sheet.Append(MapText.Translate(metadata.Requirements));
 		}
 
-		string pickupMode = automaticPickup
-			? TranslationServer.Translate("AUTOMATIC")
-			: TranslationServer.Translate("BY HAND");
-
 		sheet.Append('\n');
 		sheet.Append(TranslationServer.Translate("PICKUP"));
 		sheet.Append(": ");
-		sheet.Append(pickupMode);
+		sheet.Append(TranslationServer.Translate("BY HAND"));
 
 		if (secondsRemaining >= 0)
 		{
@@ -480,11 +450,6 @@ public class UnitStatsPanel
 		_showingGroundItemSheet = true;
 	}
 
-	/// <summary>
-	///     Appends one line per identifier a template grants, naming each one the way its own template does so a drop
-	///     states what a player's unit will actually receive. An identifier the map no longer defines is skipped, which
-	///     keeps a stale entry from printing a raw path in the sheet.
-	/// </summary>
 	private static void AppendGrantedReferences(StringBuilder sheet, string label, string[]? identifiers)
 	{
 		if (identifiers == null) return;
@@ -548,12 +513,8 @@ public class UnitStatsPanel
 		_buffIds.Clear();
 		buffs.CopyKeys(_buffIds);
 
-		// Buff text is published beside the ECS state rather than inside it, so a description that moves (a bulwark
-		// counting a new soldier, for one) has to be refreshed before the stat signature short-circuits.
 		UpdateBuffStrip(entity, buffs);
 
-		// Capacity moves as the building fields units and loses them, and it is published rather than held in the ECS, so
-		// it is read on every refresh for the same reason the buff text is.
 		UpdateCapacityReadings(entity);
 
 		ulong signature = ComputeSignature(entity, stats, attributes, experience, level, attack, hasExperience, hasLevel, hasAttack,
@@ -575,9 +536,6 @@ public class UnitStatsPanel
 		_experienceRow.SetValue(FormatExperience(experience.Current, experienceRequired, hasLevel));
 		_levelRow.SetValue(level.Value.ToString(CultureInfo.InvariantCulture));
 
-		// A bounty is the template's own number raised by the unit's level, which is what the match pays when the unit
-		// dies: the multiplier is the one the authority published in its stats, so the panel states the price of the
-		// fight rather than the flat figure the template was authored with.
 		float bountyMultiplier = ReadStat(stats, BountyMultiplierStat);
 		if (bountyMultiplier <= 0f) bountyMultiplier = 1f;
 
@@ -678,11 +636,6 @@ public class UnitStatsPanel
 		return signature;
 	}
 
-	/// <summary>
-	///     Draws one icon per buff the unit carries. A map can publish what its buffs mean under the unit's own tooltip
-	///     keys, so the strip shows the map's words when it has them and a readable fallback when it does not; a timed
-	///     buff also states what is left of it.
-	/// </summary>
 	private void UpdateBuffStrip(Entity entity, in Buffs buffs)
 	{
 		TooltipValueStore? published = GameContext.RegistryService?.TooltipValues;
@@ -743,10 +696,6 @@ public class UnitStatsPanel
 			: string.Empty;
 	}
 
-	/// <summary>
-	///     The icon a map drew for one of its buffs. A status effect the map says nothing about falls back to the glyph the
-	///     engine picks from the buff's name, so an undescribed buff is still a readable mark rather than a blank slot.
-	/// </summary>
 	private static string ReadBuffIcon(TooltipValueStore? published, string owner, string buffId)
 	{
 		return published != null && published.TryGetText(owner, BuffTooltipKey(buffId, "icon"), out string iconPath)
@@ -975,10 +924,6 @@ public class UnitStatsPanel
 		return new StatRow(icon, name, tooltip);
 	}
 
-	/// <summary>
-	///     Registers one group of rows under an icon the player hovers to read them. The rows keep living in this panel
-	///     so their values are written the same way whatever the popup is showing.
-	/// </summary>
 	private void RegisterCategory(string glyph, string title, params StatRow[] rows)
 	{
 		var category = new StatCategory(glyph, title, rows);
@@ -1068,10 +1013,6 @@ public class UnitStatsPanel
 		_popupCategory = null;
 	}
 
-	/// <summary>
-	///     Closes the popup when the panel it belongs to is hidden. The popup is its own window, so it would otherwise stay
-	///     on screen over a panel that no longer draws anything, such as when the selection is cleared.
-	/// </summary>
 	private void HideCategoryPopupWhenHidden()
 	{
 		if (!_root.IsVisibleInTree()) HideCategoryPopup();
@@ -1087,10 +1028,6 @@ public class UnitStatsPanel
 		return style;
 	}
 
-	/// <summary>
-	///     Takes the rows back out of the popup without freeing them, so the next category can show its own. The title
-	///     stays, because it is the popup's own label rather than a stat.
-	/// </summary>
 	private void DetachPopupRows()
 	{
 		for (int index = 0; index < _popupAttachedRows.Count; index++)
@@ -1148,12 +1085,6 @@ public class UnitStatsPanel
 		}
 	}
 
-	/// <summary>
-	///     Writes the two capacity readings a map publishes for a building: the soldiers it maintains against the capacity
-	///     it contributes, and the workers it maintains against its worker capacity. A building that publishes neither is
-	///     not a unit-raising building, so the whole section stays away rather than showing an empty header.
-	/// </summary>
-	/// <param name="entity">The selected building.</param>
 	private void UpdateCapacityReadings(Entity entity)
 	{
 		TooltipValueStore? published = GameContext.RegistryService?.TooltipValues;
@@ -1226,10 +1157,6 @@ public class UnitStatsPanel
 		return icon;
 	}
 
-	/// <summary>
-	///     One group of stat rows the panel keeps behind an icon: the glyph that names the group, the translated title the
-	///     popup heads itself with, and the rows the group shows in the order a player reads them.
-	/// </summary>
 	private class StatCategory
 	{
 		public StatCategory(string glyph, string title, StatRow[] rows)

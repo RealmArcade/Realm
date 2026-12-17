@@ -13,22 +13,10 @@ uniform vec4 albedo_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform float roughness_value : hint_range(0.0, 1.0) = 1.0;
 uniform float metallic_value : hint_range(0.0, 1.0) = 0.0;
 
-// Universal Transition / Dissolve Uniforms
 uniform float progress : hint_range(0.0, 1.0) = 0.5;
 uniform int transition_mode : hint_range(0, 6) = 1;
-// 0: Vertical Slice / Wipe
-// 1: Noise Burn & Dissolve
-// 2: Hologram Scanlines
-// 3: Ground Sink & Crumble
-// 4: Radial Pulse / Burn
-// 5: Glitch Pixelate
-// 6: Alpha Fade & Fresnel Glow
 
 uniform int direction : hint_range(0, 3) = 0;
-// 0: Bottom to Top (Y+)
-// 1: Top to Bottom (Y-)
-// 2: Radial Outward (XZ)
-// 3: Radial Inward (XZ)
 
 uniform vec4 edge_color : source_color = vec4(1.0, 0.4, 0.1, 1.0);
 uniform float edge_width : hint_range(0.001, 0.5) = 0.06;
@@ -47,7 +35,6 @@ varying vec3 v_local_pos;
 varying vec3 v_normal;
 varying vec2 v_uv;
 
-// Procedural 3D Simplex-like Fast Hash Noise
 float hash3D(vec3 p) {
 	p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
 	p *= 17.0;
@@ -83,7 +70,6 @@ void vertex() {
 	v_normal = NORMAL;
 	v_uv = UV;
 
-	// Ground Sink & Crumble displacement
 	if (vertex_displacement > 0.001) {
 		float crumbleMask = clamp(1.0 - progress, 0.0, 1.0);
 		float jitter = (hash3D(VERTEX * 20.0 + vec3(TIME * 5.0)) - 0.5) * 2.0;
@@ -98,7 +84,6 @@ void fragment() {
 	vec4 albedo_tex = texture(texture_albedo, v_uv);
 	vec3 base_color = albedo_tex.rgb * albedo_color.rgb;
 
-	// Calculate Normalized Height / Position based on direction
 	float heightRange = max(model_bounds_max.y - model_bounds_min.y, 0.001);
 	float normY = clamp((v_local_pos.y - model_bounds_min.y) / heightRange, 0.0, 1.0);
 	float maxRadius = max(max(abs(model_bounds_max.x), abs(model_bounds_max.z)), 0.001);
@@ -120,52 +105,42 @@ void fragment() {
 	float alpha = 1.0;
 
 	if (transition_mode == 0) {
-		// Vertical Slice / Wipe
 		cutoff = coord - progress;
 		edge = 1.0 - smoothstep(0.0, edge_width, abs(cutoff));
 	} else if (transition_mode == 1) {
-		// Noise Burn & Dissolve
 		float dissolveVal = mix(coord, noiseVal, 0.55);
 		cutoff = dissolveVal - progress;
 		edge = 1.0 - smoothstep(0.0, edge_width, abs(cutoff));
 	} else if (transition_mode == 2) {
-		// Hologram Scanlines
 		float scanline = sin(v_world_pos.y * 30.0 + TIME * 10.0) * 0.5 + 0.5;
 		cutoff = coord - progress;
 		edge = (1.0 - smoothstep(0.0, edge_width, abs(cutoff))) + scanline * 0.4;
 		alpha = alpha_fade * (0.4 + scanline * 0.6);
 	} else if (transition_mode == 3) {
-		// Ground Sink & Crumble
 		float dissolveVal = coord + noiseVal * 0.4;
 		cutoff = dissolveVal - (progress * 1.4);
 		edge = 1.0 - smoothstep(0.0, edge_width, abs(cutoff));
 	} else if (transition_mode == 4) {
-		// Radial Pulse / Burn
 		float pulse = radDist + noiseVal * 0.3;
 		cutoff = pulse - progress;
 		edge = 1.0 - smoothstep(0.0, edge_width, abs(cutoff));
 	} else if (transition_mode == 5) {
-		// Glitch Pixelate
 		vec3 pixPos = floor(v_local_pos * 8.0) / 8.0;
 		float pixNoise = hash3D(pixPos);
 		cutoff = mix(coord, pixNoise, 0.7) - progress;
 		edge = 1.0 - smoothstep(0.0, edge_width, abs(cutoff));
 	} else if (transition_mode == 6) {
-		// Alpha Fade & Fresnel Glow
 		cutoff = 0.0;
 		edge = 0.0;
 		alpha = progress * alpha_fade;
 	}
 
-	// Discard pixel if dissolved
 	if (transition_mode != 6 && cutoff > 0.0) {
 		discard;
 	}
 
-	// Fresnel Rim
 	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), fresnel_power);
 
-	// Final Color & Emission
 	vec3 finalColor = base_color;
 	vec3 glowColor = edge_color.rgb * edge_emission;
 

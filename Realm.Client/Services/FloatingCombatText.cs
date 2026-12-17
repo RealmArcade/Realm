@@ -5,11 +5,6 @@ using Realm.Client.UI;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The damage and heal numbers that rise off a unit: a small fixed pool of Label3D nodes, the live
-///     entries with their start position, colour and elapsed time, and the pass that rises and fades them
-///     before returning each label to the pool.
-/// </summary>
 public sealed class FloatingCombatText
 {
 	private readonly Stack<Label3D> _floatingLabelPool = new();

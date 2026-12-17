@@ -3,6 +3,7 @@ using Realm.Ecs.Components.Tags;
 
 namespace Realm.Ecs.Common;
 
+/// <summary>Conversions from a raw entity to the typed handle a player-owned code path expects.</summary>
 public static class PlayerEntityExtensions
 {
 	/// <summary>

@@ -4,11 +4,6 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI;
 
-/// <summary>
-///     The community invite. It states the verification phrase the server asks for before the player leaves the game for the
-///     browser, so the phrase is readable while they join. The phrase itself is literal text the server compares against, so it
-///     is never translated and is assembled from characters to keep it out of the localization catalog.
-/// </summary>
 [GlobalClass]
 public partial class DiscordCommunityDialog : Control
 {

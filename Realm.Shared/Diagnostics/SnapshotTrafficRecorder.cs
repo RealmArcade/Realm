@@ -14,10 +14,6 @@ public enum SnapshotBaselineReason
 	Safety
 }
 
-/// <summary>
-///     One file a traffic report is made of. The report is rendered where the recorder's counters are, and written by
-///     whichever lane was given the files, so rendering and storing are separable.
-/// </summary>
 public record SnapshotReportFile(string FileName, string Contents);
 
 public class SnapshotTrafficRecorder
@@ -100,8 +96,6 @@ public class SnapshotTrafficRecorder
 			if (framingMilliseconds > traffic.SlowestDeltaFramingMilliseconds) traffic.SlowestDeltaFramingMilliseconds = framingMilliseconds;
 		}
 
-		// Sequences are recorded as runs rather than one entry per description: a peer that is described every tick
-		// keeps one run for the whole match, and the record only grows where the host stopped describing it.
 		if (!_sentSequencesByPeer.TryGetValue(peerId, out List<(int First, int Last)>? runs))
 		{
 			runs = new List<(int First, int Last)>(8);

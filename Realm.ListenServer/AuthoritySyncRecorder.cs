@@ -78,11 +78,6 @@ public class AuthoritySyncRecorder : IDisposable
 	private const int MaximumPendingRecords = 240;
 	private const int ShutdownJoinMilliseconds = 5000;
 
-	/// <summary>
-	///     Hands the record this tick rendered to the writer thread. The record is rendered on the tick thread because
-	///     rendering it reads the world, and only the file write is moved off; a record that arrives when the queue is
-	///     full is counted and dropped rather than holding the tick for the disk.
-	/// </summary>
 	private void EnqueueRecord()
 	{
 		int length = (int)_staging.Length;
@@ -107,9 +102,6 @@ public class AuthoritySyncRecorder : IDisposable
 			{
 				_recordStream.Write(buffer, 0, length);
 
-				// Flushed per record rather than left to the stream's own buffer, because this process is terminated where the
-				// match ends: without it the buffer takes every record written since it last filled with it, and a reader has to
-				// step over several cut-off records instead of one.
 				_recordStream.Flush();
 			}
 			catch (IOException)

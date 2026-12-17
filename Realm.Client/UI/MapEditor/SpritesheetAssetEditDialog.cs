@@ -31,10 +31,8 @@ public partial class SpritesheetAssetEditDialog : FloatingDialogBase
 	private string? _initialTemplateJson = null;
 	private bool _templateExistedInitially = false;
 
-	/// <summary>Set by the overload that edits a sheet in place. Only one of the two callbacks is live.</summary>
 	private Action<int, int, float, bool>? _onApplied;
 
-	/// <summary>Set by the overload that edits a template's sheet. Only one of the two callbacks is live.</summary>
 	private Action<string, string, int, int, float, bool>? _onAppliedWithTemplateIdAndRtex;
 
 	private Label _lblObjectTypePrefix = null!;

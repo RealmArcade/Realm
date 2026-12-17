@@ -1,5 +1,3 @@
-﻿// The lobby table's look: the theme pass over the panels and buttons, then the header layout - column
-// widths, the difficulty header icons, and the faction column visibility that depends on the map.
 
 using System;
 using System.Collections.Generic;
@@ -102,10 +100,6 @@ public partial class LobbyRoom
 		PopulateRunicPillar(GetNode<VBoxContainer>("RightPillar/RuneContainer"));
 	}
 
-	/// <summary>
-	///     Leaves this lobby for the screen that led here: a hosted lobby is one of several in the lobby browser, while a
-	///     single-player lobby was opened straight from the main menu and has no browser behind it.
-	/// </summary>
 	private static void ReturnFromLobby()
 	{
 		bool singlePlayer = Lobby.IsSinglePlayer;
@@ -138,11 +132,6 @@ public partial class LobbyRoom
 		ApplyHeaderColumnWidth("PlayersPanel/VBoxContainer/TableHeader/FactionCol", FactionColumnWidth);
 	}
 
-	/// <summary>
-	///     Puts the slot column's header in front of the player column's, because the dropdown that decides a slot's state
-	///     has a column of its own.
-	/// </summary>
-	/// <param name="header">The header row the column labels are laid out in.</param>
 	private void ApplySlotHeader(HBoxContainer header)
 	{
 		var lblSlot = header.GetNodeOrNull<Label>("SlotCol");

@@ -62,7 +62,6 @@ namespace Realm.Ecs.Services
 
 				if (!isIdle && !isAttackMove && !isPatrol && !isAutoCombat) return;
 
-				// Stagger target acquisition across ticks in simulation so idle entities do not all scan simultaneously on every 30Hz tick
 				if (_currentMovementService != null && (entity.Id + _combatTickCount) % 4 != 0) return;
 
 				float scanRadius = _context.World.Has<ScanRadius>(entity) ? _context.World.Get<ScanRadius>(entity).Value : 15.0f;

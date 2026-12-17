@@ -4,7 +4,6 @@ uniform sampler2D panorama : source_color, filter_linear, repeat_enable;
 uniform bool use_panorama = false;
 uniform vec3 sky_horizon_color : source_color = vec3(0.44, 0.56, 0.67);
 uniform vec3 sky_zenith_color : source_color = vec3(0.07, 0.21, 0.42);
-// Every constant the sky used to carry is a uniform so a map's environment preset can restyle the atmosphere.
 uniform float sky_gradient_height : hint_range(0.05, 2.0) = 0.94;
 uniform float sky_cloud_coverage : hint_range(0.0, 1.0) = 0.49;
 uniform float sky_cloud_softness : hint_range(0.01, 0.8) = 0.20;

@@ -9,13 +9,22 @@ using Realm.Ecs.AI.Genres.Common;
 
 namespace Realm.Ecs.AI.Genres;
 
+/// <summary>
+///     Plays a lane-pushing map: the bot builds spawners along a lane, upgrades the ones it owns and spends the rest on
+///     income and on waves it can send at the other side.
+/// </summary>
 public class TugOfWarGenreProvider : IAiGenreProvider
 {
+	/// <summary>The number of features this genre weighs, which is the length of every vector it builds.</summary>
 	public const int FeatureVectorLength = 8;
+
+	/// <summary>The name this genre is registered under, which a map states to have its bots play it.</summary>
 	public string GenreName => "tug_of_war";
 
+	/// <summary>How many features a decision weighs.</summary>
 	public int FeatureCount => FeatureVectorLength;
 
+	/// <summary>The meaning of each feature, in the order the vector carries it, so a saved profile stays readable.</summary>
 	public IReadOnlyList<string> FeatureNames { get; } = new string[]
 	{
 		"CostToBank",
@@ -40,21 +49,29 @@ public class TugOfWarGenreProvider : IAiGenreProvider
 	private readonly QueryDescription _allPositionQuery = new QueryDescription().WithAll<Position>().WithNone<Dead>();
 	private readonly QueryDescription _playerResourcesQuery = new QueryDescription().WithAll<PlayerResources>();
 
+	/// <summary>
+	///     The weights a bot of this genre starts with. Lane pressure, counter choice and emergency defence weigh most, and
+	///     banking cost weighs least, so a bot reacts to a lane it is losing instead of hoarding.
+	/// </summary>
+	/// <returns>One weight per feature.</returns>
 	public float[] GetDefaultWeights()
 	{
 		return new float[FeatureVectorLength]
 		{
-			-0.5f, // CostToBank
-			0.8f, // LanePressureRatio
-			0.9f, // CounterAdvantage
-			0.7f, // IncomeEfficiency
-			0.6f, // SpawnerCapacityRatio
-			0.5f, // TechTierUrgency
-			0.4f, // SpecialWaveReadiness
-			0.9f // EmergencyDefense
+			-0.5f,
+			0.8f,
+			0.9f,
+			0.7f,
+			0.6f,
+			0.5f,
+			0.4f,
+			0.9f
 		};
 	}
 
+	/// <summary>Builds the profile a map's bots start from when the map states none of its own.</summary>
+	/// <param name="mapName">The map the profile belongs to, which a saved tuning file is filed under.</param>
+	/// <returns>A profile carrying this genre's default weights.</returns>
 	public BotProfile CreateDefaultProfile(string mapName)
 	{
 		return new BotProfile
@@ -65,6 +82,11 @@ public class TugOfWarGenreProvider : IAiGenreProvider
 		};
 	}
 
+	/// <summary>
+	///     Reads the settings a map states for this genre: where spawners may be built, which spawner types exist, what an
+	///     income upgrade costs, whether spawners may be sold and where the lane the map is defended on ends.
+	/// </summary>
+	/// <param name="parameters">The genre's parameters as the map declared them.</param>
 	public void ConfigureFromParameters(IReadOnlyDictionary<string, string> parameters)
 	{
 		ConfigureBuildSpots(parameters);
@@ -129,6 +151,14 @@ public class TugOfWarGenreProvider : IAiGenreProvider
 		}
 	}
 
+	/// <summary>
+	///     Collects what a bot could do next: build a spawner on a free spot, upgrade or sell one it owns, buy more income,
+	///     or send a wave down the lane.
+	/// </summary>
+	/// <param name="world">The world to read.</param>
+	/// <param name="playerIndex">The player the bot plays.</param>
+	/// <param name="destinationList">The list the affordances are written to; it is cleared first.</param>
+	/// <param name="customContext">Unused by this genre.</param>
 	public void ScanAffordances(EcsWorld world, int playerIndex, List<GenericAffordance> destinationList, object? customContext = null)
 	{
 		destinationList.Clear();
@@ -276,6 +306,14 @@ public class TugOfWarGenreProvider : IAiGenreProvider
 		destinationList.Add(new GenericAffordance(Entity.Null, CommandIntent.Transact, Entity.Null, _laneTarget, "send_mercenary_wave", waveVec));
 	}
 
+	/// <summary>
+	///     Carries out one chosen affordance. A build, a transaction or an interaction is handed to the map's callback,
+	///     which is how a map turns the bot's choice into its own order; a train queues the spawner's upgrade.
+	/// </summary>
+	/// <param name="world">The world to write.</param>
+	/// <param name="playerIndex">The player the bot plays.</param>
+	/// <param name="aff">The affordance the policy chose.</param>
+	/// <param name="customActionCallback">The map's own action handler, called with the player, the action id, the position, the intent and the payload.</param>
 	public void ExecuteAction(EcsWorld world, int playerIndex, in GenericAffordance aff, Action<int, string, Vector3, string, string>? customActionCallback = null)
 	{
 		if (aff.Intent == CommandIntent.Build || aff.Intent == CommandIntent.Transact || aff.Intent == CommandIntent.Interact)

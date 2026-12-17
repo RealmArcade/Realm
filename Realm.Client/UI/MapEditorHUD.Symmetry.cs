@@ -45,10 +45,6 @@ namespace Realm.Client.UI
 
 		private MapEditorSymmetry? _symmetry;
 
-		/// <summary>
-		/// The symmetry setters live in MapEditorSymmetry; the editor supplies the refreshes they trigger, the viewport
-		/// accordion they may open, and its status bar.
-		/// </summary>
 		private MapEditorSymmetry Symmetry => _symmetry ??= new MapEditorSymmetry(new SymmetryHooks(
 			UpdateMirrorDropdowns, UpdateSymmetrySubControlsVisibility, UpdatePolarRadialStepButtonText,
 			UpdatePolarRingSpacingButtonText,

@@ -76,8 +76,6 @@ public class ConstructionTick
 
 		if (!FitsUnderFoodCap(site))
 		{
-			// The site cannot be raised while the player holds nothing of their food cap to hold it with, so its work
-			// stands where it is and the builder is let go rather than left walking to a site that will not move.
 			_abandonedWorkers.Add(workerEntity);
 			return;
 		}
@@ -98,8 +96,6 @@ public class ConstructionTick
 
 		ref ConstructionState construction = ref _simulation.World.Get<ConstructionState>(site);
 
-		// A site a map is holding short of completion takes work up to its ceiling and no more, which is how a site that
-		// has not been committed to a building yet stands finished to look at without ever becoming one.
 		construction.Progress = MathF.Min(construction.Progress + progressGain, construction.ProgressCeiling);
 
 		buildTask.Progress = MathF.Min(buildTask.Progress + progressGain, MathF.Max(buildTask.TotalBuildTime, construction.ProgressCeiling));
@@ -109,11 +105,6 @@ public class ConstructionTick
 		if (construction.IsComplete) QueueCompleted(site);
 	}
 
-	/// <summary>
-	///     Makes every site read the work it has taken: a site's health is its progress, so one percent of the building
-	///     raised is one percent of its maximum health and the bar over it grows as the hero works. Only sites that are
-	///     still being raised are written, so a completed or destroyed building keeps the health combat gave it.
-	/// </summary>
 	private void ApplyProgressToSites()
 	{
 		foreach (Entity site in _simulation.World.Query<ConstructionState>())
@@ -125,15 +116,6 @@ public class ConstructionTick
 		}
 	}
 
-	/// <summary>
-	///     Writes a site's health as the share of its construction that is done, so the bar over a building being raised
-	///     is the work standing on it rather than a second reading of the same thing. A site the map has not started, has
-	///     just revealed as another building, or has pulled back under a lower ceiling takes the reading that matches it at
-	///     once, which is why the map calls this itself rather than waiting a tick for the pass above. A site that is no
-	///     longer being raised keeps the health combat and repair gave it.
-	/// </summary>
-	/// <param name="world">The world the site stands in.</param>
-	/// <param name="site">The entity to write the reading to.</param>
 	public static void ApplyProgressHealth(EcsWorld world, Entity site)
 	{
 		if (!world.Has<UnderConstruction>(site)) return;
@@ -176,14 +158,6 @@ public class ConstructionTick
 		Completed?.Invoke(site);
 	}
 
-	/// <summary>
-	///     Reports whether the owner of a site has room under its food cap for the building the site will become. A site
-	///     takes nothing from the cap while it stands unfinished, so this asks only whether the finished building would fit;
-	///     when it would not, the work stops where it is and the site stays a site instead of becoming a building the player
-	///     could not hold. A site whose template costs nothing, or whose owner is gone, is under no rule this can read.
-	/// </summary>
-	/// <param name="site">The site being raised.</param>
-	/// <returns>Whether the building the site will become fits under its owner's food cap.</returns>
 	private bool FitsUnderFoodCap(Entity site)
 	{
 		if (!_simulation.World.TryGet<UnitOwnerPlayer>(site, out UnitOwnerPlayer owner)) return true;

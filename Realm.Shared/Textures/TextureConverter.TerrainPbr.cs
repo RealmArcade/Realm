@@ -6,7 +6,6 @@ using SkiaSharp;
 
 namespace Realm.Shared.Textures;
 
-/// <summary>normalising luminance and deriving the terrain pbr layers from it.</summary>
 public static partial class TextureConverter
 	{
 	public static SKBitmap NormalizeLuminance(SKBitmap sourceImage, float scaleFactor)

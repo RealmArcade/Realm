@@ -1,4 +1,3 @@
-// Extracted from EcsWorld.cs (task 6 decomposition).
 using System;
 using System.Buffers.Binary;
 using System.Numerics;
@@ -10,8 +9,17 @@ using Realm.Ecs.Services;
 
 namespace Realm.Ecs;
 
+/// <inheritdoc/>
 public partial class EcsWorld
 {
+	/// <summary>
+	///     Returns the entities of one chunk that hold every component the query requires and none of the components it
+	///     excludes. Work is done per chunk of 64 entities, so a query costs one bitmask read per component per chunk
+	///     rather than a read per entity.
+	/// </summary>
+	/// <param name="query">The query that states which components must be present and which must be absent.</param>
+	/// <param name="chunkIndex">The chunk of 64 entities to filter.</param>
+	/// <returns>The matching entities as one bitmask, where a zero result means no entity in the chunk matches.</returns>
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	public ulong GetMatchingChunk(QueryDescription query, int chunkIndex)
 	{
@@ -22,6 +30,13 @@ public partial class EcsWorld
 		return match & ~noneMatch;
 	}
 
+	/// <summary>
+	///     Returns the entities of one chunk that hold every component in the mask, by intersecting the bitset of each
+	///     component it names.
+	/// </summary>
+	/// <param name="mask">The component types that must all be present.</param>
+	/// <param name="chunkIndex">The chunk of 64 entities to filter.</param>
+	/// <returns>The matching entities as one bitmask, where a zero result means no entity in the chunk matches.</returns>
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	public ulong GetMatchingChunk(ComponentMask mask, int chunkIndex)
 	{
@@ -118,13 +133,45 @@ public partial class EcsWorld
 		return result;
 	}
 
+	/// <summary>Enumerates the entities a query describes, allocated once per call and reusable in a loop.</summary>
+	/// <param name="query">The query that states which components must be present and which must be absent.</param>
+	/// <returns>An enumerable that walks the matching entities without allocating per entity.</returns>
 	public QueryEnumerable Query(in QueryDescription query) => new QueryEnumerable(this, query);
+
+	/// <summary>Enumerates the entities that hold every component in the mask.</summary>
+	/// <param name="mask">The component types that must all be present.</param>
+	/// <returns>An enumerable that walks the matching entities without allocating per entity.</returns>
 	public QueryEnumerable Query(ComponentMask mask) => new QueryEnumerable(this, mask);
+
+	/// <summary>Enumerates the entities that hold one component type.</summary>
+	/// <typeparam name="T">The component type an entity must hold.</typeparam>
+	/// <returns>An enumerable that walks the matching entities without allocating per entity.</returns>
 	public QueryEnumerable Query<T>() where T : unmanaged => Query(ComponentMasks.Of<T>());
+
+	/// <summary>Enumerates the entities that hold both component types.</summary>
+	/// <typeparam name="T1">The first component type an entity must hold.</typeparam>
+	/// <typeparam name="T2">The second component type an entity must hold.</typeparam>
+	/// <returns>An enumerable that walks the matching entities without allocating per entity.</returns>
 	public QueryEnumerable Query<T1, T2>() where T1 : unmanaged where T2 : unmanaged => Query(ComponentMasks.Of<T1, T2>());
+
+	/// <summary>Enumerates the entities that hold all three component types.</summary>
+	/// <typeparam name="T1">The first component type an entity must hold.</typeparam>
+	/// <typeparam name="T2">The second component type an entity must hold.</typeparam>
+	/// <typeparam name="T3">The third component type an entity must hold.</typeparam>
+	/// <returns>An enumerable that walks the matching entities without allocating per entity.</returns>
 	public QueryEnumerable Query<T1, T2, T3>() where T1 : unmanaged where T2 : unmanaged where T3 : unmanaged => Query(ComponentMasks.Of<T1, T2, T3>());
+
+	/// <summary>Enumerates the entities that hold all four component types.</summary>
+	/// <typeparam name="T1">The first component type an entity must hold.</typeparam>
+	/// <typeparam name="T2">The second component type an entity must hold.</typeparam>
+	/// <typeparam name="T3">The third component type an entity must hold.</typeparam>
+	/// <typeparam name="T4">The fourth component type an entity must hold.</typeparam>
+	/// <returns>An enumerable that walks the matching entities without allocating per entity.</returns>
 	public QueryEnumerable Query<T1, T2, T3, T4>() where T1 : unmanaged where T2 : unmanaged where T3 : unmanaged where T4 : unmanaged => Query(ComponentMasks.Of<T1, T2, T3, T4>());
 
+	/// <summary>Counts the live entities a query describes, without materialising them.</summary>
+	/// <param name="query">The query to count.</param>
+	/// <returns>The number of live entities that match the query.</returns>
 	public int CountEntities(in QueryDescription query)
 	{
 		int count = 0;
@@ -141,6 +188,9 @@ public partial class EcsWorld
 		return count;
 	}
 
+	/// <summary>Calls one callback per entity a query describes, with no component data.</summary>
+	/// <param name="query">The query that states which entities to visit.</param>
+	/// <param name="callback">The callback the matching entities are passed to.</param>
 	public void Query(in QueryDescription query, EntityCallback callback)
 	{
 		foreach (var entity in Query(query))
@@ -149,6 +199,10 @@ public partial class EcsWorld
 		}
 	}
 
+	/// <summary>Calls one callback per matching entity together with one component of it, by reference.</summary>
+	/// <typeparam name="T1">The component type handed to the callback.</typeparam>
+	/// <param name="query">The query that states which entities to visit.</param>
+	/// <param name="callback">The callback each matching entity and its component are passed to.</param>
 	public void Query<T1>(in QueryDescription query, EntityCallback<T1> callback) where T1 : unmanaged
 	{
 		var b1 = GetOrCreateBuffer<T1>(ComponentType<T1>.Id);
@@ -158,6 +212,11 @@ public partial class EcsWorld
 		}
 	}
 
+	/// <summary>Calls one callback per matching entity together with two components of it, by reference.</summary>
+	/// <typeparam name="T1">The first component type handed to the callback.</typeparam>
+	/// <typeparam name="T2">The second component type handed to the callback.</typeparam>
+	/// <param name="query">The query that states which entities to visit.</param>
+	/// <param name="callback">The callback each matching entity and its components are passed to.</param>
 	public void Query<T1, T2>(in QueryDescription query, EntityCallback<T1, T2> callback) where T1 : unmanaged where T2 : unmanaged
 	{
 		var b1 = GetOrCreateBuffer<T1>(ComponentType<T1>.Id);
@@ -168,6 +227,12 @@ public partial class EcsWorld
 		}
 	}
 
+	/// <summary>Calls one callback per matching entity together with three components of it, by reference.</summary>
+	/// <typeparam name="T1">The first component type handed to the callback.</typeparam>
+	/// <typeparam name="T2">The second component type handed to the callback.</typeparam>
+	/// <typeparam name="T3">The third component type handed to the callback.</typeparam>
+	/// <param name="query">The query that states which entities to visit.</param>
+	/// <param name="callback">The callback each matching entity and its components are passed to.</param>
 	public void Query<T1, T2, T3>(in QueryDescription query, EntityCallback<T1, T2, T3> callback) where T1 : unmanaged where T2 : unmanaged where T3 : unmanaged
 	{
 		var b1 = GetOrCreateBuffer<T1>(ComponentType<T1>.Id);
@@ -179,6 +244,13 @@ public partial class EcsWorld
 		}
 	}
 
+	/// <summary>Calls one callback per matching entity together with four components of it, by reference.</summary>
+	/// <typeparam name="T1">The first component type handed to the callback.</typeparam>
+	/// <typeparam name="T2">The second component type handed to the callback.</typeparam>
+	/// <typeparam name="T3">The third component type handed to the callback.</typeparam>
+	/// <typeparam name="T4">The fourth component type handed to the callback.</typeparam>
+	/// <param name="query">The query that states which entities to visit.</param>
+	/// <param name="callback">The callback each matching entity and its components are passed to.</param>
 	public void Query<T1, T2, T3, T4>(in QueryDescription query, EntityCallback<T1, T2, T3, T4> callback) where T1 : unmanaged where T2 : unmanaged where T3 : unmanaged where T4 : unmanaged
 	{
 		var b1 = GetOrCreateBuffer<T1>(ComponentType<T1>.Id);

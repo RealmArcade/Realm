@@ -11,7 +11,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Shared.Simulation;
 
-/// <summary>repair orders: a unit the map lets work on buildings mending one or raising a site.</summary>
 public partial class CommandAuthorityService
 {
 	private void HandleRepairCommand(int peerId, NetworkCommand cmd, bool isQueued, List<int> rejectedServerEntityIds, ref string rejectionReason)
@@ -61,11 +60,6 @@ public partial class CommandAuthorityService
 		}
 	}
 
-	/// <summary>
-	///     Answers whether a building is something a worker can be sent to work on: a site still being raised, or a standing
-	///     building that has lost health. A building at full health is not a work target, so a click that reaches it is not a
-	///     repair order.
-	/// </summary>
 	private bool IsWorkTarget(Entity buildingEntity)
 	{
 		if (buildingEntity == Entity.Null
@@ -104,10 +98,6 @@ public partial class CommandAuthorityService
 		_context.World.SetOrAdd(entity, new MoveTo(buildingPosition));
 	}
 
-	/// <summary>
-	///     Answers whether this unit may take a repair order at all: the map has to have given it a repair rate, which is
-	///     what makes working on buildings a job rather than something any unit can do.
-	/// </summary>
 	private bool CanRepair(Entity entity)
 	{
 		return _context.World.TryGet<RepairWorker>(entity, out RepairWorker repairWorker) && repairWorker.HealthPercentPerSecond > 0f;

@@ -17,7 +17,6 @@ using Realm.Shared.Network;
 
 namespace Realm.Shared.Simulation;
 
-/// <summary>authorising and validating a spell command.</summary>
 public partial class CommandAuthorityService
 	{
 	public bool TryGetPlayerEntityForPeer(int peerId, out Entity playerEntity)
@@ -52,9 +51,6 @@ public partial class CommandAuthorityService
 			mana.Current -= definition.ManaCost;
 		}
 
-		// The cooldown belongs to the caster rather than to the player: two buildings raising the same soldier line are
-		// two casters, and a player-wide clock stopped the second one from producing for as long as the first. It is
-		// stated after the caster's own cooldown reduction, the same arithmetic the engine's auto-cast uses.
 		float cooldown = UnitOrderService.EffectiveAbilityCooldown(_context.World, casterEntity, definition.Cooldown);
 		if (cooldown > 0f) UnitOrderService.SetAbilityCooldown(_context.World, casterEntity, spellId, cooldown);
 

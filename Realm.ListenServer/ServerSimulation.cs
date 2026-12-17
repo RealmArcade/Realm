@@ -60,12 +60,8 @@ public class ServerSimulation : IDisposable
 		map.Simulation.CheatsEnabled = cheatsEnabled;
 		map.Simulation.HostPlayerSlot = hostPlayerSlot;
 
-		// Shroud is the one core setting the authority evaluates itself rather than handing to the map: a lobby that revealed
-		// the board leaves the authority publishing every unit to every peer instead of only what each peer can see.
 		if (shroudMode != MatchShroudMode.FromMap) map.Simulation.ShroudDisabled = shroudMode == MatchShroudMode.None;
 
-		// The stream the simulation and its script draw from is established here, by the owner of the match, before
-		// anything can step or describe it.
 		SeededRandom.SeedShared(randomSeed);
 		_matchTick = new MatchTick(map.Simulation);
 		_commands = new CommandAuthorityService(map.Simulation);
@@ -94,8 +90,6 @@ public class ServerSimulation : IDisposable
 		_snapshots.TechLevels = _script.Api.TechLevels;
 		_script.Api.PlayerDroppedSink = DropPlayer;
 
-		// The map's Steam surface answers from the hello each screen sent: a seat is on Steam when its own client said
-		// which Steam account it plays as.
 		_script.Api.BindSteamSeats(IsPlayerOnSteam);
 
 		_events = new ServerSimulationEvents(map.World);
@@ -142,7 +136,6 @@ public class ServerSimulation : IDisposable
 		if (!map.World.Has<ScriptZonesState>(worldEntity)) map.World.Add(worldEntity, new ScriptZonesState(null));
 	}
 
-	/// <summary>Gets the values the lobby's host chose for the match settings the map declared.</summary>
 	public LobbySettingSet LobbySettings { get; }
 
 	public LoadedMap Map => _map;
@@ -209,6 +202,16 @@ public class ServerSimulation : IDisposable
 		simulation.CombatDamageService.EnemyPredicate = ArePlayersEnemies;
 		simulation.CombatDamageService.UnitWeaponsProvider = definitionId => _map.Catalog.FindUnitOrBuilding(definitionId)?.Weapons;
 		simulation.CombatDamageService.ItemGrantedWeaponsProvider = itemId => _map.Catalog.FindItem(itemId)?.GrantedWeapons;
+		simulation.CombatDamageService.WeaponTargetModeProvider = weaponId => _map.Catalog.FindWeapon(weaponId)?.TargetMode ?? ProjectileTargetMode.Homing;
+		simulation.CombatDamageService.WeaponProjectileSpeedProvider = weaponId => _map.Catalog.FindWeapon(weaponId)?.ProjectileSpeed ?? 0f;
+		simulation.CombatDamageService.WeaponProjectileMaxLifetimeProvider = weaponId => _map.Catalog.FindWeapon(weaponId)?.MaxLifetime ?? 0f;
+		simulation.CombatDamageService.WeaponProjectileFailsafeRangeProvider = weaponId => _map.Catalog.FindWeapon(weaponId)?.FailsafeRange ?? 0f;
+		simulation.CombatDamageService.OnWeaponProjectileRequested = (start, target, weaponId, targetEntity, ownerPlayerIndex, shooterEntity, isSkillShot) =>
+		{
+			int targetEntityId = targetEntity != Entity.Null ? targetEntity.Id : 0;
+			_presentation.Write(PresentationKind.Projectile, ServerPresentationEvent.Everyone, shooterEntity.Id, weaponId ?? "arrow",
+				string.Empty, string.Empty, string.Empty, null, start, target, Vector3.Zero, targetEntityId, 0, 0f, 0f, 0f, true);
+		};
 		simulation.CombatDamageService.UnlimitedPowerProvider = () => simulation.UnlimitedPowerEnabled;
 		simulation.CombatDamageService.OnKillUnitRequested = KillUnit;
 		simulation.CombatDamageService.OnBuildingDormantRequested = HandleBuildingDormant;
@@ -249,11 +252,6 @@ public class ServerSimulation : IDisposable
 		return !_script.Api.ArePlayersAllied(playerIndex, otherPlayerIndex);
 	}
 
-	/// <summary>
-	///     Answers a building that just ran out of health while the map lets it be repaired. The building stays standing
-	///     and dormant, so this pays whoever broke it the same bounty their kill would have paid and leaves the rest to the
-	///     repair: no death event is raised, because the unit is still there for its owner to raise again.
-	/// </summary>
 	private void HandleBuildingDormant(Entity entity)
 	{
 		if (!_map.World.IsAlive(entity)) return;
@@ -275,36 +273,16 @@ public class ServerSimulation : IDisposable
 		_neutralRespawns.OnPlacementDestroyed(victimId);
 		_bounties.PayKill(victimId, killerId);
 
-		// A peer learns a unit died from a description that says so, and it builds the death effect from that description
-		// rather than from the unit leaving the world. Destroying the body in the tick it died meant the next description
-		// retired it instead, so a screen across a network freed the node without ever being told it had died and the
-		// death shader was never played. The body stays, described as dead, for the grace below and is removed after it.
 		if (!_map.World.Has<Dead>(entity)) _map.World.Add<Dead>(entity);
 		_pendingKilledUnitRemovals.Add((entity, TickCount + DeathPublishGraceTicks));
 
-		// A match recycles a destroyed identifier the moment a unit is spared it, and what the map declared about the unit
-		// that held it would be read as the new unit's own: neither the state it withheld nor who was told about it
-		// belongs to whoever takes the identifier next. That is answered with the identifier, so it is answered now.
 		_script.Api.Abilities.ForgetUnit(entity.Id);
 
-		// The death is announced last, once the body is already marked and queued: a handler that retires the corpse and
-		// creates a unit frees this identifier during the call, and the unit that takes it must not inherit a removal or
-		// a forgotten ability list that were decided for the unit before it.
 		_script.Api.RaiseUnitDied(entity.Id, killer.Id);
 	}
 
-	/// <summary>
-	///     How many ticks a killed unit is kept in the world after it dies, so the death is described before the body is
-	///     retired. Every peer applies descriptions in sequence, so one that says the unit died is enough for the death
-	///     effect to be built; the rest of the grace is room for a description lost on the way.
-	/// </summary>
 	private const int DeathPublishGraceTicks = 3;
 
-	/// <summary>
-	///     Whether this is the body whose kill was already paid. An identifier is recycled the moment the body holding it
-	///     is destroyed, so the queued entity only answers for the kill while it is still the dead body that was queued: a
-	///     unit that took the identifier afterwards is a different unit and has to have its own death answered.
-	/// </summary>
 	private bool IsKillAlreadyAnswered(Entity entity)
 	{
 		if (!_map.World.IsAlive(entity) || !_map.World.Has<Dead>(entity)) return false;
@@ -326,9 +304,6 @@ public class ServerSimulation : IDisposable
 
 			_pendingKilledUnitRemovals.RemoveAt(index);
 
-			// Only the body that was queued is retired. An identifier is handed to the next unit the match creates, so a
-			// body that is not marked dead is a unit this removal knows nothing about, and an entry queued later for the
-			// same identifier means that identifier has died again since and answers to that later entry.
 			if (!_map.World.IsAlive(entity) || !_map.World.Has<Dead>(entity)) continue;
 			if (HasNewerPendingRemoval(entity, destroyAtTick)) continue;
 
@@ -480,15 +455,6 @@ public class ServerSimulation : IDisposable
 
 	private readonly Dictionary<int, ulong> _peerSteamIds = new();
 
-	/// <summary>
-	///     Records the Steam account the connection seated in this slot plays as, which is how the map's Steam surface knows
-	///     a seat is a person inside Steam rather than a computer or a screen without it.
-	/// </summary>
-	/// <param name="peerId">The connection that stated it.</param>
-	/// <param name="steamId">
-	///     The SteamID64 the authority seated this peer under, which is the one Steam asserted when the transport asserted
-	///     one, or zero when that screen is not running Steam.
-	/// </param>
 	public void SetPeerSteamId(int peerId, ulong steamId)
 	{
 		if (peerId <= 0) return;
@@ -497,11 +463,6 @@ public class ServerSimulation : IDisposable
 		else _peerSteamIds[peerId] = steamId;
 	}
 
-	/// <summary>
-	///     Whether the seat at this player slot is a person whose screen is running Steam.
-	/// </summary>
-	/// <param name="playerSlot">The seat to test.</param>
-	/// <returns>True when that seat's connection stated a Steam account.</returns>
 	public bool IsPlayerOnSteam(int playerSlot)
 	{
 		if (playerSlot <= 0) return false;
@@ -516,11 +477,6 @@ public class ServerSimulation : IDisposable
 		return false;
 	}
 
-	/// <summary>
-	///     Takes the cloud files a seat's screen uploaded for this map and hands them to the map script's copy.
-	/// </summary>
-	/// <param name="peerId">The connection that uploaded them.</param>
-	/// <param name="upload">What that screen holds.</param>
 	public void ApplySteamCloudUpload(int peerId, in SteamCloudUpload upload)
 	{
 		if (!_peerPlayerSlots.TryGetValue(peerId, out int playerSlot)) return;
@@ -575,8 +531,6 @@ public class ServerSimulation : IDisposable
 
 		_snapshots.PrepareFor(peerIdsByPlayerSlot);
 
-		// A board every peer is told about whole is collected once here rather than by each lane in turn, so the
-		// description of a peer never waits on another lane describing the same board.
 		if (_map.Simulation.ShroudDisabled) _snapshots.PrepareWholeBoard(sequence);
 	}
 
@@ -594,19 +548,8 @@ public class ServerSimulation : IDisposable
 		}
 	}
 
-	/// <summary>
-	///     Collects what every peer's ability deltas are computed from, once per tick. The ability list a unit publishes
-	///     and the disabled/hidden flags it carries are the same for every screen, so collecting them inside the per-peer
-	///     pass made a room of twelve pay twelve times for work it had already done: with twelve peers that was the whole
-	///     tick. It is a step of its own because it is once per tick and the per-peer pass beside it is not.
-	/// </summary>
 	public void PrepareAbilityBookkeeping() => _snapshots.Abilities?.PrepareTick(_map.World);
 
-	/// <summary>
-	///     The ability deltas each seated peer is owed this tick, collected once on the tick thread before the publish
-	///     lanes are forked. The registry keeps one scratch table per process, so collecting per peer inside a lane would
-	///     put every lane behind one lock for the whole pass.
-	/// </summary>
 	public void PrepareAbilityDeltas(ReadOnlySpan<int> peerIds, ReadOnlySpan<bool> describeInFull, ReadOnlySpan<bool> skipThisTick)
 	{
 		ScriptAbilityRegistry? abilities = _snapshots.Abilities;
@@ -614,16 +557,12 @@ public class ServerSimulation : IDisposable
 
 		for (int index = 0; index < count; index++)
 		{
-			// A peer that is told nothing this tick is not collected for: collecting marks its deltas as told, and a
-			// delta marked told for a peer that was never sent it is one that peer will never hear about.
 			if (index < skipThisTick.Length && skipThisTick[index])
 			{
 				_abilityDeltasByPeerSlot[index] = null;
 				continue;
 			}
 
-			// Each peer's deltas are its own list: one list handed to every peer left all of them holding the last peer's
-			// deltas, so a screen was told about another screen's units and never about its own.
 			List<AbilityStateDelta> buffer = _abilityDeltasByPeerSlot[index] ??= new List<AbilityStateDelta>();
 			_abilityDeltasByPeerSlot[index] = abilities != null ? abilities.CollectDeltas(peerIds[index], _map.World, describeInFull[index], buffer) : NoAbilityDeltas;
 		}
@@ -664,19 +603,10 @@ public class ServerSimulation : IDisposable
 
 	public bool ConsumeBaselineRequest(int peerId) => _peersNeedingBaseline.Remove(peerId);
 
-	/// <summary>
-	///     Asks for this peer to be told about every unit and every text again. It is the answer to a description the
-	///     screen reported it could not apply, and it is stated as an ordinary description rather than as a baseline: the
-	///     screen is missing what one description carried, not the world it was built from.
-	/// </summary>
 	public void RequestDescriptionRepeat(int peerId) => _peersNeedingDescriptionRepeat.Add(peerId);
 
 	public bool ConsumeDescriptionRepeatRequest(int peerId) => _peersNeedingDescriptionRepeat.Remove(peerId);
 
-	/// <summary>
-	///     Drops what this peer is remembered as having been told, so the next description restates it all. It is written on
-	///     the tick thread before the publish lanes are forked, which is the only thread that may write a peer's record.
-	/// </summary>
 	public void ResetPeerDescription(int peerId) => _snapshots.ResetPeerDescription(peerId);
 
 	public string ReadPlayerName(int playerSlot)
@@ -814,21 +744,11 @@ public class ServerSimulation : IDisposable
 			? $"placed building {buildingEntity.Id} '{templateId}' for entity {playerEntity.Id}"
 			: $"worker {workerEntity.Id} is building {buildingEntity.Id} '{templateId}' for entity {playerEntity.Id}");
 
-		// A placement nothing has to be built for is finished the moment it is made, and the tick that builds sites never
-		// sees it, so its completion is raised here. A map that reacts to a finished construction - a draft that is played
-		// out by the site it consumes, a building that unlocks something - would otherwise never hear about a placement it
-		// accepted, and the site would stand there finished and inert.
 		if (!_map.World.Has<ConstructionState>(buildingEntity)) _script.Api.RaiseConstructionFinished(buildingEntity.Id);
 
 		return result;
 	}
 
-	/// <summary>
-	///     Runs an accepted spell order through the map script. Command authority has already checked that the peer owns
-	///     the caster, can pay for the spell and is aiming inside its range; this is where the cast actually happens, so a
-	///     script that reacts to <see cref="ServerGameAPI.OnSpellCast"/> - a tile reroll, a swap, a script-defined spell -
-	///     sees the order instead of the click being authorized and then dropped.
-	/// </summary>
 	private ServerCommandResult CastSpellOrderedBy(NetworkCommand command, in ServerCommandResult result)
 	{
 		if (!result.NeedsSpellEffect) return result;
@@ -839,14 +759,10 @@ public class ServerSimulation : IDisposable
 
 		Entity targetEntity = result.SpellTargetEntityId > 0 ? _commands.Targets.Resolve(result.SpellTargetEntityId) : Entity.Null;
 		UnitId target = targetEntity != Entity.Null && _map.World.IsAlive(targetEntity) ? new UnitId(targetEntity.Id) : UnitId.Invalid;
-		_script.Api.CastAbility(new UnitId(casterEntity.Id), result.SpellId ?? string.Empty, result.SpellPosition, target);
+		_script.Api.CastAbility(new UnitId(casterEntity.Id), result.SpellId ?? string.Empty, result.SpellPosition, target, result.SpellTargetInventorySlot);
 		return result;
 	}
 
-	/// <summary>
-	///     Answers a placement this match will not make. Returning from the placement without an answer reported it as
-	///     accepted, so the screen that sent it had nothing to show and the player only saw a click do nothing.
-	/// </summary>
 	private ServerCommandResult RefusePlacement(string reason)
 	{
 		_log.Write(reason);
@@ -866,7 +782,7 @@ public class ServerSimulation : IDisposable
 	{
 		return new ServerCommandResult(
 			false, string.Empty, Vector3.Zero, -1, -1,
-			false, string.Empty, Vector3.Zero, 0,
+			false, string.Empty, Vector3.Zero, 0, -1,
 			new List<int>(), new List<int>(),
 			new List<int>(), rejectionReason, wasAlreadyAnswered);
 	}

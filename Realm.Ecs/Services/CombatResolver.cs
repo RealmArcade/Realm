@@ -46,7 +46,6 @@ public static class CombatResolver
 			return SeededRandom.Shared.NextDouble();
 		}
 
-		// Stage 1: raw.
 		float varianceOffset = damageVariance > 0f ? ((float)RollDouble() * 2f - 1f) * damageVariance : 0f;
 		float rawDamage = MathF.Max(0f, baseDamage + varianceOffset);
 
@@ -59,7 +58,6 @@ public static class CombatResolver
 		string type = DamageTypes.Normalize(damageType);
 		bool pure = DamageTypes.IsPure(type);
 
-		// Stage 2: effective resistance after penetration, percentage first then flat.
 		float effectiveResistance = 0f;
 		if (!pure)
 		{
@@ -68,12 +66,10 @@ public static class CombatResolver
 			effectiveResistance = MathF.Max(0f, afterPercent - MathF.Max(0f, flatPenetration));
 		}
 
-		// Stage 3: mitigation, then the floor that keeps a resisted hit from being worth nothing.
 		float k = MathF.Max(0.0001f, config.ResistTuningConstantK);
 		float mitigation = pure ? 0f : MathF.Min(config.MaxResistMitigation, effectiveResistance / (effectiveResistance + k));
 		float mitigatedDamage = rawDamage * (1f - mitigation);
 
-		// Stage 4: the floor. Pure damage is not a resisted hit, so it is exempt.
 		float finalDamage = pure ? MathF.Max(0f, mitigatedDamage) : MathF.Max(config.MinDamageFloor, mitigatedDamage);
 
 		return new DamageResult

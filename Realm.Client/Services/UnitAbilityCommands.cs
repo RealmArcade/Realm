@@ -13,10 +13,6 @@ using Vector3 = System.Numerics.Vector3;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The ability buttons a script drives: casting (direct effect or a spawn request), the two cooldown
-///     stores the game reads, and the auto-cast and auto-combat toggles that are per-unit state.
-/// </summary>
 public sealed class UnitAbilityCommands
 {
 	private readonly Func<UnitId, Entity> _entityOf;
@@ -48,11 +44,6 @@ public sealed class UnitAbilityCommands
 		}
 	}
 
-	/// <summary>
-	///     Whether one ability of a unit is currently on auto-cast, which is the state the card draws its marquee from.
-	///     The slot is read from the unit's own ability list, because that list is what the authority resolves the order
-	///     against.
-	/// </summary>
 	public bool IsAbilityAutoCast(UnitId unit, string abilityId)
 	{
 		var entity = _entityOf(unit);

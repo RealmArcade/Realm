@@ -9,11 +9,6 @@ using Realm.Ecs.Components.Meta;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Whether a spot on the map can hold a building: the terrain's buildable flag first, then the bodies
-///     already standing there within the combined collision radii, and the ring search that finds the
-///     nearest free spot when the exact position is taken.
-/// </summary>
 public static class PlacementQueries
 {
 	private static EcsWorld World => GameContext.World
@@ -60,8 +55,11 @@ public static class PlacementQueries
 				return;
 			}
 
+			if (World.Has<CollisionRadius>(entity) && World.Get<CollisionRadius>(entity).Value <= 0f) return;
+
 			float defaultRadius = World.Has<PropIdentity>(entity) ? GameplayConstants.DefaultPropCollisionRadius : GameplayConstants.DefaultCollisionRadius;
 			float entityRadius = GameplayConstants.ResolveBodyRadius(World, entity, defaultRadius);
+			if (entityRadius <= 0f) return;
 			float minDist = MathF.Max(clearance, entityRadius + 0.5f);
 			float dx = position.X - pos.Value.X;
 			float dz = position.Z - pos.Value.Z;
@@ -81,6 +79,7 @@ public static class PlacementQueries
 		World.Query(in query, (Entity entity, ref Position entityPos) =>
 		{
 			if (entity == ignoreEntity) return;
+			if (World.Has<CollisionRadius>(entity) && World.Get<CollisionRadius>(entity).Value <= 0f) return;
 
 			float r1 = checkRadius;
 			float r2 = 1.2f;

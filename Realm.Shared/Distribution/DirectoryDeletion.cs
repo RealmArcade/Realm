@@ -3,18 +3,8 @@ using System.IO;
 
 namespace Realm.Shared.Distribution;
 
-/// <summary>
-///     Removes a directory tree whose files may be marked read-only. A map's cached copies carry that mark: content
-///     shared with the asset store by hard link, and anything the map's references copied in, is read-only because an
-///     edit to it would be reverted. It protects a file from being changed, not the copy from being discarded, so the
-///     tree is cleared of it and the removal retried before the attempt is reported as failed.
-/// </summary>
 public static class DirectoryDeletion
 {
-	/// <summary>Removes a directory and everything under it.</summary>
-	/// <param name="directoryPath">The directory to remove.</param>
-	/// <param name="errorMessage">Why the directory is still there, or empty when it is gone.</param>
-	/// <returns>Whether the directory is gone afterwards.</returns>
 	public static bool TryDelete(string directoryPath, out string errorMessage)
 	{
 		errorMessage = string.Empty;

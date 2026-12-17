@@ -20,11 +20,6 @@ public class Diagnostics
 
 	private static CancellationTokenSource? _serverCts;
 
-	/// <summary>
-	///     Opens this screen's diagnostic listener on a port the operating system picks. Nothing derives a port from the
-	///     lobby's any more: a lobby that took a system port because the preferred one was held would hand its neighbour to
-	///     this listener, which is a collision waiting for a second instance. The port is logged so a run can be read.
-	/// </summary>
 	public static void StartHostListener()
 	{
 		StopHostListener();
@@ -107,7 +102,6 @@ public class Diagnostics
 		}
 		catch
 		{
-			// Cancellation is the expected end of the receive loop.
 		}
 
 		stopwatch.Stop();
@@ -192,8 +186,6 @@ public class Diagnostics
 		var result = new DiagnosticResult();
 		int receivedCount = 0;
 
-		// The receive path marks a sequence received under this gate, so the loss walk reads the same array under it
-		// rather than racing the marks it is counting.
 		lock (receivedRtts)
 		{
 			receivedCount = receivedRtts.Count;

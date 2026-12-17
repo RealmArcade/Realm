@@ -7,11 +7,6 @@ using Realm.Ecs.Components.Terrain;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-/// Where a point in the world lands on the editor grid, and where its mirrored and rotated copies land.
-/// Everything here is a pure conversion of a position plus the map's dimensions, so it can be answered
-/// without touching the editor's own selection or clipboard state.
-/// </summary>
 public static class EditorGridSnapping
 {
 	public static List<MirroredTransform> GetMirroredTransforms(Godot.Vector3 pos, float rotation, MirrorMode mirrorMode, Vector2 pivot, int folds)
@@ -134,11 +129,6 @@ public static class EditorGridSnapping
 		return worldPos;
 	}
 
-	/// <summary>
-	/// Snaps a position onto the centre of the quad that contains it, which is where a placed object actually lands.
-	/// The preview has to use this rather than <see cref="SnapToGrid"/>, because snapping to the grid lines puts the
-	/// cursor ghost on a corner while the click places the object in the middle of the quad.
-	/// </summary>
 	public static Godot.Vector3 SnapToCellCenter(Godot.Vector3 worldPos)
 	{
 		ref var terrain = ref EditorService.GetTerrainState();

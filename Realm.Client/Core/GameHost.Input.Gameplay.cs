@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using Realm.Ecs;
@@ -308,9 +308,25 @@ public partial class GameHost
 
 			if (!anyFriendlySelected) goto SkipRightClick;
 
-			if (SelectedUnits.Count == 1 && GameContext.PerspectiveFilter.CanControl(SelectedUnits[0].Player) && CanProduceUnits(SelectedUnits[0]))
+			bool produceUnits = SelectedUnits.Count == 1 && GameContext.PerspectiveFilter.CanControl(SelectedUnits[0].Player) && CanProduceUnits(SelectedUnits[0]);
+			if (produceUnits)
 			{
 				var hit = RaycastFromMouse(rightBtn.Position);
+				var pointedLoot = hit != null && hit.ContainsKey("collider") ? FindLootItemInParentChain(hit["collider"].As<Node>()) : null;
+				bool pointedGroundItem = pointedLoot != null && pointedLoot.Visible;
+				if (!pointedGroundItem && hit != null && hit.ContainsKey("position"))
+				{
+					pointedGroundItem = TryFindLootItemAt(hit["position"].AsVector3(), out LootItem3D? reachedLoot) && reachedLoot != null;
+					pointedLoot = reachedLoot;
+				}
+
+				if (pointedGroundItem && pointedLoot != null)
+				{
+					IssuePickupCommand(pointedLoot, Input.IsKeyPressed(Key.Shift));
+					GetViewport().SetInputAsHandled();
+					return;
+				}
+
 				if (hit != null && hit.ContainsKey("position"))
 				{
 					SetRallyPoint(SelectedUnits[0], hit["position"].AsVector3());
@@ -332,7 +348,11 @@ public partial class GameHost
 					bool shiftHeld = Input.IsKeyPressed(Key.Shift);
 					bool isClickedEnemy = clickedUnit != null && GameContext.PerspectiveFilter.IsHostileToObserved(clickedUnit.Player);
 
-					if (clickedUnit != null && isClickedEnemy && clickedUnit.Visible)
+					if (clickedLoot != null && clickedLoot.Visible)
+					{
+						IssuePickupCommand(clickedLoot, shiftHeld);
+					}
+					else if (clickedUnit != null && isClickedEnemy && clickedUnit.Visible)
 					{
 						IssueAttackCommand(clickedUnit, shiftHeld);
 					}
@@ -371,10 +391,6 @@ public partial class GameHost
 					else if (clickedProp != null && clickedProp.Visible && clickedProp.IsResource)
 					{
 						IssueGatherCommand(clickedProp, shiftHeld);
-					}
-					else if (clickedLoot != null && clickedLoot.Visible)
-					{
-						IssuePickupCommand(clickedLoot, shiftHeld);
 					}
 					else if (!TryIssueGatherCommandAt(hitPos, shiftHeld) && !TryIssuePickupCommandAt(hitPos, shiftHeld))
 					{
@@ -431,12 +447,16 @@ public partial class GameHost
 					}
 					else if (ActiveSpellTargeting != null)
 					{
+						AbilityDefinition? armedDef = GetAbilityDefinition(ActiveSpellTargeting);
+						if (armedDef?.TargetType == Realm.Shared.Metadata.TargetType.Item)
+						{
+							GetViewport().SetInputAsHandled();
+							return;
+						}
+
 						var hit = RaycastFromMouse(mouseBtn.Position);
 						if (hit != null && hit.ContainsKey("position"))
 						{
-							// The unit or building under the cursor travels with the order, so a map that acts on the
-							// entity the player pointed at never has to search for whichever one is closest to the ground
-							// the ray happened to hit behind it.
 							int targetEntityId = 0;
 							if (hit.ContainsKey("collider"))
 							{
@@ -453,12 +473,25 @@ public partial class GameHost
 					}
 					else if (ActiveCommandTargeting == DropItemTargetingMode)
 					{
-						var hit = RaycastTerrainFromMouse(mouseBtn.Position) ?? RaycastFromMouse(mouseBtn.Position);
+						var hit = RaycastFromMouse(mouseBtn.Position) ?? RaycastTerrainFromMouse(mouseBtn.Position);
 						if (hit != null && hit.ContainsKey("position"))
 						{
 							var hitPos = hit["position"].AsVector3();
-							hitPos.Y = GetTerrainHeightAt(hitPos);
-							IssueDropItemCommand(hitPos, GameContext.InputService?.ActiveDropItemId ?? string.Empty, GameContext.InputService?.ActiveDropItemCharges ?? 0);
+							var collider = hit.ContainsKey("collider") ? hit["collider"].As<Node>() : null;
+							Unit3D? recipient = collider == null ? null : FindUnit3DInParentChain(collider);
+							if (recipient != null && recipient.Entity == Entity.Null) recipient = null;
+
+							if (recipient == null)
+							{
+								hitPos.Y = GetTerrainHeightAt(hitPos);
+							}
+							else
+							{
+								var recipientPosition = recipient.GlobalPosition;
+								hitPos = new Vector3(recipientPosition.X, GetTerrainHeightAt(new Vector3(recipientPosition.X, hitPos.Y, recipientPosition.Z)), recipientPosition.Z);
+							}
+
+							IssueDropItemCommand(hitPos, GameContext.InputService?.ActiveDropItemId ?? string.Empty, GameContext.InputService?.ActiveDropItemCharges ?? 0, recipient);
 						}
 
 						ActiveCommandTargeting = null;

@@ -1,5 +1,3 @@
-// Module switch button state and the left/right panel expand-collapse pair: the accordion hooks the
-// collapsing panels reuse, and the two tweens that slide them.
 
 using System;
 using System.Globalization;
@@ -67,7 +65,6 @@ namespace Realm.Client.UI
 
 		private MapEditorCardInteraction? _cardInteraction;
 
-		/// <summary>Dragging, collapsing and resetting the sidebar cards.</summary>
 		public MapEditorCardInteraction CardInteraction =>
 			_cardInteraction ??= new MapEditorCardInteraction(new CardInteractionHooks(this, ShowFeedback));
 

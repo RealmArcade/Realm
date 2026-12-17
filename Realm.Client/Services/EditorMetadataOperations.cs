@@ -10,11 +10,6 @@ using Realm.Shared.Textures;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Writing an imported asset into the map's metadata.json: it adds or updates the matching unit, building, prop,
-///     resource or texture entry, records the auto-computed offset and scale, and refreshes the manifest hash. The
-///     workspace is passed in, so the writer itself holds no editor state.
-/// </summary>
 public static class EditorMetadataOperations
 {
 	public static void UpdateMetadataJsonAsset(string category, string fileName, string blake3Hash, string wsPath,

@@ -3,11 +3,6 @@ using Godot;
 
 namespace Realm.Client.UI.MapEditor;
 
-/// <summary>
-/// The blocking overlay shown while an external asset converts in the background. Conversion runs off the main
-/// thread, so the bar cannot report real progress: it creeps forward toward a ceiling and never moves backwards,
-/// which is enough to show the editor is working rather than frozen.
-/// </summary>
 [GlobalClass]
 public partial class AssetConversionProgressOverlay : Control
 {

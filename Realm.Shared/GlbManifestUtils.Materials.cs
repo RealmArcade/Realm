@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>sanitising material texture sources and base colours.</summary>
 public static partial class GlbManifestUtils
 	{
 	public static byte[] SanitizeMaterials(byte[] glbBytes)

@@ -22,7 +22,6 @@
    </ItemGroup>
 
    <ItemGroup>
-     <!-- The map API surface guard reads this to record a baseline when an author runs the regeneration command. -->
      <CompilerVisibleProperty Include="RealmMapApiSurfaceBaselineOut" />
    </ItemGroup>
  

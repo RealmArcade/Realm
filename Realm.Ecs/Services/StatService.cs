@@ -11,6 +11,8 @@ public class StatService
 {
 	private readonly SimulationContext _context;
 
+	/// <summary>Binds the service to one process's simulation, whose stat snapshot it reads.</summary>
+	/// <param name="context">The simulation context this service belongs to.</param>
 	public StatService(SimulationContext context)
 	{
 		_context = context;

@@ -1,4 +1,3 @@
-// Extracted from UIStyle.cs (task 7 role split).
 using System;
 using System.Collections.Generic;
 using Godot;
@@ -111,20 +110,12 @@ public static partial class UIStyle
 		cb.AddThemeConstantOverride("icon_max_width", 20);
 	}
 
-	/// <summary>
-	/// The plain framed text field, drawn with the focused plate while it holds focus. Both text controls Godot offers
-	/// take the same pair under the same names, so either one can be passed.
-	/// </summary>
 	public static void ApplyTextInput(Control edit)
 	{
 		edit.AddThemeStyleboxOverride("normal", CreateTextInput(false));
 		edit.AddThemeStyleboxOverride("focus", CreateTextInput(true));
 	}
 
-	/// <summary>
-	/// A dropdown that is dressed like a text field rather than like a button: the pointed plate while closed, the
-	/// focused one while open or hovered.
-	/// </summary>
 	public static void ApplyInputDropdown(Button option)
 	{
 		option.AddThemeStyleboxOverride("normal", CreateTextInput(false));
@@ -132,10 +123,6 @@ public static partial class UIStyle
 		option.AddThemeStyleboxOverride("pressed", CreateTextInput(true));
 	}
 
-	/// <summary>
-	/// A palette swatch. The plate is the colour itself, ringed gold while it is the chosen one, and every state draws
-	/// the ring because a swatch is bigger than its pointer affordance.
-	/// </summary>
 	public static void ApplyPaletteSwatch(Button swatch, Color color, bool highlighted)
 	{
 		swatch.AddThemeStyleboxOverride("normal", CreatePaletteSwatchPlate(color, highlighted));
@@ -154,7 +141,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>The gold-on-graphite bar a progress bar fills, matching the sliders beside it.</summary>
 	public static void ApplyProgressBar(ProgressBar bar)
 	{
 		bar.AddThemeStyleboxOverride("background", CreateSliderTrack());
@@ -173,10 +159,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>
-	/// The gold-on-graphite bar a slider sits in: the track, the filled portion and the same fill while the grabber is
-	/// held.
-	/// </summary>
 	public static void ApplySlider(HSlider slider)
 	{
 		slider.AddThemeStyleboxOverride("slider", CreateSliderTrack());
@@ -258,7 +240,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>The light dropdown the settings menu uses for its option rows, focus ring cleared.</summary>
 	public static void ApplyLightDropdown(OptionButton option)
 	{
 		option.AddThemeStyleboxOverride("normal", CreateLightDropdownNormal());
@@ -267,7 +248,6 @@ public static partial class UIStyle
 		option.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
 	}
 
-	/// <summary>The stone-tracked slider and its fill, on both the resting and held states.</summary>
 	public static void ApplyLightSlider(HSlider slider)
 	{
 		var track = CreateLightSliderTrack();
@@ -300,7 +280,6 @@ public static partial class UIStyle
 		return style;
 	}
 
-	/// <summary>An option dropdown's three states, which every screen that owns one applies the same way.</summary>
 	public static void ApplyDropdownButton(Control control)
 	{
 		control.AddThemeStyleboxOverride("normal", CreateDropdownStyle(false, false));

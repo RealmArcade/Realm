@@ -1,5 +1,3 @@
-﻿// Filling the page from the map data: Workshop facts, votes, the tech-info table, and the card wrapper plus
-// hover animation that seat each group.
 
 using System;
 using System.Collections.Generic;
@@ -26,8 +24,6 @@ public partial class MapDetails
 			child.QueueFree();
 		}
 
-		// A map's own features were a realm-portal field; what Steam states about the item is drawn in the
-		// ratings and tech rows instead, so this panel states the one thing Steam is authoritative about here.
 		if (_mapData == null) return;
 
 		CreateFeatureRow(TranslationServer.Translate("Steam Workshop"), _mapData.WorkshopId != 0);
@@ -247,7 +243,4 @@ public partial class MapDetails
 		};
 	}
 
-	// Called from the download button's handler, so it stays void. The awaited work moved into a Task-returning
-	// method: the download had no catch at all, so a fault from the registry client abandoned _isDownloading = true
-	// and left the button disabled with nothing in the log to explain it.
 }

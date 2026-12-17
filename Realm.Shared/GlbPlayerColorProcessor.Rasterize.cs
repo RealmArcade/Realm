@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>rasterising each face into the mask.</summary>
 public static partial class GlbPlayerColorProcessor
 	{
 	private static (int minX, int maxX, int minY, int maxY) GetTriangleBounds(Vector2 uv0, Vector2 uv1, Vector2 uv2, int texW, int texH)

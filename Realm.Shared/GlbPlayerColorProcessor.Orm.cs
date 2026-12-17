@@ -8,7 +8,6 @@ using SkiaSharp;
 
 namespace Realm.Shared;
 
-/// <summary>writing the mask into the orm texture.</summary>
 public static partial class GlbPlayerColorProcessor
 	{
 	private static void ApplyMaskToOrm(SKBitmap ormImg, float[] globalMask, int texW, int texH)

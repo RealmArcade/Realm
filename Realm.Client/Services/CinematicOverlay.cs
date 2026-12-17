@@ -3,12 +3,6 @@ using Realm.Client.UI;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     The dressing a cutscene puts over the screen: the two bars that frame it, the line of dialogue under it, and the fade
-///     a scene change happens behind. It is one layer over the whole game rather than part of the HUD, because a cutscene
-///     frames the HUD as well; it is created when a map first asks for something and it lives exactly as long as the match
-///     that asked, so a match that never runs a cinematic never carries it.
-/// </summary>
 [GlobalClass]
 public partial class CinematicOverlay : CanvasLayer
 {
@@ -44,10 +38,6 @@ public partial class CinematicOverlay : CanvasLayer
 		GetViewport().SizeChanged += OnViewportSizeChanged;
 	}
 
-	/// <summary>
-	///     Draws or clears the bars above and below the screen.
-	/// </summary>
-	/// <param name="visible">True to draw the bars.</param>
 	public void SetBarsVisible(bool visible)
 	{
 		if (!IsNodeReady()) return;
@@ -57,12 +47,6 @@ public partial class CinematicOverlay : CanvasLayer
 		if (visible) LayoutBars();
 	}
 
-	/// <summary>
-	///     Shows one line of dialogue, with its speaker above it, replacing whatever line was showing.
-	/// </summary>
-	/// <param name="speaker">Who is speaking, or an empty string for narration.</param>
-	/// <param name="line">The line itself, or an empty line to clear the subtitle.</param>
-	/// <param name="durationSeconds">How long it stays on screen, or zero to clear it at once.</param>
 	public void ShowSubtitle(string speaker, string line, float durationSeconds)
 	{
 		if (!IsNodeReady()) return;
@@ -83,7 +67,6 @@ public partial class CinematicOverlay : CanvasLayer
 		_subtitleLine.Modulate = Colors.White;
 		LayoutSubtitle();
 
-		// The line leaves by itself, so a map showing lines in sequence only has to state the next one.
 		float fadeSeconds = Mathf.Min(SubtitleFadeMaximumSeconds, Mathf.Max(durationSeconds * 0.2f, 0.05f));
 		_subtitleTween = CreateTween();
 		if (_subtitleTween == null) return;
@@ -94,11 +77,6 @@ public partial class CinematicOverlay : CanvasLayer
 		_subtitleTween.TweenCallback(Callable.From(ClearSubtitle));
 	}
 
-	/// <summary>
-	///     Fades the screen toward black, or back from it, over a stated time.
-	/// </summary>
-	/// <param name="alpha">How opaque the fade becomes, from 0 for a clear screen to 1 for black.</param>
-	/// <param name="durationSeconds">How long the fade takes, or zero to change it at once.</param>
 	public void SetFade(float alpha, float durationSeconds)
 	{
 		if (!IsNodeReady()) return;
@@ -130,9 +108,6 @@ public partial class CinematicOverlay : CanvasLayer
 		}));
 	}
 
-	/// <summary>
-	///     Removes everything the overlay put on screen, which is what a match ending or a released cutscene needs.
-	/// </summary>
 	public void ClearContent()
 	{
 		KillTween(ref _fadeTween);

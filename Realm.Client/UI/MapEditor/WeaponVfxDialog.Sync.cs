@@ -1,5 +1,3 @@
-﻿// Controls -> widgets. One refresher per section mirrors of the Build* methods above: the panel is
-// built once and then driven by these, so a field added to a section needs its line here too.
 
 using System;
 using System.IO;

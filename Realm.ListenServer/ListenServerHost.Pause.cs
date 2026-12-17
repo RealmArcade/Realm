@@ -14,7 +14,6 @@ using Realm.Shared.Simulation;
 
 namespace Realm.ListenServer;
 
-/// <summary>pause requests, allowances and the broadcast state.</summary>
 public partial class ListenServerHost
 	{
 	private void HandlePauseRequest(int peerId, ReadOnlySpan<byte> payload)
@@ -40,14 +39,6 @@ public partial class ListenServerHost
 		else RequestResume(peerId, playerSlot);
 	}
 
-	/// <summary>
-	///     Holds the match for one player. In a match shared with others every player may pause, but only within what it has
-	///     left: a pause costs one of its three for the match and starts a minute of recovery, so a match cannot be held by
-	///     one screen indefinitely. A match of one holds only the screen that asked, so it pays nothing and waits for
-	///     nothing.
-	/// </summary>
-	/// <param name="peerId">The peer that asked.</param>
-	/// <param name="playerSlot">The slot it is seated in.</param>
 	private void PauseMatch(int peerId, int playerSlot)
 	{
 		if (_paused)
@@ -90,12 +81,6 @@ public partial class ListenServerHost
 		SendPauseAllowance(peerId, string.Empty);
 	}
 
-	/// <summary>
-	///     Starts the ready countdown that resumes a paused match. Any seated player may ask for it, and it then runs to the
-	///     end for everyone rather than being cancelled, so no screen resumes a match the others have not been warned about.
-	/// </summary>
-	/// <param name="peerId">The peer that asked.</param>
-	/// <param name="playerSlot">The slot it is seated in.</param>
 	private void RequestResume(int peerId, int playerSlot)
 	{
 		if (!_paused)
@@ -144,11 +129,6 @@ public partial class ListenServerHost
 		return remaining <= 0 ? 0 : (int)Math.Ceiling(remaining);
 	}
 
-	/// <summary>
-	///     Puts pausing back to how a match starts out: every player holds its full allowance, nothing is cooling down and
-	///     the match is running. A hold belongs to the match that was stopped and not to the one starting in its place, so
-	///     it is lifted here rather than inherited.
-	/// </summary>
 	private void ResetPauseAllowances()
 	{
 		for (int slot = 0; slot < _pausesRemainingPerPlayerSlot.Length; slot++)
@@ -175,11 +155,6 @@ public partial class ListenServerHost
 	private void SendPauseState(int peerId) =>
 		_transport.Send(peerId, NetworkFrameKind.MatchPaused, MemoryPackSerializer.Serialize(BuildPauseState()));
 
-	/// <summary>
-	///     Tells one player what it may still do about pausing, and why the pause it just asked for was refused when it was.
-	/// </summary>
-	/// <param name="peerId">The peer being answered.</param>
-	/// <param name="rejection">Why a pause was refused, or empty when it was not.</param>
 	private void SendPauseAllowance(int peerId, string rejection)
 	{
 		if (!_seatedPeers.TryGetValue(peerId, out int playerSlot)) return;

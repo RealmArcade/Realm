@@ -8,11 +8,6 @@ using Realm.Shared.Distribution;
 
 namespace Realm.Client.Services;
 
-/// <summary>
-///     Names a model's cached thumbnail. The key is the model's content hash where one is known or embedded, and a
-///     size/timestamp digest where none is, so a cache entry follows the bytes it was drawn from without needing the
-///     renderer that produced it.
-/// </summary>
 public static class ThumbnailCacheKey
 {
 	public static string NormalizePath(string path)

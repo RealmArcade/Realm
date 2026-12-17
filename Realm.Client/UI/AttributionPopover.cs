@@ -5,13 +5,6 @@ using Realm.Client.Utils;
 
 namespace Realm.Client.UI;
 
-/// <summary>
-///     One titled list the attribution dialog shows: what the list is about, what to say while it holds nothing, and the
-///     entries themselves.
-/// </summary>
-/// <param name="Subtitle">The line that introduces the list.</param>
-/// <param name="EmptyText">The line shown instead of the list when it holds nothing.</param>
-/// <param name="Entries">The entries the list shows.</param>
 public readonly record struct AttributionSection(string Subtitle, string EmptyText, IReadOnlyList<string> Entries);
 
 [GlobalClass]

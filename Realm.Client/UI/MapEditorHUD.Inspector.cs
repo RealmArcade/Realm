@@ -9,13 +9,6 @@ using Realm.Client.VFX;
 
 namespace Realm.Client.UI
 {
-	/// <summary>
-	/// The inspector's refresh pass: reading the selection and writing it into the inspector's nodes and the
-	/// view model. It stays with the HUD rather than moving into an inspector controller because one update writes
-	/// four things at once - the view model, the inspector accordion's header and content, the tool highlight, and
-	/// the rig/coverage rows - and those belong to four different owners, so moving the write would spread one
-	/// decision across all of them.
-	/// </summary>
 	public partial class MapEditorHUD : Control
 	{
 		private void HideInspectorInfo()
