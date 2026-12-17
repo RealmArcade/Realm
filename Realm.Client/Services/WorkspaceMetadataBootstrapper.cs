@@ -61,29 +61,6 @@ product without that creator's separate written permission.
 			}
 		}
 
-		string templateMetaPath = templateMetadataPath ?? string.Empty;
-		string? templateDirectory = Path.GetDirectoryName(templateMetaPath);
-		if (templateDirectory != null && File.Exists(templateMetaPath))
-		{
-			string templateAssetsDir = Path.Combine(templateDirectory, "Assets");
-			if (Directory.Exists(templateAssetsDir))
-			{
-				RealmDefaultAnimations.EnsureDefaultTemplateAnimations(templateAssetsDir);
-				string destAssetsDir = Path.Combine(directory, "Assets");
-				foreach (var assetFile in Directory.GetFiles(templateAssetsDir, "*", SearchOption.AllDirectories))
-				{
-					string relPath = Path.GetRelativePath(templateAssetsDir, assetFile);
-					string destFile = Path.Combine(destAssetsDir, relPath);
-					string? destDirectory = Path.GetDirectoryName(destFile);
-					if (destDirectory != null) Directory.CreateDirectory(destDirectory);
-					if (!File.Exists(destFile))
-					{
-						File.Copy(assetFile, destFile, true);
-					}
-				}
-			}
-		}
-
 		RealmDefaultAnimations.EnsureDefaultTemplateAnimations(Path.Combine(directory, "Assets"));
 		EnsureLicenseFile(directory);
 	}

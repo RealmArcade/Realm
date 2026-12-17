@@ -18,21 +18,22 @@ namespace Realm.Ecs.Services
 	/// <inheritdoc/>
 	public partial class MovementAndPathfindingService
 	{
-		private void AccumulateSteeringForces(Entity entity, Vector3 current, long key, ref Vector3 cohesion, ref Vector3 alignment, ref Vector3 separation, ref int neighborCount)
+		private void AccumulateSteeringForces(Entity entity, Vector3 current, long key, float moverRadius, ref Vector3 cohesion, ref Vector3 alignment, ref Vector3 separation, ref int neighborCount)
 		{
 			if (!_unitGrid.TryGetValue(key, out var list)) return;
 
 			for (int i = 0; i < list.Count; i++)
 			{
 				var other = list[i];
-				ProcessNeighborSteering(entity, current, in other, ref cohesion, ref alignment, ref separation, ref neighborCount);
+				ProcessNeighborSteering(entity, current, in other, moverRadius, ref cohesion, ref alignment, ref separation, ref neighborCount);
 			}
 		}
 
-		private void ProcessNeighborSteering(Entity entity, Vector3 current, in SpatialGridEntry other, ref Vector3 cohesion, ref Vector3 alignment, ref Vector3 separation, ref int neighborCount)
+		private void ProcessNeighborSteering(Entity entity, Vector3 current, in SpatialGridEntry other, float moverRadius, ref Vector3 cohesion, ref Vector3 alignment, ref Vector3 separation, ref int neighborCount)
 		{
 			if (other.Entity == entity) return;
-			if (GhostsUnitCollision(entity, other.Entity)) return;
+			if (other.CollisionRadius <= 0f) return;
+			if (GhostsUnitCollision(entity, other.Entity, moverRadius, other.CollisionRadius)) return;
 
 			Vector3 otherPos = other.Position;
 			Vector3 diff = current - otherPos;
@@ -66,11 +67,19 @@ namespace Realm.Ecs.Services
 			return steering.LengthSquared() > 0.001f ? Vector3.Normalize(steering) * actualSpeed : steering;
 		}
 
+		private float ResolveUnitCollisionRadius(Entity entity)
+		{
+			var world = _context.World;
+			float scale = world.Has<CollisionScale>(entity) ? world.Get<CollisionScale>(entity).Value : 1.0f;
+			if (!world.Has<CollisionRadius>(entity)) return GameplayConstants.ResolveUnitContactRadius(GameplayConstants.DefaultCollisionRadius, scale);
+
+			return GameplayConstants.ResolveUnitContactRadius(world.Get<CollisionRadius>(entity).Value, scale);
+		}
+
 		private void ApplyCollisionAvoidance(Entity entity, Vector3 current, ref Vector3 nextPos)
 		{
-			float scale1 = _context.World.Has<CollisionScale>(entity) ? _context.World.Get<CollisionScale>(entity).Value : 1.0f;
-			float authoredRadius = _context.World.Has<CollisionRadius>(entity) ? _context.World.Get<CollisionRadius>(entity).Value : 0f;
-			float r1 = GameplayConstants.ResolveUnitContactRadius(authoredRadius, scale1);
+			float r1 = ResolveUnitCollisionRadius(entity);
+			if (r1 <= 0f) return;
 
 			int baseCx = (int)Math.Floor(nextPos.X / _collisionCellSize);
 			int baseCz = (int)Math.Floor(nextPos.Z / _collisionCellSize);
@@ -79,18 +88,21 @@ namespace Realm.Ecs.Services
 			ApplyObstacleCollision(entity, baseCx, baseCz, r1, ref nextPos);
 		}
 
-		/// <summary>
-		///     Answers whether the moving body passes through the other body instead of being stopped by it, which is what a
-		///     hero does to every soldier and what a worker does to every worker of another player.
+				/// <summary>
+		///     Answers whether the moving body passes through the other body instead of being stopped by it: a body with no
+		///     collision radius passes through every body, and otherwise a hero passes through every soldier and a worker
+		///     passes through every worker of another player.
 		/// </summary>
 		/// <remarks>
-	///     A hero is not body-blocked by soldiers, so a hero's retreat is never walled in by its own army. The rule is
-	///     one-directional in effect: a soldier still resolves against a hero, so the soldier steps aside while the hero
-	///     keeps its line. Two heroes, and two workers of the same player, resolve against each other, so a gathering
-	///     crew keeps its shape while a rival crew walks through it.
+		///     A hero is not body-blocked by soldiers, so a hero's retreat is never walled in by its own army. The rule is
+		///     one-directional in effect: a soldier still resolves against a hero, so the soldier steps aside while the hero
+		///     keeps its line. Two heroes, and two workers of the same player, resolve against each other, so a gathering
+		///     crew keeps its shape while a rival crew walks through it.
 		/// </remarks>
-		private bool GhostsUnitCollision(Entity mover, Entity other)
+		private bool GhostsUnitCollision(Entity mover, Entity other, float moverRadius, float otherRadius)
 		{
+			if (moverRadius <= 0f || otherRadius <= 0f) return true;
+
 			var world = _context.World;
 			if (world.Has<Hero>(mover)) return !world.Has<Hero>(other);
 
@@ -144,6 +156,8 @@ namespace Realm.Ecs.Services
 
 		private void ApplyUnitCollision(Entity entity, int baseCx, int baseCz, float r1, ref Vector3 nextPos)
 		{
+			if (r1 <= 0f) return;
+
 			for (int dx = -1; dx <= 1; dx++)
 			{
 				for (int dz = -1; dz <= 1; dz++)
@@ -155,7 +169,8 @@ namespace Realm.Ecs.Services
 					{
 						var other = list[i];
 						if (other.Entity == entity) continue;
-						if (GhostsUnitCollision(entity, other.Entity)) continue;
+						if (other.CollisionRadius <= 0f) continue;
+						if (GhostsUnitCollision(entity, other.Entity, r1, other.CollisionRadius)) continue;
 
 						ResolveCollision(r1, other.CollisionRadius, other.Position, ref nextPos);
 					}
@@ -165,6 +180,8 @@ namespace Realm.Ecs.Services
 
 		private void ApplyObstacleCollision(Entity entity, int baseCx, int baseCz, float r1, ref Vector3 nextPos)
 		{
+			if (r1 <= 0f) return;
+
 			for (int dx = -1; dx <= 1; dx++)
 			{
 				for (int dz = -1; dz <= 1; dz++)
@@ -175,6 +192,7 @@ namespace Realm.Ecs.Services
 					for (int i = 0; i < list.Count; i++)
 					{
 						var obstacle = list[i];
+						if (obstacle.CollisionRadius <= 0f) continue;
 						if (GhostsObstacleCollision(entity, obstacle.Entity)) continue;
 
 						ResolveCollision(r1, obstacle.CollisionRadius, obstacle.Position, ref nextPos);
@@ -185,6 +203,8 @@ namespace Realm.Ecs.Services
 
 		private void ResolveCollision(float r1, float r2, Vector3 otherPos, ref Vector3 nextPos)
 		{
+			if (r1 <= 0f || r2 <= 0f) return;
+
 			float minDist = (r1 + r2) * GameplayConstants.CollisionSeparationFactor;
 			float ox = nextPos.X - otherPos.X;
 			float oz = nextPos.Z - otherPos.Z;

@@ -128,6 +128,8 @@ public class RegistryService
 
 	public float GetRegistryCollisionCircleRatio(string primaryKey) => RegistryLookups.GetRegistryCollisionCircleRatio(this, primaryKey);
 
+	public float GetRegistrySelectionCircle(string primaryKey) => RegistryLookups.GetRegistrySelectionCircle(this, primaryKey);
+
 	public bool TryGetRegistryBrightness(string key, out float brightness) => RegistryLookups.TryGetRegistryBrightness(this, key, out brightness);
 
 	public bool TryGetRegistryColorTint(string key, out Color color) => RegistryLookups.TryGetRegistryColorTint(this, key, out color);

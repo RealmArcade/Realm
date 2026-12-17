@@ -184,7 +184,8 @@ public static class ComponentTypeRegistry
 			typeof(DropItemTask),
 			typeof(SoulboundItems),
 			typeof(IncludeInDefaultHotkeySelection),
-			typeof(StandardCommandsHidden)
+			typeof(StandardCommandsHidden),
+			typeof(SelectionRadius)
 		};
 
 		for (int i = 0; i < canonicalTypes.Length; i++)

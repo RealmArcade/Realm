@@ -283,7 +283,7 @@ public class RaycastService
 		{
 			if (unit == null || !GodotObject.IsInstanceValid(unit) || !unit.Visible) continue;
 
-			float radius = MathF.Max(GameplayConstants.ResolveBodyRadius(GameContext.World, unit.Entity, GameplayConstants.DefaultCollisionRadius), 0.5f) + radiusPadding;
+			float radius = MathF.Max(GameplayConstants.ResolveSelectionRadius(GameContext.World, unit.Entity, GameplayConstants.DefaultCollisionRadius), 0.05f) + radiusPadding;
 			float height = unit.IsBuilding ? MathF.Max(2.0f, radius * 2.5f) : 2.5f;
 			Vector3 center = unit.GlobalPosition;
 
@@ -319,7 +319,7 @@ public class RaycastService
 		{
 			if (prop == null || !GodotObject.IsInstanceValid(prop) || !prop.Visible) continue;
 
-			float radius = MathF.Max(GameplayConstants.ResolveBodyRadius(GameContext.World, prop.Entity, GameplayConstants.DefaultPropCollisionRadius), 0.5f);
+			float radius = MathF.Max(GameplayConstants.ResolveSelectionRadius(GameContext.World, prop.Entity, GameplayConstants.DefaultPropCollisionRadius), 0.05f);
 			float height = MathF.Max(1.0f, radius * 2.5f);
 			Vector3 center = prop.GlobalPosition;
 

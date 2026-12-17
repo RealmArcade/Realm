@@ -38,6 +38,7 @@ public partial class MapEditorHUD
 		if (GetNodeOrNull<Control>("GenerationOverlay") != null) return true;
 		if (GetNodeOrNull<Control>("AgreementOverlay") != null) return true;
 		if (_scaleMapDialog != null && _scaleMapDialog.IsVisibleInTree()) return true;
+		if (WasmConsoleWindow.IsAnyConsoleUnderPoint(mousePos)) return true;
 		if (FloatingDialogBase.IsMouseOverAnyDialogOpen(mousePos)) return true;
 		return false;
 	}

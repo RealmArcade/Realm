@@ -14,7 +14,7 @@ namespace Realm.Shared.Maps;
 
 public static class PropEntityFactory
 {
-	public static Entity CreateCore(EcsWorld world, string propId, Vector3 position, float rotationY, float scale, float authoredCollisionRadius)
+	public static Entity CreateCore(EcsWorld world, string propId, Vector3 position, float rotationY, float scale, float authoredCollisionRadius, float authoredSelectionRadius = 0f)
 	{
 		Entity entity = world.Create();
 		float placedScale = scale <= 0.001f ? 1f : scale;
@@ -25,13 +25,14 @@ public static class PropEntityFactory
 		world.Add(entity, new RotationY(rotationY));
 		world.Add(entity, new ModelScale(placedScale));
 		world.Add(entity, new CollisionScale(placedScale));
-		world.Add(entity, new CollisionRadius(GameplayConstants.ResolveContactRadius(authoredCollisionRadius, 1f, GameplayConstants.DefaultPropCollisionRadius)));
+		world.Add(entity, new CollisionRadius(GameplayConstants.ResolveContactRadius(authoredCollisionRadius, 1f)));
+		world.Add(entity, new SelectionRadius(authoredSelectionRadius));
 		return entity;
 	}
 
 	public static float ResolveCollisionRadius(PlaceableMetadata metadata)
 	{
-		return GameplayConstants.ResolveContactRadius(metadata.CollisionCircle, 1f, GameplayConstants.DefaultPropCollisionRadius);
+		return GameplayConstants.ResolveContactRadius(metadata.CollisionCircle, 1f);
 	}
 
 	public static Entity Create(EcsWorld world, DefinitionCatalog catalog, string propId, string? cleanId, Vector3 position, float rotationY, float scale, float collisionRadius, int level = 0)
@@ -39,7 +40,7 @@ public static class PropEntityFactory
 		PlaceableMetadata? metadata = FindPlaceable(catalog, propId, cleanId);
 		float bodyRadius = metadata != null ? ResolveCollisionRadius(metadata) : collisionRadius;
 
-		Entity entity = CreateCore(world, propId, position, rotationY, scale, bodyRadius);
+		Entity entity = CreateCore(world, propId, position, rotationY, scale, bodyRadius, metadata?.SelectionCircle ?? 0f);
 		AddResourceNode(world, entity, FindResource(catalog, propId, cleanId), DefinitionCatalog.DefaultResourceAmount(propId), level);
 		return entity;
 	}

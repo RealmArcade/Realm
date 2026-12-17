@@ -453,7 +453,7 @@ public partial class ServerGameAPI
 		ResourceMetadata? resourceMetadata = _map.Catalog.FindResource(resourceType);
 		PlaceableMetadata? metadata = resourceMetadata ?? (PlaceableMetadata?)_map.Catalog.FindProp(resourceType);
 		float collisionRadius = metadata != null ? PropEntityFactory.ResolveCollisionRadius(metadata) : 0f;
-		Entity node = PropEntityFactory.CreateCore(_context.World, resourceType, placed, 0f, 1f, collisionRadius);
+		Entity node = PropEntityFactory.CreateCore(_context.World, resourceType, placed, 0f, 1f, collisionRadius, metadata?.SelectionCircle ?? 0f);
 		if (resourceMetadata != null)
 		{
 			PropEntityFactory.AddHarvestableNode(_context.World, node, resourceMetadata, amount);

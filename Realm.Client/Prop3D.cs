@@ -171,9 +171,19 @@ public partial class Prop3D : Node3D
 		return 1.4f;
 	}
 
+	public virtual float GetSelectionRadius()
+	{
+		if (GameContext.Host != null)
+		{
+			return GameContext.Host.ResolveEntitySelectionRadius(Entity, PropId);
+		}
+
+		return 1.4f;
+	}
+
 	private void UpdateSelectionRingTransform()
 	{
-		Realm.Client.Utils.VisualSelectionHelper.UpdateSelectionRing(this, _selectionRing, _hoverRing, Scale, GetBaseObstacleRadius());
+		Realm.Client.Utils.VisualSelectionHelper.UpdateSelectionRing(this, _selectionRing, _hoverRing, Scale, GetSelectionRadius());
 	}
 
 	public bool IsHovered

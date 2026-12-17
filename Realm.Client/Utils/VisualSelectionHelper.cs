@@ -10,13 +10,13 @@ public static class VisualSelectionHelper
 
 	public static TorusMesh GetOrCreateTorusMesh(float radius)
 	{
-		float r = Mathf.Max(0.4f, (float)System.Math.Round(radius, 2));
+		float r = Mathf.Max(0.05f, (float)System.Math.Round(radius, 2));
 		string key = r.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
 		if (!_sharedTorusMeshes.TryGetValue(key, out var mesh) || !GodotObject.IsInstanceValid(mesh))
 		{
 			mesh = new TorusMesh
 			{
-				InnerRadius = Mathf.Max(0.1f, r - 0.25f),
+				InnerRadius = Mathf.Max(0.01f, r - Mathf.Min(0.25f, r * 0.5f)),
 				OuterRadius = r
 			};
 			_sharedTorusMeshes[key] = mesh;

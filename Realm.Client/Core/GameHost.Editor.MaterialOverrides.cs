@@ -156,11 +156,13 @@ public partial class GameHost
 		{
 			if (!GodotObject.IsInstanceValid(prop) || !MatchesEntityOrAssetKey(prop, normAssetKey)) continue;
 
-			prop.UpdateCollisionCircleScale(ratio);
 			if (prop.Entity != Entity.Null && GameContext.World is { } world && world.IsAlive(prop.Entity))
 			{
 				world.SetOrAdd(prop.Entity, new CollisionRadius(ResolveTemplateCollisionRadius(prop.PropId)));
+				world.SetOrAdd(prop.Entity, new SelectionRadius(ResolveTemplateSelectionCircle(prop.PropId)));
 			}
+
+			prop.UpdateCollisionCircleScale(ratio);
 		}
 	}
 
@@ -170,11 +172,13 @@ public partial class GameHost
 		{
 			if (!GodotObject.IsInstanceValid(unit) || !MatchesEntityOrAssetKey(unit, normAssetKey)) continue;
 
-			unit.UpdateCollisionCircleScale(ratio);
 			if (unit.Entity != Entity.Null && GameContext.World is { } world && world.IsAlive(unit.Entity))
 			{
 				world.SetOrAdd(unit.Entity, new CollisionRadius(ResolveTemplateCollisionRadius(unit.UnitId)));
+				world.SetOrAdd(unit.Entity, new SelectionRadius(ResolveTemplateSelectionCircle(unit.UnitId)));
 			}
+
+			unit.UpdateCollisionCircleScale(ratio);
 		}
 	}
 

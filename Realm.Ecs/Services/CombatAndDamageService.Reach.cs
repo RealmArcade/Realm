@@ -38,27 +38,31 @@ namespace Realm.Ecs.Services
 			if (!_context.World.Has<CollisionRadius>(target)) return 0f;
 
 			float radius = _context.World.Get<CollisionRadius>(target).Value;
+			if (radius <= 0f) return 0f;
 			if (_context.World.Has<CollisionScale>(target))
 			{
 				radius *= _context.World.Get<CollisionScale>(target).Value;
 			}
 
-			return radius;
+			return radius > 0f ? radius : 0f;
 		}
 
 		/// <summary>
 		///     Physical contact radius used by the movement separation system: the authored
 		///     CollisionRadius scaled by CollisionScale, or the shared default fraction of the
-		///     scale when the unit has no authored radius. A non-positive authored radius means the
-		///     value was never set, so it falls back to the default instead of describing a
-		///     zero-width body. Combat uses the same rule so melee reach is consistent with how
-		///     close units can actually get to each other.
+		///     scale when the component is absent. A value at or below zero disables collision
+		///     and resolves to zero. Combat uses the same rule so melee reach is consistent with
+		///     how close units can actually get to each other.
 		/// </summary>
 		private float GetUnitContactRadius(Entity entity)
 		{
 			float scale = _context.World.Has<CollisionScale>(entity) ? _context.World.Get<CollisionScale>(entity).Value : 1.0f;
-			float authoredRadius = _context.World.Has<CollisionRadius>(entity) ? _context.World.Get<CollisionRadius>(entity).Value : 0f;
-			return GameplayConstants.ResolveUnitContactRadius(authoredRadius, scale);
+			if (!_context.World.Has<CollisionRadius>(entity))
+			{
+				return GameplayConstants.ResolveUnitContactRadius(GameplayConstants.DefaultCollisionRadius, scale);
+			}
+
+			return GameplayConstants.ResolveUnitContactRadius(_context.World.Get<CollisionRadius>(entity).Value, scale);
 		}
 
 		/// <summary>

@@ -318,6 +318,7 @@ public partial class GameHost
 		var godotPosition = new Vector3(position.X, position.Y, position.Z);
 
 		var entity = CreateEcsUnit(unitId, name, meta.MaxHp, meta.Damage, meta.Range, meta.Armor, meta.Speed, godotPosition, playerOwner);
+		World.SetOrAdd(entity, new SelectionRadius(meta.SelectionCircle));
 
 		var unit3D = SpawnUnit3D(entity, unitId, modelPath, godotPosition, false, parentPlayer, isFromQueue, executeSpawnShader: true);
 

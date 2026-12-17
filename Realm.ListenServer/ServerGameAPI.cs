@@ -464,6 +464,22 @@ public partial class ServerGameAPI : IGameAPI, IDisposable
 		_context.World.SetOrAdd(entity, new CollisionScale(value));
 	}
 
+	public void SetUnitCollisionCircle(UnitId unit, float value)
+	{
+		Entity entity = ResolveUnit(unit);
+		if (entity == Entity.Null) return;
+
+		_context.World.SetOrAdd(entity, new CollisionRadius(value > 0f ? value : 0f));
+	}
+
+	public void SetUnitSelectionCircle(UnitId unit, float value)
+	{
+		Entity entity = ResolveUnit(unit);
+		if (entity == Entity.Null) return;
+
+		_context.World.SetOrAdd(entity, new SelectionRadius(value > 0f ? value : 0f));
+	}
+
 	public void SetPlayerDamageEffectiveness(int attackingPlayerIndex, int defendingPlayerIndex, float multiplier)
 	{
 		Entity playerEntity = _context.GetPlayerEntity(attackingPlayerIndex);

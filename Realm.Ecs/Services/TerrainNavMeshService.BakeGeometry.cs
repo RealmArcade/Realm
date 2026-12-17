@@ -36,7 +36,7 @@ public partial class TerrainNavMeshService
 		foreach (var obs in obstacles)
 		{
 			float radius = obs.Radius;
-			if (radius <= GameplayConstants.MinimumAuthoredCollisionRadius) continue;
+			if (radius <= 0f) continue;
 
 			float effectiveRadius = radius + AgentRadius + cellSize * 0.5f;
 			float ground = SampleBakeHeight(bakeHeights, obs.Pos.X, obs.Pos.Z, width, depth, quadSize, halfW, halfD);

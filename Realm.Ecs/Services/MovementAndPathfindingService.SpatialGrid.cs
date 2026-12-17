@@ -63,9 +63,7 @@ namespace Realm.Ecs.Services
 				_unitGrid[key] = list;
 			}
 
-			float scale = world.Has<CollisionScale>(entity) ? world.Get<CollisionScale>(entity).Value : 1.0f;
-			float authoredRadius = world.Has<CollisionRadius>(entity) ? world.Get<CollisionRadius>(entity).Value : 0f;
-			float radius = GameplayConstants.ResolveUnitContactRadius(authoredRadius, scale);
+			float radius = ResolveUnitCollisionRadius(entity);
 			bool hasVel = world.Has<Velocity>(entity);
 			Vector3 vel = hasVel ? world.Get<Velocity>(entity).Value : Vector3.Zero;
 
@@ -75,11 +73,20 @@ namespace Realm.Ecs.Services
 		private void PropObstacleQueryAction(Entity entity, ref Position p)
 		{
 			var world = _context.World;
-			float scale = world.Has<CollisionScale>(entity) ? world.Get<CollisionScale>(entity).Value : 1.0f;
-			float radius = world.Has<CollisionRadius>(entity)
-				? world.Get<CollisionRadius>(entity).Value * scale
-				: scale * GameplayConstants.DefaultPropCollisionRadius;
+			float authoredRadius;
+			if (world.Has<CollisionRadius>(entity))
+			{
+				authoredRadius = world.Get<CollisionRadius>(entity).Value;
+				if (authoredRadius <= 0f) return;
+			}
+			else
+			{
+				authoredRadius = GameplayConstants.DefaultPropCollisionRadius;
+			}
 
+			float scale = world.Has<CollisionScale>(entity) ? world.Get<CollisionScale>(entity).Value : 1.0f;
+			float radius = authoredRadius * scale;
+			if (radius <= 0f) return;
 			AddObstacleEntry(entity, p.Value, radius);
 		}
 
@@ -94,15 +101,20 @@ namespace Realm.Ecs.Services
 			var world = _context.World;
 			if (!world.Has<CollisionRadius>(entity)) return;
 
+			float authoredRadius = world.Get<CollisionRadius>(entity).Value;
+			if (authoredRadius <= 0f) return;
+
 			float scale = world.Has<CollisionScale>(entity) ? world.Get<CollisionScale>(entity).Value : 1.0f;
-			float radius = world.Get<CollisionRadius>(entity).Value * scale;
-			if (radius <= GameplayConstants.MinimumAuthoredCollisionRadius) return;
+			float radius = authoredRadius * scale;
+			if (radius <= 0f) return;
 
 			AddObstacleEntry(entity, p.Value, radius);
 		}
 
 		private void AddObstacleEntry(Entity entity, Vector3 pos, float radius)
 		{
+			if (radius <= 0f) return;
+
 			var world = _context.World;
 			if (world.Has<Dead>(entity)) return;
 

@@ -64,6 +64,8 @@ public partial class GameHost
 
 		World.SetOrAdd(entity, new ModelScale(scale));
 
+		World.SetOrAdd(entity, new SelectionRadius(meta.SelectionCircle));
+
 		return unit3D;
 	}
 

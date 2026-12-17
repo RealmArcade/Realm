@@ -366,6 +366,8 @@ public partial class GameHost
 			World.Add(bldEntity, new CollisionRadius(ResolveTemplateCollisionRadius(buildType)));
 		}
 
+		World.SetOrAdd(bldEntity, new SelectionRadius(meta.SelectionCircle));
+
 		EnsureBuildingModel(bldEntity, targetPos);
 
 		var buildTask = new BuildTask(bldEntity, buildTime);

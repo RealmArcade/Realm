@@ -42,6 +42,10 @@ public abstract class PlaceableMetadata
 	[SchemaUnit("m")]
 	public float CollisionCircle { get; set; }
 
+	[SchemaDescription("The radius of the selection ring the placeable draws and the area a click selects it within, in metres. Zero uses the collision footprint radius.")]
+	[SchemaUnit("m")]
+	public float SelectionCircle { get; set; }
+
 	[SchemaDescription("How strongly the model brightens the terrain colour underneath it, from no effect to fully lit.")]
 	public float Brightness { get; set; } = 0.5f;
 

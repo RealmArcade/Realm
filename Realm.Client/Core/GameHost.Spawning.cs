@@ -108,6 +108,8 @@ public partial class GameHost
 		World.SetOrAdd(entity, new BuildingSpawnOffset(new System.Numerics.Vector3(0f, 0f, 8f)));
 
 		if (GameContext.ServerSession != null) return;
+
+		World.SetOrAdd(entity, new SelectionRadius(meta?.SelectionCircle ?? 0f));
 		if (World.Has<CollisionRadius>(entity)) return;
 
 		float baseRadius = meta != null

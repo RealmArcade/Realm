@@ -191,6 +191,8 @@ public partial class GameHost
 				unit3D.SetTransform3D(in item.FinalTransform, in item.NextPos, item.TargetRotY, in item.TargetBasis, in item.FinalScaleVec, item.ClampedScale);
 			}
 
+			unit3D.SyncSelectionCircleRadius();
+
 			if (shouldDriveUnitAnimations && !unit3D.IsCulled && unit3D.Visible)
 			{
 				string action = DetermineUnitAnimation(item.Entity);

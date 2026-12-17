@@ -55,8 +55,11 @@ public static class PlacementQueries
 				return;
 			}
 
+			if (World.Has<CollisionRadius>(entity) && World.Get<CollisionRadius>(entity).Value <= 0f) return;
+
 			float defaultRadius = World.Has<PropIdentity>(entity) ? GameplayConstants.DefaultPropCollisionRadius : GameplayConstants.DefaultCollisionRadius;
 			float entityRadius = GameplayConstants.ResolveBodyRadius(World, entity, defaultRadius);
+			if (entityRadius <= 0f) return;
 			float minDist = MathF.Max(clearance, entityRadius + 0.5f);
 			float dx = position.X - pos.Value.X;
 			float dz = position.Z - pos.Value.Z;
@@ -76,6 +79,7 @@ public static class PlacementQueries
 		World.Query(in query, (Entity entity, ref Position entityPos) =>
 		{
 			if (entity == ignoreEntity) return;
+			if (World.Has<CollisionRadius>(entity) && World.Get<CollisionRadius>(entity).Value <= 0f) return;
 
 			float r1 = checkRadius;
 			float r2 = 1.2f;

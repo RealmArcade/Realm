@@ -115,6 +115,32 @@ public partial interface IGameAPI
 	void SetUnitScale(UnitId unit, float value);
 
 	/// <summary>
+	/// Sets the collision circle radius of the specified unit instance, in metres.
+	/// </summary>
+	/// <remarks>
+	/// The collision circle is the footprint the unit blocks movement with and, when no separate selection circle is set,
+	/// the radius used to draw the selection ring and to pick the unit with a click. A value of zero or less disables
+	/// collision: the unit blocks no movement and adds no obstacle to the navigation mesh. The change reaches clients on the
+	/// next replicated update.
+	/// </remarks>
+	/// <param name="unit">The unit identifier.</param>
+	/// <param name="value">Collision circle radius in metres; zero or less disables collision.</param>
+	void SetUnitCollisionCircle(UnitId unit, float value);
+
+	/// <summary>
+	/// Sets the selection circle radius of the specified unit instance, in metres.
+	/// </summary>
+	/// <remarks>
+	/// The selection circle decides the size of the green selection ring and the area a click selects the unit within, so a
+	/// larger value makes clicking easier and a smaller value requires a more precise click. A value of zero or less clears
+	/// the instance override so selection falls back to the collision circle radius. The change reaches clients on the next
+	/// replicated update.
+	/// </remarks>
+	/// <param name="unit">The unit identifier.</param>
+	/// <param name="value">Selection circle radius in metres; zero or less falls back to the collision circle.</param>
+	void SetUnitSelectionCircle(UnitId unit, float value);
+
+	/// <summary>
 	/// Sets whether the specified unit is invulnerable to all damage.
 	/// </summary>
 	/// <param name="unit">The unit identifier.</param>

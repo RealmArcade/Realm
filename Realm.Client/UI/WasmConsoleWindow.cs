@@ -47,7 +47,21 @@ public partial class WasmConsoleWindow : Window
 
 	public static bool IsAnyConsoleUnderPointer => GameContext.HasWasmConsole && GameContext.WasmConsole.IsPointerOver;
 
-	private bool IsPointerOver => Visible && GuiGetHoveredControl() != null;
+	public static bool IsAnyConsoleUnderPoint(Vector2 parentViewportPosition) =>
+		GameContext.HasWasmConsole && GameContext.WasmConsole.ContainsPointer(parentViewportPosition);
+
+	private bool IsPointerOver
+	{
+		get
+		{
+			if (!Visible) return false;
+			if (GuiGetHoveredControl() != null) return true;
+			return ContainsPointer(GetTree().Root.GetMousePosition());
+		}
+	}
+
+	private bool ContainsPointer(Vector2 parentViewportPosition) =>
+		Visible && new Rect2(Position, Size).HasPoint(parentViewportPosition);
 
 	public static bool IsSinglePlayerOrTestMode()
 	{

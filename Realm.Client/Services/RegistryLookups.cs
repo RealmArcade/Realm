@@ -10,7 +10,15 @@ public static class RegistryLookups
 		if (string.IsNullOrEmpty(primaryKey)) return 1.0f;
 		if (registries.Placeables.Find(primaryKey) is not { } metadata) return 1.0f;
 
-		return metadata.CollisionCircle > 0f ? metadata.CollisionCircle : 1.0f;
+		return metadata.CollisionCircle > 0f ? metadata.CollisionCircle : 0f;
+	}
+
+	public static float GetRegistrySelectionCircle(RegistryService registries, string primaryKey)
+	{
+		if (string.IsNullOrEmpty(primaryKey)) return 0f;
+		if (registries.Placeables.Find(primaryKey) is not { } metadata) return 0f;
+
+		return metadata.SelectionCircle > 0f ? metadata.SelectionCircle : 0f;
 	}
 
 	public static bool TryGetRegistryBrightness(RegistryService registries, string key, out float brightness)

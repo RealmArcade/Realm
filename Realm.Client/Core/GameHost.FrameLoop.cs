@@ -329,6 +329,7 @@ public partial class GameHost
 
 	public void UncarveObstacle(System.Numerics.Vector3 pos, float radius)
 	{
+		if (radius <= 0f) return;
 		if (!GameContext.SessionState.IsMapEditorMode) return;
 		if (GameContext.World != null && World.IsAlive(GameContext.Simulation.WorldEntity) && World.Has<TerrainState>(GameContext.Simulation.WorldEntity))
 		{

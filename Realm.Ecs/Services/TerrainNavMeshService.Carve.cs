@@ -25,6 +25,7 @@ public partial class TerrainNavMeshService
 	/// <param name="radius">How far from the centre the obstacle blocks movement.</param>
 	public void CarveObstacle(ref TerrainState state, Vector3 pos, float radius)
 	{
+		if (radius <= 0f) return;
 		DtNavMesh? navMesh = state.NavMesh;
 		if (navMesh == null) return;
 		int width = state.Width;
@@ -45,6 +46,7 @@ public partial class TerrainNavMeshService
 	/// <param name="halfDepth">Half the obstacle's size along Z.</param>
 	public void CarveObstacleBox(ref TerrainState state, Vector3 pos, float halfWidth, float halfDepth)
 	{
+		if (halfWidth <= 0f || halfDepth <= 0f) return;
 		DtNavMesh? navMesh = state.NavMesh;
 		if (navMesh == null) return;
 		int width = state.Width;
@@ -245,6 +247,7 @@ public partial class TerrainNavMeshService
 	/// <param name="radius">How far from the centre the obstacle blocked movement.</param>
 	public void UncarveObstacle(ref TerrainState state, Vector3 pos, float radius)
 	{
+		if (radius <= 0f) return;
 		DtNavMesh? navMesh = state.NavMesh;
 		if (navMesh == null) return;
 		int width = state.Width;
@@ -265,6 +268,7 @@ public partial class TerrainNavMeshService
 	/// <param name="halfDepth">Half the obstacle's size along Z.</param>
 	public void UncarveObstacleBox(ref TerrainState state, Vector3 pos, float halfWidth, float halfDepth)
 	{
+		if (halfWidth <= 0f || halfDepth <= 0f) return;
 		DtNavMesh? navMesh = state.NavMesh;
 		if (navMesh == null) return;
 		int width = state.Width;

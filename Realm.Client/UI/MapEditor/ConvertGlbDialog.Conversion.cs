@@ -155,7 +155,8 @@ public partial class ConvertGlbDialog
 			{
 				SimplificationRatio = 0.5f,
 				MaxTextureResolution = maxRes,
-				ForceReDecimate = true
+				ForceReDecimate = true,
+				CanonicalSizeTargetMeters = GlbSizeNormalizer.DefaultTargetSizeMeters
 			},
 			chromaKey: chromaKeyHex,
 			sourceProfileImageWebp: sourceProfileImageWebp);

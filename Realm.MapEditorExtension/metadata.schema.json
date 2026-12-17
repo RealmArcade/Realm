@@ -1600,6 +1600,12 @@
                 "description": "The radius of the footprint the placeable blocks with, in metres. Zero lets other units walk through it.",
                 "x-realm-unit": "m"
               },
+              "SelectionCircle": {
+                "type": "number",
+                "title": "SelectionCircle",
+                "description": "The radius of the selection ring the placeable draws and the area a click selects it within, in metres. Zero uses the collision footprint radius.",
+                "x-realm-unit": "m"
+              },
               "Brightness": {
                 "type": "number",
                 "title": "Brightness",
@@ -1985,6 +1991,12 @@
                 "description": "The radius of the footprint the placeable blocks with, in metres. Zero lets other units walk through it.",
                 "x-realm-unit": "m"
               },
+              "SelectionCircle": {
+                "type": "number",
+                "title": "SelectionCircle",
+                "description": "The radius of the selection ring the placeable draws and the area a click selects it within, in metres. Zero uses the collision footprint radius.",
+                "x-realm-unit": "m"
+              },
               "Brightness": {
                 "type": "number",
                 "title": "Brightness",
@@ -2231,6 +2243,12 @@
                 "type": "number",
                 "title": "CollisionCircle",
                 "description": "The radius of the footprint the placeable blocks with, in metres. Zero lets other units walk through it.",
+                "x-realm-unit": "m"
+              },
+              "SelectionCircle": {
+                "type": "number",
+                "title": "SelectionCircle",
+                "description": "The radius of the selection ring the placeable draws and the area a click selects it within, in metres. Zero uses the collision footprint radius.",
                 "x-realm-unit": "m"
               },
               "Brightness": {

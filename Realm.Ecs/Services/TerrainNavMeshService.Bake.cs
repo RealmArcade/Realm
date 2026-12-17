@@ -57,7 +57,9 @@ public partial class TerrainNavMeshService
 		{
 			for (int index = 0; index < _authoritativeObstaclePositions.Count; index++)
 			{
-				_navMeshObstacles.Add((_authoritativeObstaclePositions[index], _authoritativeObstacleRadii[index]));
+				float radius = _authoritativeObstacleRadii[index];
+				if (radius <= 0f) continue;
+				_navMeshObstacles.Add((_authoritativeObstaclePositions[index], radius));
 			}
 
 			return _navMeshObstacles;
@@ -115,8 +117,10 @@ public partial class TerrainNavMeshService
 		int count = Math.Min(positions.Length, radii.Length);
 		for (int index = 0; index < count; index++)
 		{
+			float radius = radii[index];
+			if (radius <= 0f) continue;
 			_authoritativeObstaclePositions.Add(positions[index]);
-			_authoritativeObstacleRadii.Add(radii[index]);
+			_authoritativeObstacleRadii.Add(radius);
 		}
 	}
 

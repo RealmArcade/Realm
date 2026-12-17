@@ -622,6 +622,9 @@ namespace Realm.Ecs.Services
 
 		private Vector3 CalculateSteering(Entity entity, Vector3 current, Vector3 desiredVelocity, float actualSpeed, bool stuck)
 		{
+			float moverRadius = ResolveUnitCollisionRadius(entity);
+			if (moverRadius <= 0f) return desiredVelocity;
+
 			Vector3 cohesion = Vector3.Zero;
 			Vector3 alignment = Vector3.Zero;
 			Vector3 separation = Vector3.Zero;
@@ -635,7 +638,7 @@ namespace Realm.Ecs.Services
 				for (int dz = -1; dz <= 1; dz++)
 				{
 					long key = ((long)(currentCellX + dx) << 32) | (uint)(currentCellZ + dz);
-					AccumulateSteeringForces(entity, current, key, ref cohesion, ref alignment, ref separation, ref neighborCount);
+					AccumulateSteeringForces(entity, current, key, moverRadius, ref cohesion, ref alignment, ref separation, ref neighborCount);
 				}
 			}
 

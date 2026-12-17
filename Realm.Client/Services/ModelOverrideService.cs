@@ -15,12 +15,12 @@ public class ModelOverrideService
 	public float GetModelCollisionCircleRatio(string primaryKey, string assetKey, Func<string, string> normalizeAssetKeyFunc)
 	{
 		string normPrimary = normalizeAssetKeyFunc(primaryKey);
-		if (!string.IsNullOrEmpty(normPrimary) && ModelCollisionCircleRatios.TryGetValue(normPrimary, out float val1) && val1 > 0f)
-			return val1;
+		if (!string.IsNullOrEmpty(normPrimary) && ModelCollisionCircleRatios.TryGetValue(normPrimary, out float val1))
+			return val1 > 0f ? val1 : 0f;
 
 		string normAsset = normalizeAssetKeyFunc(assetKey);
-		if (!string.IsNullOrEmpty(normAsset) && ModelCollisionCircleRatios.TryGetValue(normAsset, out float val2) && val2 > 0f)
-			return val2;
+		if (!string.IsNullOrEmpty(normAsset) && ModelCollisionCircleRatios.TryGetValue(normAsset, out float val2))
+			return val2 > 0f ? val2 : 0f;
 
 		return GameContext.RegistryService.GetRegistryCollisionCircleRatio(primaryKey);
 	}
@@ -154,6 +154,13 @@ public class ModelOverrideService
 		if (entity == Entity.Null || GameContext.World is not { } world || !world.IsAlive(entity)) return;
 
 		world.SetOrAdd(entity, new CollisionRadius(baseRadius));
+	}
+
+	public void UpdateSelectionRadius(Entity entity, float authoredSelectionRadius)
+	{
+		if (entity == Entity.Null || GameContext.World is not { } world || !world.IsAlive(entity)) return;
+
+		world.SetOrAdd(entity, new SelectionRadius(authoredSelectionRadius));
 	}
 
 	public bool TryGetModelYOffset(string key, Func<string, string> normalizeFunc, out float offset)

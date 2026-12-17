@@ -139,11 +139,7 @@ public partial class GameHost
 		if (string.IsNullOrEmpty(templateId)) return GameplayConstants.DefaultCollisionRadius;
 
 		float authoredCollisionRadius = GetModelCollisionCircleRatio(templateId);
-
-		if (UnitRegistry.ContainsKey(templateId)) return GameplayConstants.ResolveContactRadius(authoredCollisionRadius, 1f, GameplayConstants.DefaultCollisionRadius);
-		if (BuildingRegistry.ContainsKey(templateId)) return GameplayConstants.ResolveContactRadius(authoredCollisionRadius, 1f, GameplayConstants.DefaultBuildingCollisionRadius);
-
-		return GameplayConstants.ResolveContactRadius(authoredCollisionRadius, 1f, GameplayConstants.DefaultPropCollisionRadius);
+		return GameplayConstants.ResolveContactRadius(authoredCollisionRadius, 1f);
 	}
 
 	public float ResolveEntityBodyRadius(Entity entity, string templateId)
@@ -154,6 +150,37 @@ public partial class GameHost
 		}
 
 		return ResolveTemplateCollisionRadius(templateId);
+	}
+
+	public float ResolveTemplateSelectionCircle(string templateId)
+	{
+		if (string.IsNullOrEmpty(templateId)) return 0f;
+		return GameContext.RegistryService.GetRegistrySelectionCircle(templateId);
+	}
+
+	public float ResolveTemplateSelectionRadius(string templateId)
+	{
+		if (string.IsNullOrEmpty(templateId)) return GameplayConstants.DefaultCollisionRadius;
+
+		float authoredSelectionRadius = ResolveTemplateSelectionCircle(templateId);
+		if (authoredSelectionRadius > GameplayConstants.MinimumAuthoredCollisionRadius) return authoredSelectionRadius;
+
+		return ResolveTemplateCollisionRadius(templateId);
+	}
+
+	public float ResolveEntitySelectionRadius(Entity entity, string templateId)
+	{
+		if (GameContext.World != null && entity != Entity.Null && GameContext.World.IsAlive(entity) && GameContext.World.Has<SelectionRadius>(entity))
+		{
+			float authoredSelectionRadius = GameContext.World.Get<SelectionRadius>(entity).Value;
+			if (authoredSelectionRadius > GameplayConstants.MinimumAuthoredCollisionRadius)
+			{
+				float scale = GameContext.World.Has<CollisionScale>(entity) ? GameContext.World.Get<CollisionScale>(entity).Value : 1.0f;
+				return GameplayConstants.ResolveContactRadius(authoredSelectionRadius, scale);
+			}
+		}
+
+		return ResolveEntityBodyRadius(entity, templateId);
 	}
 
 	private float GetRegistryCollisionCircleRatio(string primaryKey)
@@ -483,14 +510,15 @@ public partial class GameHost
 		unit.UpdateModelScale(GetModelScale(unit));
 		unit.UpdateModelYOffset(GetModelYOffset(unit));
 
-		float circleRatio = GetModelCollisionCircleRatio(unit);
-		unit.UpdateCollisionCircleScale(circleRatio);
-
 		if (GameContext.ServerSession == null)
 		{
 			float baseRadius = ResolveTemplateCollisionRadius(unit.UnitId);
 			GameContext.ModelOverrideService.UpdateCollisionRadius(unit.Entity, baseRadius);
+			GameContext.ModelOverrideService.UpdateSelectionRadius(unit.Entity, ResolveTemplateSelectionCircle(unit.UnitId));
 		}
+
+		float circleRatio = GetModelCollisionCircleRatio(unit);
+		unit.UpdateCollisionCircleScale(circleRatio);
 
 		if (unit.IsPreview) return;
 
@@ -514,11 +542,12 @@ public partial class GameHost
 		prop.UpdateVisualScale(GetModelScale(prop));
 		prop.UpdateVisualYOffset(GetModelYOffset(prop));
 
-		float circleRatio = GetModelCollisionCircleRatio(prop);
-		prop.UpdateCollisionCircleScale(circleRatio);
-
 		float baseRadius = ResolveTemplateCollisionRadius(prop.PropId);
 		GameContext.ModelOverrideService.UpdateCollisionRadius(prop.Entity, baseRadius);
+		GameContext.ModelOverrideService.UpdateSelectionRadius(prop.Entity, ResolveTemplateSelectionCircle(prop.PropId));
+
+		float circleRatio = GetModelCollisionCircleRatio(prop);
+		prop.UpdateCollisionCircleScale(circleRatio);
 
 		if (prop.IsPreview) return;
 

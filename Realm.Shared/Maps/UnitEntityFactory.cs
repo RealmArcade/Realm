@@ -111,6 +111,7 @@ public static class UnitEntityFactory
 		world.SetOrAdd(entity, new RotationY(rotationY));
 		world.SetOrAdd(entity, new ModelScale(modelScale));
 		world.SetOrAdd(entity, new CollisionScale(placedScale));
+		world.SetOrAdd(entity, new SelectionRadius(metadata.SelectionCircle));
 		if (metadata.IncludeInDefaultHotkeySelection) world.SetOrAdd(entity, new IncludeInDefaultHotkeySelection());
 
 		if (bypassPopulation) world.Add(entity, new BypassPopulationTag());
@@ -231,6 +232,7 @@ public static class UnitEntityFactory
 
 		world.SetOrAdd(entity, new ModelScale(metadata.Scale));
 		world.SetOrAdd(entity, new CollisionScale(1f));
+		world.SetOrAdd(entity, new SelectionRadius(metadata.SelectionCircle));
 
 		if (metadata.IncludeInDefaultHotkeySelection) world.SetOrAdd(entity, new IncludeInDefaultHotkeySelection());
 		else if (world.Has<IncludeInDefaultHotkeySelection>(entity)) world.Remove<IncludeInDefaultHotkeySelection>(entity);
@@ -308,12 +310,12 @@ public static class UnitEntityFactory
 
 	public static float ResolveCollisionRadius(UnitMetadata metadata)
 	{
-		return GameplayConstants.ResolveContactRadius(metadata.CollisionCircle, 1f, GameplayConstants.DefaultBuildingCollisionRadius);
+		return GameplayConstants.ResolveContactRadius(metadata.CollisionCircle, 1f);
 	}
 
 	public static float ResolveUnitCollisionRadius(UnitMetadata metadata)
 	{
-		return GameplayConstants.ResolveContactRadius(metadata.CollisionCircle, 1f, GameplayConstants.DefaultCollisionRadius);
+		return GameplayConstants.ResolveContactRadius(metadata.CollisionCircle, 1f);
 	}
 
 	public static Entity CreateCore(

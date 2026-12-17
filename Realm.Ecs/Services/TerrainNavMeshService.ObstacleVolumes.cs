@@ -70,8 +70,9 @@ public partial class TerrainNavMeshService
 
 	private void CollectObstacle(Entity entity, Vector3 position, float authoredRadius)
 	{
+		if (authoredRadius <= 0f) return;
 		float radius = ResolveObstacleRadius(entity, authoredRadius);
-		if (radius <= GameplayConstants.MinimumAuthoredCollisionRadius) return;
+		if (radius <= 0f) return;
 		_navMeshObstacles.Add((position, radius));
 	}
 
@@ -88,8 +89,9 @@ public partial class TerrainNavMeshService
 	private void CheckObstacle(Entity entity, Vector3 position, float authoredRadius)
 	{
 		if (_isCellBlockedByOtherObstacle) return;
+		if (authoredRadius <= 0f) return;
 		float radius = ResolveObstacleRadius(entity, authoredRadius);
-		if (radius <= GameplayConstants.MinimumAuthoredCollisionRadius) return;
+		if (radius <= 0f) return;
 		float dx = _checkCellX - position.X;
 		float dz = _checkCellZ - position.Z;
 		if (dx * dx + dz * dz <= radius * radius)
@@ -100,9 +102,12 @@ public partial class TerrainNavMeshService
 
 	private float ResolveObstacleRadius(Entity entity, float authoredRadius)
 	{
+		if (authoredRadius <= 0f) return 0f;
+
 		EcsWorld? world = _context.World;
 		float scale = (world != null && world.Has<CollisionScale>(entity)) ? world.Get<CollisionScale>(entity).Value : 1.0f;
-		return authoredRadius * scale;
+		float radius = authoredRadius * scale;
+		return radius > 0f ? radius : 0f;
 	}
 
 	private bool IsPointCoveredByAnyObstacle(float px, float pz)

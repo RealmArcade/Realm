@@ -1342,30 +1342,26 @@
         </member>
         <member name="F:Realm.Ecs.Common.GameplayConstants.DefaultCollisionRadius">
             <summary>
-                Contact radius assumed when a unit has no authored CollisionRadius, expressed as a
-                fraction of its collision scale. Shared by the movement separation system and the
-                combat melee reach so both agree on how close units can get.
+                Contact radius assumed for a unit whose CollisionRadius component is absent, expressed
+                as a fraction of its collision scale. An explicit radius at or below zero disables collision.
             </summary>
         </member>
         <member name="F:Realm.Ecs.Common.GameplayConstants.DefaultPropCollisionRadius">
             <summary>
-                Contact radius assumed for props (trees, rocks, ...) that have no authored
-                CollisionRadius, expressed as a fraction of their collision scale.
+                Contact radius assumed for props (trees, rocks, ...) whose CollisionRadius component is
+                absent, expressed as a fraction of their collision scale.
             </summary>
         </member>
         <member name="F:Realm.Ecs.Common.GameplayConstants.DefaultBuildingCollisionRadius">
             <summary>
-                Contact radius assumed for a building whose template authors no collision circle,
-                expressed as a fraction of its collision scale. A building is a body the movement
-                step, the collision grid and the navigation bake all path around, so it needs a
-                radius even when the map never authored one.
+                Contact radius assumed for buildings whose CollisionRadius component is absent, expressed
+                as a fraction of their collision scale.
             </summary>
         </member>
         <member name="F:Realm.Ecs.Common.GameplayConstants.MinimumAuthoredCollisionRadius">
             <summary>
-                Authored CollisionRadius values at or below this are treated as "never authored"
-                rather than as a real body size. Shared by movement separation and combat so both
-                agree on when the default body size applies.
+                Collision radius values at or below this have no collision. Movement separation, obstacle
+                collision and navigation obstacle collection skip these bodies.
             </summary>
         </member>
         <member name="F:Realm.Ecs.Common.GameplayConstants.CollisionSeparationFactor">
@@ -1379,23 +1375,28 @@
         </member>
         <member name="M:Realm.Ecs.Common.GameplayConstants.ResolveUnitContactRadius(System.Single,System.Single)">
             <summary>
-                Resolves the contact radius of a unit body: the authored CollisionRadius scaled by
-                CollisionScale, or the default radius when the body size was never authored
-                (missing, zero or negative). Combat melee reach must use the same value the movement
-                separation uses, otherwise the two disagree on how wide a body is.
+                Resolves the contact radius of a unit body from its authored CollisionRadius and
+                CollisionScale. A value at or below zero disables collision and resolves to zero.
             </summary>
         </member>
-        <member name="M:Realm.Ecs.Common.GameplayConstants.ResolveContactRadius(System.Single,System.Single,System.Single)">
+        <member name="M:Realm.Ecs.Common.GameplayConstants.ResolveContactRadius(System.Single,System.Single)">
             <summary>
                 Resolves the contact radius of a body from its authored CollisionRadius and
-                CollisionScale, falling back to the supplied default when the body size was never
-                authored (missing, zero or negative).
+                CollisionScale. A value at or below zero disables collision and resolves to zero.
             </summary>
         </member>
         <member name="M:Realm.Ecs.Common.GameplayConstants.ResolveBodyRadius(Realm.Ecs.EcsWorld,Realm.Ecs.Entity,System.Single)">
             <summary>
                 Resolves the world-space contact radius of an entity from the shared collision
-                components, so picking, placement and simulation all agree on how wide a body is.
+                components. A CollisionRadius at or below zero disables collision; an absent component
+                falls back to the default radius scaled by CollisionScale.
+            </summary>
+        </member>
+        <member name="M:Realm.Ecs.Common.GameplayConstants.ResolveSelectionRadius(Realm.Ecs.EcsWorld,Realm.Ecs.Entity,System.Single)">
+            <summary>
+                Resolves the world-space selection radius of an entity. An authored <see cref="T:Realm.Ecs.Components.Core.SelectionRadius"/> above zero
+                wins and is scaled by <see cref="T:Realm.Ecs.Components.Core.CollisionScale"/>; otherwise the body's collision radius is used so the
+                selection circle follows the collision footprint when no separate value is set.
             </summary>
         </member>
         <member name="T:Realm.Ecs.Common.IdExtensions">
@@ -4474,6 +4475,18 @@
         </member>
         <member name="M:Realm.Ecs.Components.Core.ScriptZonesState.Clear">
             <summary>Drops every zone the map registered.</summary>
+        </member>
+        <member name="T:Realm.Ecs.Components.Core.SelectionRadius">
+            <summary>
+                Stores the authored horizontal radius of a placeable's selection circle, which decides the size of its selection
+                ring and the area a click picks it within. A value at or below the minimum falls back to the collision radius.
+            </summary>
+        </member>
+        <member name="M:Realm.Ecs.Components.Core.SelectionRadius.#ctor(System.Single)">
+            <summary>
+                Stores the authored horizontal radius of a placeable's selection circle, which decides the size of its selection
+                ring and the area a click picks it within. A value at or below the minimum falls back to the collision radius.
+            </summary>
         </member>
         <member name="T:Realm.Ecs.Components.Core.SoulboundItemIdArray">
             <summary>
@@ -9439,10 +9452,9 @@
             <summary>
                 Physical contact radius used by the movement separation system: the authored
                 CollisionRadius scaled by CollisionScale, or the shared default fraction of the
-                scale when the unit has no authored radius. A non-positive authored radius means the
-                value was never set, so it falls back to the default instead of describing a
-                zero-width body. Combat uses the same rule so melee reach is consistent with how
-                close units can actually get to each other.
+                scale when the component is absent. A value at or below zero disables collision
+                and resolves to zero. Combat uses the same rule so melee reach is consistent with
+                how close units can actually get to each other.
             </summary>
         </member>
         <member name="M:Realm.Ecs.Services.CombatAndDamageService.GetMinimumMeleeContactReach(Realm.Ecs.Entity,Realm.Ecs.Entity)">
@@ -10298,10 +10310,11 @@
                 as a flat ground marker - blocks nothing, exactly as it contributes no obstacle volume to the navigation bake.
             </summary>
         </member>
-        <member name="M:Realm.Ecs.Services.MovementAndPathfindingService.GhostsUnitCollision(Realm.Ecs.Entity,Realm.Ecs.Entity)">
+        <member name="M:Realm.Ecs.Services.MovementAndPathfindingService.GhostsUnitCollision(Realm.Ecs.Entity,Realm.Ecs.Entity,System.Single,System.Single)">
             <summary>
-                Answers whether the moving body passes through the other body instead of being stopped by it, which is what a
-                hero does to every soldier and what a worker does to every worker of another player.
+                Answers whether the moving body passes through the other body instead of being stopped by it: a body with no
+                collision radius passes through every body, and otherwise a hero passes through every soldier and a worker
+                passes through every worker of another player.
             </summary>
             <remarks>
                 A hero is not body-blocked by soldiers, so a hero's retreat is never walled in by its own army. The rule is
