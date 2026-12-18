@@ -28,7 +28,7 @@ public sealed class PlaytestLedgerService
 		for (int index = 0; index < codes.Count; index++)
 		{
 			if (!PlaytestVoteCode.TryRead(codes[index], out PlaytestVoteRecord existing, out _)) continue;
-			if (existing.SteamId != record.SteamId) continue;
+			if (existing.TesterId != record.TesterId) continue;
 
 			existingIndex = index;
 			break;
@@ -68,16 +68,16 @@ public sealed class PlaytestLedgerService
 		string path = GetLedgerPath(mapKey);
 		List<string> codes = ReadCodes(path);
 
-		var testers = new HashSet<ulong>();
+		var testers = new HashSet<ushort>();
 		int notReady = 0;
-		var countedNotReady = new HashSet<ulong>();
+		var countedNotReady = new HashSet<ushort>();
 
 		foreach (string code in codes)
 		{
 			if (!PlaytestVoteCode.TryRead(code, out PlaytestVoteRecord record, out _)) continue;
-			if (!testers.Add(record.SteamId)) continue;
+			if (!testers.Add(record.TesterId)) continue;
 			if (record.Vote != PlaytestVote.NotReady) continue;
-			if (countedNotReady.Add(record.SteamId)) notReady++;
+			if (countedNotReady.Add(record.TesterId)) notReady++;
 		}
 
 		return new PlaytestLedgerSummary(testers.Count, notReady);

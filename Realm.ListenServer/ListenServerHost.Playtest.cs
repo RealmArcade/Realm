@@ -48,7 +48,7 @@ public partial class ListenServerHost
 		string mapTitle = ResolvePlaytestMapTitle();
 		string mapKey = PlaytestStore.BuildNameKey(mapTitle);
 		var vote = (PlaytestVote)message.Vote;
-		string code = PlaytestVoteCode.Create(steamId, mapKey, vote, DateTimeOffset.UtcNow);
+		string code = PlaytestVoteCode.Create(steamId, mapKey, vote);
 
 		bool replaced = _playtestVotes.ContainsKey(steamId);
 		_playtestVotes[steamId] = vote;

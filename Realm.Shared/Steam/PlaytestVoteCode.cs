@@ -1,8 +1,6 @@
 using System;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace Realm.Shared.Steam;
 
@@ -13,64 +11,69 @@ public enum PlaytestVote : byte
 	Playtested = 1
 }
 
-public readonly record struct PlaytestVoteRecord(ulong SteamId, string MapKey, PlaytestVote Vote, DateTimeOffset IssuedAt);
+public readonly record struct PlaytestVoteRecord(ushort TesterId, PlaytestVote Vote);
 
 public static class PlaytestVoteCode
 {
-	public const byte FormatVersion = 1;
+	private const int CodeBytes = 4;
 
-	private const int NonceBytes = 12;
-
-	private const int TagBytes = 16;
-
-	private const int MinimumEnvelopeBytes = 1 + NonceBytes + TagBytes + 1;
-
-	private const int MaximumEnvelopeBytes = 4096;
-
-	private const string KeyMaterial = "Realm playtest ledger envelope v1 - not a secret, ships in every build";
-
-	private static readonly byte[] Key = SHA256.HashData(Encoding.UTF8.GetBytes(KeyMaterial));
-
-	private static readonly byte[] AssociatedData = Encoding.UTF8.GetBytes("realm.playtest.vote");
-
-	private static readonly JsonSerializerOptions JsonOptions = new()
+	public static string Create(ulong steamId, string mapKey, PlaytestVote vote)
 	{
-		DefaultIgnoreCondition = JsonIgnoreCondition.Never,
-		PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-	};
-
-	public static string Create(ulong steamId, string mapKey, PlaytestVote vote, DateTimeOffset issuedAt)
-	{
-		var payload = new Envelope
-		{
-			SteamId = steamId,
-			MapKey = mapKey ?? string.Empty,
-			Vote = (int)vote,
-			IssuedAt = issuedAt.ToUnixTimeSeconds()
-		};
-
-		byte[] plaintext = JsonSerializer.SerializeToUtf8Bytes(payload, JsonOptions);
-		byte[] nonce = RandomNumberGenerator.GetBytes(NonceBytes);
-		byte[] ciphertext = new byte[plaintext.Length];
-		byte[] tag = new byte[TagBytes];
-
-		using (var aes = new AesGcm(Key, TagBytes))
-		{
-			aes.Encrypt(nonce, plaintext, ciphertext, tag, AssociatedData);
-		}
-
-		byte[] envelope = new byte[1 + NonceBytes + TagBytes + ciphertext.Length];
-		envelope[0] = FormatVersion;
-		nonce.CopyTo(envelope, 1);
-		tag.CopyTo(envelope, 1 + NonceBytes);
-		ciphertext.CopyTo(envelope, 1 + NonceBytes + TagBytes);
-
-		return ToBase64Url(envelope);
+		byte[] bytes = new byte[CodeBytes];
+		bytes[0] = MapKeyByte(mapKey);
+		ushort testerId = TesterId(steamId);
+		bytes[1] = (byte)(testerId >> 8);
+		bytes[2] = (byte)testerId;
+		bytes[3] = (byte)vote;
+		return Convert.ToBase64String(bytes).TrimEnd('=');
 	}
 
 	public static bool TryRead(string? code, out PlaytestVoteRecord record, out string failure)
 	{
-		record = default;
+		if (!TryDecode(code, out _, out ushort testerId, out PlaytestVote vote, out failure))
+		{
+			record = default;
+			return false;
+		}
+
+		record = new PlaytestVoteRecord(testerId, vote);
+		return true;
+	}
+
+	public static bool TryReadFor(string? code, string mapKey, out PlaytestVoteRecord record, out string failure)
+	{
+		if (!TryDecode(code, out byte mapByte, out ushort testerId, out PlaytestVote vote, out failure))
+		{
+			record = default;
+			return false;
+		}
+
+		if (mapByte != MapKeyByte(mapKey))
+		{
+			failure = "That code is for a different map.";
+			record = default;
+			return false;
+		}
+
+		record = new PlaytestVoteRecord(testerId, vote);
+		return true;
+	}
+
+	private static byte MapKeyByte(string mapKey)
+	{
+		return SHA256.HashData(Encoding.UTF8.GetBytes(mapKey))[0];
+	}
+
+	private static ushort TesterId(ulong steamId)
+	{
+		return (ushort)(steamId % 65536UL);
+	}
+
+	private static bool TryDecode(string? code, out byte mapByte, out ushort testerId, out PlaytestVote vote, out string failure)
+	{
+		mapByte = 0;
+		testerId = 0;
+		vote = PlaytestVote.NotReady;
 		failure = string.Empty;
 
 		if (string.IsNullOrWhiteSpace(code))
@@ -79,10 +82,10 @@ public static class PlaytestVoteCode
 			return false;
 		}
 
-		byte[] envelope;
+		byte[] bytes;
 		try
 		{
-			envelope = FromBase64Url(code.Trim());
+			bytes = FromBase64(code.Trim());
 		}
 		catch (FormatException)
 		{
@@ -90,87 +93,27 @@ public static class PlaytestVoteCode
 			return false;
 		}
 
-		if (envelope.Length < MinimumEnvelopeBytes || envelope.Length > MaximumEnvelopeBytes)
+		if (bytes.Length != CodeBytes)
 		{
 			failure = "That is not a vote code.";
 			return false;
 		}
 
-		if (envelope[0] != FormatVersion)
+		mapByte = bytes[0];
+		testerId = (ushort)((bytes[1] << 8) | bytes[2]);
+		if (bytes[3] != (byte)PlaytestVote.Playtested && bytes[3] != (byte)PlaytestVote.NotReady)
 		{
-			failure = "That vote code was made by a newer build of the game.";
+			failure = "That is not a vote code.";
 			return false;
 		}
 
-		ReadOnlySpan<byte> nonce = envelope.AsSpan(1, NonceBytes);
-		ReadOnlySpan<byte> tag = envelope.AsSpan(1 + NonceBytes, TagBytes);
-		ReadOnlySpan<byte> ciphertext = envelope.AsSpan(1 + NonceBytes + TagBytes);
-		byte[] plaintext = new byte[ciphertext.Length];
-
-		try
-		{
-			using var aes = new AesGcm(Key, TagBytes);
-			aes.Decrypt(nonce, ciphertext, tag, plaintext, AssociatedData);
-		}
-		catch (CryptographicException)
-		{
-			failure = "That vote code was damaged and was not counted.";
-			return false;
-		}
-
-		Envelope? payload;
-		try
-		{
-			payload = JsonSerializer.Deserialize<Envelope>(plaintext, JsonOptions);
-		}
-		catch (JsonException)
-		{
-			failure = "That vote code could not be read.";
-			return false;
-		}
-
-		if (payload == null || payload.SteamId == 0 || string.IsNullOrEmpty(payload.MapKey))
-		{
-			failure = "That vote code could not be read.";
-			return false;
-		}
-
-		if (payload.Vote != (int)PlaytestVote.Playtested && payload.Vote != (int)PlaytestVote.NotReady)
-		{
-			failure = "That vote code could not be read.";
-			return false;
-		}
-
-		record = new PlaytestVoteRecord(
-			payload.SteamId,
-			payload.MapKey,
-			(PlaytestVote)payload.Vote,
-			DateTimeOffset.FromUnixTimeSeconds(payload.IssuedAt));
+		vote = (PlaytestVote)bytes[3];
 		return true;
 	}
 
-	public static bool TryReadFor(string? code, string mapKey, out PlaytestVoteRecord record, out string failure)
+	private static byte[] FromBase64(string code)
 	{
-		if (!TryRead(code, out record, out failure)) return false;
-
-		if (!string.Equals(record.MapKey, mapKey, StringComparison.Ordinal))
-		{
-			failure = "That code is for a different map.";
-			record = default;
-			return false;
-		}
-
-		return true;
-	}
-
-	private static string ToBase64Url(byte[] bytes)
-	{
-		return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-	}
-
-	private static byte[] FromBase64Url(string code)
-	{
-		string padded = code.Replace('-', '+').Replace('_', '/');
+		string padded = code.TrimEnd('=');
 		switch (padded.Length % 4)
 		{
 			case 2: padded += "=="; break;
@@ -178,16 +121,5 @@ public static class PlaytestVoteCode
 		}
 
 		return Convert.FromBase64String(padded);
-	}
-
-	private sealed class Envelope
-	{
-		public ulong SteamId { get; set; }
-
-		public string MapKey { get; set; } = string.Empty;
-
-		public int Vote { get; set; }
-
-		public long IssuedAt { get; set; }
 	}
 }
