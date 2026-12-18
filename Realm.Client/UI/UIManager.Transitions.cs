@@ -255,12 +255,6 @@ public partial class UIManager
 	private void ConfigureOverlays()
 	{
 		MoveChild(_fadeOverlay, GetChildCount() - 1);
-#if DEBUG
-		if (_watermark != null)
-		{
-			MoveChild(_watermark, GetChildCount() - 1);
-		}
-#endif
 	}
 
 	private void ConfigureScreenData()

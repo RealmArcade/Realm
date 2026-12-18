@@ -6,7 +6,6 @@ using Realm.Client.Core;
 using Realm.Client.Network;
 using Realm.Client.ReplaySystem;
 using Realm.Client.Services;
-using Realm.Shared;
 using static Godot.Control;
 using static Godot.CanvasItem;
 
@@ -44,7 +43,6 @@ public partial class UIManager : Control
 	private Control? _currentScreen;
 	private ColorRect _fadeOverlay = null!;
 	private AnimationPlayer _fadeAnim = null!;
-	private Label _watermark = null!;
 	private GameScreen _targetScreen;
 	private bool _isVictory = true;
 	private bool _transitionInProgress = false;
@@ -110,27 +108,6 @@ public partial class UIManager : Control
 
 
 		CreateFadeOverlay();
-
-#if DEBUG
-		_watermark = new Label();
-		_watermark.Name = "Watermark_Label";
-		_watermark.Text = string.Format(TranslationServer.Translate("Realm {0}"), RealmVersion.GameBinaryVersion);
-		_watermark.AddThemeColorOverride("font_color", new Color(1.0f, 1.0f, 1.0f, 0.5f));
-		_watermark.AddThemeColorOverride("font_outline_color", new Color(0.0f, 0.0f, 0.0f, 0.8f));
-		_watermark.AddThemeConstantOverride("outline_size", 4);
-		_watermark.AddThemeFontSizeOverride("font_size", 14);
-		_watermark.HorizontalAlignment = HorizontalAlignment.Right;
-		_watermark.VerticalAlignment = VerticalAlignment.Bottom;
-		_watermark.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight);
-		_watermark.OffsetLeft = -250;
-		_watermark.OffsetTop = -30;
-		_watermark.OffsetRight = -10;
-		_watermark.OffsetBottom = -10;
-		_watermark.GrowHorizontal = GrowDirection.Begin;
-		_watermark.GrowVertical = GrowDirection.Begin;
-		_watermark.MouseFilter = MouseFilterEnum.Ignore;
-		AddChild(_watermark);
-#endif
 
 		GetTree().AutoAcceptQuit = false;
 
