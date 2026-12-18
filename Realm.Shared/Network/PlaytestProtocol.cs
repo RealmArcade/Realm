@@ -25,6 +25,8 @@ public partial struct PlaytestVoteRecordMessage
 
 	public string MapTitle;
 
+	public string MapVersion;
+
 	public int Vote;
 
 	public string Code;

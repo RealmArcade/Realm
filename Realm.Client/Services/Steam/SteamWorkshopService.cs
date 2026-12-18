@@ -231,11 +231,12 @@ public static class SteamWorkshopService
 		string normalizedName = NormalizeMapName(mapName);
 		var entries = await BrowseAsync(mapName, BrowsePageCount, cancellationToken);
 
-		return entries
+		WorkshopMapEntry match = entries
 			.Where(entry => !entry.IsBanned)
 			.Where(entry => MatchesMapName(entry, normalizedName))
 			.OrderByDescending(entry => entry.TimeUpdated)
 			.FirstOrDefault();
+		return match.PublishedFileId == 0 ? null : match;
 	}
 
 	public static async Task<WorkshopMapEntry?> FindOwnedByMapNameAsync(string mapName, ulong authorSteamId, CancellationToken cancellationToken)
@@ -245,12 +246,13 @@ public static class SteamWorkshopService
 		string normalizedName = NormalizeMapName(mapName);
 		IReadOnlyList<WorkshopMapEntry> entries = await ReadPublishedByAccountAsync(authorSteamId, BrowsePageCount, cancellationToken);
 
-		return entries
+		WorkshopMapEntry match = entries
 			.Where(entry => !entry.IsBanned)
 			.Where(entry => entry.AuthorSteamId == authorSteamId)
 			.Where(entry => MatchesMapName(entry, normalizedName))
 			.OrderByDescending(entry => entry.TimeUpdated)
 			.FirstOrDefault();
+		return match.PublishedFileId == 0 ? null : match;
 	}
 
 	private static async Task<IReadOnlyList<WorkshopMapEntry>> ReadPublishedByAccountAsync(ulong accountSteamId, uint pageCount, CancellationToken cancellationToken)
@@ -294,10 +296,11 @@ public static class SteamWorkshopService
 			entries.AddRange(await RunQueryAsync(handle, cancellationToken));
 		}
 
-		return entries
+		WorkshopMapEntry match = entries
 			.Where(entry => MatchesMapName(entry, normalizedName))
 			.OrderByDescending(entry => entry.TimeUpdated)
 			.FirstOrDefault();
+		return match.PublishedFileId == 0 ? null : match;
 	}
 
 	public static async Task<bool> InstallAsync(ulong publishedFileId, Action<float>? progressCallback, CancellationToken cancellationToken)

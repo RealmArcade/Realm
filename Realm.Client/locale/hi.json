@@ -2607,6 +2607,7 @@
   "The invited lobby could not be reached. It may have been closed.": "जिस लॉबी में आपको आमंत्रित किया गया था वहाँ नहीं पहुँच सके। हो सकता है वह बंद कर दी गई हो।",
   "The map could not be written to its folder: {0}": "मैप को उसके फ़ोल्डर में नहीं लिखा जा सका: {0}",
   "The map folder cannot be written to.": "मैप फ़ोल्डर में नहीं लिखा जा सकता।",
+  "The map version must be newer than the published version ({0}). Change the map version number before publishing.": "मैप का संस्करण प्रकाशित संस्करण ({0}) से नया होना चाहिए। प्रकाशित करने से पहले मैप का संस्करण नंबर बदलें।",
   "The new map folder was created at {0} but could not be opened: {1}": "नया मैप फ़ोल्डर {0} पर बना, लेकिन खोला नहीं जा सका: {1}",
   "The restored files could not be recorded in the history: {0}": "पुनर्स्थापित फ़ाइलें इतिहास में दर्ज नहीं की जा सकीं: {0}",
   "The restored version changed the map script. Publish or test the map to compile it again.": "पुनर्स्थापित संस्करण ने मैप स्क्रिप्ट बदल दी। इसे फिर से कंपाइल करने के लिए मैप प्रकाशित करें या उसका परीक्षण करें।",

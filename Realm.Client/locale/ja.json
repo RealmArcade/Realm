@@ -2607,6 +2607,7 @@
   "The invited lobby could not be reached. It may have been closed.": "招待されたロビーに接続できませんでした。閉じられた可能性があります。",
   "The map could not be written to its folder: {0}": "マップをそのフォルダーに書き込めませんでした: {0}",
   "The map folder cannot be written to.": "マップフォルダーに書き込めません。",
+  "The map version must be newer than the published version ({0}). Change the map version number before publishing.": "マップのバージョンは公開済みのバージョン（{0}）より新しくする必要があります。公開する前にマップのバージョン番号を変更してください。",
   "The new map folder was created at {0} but could not be opened: {1}": "新しいマップフォルダーは {0} に作成されましたが、開けませんでした: {1}",
   "The restored files could not be recorded in the history: {0}": "復元したファイルを履歴に記録できませんでした: {0}",
   "The restored version changed the map script. Publish or test the map to compile it again.": "復元したバージョンがマップスクリプトを変更しました。マップを公開またはテストして再コンパイルしてください。",

@@ -20,22 +20,27 @@ public static class PlaytestStore
 		return System.IO.Path.Combine(localDataDirectory, "Realm", RootDirectoryName);
 	}
 
-	public static string BuildMapKey(string? mapName, ulong authorSteamId)
+	public static string BuildMapKey(string? mapName, ulong authorSteamId, string? mapVersion)
 	{
 		string exactName = ExactName(mapName);
+		string version = NormalizeVersion(mapVersion);
 		string readable = Sanitize(exactName);
-		string identity = exactName + "\n" + authorSteamId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+		string identity = exactName + "\n" + version + "\n" + authorSteamId.ToString(System.Globalization.CultureInfo.InvariantCulture);
 		string hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..KeyHashLength];
 		return readable + "-" + authorSteamId.ToString(System.Globalization.CultureInfo.InvariantCulture) + "-" + hash;
 	}
 
-	public static string BuildNameKey(string? mapName)
+	public static string BuildNameKey(string? mapName, string? mapVersion)
 	{
 		string exactName = ExactName(mapName);
+		string version = NormalizeVersion(mapVersion);
 		string readable = Sanitize(exactName);
-		string hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(exactName)))[..KeyHashLength];
+		string identity = exactName + "\n" + version;
+		string hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..KeyHashLength];
 		return readable + "-" + hash;
 	}
+
+	public static string NormalizeVersion(string? mapVersion) => string.IsNullOrWhiteSpace(mapVersion) ? "1.0.0" : mapVersion.Trim();
 
 	private static string ExactName(string? mapName) => string.IsNullOrWhiteSpace(mapName) ? "Untitled Map" : mapName.Trim();
 

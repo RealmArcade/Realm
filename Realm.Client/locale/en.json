@@ -2464,6 +2464,7 @@
   "The map script cannot be rebuilt without it, so the export or publish was stopped rather than shipping a stale build. Try again once the map compiler has finished installing.": "The map script cannot be rebuilt without it, so the export or publish was stopped rather than shipping a stale build. Try again once the map compiler has finished installing.",
   "The map script is not an optimized release build. Export aborted.": "The map script is not an optimized release build. Export aborted.",
   "The map type is set in Map Settings.": "The map type is set in Map Settings.",
+  "The map version must be newer than the published version ({0}). Change the map version number before publishing.": "The map version must be newer than the published version ({0}). Change the map version number before publishing.",
   "The match did not start in time.": "The match did not start in time.",
   "The new map folder was created at {0} but could not be opened: {1}": "The new map folder was created at {0} but could not be opened: {1}",
   "The objects could not be changed.": "The objects could not be changed.",

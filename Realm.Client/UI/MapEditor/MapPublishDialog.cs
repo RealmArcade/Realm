@@ -12,7 +12,7 @@ public sealed record PublishAccessModel(
 	bool Greenlit,
 	bool FirstPublish,
 	MapPublishDialog.PublishDestination DefaultDestination,
-	string NameError,
+	string PublishError,
 	Func<string, (bool Accepted, string Message)> AddTesterCode);
 
 public partial class MapPublishDialog : Control
@@ -84,9 +84,9 @@ public partial class MapPublishDialog : Control
 		body.AddChild(new Control { CustomMinimumSize = new Vector2(0, 5) });
 
 		BuildActionRow(body);
-		if (_access.NameError.Length > 0)
+		if (_access.PublishError.Length > 0)
 		{
-			StatusLabel.Text = _access.NameError;
+			StatusLabel.Text = _access.PublishError;
 			StatusLabel.AddThemeColorOverride("font_color", new Color(0.95f, 0.45f, 0.4f));
 			PublishButton.Disabled = true;
 		}

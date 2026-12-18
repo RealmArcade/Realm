@@ -208,7 +208,7 @@ public sealed class PlaytestVoteChip
 	{
 		if (GameContext.Lobby is not { IsHost: true } && !GameContext.SessionState.IsSinglePlayerLobbyMode) return;
 
-		string ledgerKey = PlaytestStore.BuildMapKey(record.MapTitle, GameContext.Steam.SteamId);
+		string ledgerKey = PlaytestStore.BuildMapKey(record.MapTitle, GameContext.Steam.SteamId, record.MapVersion);
 		GameContext.Playtest.TryAppendCode(ledgerKey, record.MapKey, record.Code, replaceExistingAnswer: true, out string failure);
 		if (failure.Length > 0) GameLog.LogError($"[Playtest] {failure}");
 	}

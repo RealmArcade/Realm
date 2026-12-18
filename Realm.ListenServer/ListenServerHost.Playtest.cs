@@ -13,6 +13,8 @@ public partial class ListenServerHost
 
 	private string? _playtestMapTitle;
 
+	private string? _playtestMapVersion;
+
 	private void HandlePlaytestVote(int peerId, ReadOnlySpan<byte> payload)
 	{
 		PlaytestVoteMessage message;
@@ -46,7 +48,8 @@ public partial class ListenServerHost
 		}
 
 		string mapTitle = ResolvePlaytestMapTitle();
-		string mapKey = PlaytestStore.BuildNameKey(mapTitle);
+		string mapVersion = ResolvePlaytestMapVersion();
+		string mapKey = PlaytestStore.BuildNameKey(mapTitle, mapVersion);
 		var vote = (PlaytestVote)message.Vote;
 		string code = PlaytestVoteCode.Create(steamId, mapKey, vote);
 
@@ -58,7 +61,7 @@ public partial class ListenServerHost
 			: $"seat {steamId} answered {vote} for '{mapKey}', which is vote {_playtestVotes.Count} of this match");
 
 		SendPlaytestAnswer(peerId, true, code, string.Empty);
-		BroadcastPlaytestRecord(mapKey, mapTitle, vote, code);
+		BroadcastPlaytestRecord(mapKey, mapTitle, mapVersion, vote, code);
 	}
 
 	private string ResolvePlaytestMapTitle()
@@ -80,12 +83,32 @@ public partial class ListenServerHost
 		return _playtestMapTitle;
 	}
 
-	private void BroadcastPlaytestRecord(string mapKey, string mapTitle, PlaytestVote vote, string code)
+	private string ResolvePlaytestMapVersion()
+	{
+		if (_playtestMapVersion != null) return _playtestMapVersion;
+
+		string fallback = PlaytestStore.NormalizeVersion(_lobby?.MapVersion);
+		try
+		{
+			string manifestVersion = Realm.Shared.Services.MapFileService.LoadManifest(_arguments.MapPath).Version;
+			_playtestMapVersion = string.IsNullOrWhiteSpace(manifestVersion) ? fallback : PlaytestStore.NormalizeVersion(manifestVersion);
+		}
+		catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+		{
+			_log.Write($"the map's version could not be read, so playtest votes use '{fallback}': {exception.Message}");
+			_playtestMapVersion = fallback;
+		}
+
+		return _playtestMapVersion;
+	}
+
+	private void BroadcastPlaytestRecord(string mapKey, string mapTitle, string mapVersion, PlaytestVote vote, string code)
 	{
 		var record = new PlaytestVoteRecordMessage
 		{
 			MapKey = mapKey,
 			MapTitle = mapTitle,
+			MapVersion = mapVersion,
 			Vote = (int)vote,
 			Code = code
 		};

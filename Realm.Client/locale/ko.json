@@ -2182,6 +2182,7 @@
   "The map package does not contain a readable map.": "맵 패키지에 읽을 수 있는 맵이 없습니다.",
   "The map picker could not be opened.": "맵 선택기를 열 수 없습니다.",
   "The map script is not an optimized release build. Export aborted.": "맵 스크립트가 최적화된 release 빌드가 아닙니다. 내보내기가 중단되었습니다.",
+  "The map version must be newer than the published version ({0}). Change the map version number before publishing.": "맵 버전은 게시된 버전({0})보다 최신이어야 합니다. 게시하기 전에 맵 버전 번호를 변경하세요.",
   "The new map folder was created at {0} but could not be opened: {1}": "새 맵 폴더를 {0}에 만들었지만 열 수 없습니다: {1}",
   "The region is a percentage of the model bounds, so it follows any model scale - adjust the edges and confirm the motion in the preview.": "영역은 모델 경계의 백분율이므로 모델 배율을 따라갑니다. 가장자리를 조정하고 미리보기에서 동작을 확인하세요.",
   "The restored files could not be recorded in the history: {0}": "복원된 파일을 기록에 남길 수 없습니다: {0}",

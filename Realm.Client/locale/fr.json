@@ -2607,6 +2607,7 @@
   "The invited lobby could not be reached. It may have been closed.": "Le salon invitant n'a pas pu être contacté. Il a peut-être été fermé.",
   "The map could not be written to its folder: {0}": "La carte n'a pas pu être écrite dans son dossier : {0}",
   "The map folder cannot be written to.": "Le dossier de la carte n'est pas accessible en écriture.",
+  "The map version must be newer than the published version ({0}). Change the map version number before publishing.": "La version de la carte doit être plus récente que la version publiée ({0}). Modifiez le numéro de version de la carte avant de publier.",
   "The new map folder was created at {0} but could not be opened: {1}": "Le nouveau dossier de carte a été créé dans {0} mais n'a pas pu être ouvert : {1}",
   "The restored files could not be recorded in the history: {0}": "Les fichiers restaurés n'ont pas pu être consignés dans l'historique : {0}",
   "The restored version changed the map script. Publish or test the map to compile it again.": "La version restaurée a modifié le script de la carte. Publiez ou testez la carte pour le recompiler.",

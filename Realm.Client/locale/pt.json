@@ -2607,6 +2607,7 @@
   "The invited lobby could not be reached. It may have been closed.": "Não foi possível alcançar a sala do convite. Ela pode ter sido fechada.",
   "The map could not be written to its folder: {0}": "Não foi possível gravar o mapa na pasta: {0}",
   "The map folder cannot be written to.": "Não é possível gravar na pasta do mapa.",
+  "The map version must be newer than the published version ({0}). Change the map version number before publishing.": "A versão do mapa deve ser mais recente que a versão publicada ({0}). Altere o número da versão do mapa antes de publicar.",
   "The new map folder was created at {0} but could not be opened: {1}": "A nova pasta de mapa foi criada em {0}, mas não pôde ser aberta: {1}",
   "The restored files could not be recorded in the history: {0}": "Os arquivos restaurados não puderam ser registrados no histórico: {0}",
   "The restored version changed the map script. Publish or test the map to compile it again.": "A versão restaurada alterou o script do mapa. Publique ou teste o mapa para compilá-lo novamente.",

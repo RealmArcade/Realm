@@ -111,12 +111,13 @@ public sealed class MapPublishController
 
 		string mapVersion = _hooks.MapVersion();
 		if (string.IsNullOrWhiteSpace(mapVersion)) mapVersion = "1.0.0";
+		mapVersion = mapVersion.Trim();
 
 		string metaJsonPath = Path.Combine(workspace, "metadata.json");
 		string activeConfigPath = metaJsonPath;
 		string tempTerrainPath = Path.Combine(workspace, "terrain.json");
 
-		PublishContext? context = await ResolvePublishContextAsync(workspace, mapTitle);
+		PublishContext? context = await ResolvePublishContextAsync(workspace, mapTitle, mapVersion);
 		if (context == null)
 		{
 			if (GameContext.EditorService != null)
@@ -136,7 +137,7 @@ public sealed class MapPublishController
 			context.Greenlit,
 			context.ItemId == 0,
 			context.DefaultDestination,
-			context.NameError,
+			context.PublishError,
 			code => AddTesterCode(context, code));
 		publishDialog.Initialize(mapTitle, mapVersion, accessModel);
 		_hooks.Owner.AddChild(publishDialog);
@@ -173,10 +174,10 @@ public sealed class MapPublishController
 				return;
 			}
 
-			if (context.NameError.Length > 0)
+			if (context.PublishError.Length > 0)
 			{
-				view.Fail(context.NameError);
-				_hooks.Feedback(context.NameError);
+				view.Fail(context.PublishError);
+				_hooks.Feedback(context.PublishError);
 				return;
 			}
 
@@ -311,7 +312,7 @@ public sealed class MapPublishController
 
 			if (publishResult.Success)
 			{
-				GameContext.Playtest.MarkGreenlit(context.MapKey, context.OwnerSteamId, publishResult.PublishedFileId);
+				if (context.Greenlit) GameContext.Playtest.MarkGreenlit(context.MapKey, context.OwnerSteamId, publishResult.PublishedFileId);
 
 				view.Stage(100, TranslationServer.Translate("Map published to the Steam Workshop."));
 				view.Succeed(TranslationServer.Translate("Map compiled & published to the Steam Workshop!"));
@@ -409,9 +410,9 @@ public sealed class MapPublishController
 		}
 	}
 
-	private sealed record PublishContext(string MapKey, string CodeMapKey, int Threshold, bool Greenlit, ulong ItemId, ulong OwnerSteamId, int ObjectCount, int PlayerCount, string Description, MapPublishDialog.PublishDestination DefaultDestination, PlaytestLedgerSummary Summary, string NameError);
+	private sealed record PublishContext(string MapKey, string CodeMapKey, int Threshold, bool Greenlit, ulong ItemId, ulong OwnerSteamId, int ObjectCount, int PlayerCount, string Description, MapPublishDialog.PublishDestination DefaultDestination, PlaytestLedgerSummary Summary, string PublishError);
 
-	private async Task<PublishContext?> ResolvePublishContextAsync(string workspace, string mapTitle)
+	private async Task<PublishContext?> ResolvePublishContextAsync(string workspace, string mapTitle, string mapVersion)
 	{
 		if (string.IsNullOrWhiteSpace(mapTitle) || MapNaming.IsUntitledMapName(mapTitle))
 		{
@@ -453,11 +454,11 @@ public sealed class MapPublishController
 			return null;
 		}
 
-		string codeMapKey = PlaytestStore.BuildNameKey(mapTitle);
+		string codeMapKey = PlaytestStore.BuildNameKey(mapTitle, mapVersion);
 		int threshold = PlaytestGreenlightRules.TesterThreshold;
 
 		ulong ownerSteamId = GameContext.Steam.SteamId;
-		string mapKey = PlaytestStore.BuildMapKey(mapTitle, ownerSteamId);
+		string mapKey = PlaytestStore.BuildMapKey(mapTitle, ownerSteamId, mapVersion);
 		PlaytestLedgerSummary summary = GameContext.Playtest.Read(mapKey);
 
 		WorkshopMapEntry? existingItem = await SteamWorkshopService.FindOwnedByMapNameAsync(mapTitle, ownerSteamId, CancellationToken.None);
@@ -481,6 +482,19 @@ public sealed class MapPublishController
 				}
 			}
 		}
+
+		string versionError = string.Empty;
+		if (existingItem is { PublishedFileId: not 0 } publishedItem)
+		{
+			string publishedVersion = publishedItem.Identity?.Version?.Trim() ?? string.Empty;
+			if (publishedVersion.Length > 0 && AssetIndexService.CompareVersions(mapVersion, publishedVersion) <= 0)
+			{
+				versionError = string.Format(TranslationServer.Translate("The map version must be newer than the published version ({0}). Change the map version number before publishing."), publishedVersion);
+				GameLog.LogToConsole($"[Publish] '{mapTitle}' version {mapVersion} is not published: Workshop item {publishedItem.PublishedFileId} is already at version {publishedVersion}.");
+			}
+		}
+
+		string publishError = nameError.Length > 0 ? nameError : versionError;
 
 		bool greenlit = GameContext.Playtest.IsGreenlit(mapKey, ownerSteamId, threshold);
 
@@ -507,7 +521,7 @@ public sealed class MapPublishController
 			GameContext.MetadataService.GetMapDescription(metadata) ?? string.Empty,
 			defaultDestination,
 			summary,
-			nameError);
+			publishError);
 	}
 
 	private void RefusePublish(string reason)

@@ -2607,6 +2607,7 @@
   "The invited lobby could not be reached. It may have been closed.": "无法连接到邀请你的大厅。它可能已被关闭。",
   "The map could not be written to its folder: {0}": "无法将地图写入其文件夹：{0}",
   "The map folder cannot be written to.": "无法写入地图文件夹。",
+  "The map version must be newer than the published version ({0}). Change the map version number before publishing.": "地图版本必须高于已发布的版本（{0}）。请在发布前更改地图版本号。",
   "The new map folder was created at {0} but could not be opened: {1}": "新地图文件夹已创建于 {0}，但无法打开：{1}",
   "The restored files could not be recorded in the history: {0}": "无法将已恢复的文件记入历史：{0}",
   "The restored version changed the map script. Publish or test the map to compile it again.": "恢复的版本更改了地图脚本。请发布或测试地图以重新编译它。",

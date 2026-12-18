@@ -306,7 +306,22 @@ public partial class LobbyRoom
 		ulong hostSteamId = GameContext.Steam.SteamId;
 		if (hostSteamId == 0) return false;
 
-		string mapKey = PlaytestStore.BuildMapKey(mapTitle, hostSteamId);
+		string mapVersion = metadata.MapProperties?.Version ?? string.Empty;
+		string manifestPath = Path.Combine(Path.GetDirectoryName(mapJsonPath) ?? string.Empty, "manifest.json");
+		try
+		{
+			if (File.Exists(manifestPath))
+			{
+				string manifestVersion = MapFileService.LoadManifest(manifestPath).Version;
+				if (!string.IsNullOrWhiteSpace(manifestVersion)) mapVersion = manifestVersion;
+			}
+		}
+		catch (Exception exception) when (exception is IOException or JsonException)
+		{
+			GameLog.LogToConsole($"[Playtest] the manifest version at '{manifestPath}' could not be read: {exception.Message}");
+		}
+
+		string mapKey = PlaytestStore.BuildMapKey(mapTitle, hostSteamId, mapVersion);
 		return GameContext.Playtest.Read(mapKey).Testers < PlaytestGreenlightRules.TesterThreshold;
 	}
 
