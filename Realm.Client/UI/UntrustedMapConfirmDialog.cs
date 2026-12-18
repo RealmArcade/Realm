@@ -68,7 +68,7 @@ public partial class UntrustedMapConfirmDialog : Control
 		row.AddThemeConstantOverride("separation", 10);
 		column.AddChild(row);
 
-		Button join = CreateButton(row, "UntrustedMapJoinButton", "JOIN ANYWAY");
+		Button join = CreateButton(row, "UntrustedMapJoinButton", "JOIN");
 		join.Pressed += () =>
 		{
 			GameContext.UserInterface?.PlayClickSound();

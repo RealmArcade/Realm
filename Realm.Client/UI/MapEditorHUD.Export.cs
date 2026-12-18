@@ -51,6 +51,14 @@ namespace Realm.Client.UI
 
 		private bool ValidateWorkspaceForExport(string wsPath)
 		{
+			string mapTitle = GetMapNameFromMetadata();
+			if (!MapNameNormalizer.IsValidMapName(mapTitle))
+			{
+				ShowFeedback(TranslationServer.Translate("Map name must use only ASCII letters, digits, spaces, and standard punctuation."));
+				AppendWasmConsoleLog("[ERROR] Export aborted. Map name must use only ASCII letters, digits, spaces, and standard punctuation.");
+				return false;
+			}
+
 			var (assetsValid, missingAssets) = GameContext.MapStorageService.ValidateWorkspaceAssetsForExportDomain(wsPath);
 			if (assetsValid) return true;
 
@@ -289,9 +297,14 @@ namespace Realm.Client.UI
 			string author = GetPublishAuthorName();
 
 			MapAssetHelper.SyncManifestWithWorkspace(editingDirectory);
-			await SignMapMetadataAsync(editingDirectory, mapTitle, mapVersion, author);
+			await PrepareMapMetadataAsync(editingDirectory, mapTitle, mapVersion, author);
 
 			GameContext.MapStorageService.GenerateMapManifest(editingDirectory, mapTitle, mapVersion, author);
+			MapArchiveHelper.SyncManifestReferences(editingDirectory);
+			if (!SignMapManifest(editingDirectory))
+			{
+				throw new InvalidOperationException(TranslationServer.Translate("Select an authorship key before exporting."));
+			}
 		}
 
 

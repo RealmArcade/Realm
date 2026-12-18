@@ -356,7 +356,7 @@ public partial class MapEditorHUD
 		RefreshKeyOptions();
 		RefreshSelectedKeyDetails();
 
-		var idBackupWarn = new Label { Text = "⚠️ " + TranslationServer.Translate("Important: back up your key file. Your authorship key signs this map's metadata, so an update signed with a lost key cannot be shown as yours. Steam still owns the Workshop item, and you can publish updates without a key, unsigned."), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(1156, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+		var idBackupWarn = new Label { Text = "⚠️ " + TranslationServer.Translate("Important: back up your key file. If you lose it, you won't be able to publish new versions of your map."), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(1156, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		idBackupWarn.AddThemeFontSizeOverride("font_size", 11);
 		idBackupWarn.AddThemeColorOverride("font_color", new Color(1.0f, 0.75f, 0.35f));
 		idVBox.AddChild(idBackupWarn);

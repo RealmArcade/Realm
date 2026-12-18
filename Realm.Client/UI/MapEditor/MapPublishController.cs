@@ -40,7 +40,7 @@ public sealed record PublishHooks(
 	Func<string, bool> CheckAssetSize,
 	Func<string> MapName,
 	Func<string> MapVersion,
-	Func<string, string, string, string, Task> SignMetadata,
+	Func<string, string, string, string, Task> PrepareMetadata,
 	Func<string> AuthorName,
 			Func<string, Task> CompileScript,
 		Func<string, Task>? SaveMinimapThumbnail);
@@ -136,6 +136,7 @@ public sealed class MapPublishController
 			context.Greenlit,
 			context.ItemId == 0,
 			context.DefaultDestination,
+			context.NameError,
 			code => AddTesterCode(context, code));
 		publishDialog.Initialize(mapTitle, mapVersion, accessModel);
 		_hooks.Owner.AddChild(publishDialog);
@@ -169,6 +170,13 @@ public sealed class MapPublishController
 				string notPlaytested = string.Format(TranslationServer.Translate("This map cannot be published yet: {0} of {1} different testers have played it. Host a match with testers, or send them the .rmap, and publish once they have played."), context.Summary.Testers, context.Threshold);
 				view.Fail(notPlaytested);
 				_hooks.Feedback(notPlaytested);
+				return;
+			}
+
+			if (context.NameError.Length > 0)
+			{
+				view.Fail(context.NameError);
+				_hooks.Feedback(context.NameError);
 				return;
 			}
 
@@ -253,7 +261,7 @@ public sealed class MapPublishController
 			var publish = await PublishPackageBuilder.BuildAsync(
 				workspace, activeConfigPath, mapTitle, mapVersion, currentUsername, authorshipKey,
 				isTestVersion: false,
-				() => _hooks.SignMetadata(workspace, mapTitle, mapVersion, currentUsername));
+				() => _hooks.PrepareMetadata(workspace, mapTitle, mapVersion, currentUsername));
 
 			view.Stage(70, TranslationServer.Translate("Preparing the Workshop upload..."));
 			await _hooks.Owner.ToSignal(_hooks.Owner.GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -270,7 +278,7 @@ public sealed class MapPublishController
 				Version = mapVersion,
 				GameBuildNumber = RealmVersion.GameBuildNumber,
 				IsAssetPack = isAssetPack,
-				ContentHash = publish.ManifestJsonContent != null ? MapManifest.LoadFromJson(publish.ManifestJsonContent).ComputeManifestBlake3() : string.Empty,
+				ContentHash = publish.ManifestBlake3,
 				AuthorSteamId = GameContext.Steam.SteamId
 			};
 
@@ -401,13 +409,19 @@ public sealed class MapPublishController
 		}
 	}
 
-	private sealed record PublishContext(string MapKey, string CodeMapKey, int Threshold, bool Greenlit, ulong ItemId, ulong OwnerSteamId, int ObjectCount, int PlayerCount, string Description, MapPublishDialog.PublishDestination DefaultDestination, PlaytestLedgerSummary Summary);
+	private sealed record PublishContext(string MapKey, string CodeMapKey, int Threshold, bool Greenlit, ulong ItemId, ulong OwnerSteamId, int ObjectCount, int PlayerCount, string Description, MapPublishDialog.PublishDestination DefaultDestination, PlaytestLedgerSummary Summary, string NameError);
 
 	private async Task<PublishContext?> ResolvePublishContextAsync(string workspace, string mapTitle)
 	{
 		if (string.IsNullOrWhiteSpace(mapTitle) || MapNaming.IsUntitledMapName(mapTitle))
 		{
 			RefusePublish(TranslationServer.Translate("This map has no name yet. Give it a title before publishing it."));
+			return null;
+		}
+
+		if (!MapNameNormalizer.IsValidMapName(mapTitle))
+		{
+			RefusePublish(TranslationServer.Translate("Map name must use only ASCII letters, digits, spaces, and standard punctuation."));
 			return null;
 		}
 
@@ -449,12 +463,22 @@ public sealed class MapPublishController
 		WorkshopMapEntry? existingItem = await SteamWorkshopService.FindOwnedByMapNameAsync(mapTitle, ownerSteamId, CancellationToken.None);
 		ulong itemId = existingItem?.PublishedFileId ?? 0;
 
+		string nameError = string.Empty;
 		if (itemId == 0)
 		{
 			WorkshopMapEntry? sameNameItem = await SteamWorkshopService.FindByMapNameAsync(mapTitle, CancellationToken.None);
-			if (sameNameItem is { } foreignItem)
+			if (sameNameItem is { } foreignItem && foreignItem.AuthorSteamId != ownerSteamId)
 			{
-				GameLog.LogToConsole($"[Publish] '{mapTitle}' is published as a new item; Workshop item {foreignItem.PublishedFileId} belongs to {foreignItem.AuthorSteamId} and states the same map name.");
+				MapTrustState trust = MapTrustPolicy.Evaluate(foreignItem.PublishedFileId, foreignItem.AcceptedForUse, foreignItem.VotesUp, foreignItem.VotesDown, foreignItem.TimeUpdated);
+				if (trust.IsTrusted)
+				{
+					nameError = TranslationServer.Translate("Another Steam Workshop item already uses this map name. Choose a different map name before publishing.");
+					GameLog.LogToConsole($"[Publish] '{mapTitle}' is not published: Workshop item {foreignItem.PublishedFileId} belongs to {foreignItem.AuthorSteamId} and states the same map name.");
+				}
+				else
+				{
+					GameLog.LogToConsole($"[Publish] '{mapTitle}' uses a name held by Workshop item {foreignItem.PublishedFileId} from {foreignItem.AuthorSteamId} that is not trusted yet, so this upload is allowed.");
+				}
 			}
 		}
 
@@ -482,7 +506,8 @@ public sealed class MapPublishController
 			playerCount,
 			GameContext.MetadataService.GetMapDescription(metadata) ?? string.Empty,
 			defaultDestination,
-			summary);
+			summary,
+			nameError);
 	}
 
 	private void RefusePublish(string reason)

@@ -10,6 +10,10 @@ public struct LobbyData
 
 	public string MapVersion;
 
+	public string MapHash;
+
+	public ulong MapWorkshopId;
+
 	public string Mode;
 
 	public string HostName;
@@ -28,3 +32,4 @@ public struct LobbyData
 
 	public MapTrustState Trust;
 }
+

@@ -104,8 +104,8 @@ public partial class StorageMenu
 			}
 		}
 
-		string normHash = !string.IsNullOrEmpty(manifestBlake3) ? ContentAddressableStorage.NormalizeBlake3Hash(manifestBlake3) : string.Empty;
-		return normHash.Length >= 4 ? normHash.Substring(0, 4) : (normHash.Length > 0 ? normHash : "0000");
+		string shortHash = MapPackageHash.Short(manifestBlake3);
+		return shortHash.Length > 0 ? shortHash : "0000";
 	}
 
 	private async Task ExportMapToFileAsync(DownloadedMapInfo map, DownloadedMapVersionInfo version, string destinationPath, Button exportBtn)

@@ -36,16 +36,14 @@ public static partial class MapInfoHelper
 		if (!File.Exists(hashChildManifest)) return;
 
 		string ver = ExtractVersionFromJson(hashChildManifest);
-		string childHash = Path.GetFileName(hashChildDir);
-		if (string.IsNullOrWhiteSpace(childHash) || childHash.Length < 4)
+		string childHash = string.Empty;
+		try
 		{
-			try
-			{
-				childHash = RealmMetadataHelper.ComputeBlake3(File.ReadAllBytes(hashChildManifest), ".json");
-			}
-			catch
-			{
-			}
+			childHash = RealmMetadataHelper.ComputeBlake3(File.ReadAllBytes(hashChildManifest), ".json");
+		}
+		catch
+		{
+			childHash = Path.GetFileName(hashChildDir);
 		}
 
 		TryAddVersion(!string.IsNullOrWhiteSpace(ver) ? ver : subDirName, childHash, versions, seen);

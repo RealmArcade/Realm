@@ -246,6 +246,7 @@ public partial class LobbyManager : BaseMapTransferNode
 	public event Action<float>? MapDownloadProgressChanged;
 	public event Action? MapDownloadCompleted;
 	public event Action? MapDownloadFailed;
+	public string MapDownloadFailureMessage { get; private set; } = string.Empty;
 	public event Action<bool>? SpectatorDelayChanged;
 	public event Action<bool>? TeamsTogetherChanged;
 	public event Action<bool>? PlaytestVoteRequestChanged;

@@ -26,7 +26,7 @@ public static class MapArchiveHelper
 
 		WriteFilesToZipArchive(filesToArchive, sourceDirectory, destinationRmapPath, progressCallback, references);
 
-		return AppendContentHashToRmapFileName(destinationRmapPath);
+		return AppendContentHashToRmapFileName(destinationRmapPath, sourceDirectory);
 	}
 
 	public static void StageCanonicalCopy(string sourceDirectory, string destinationDirectory)
@@ -44,35 +44,27 @@ public static class MapArchiveHelper
 		}
 	}
 
-	private static string AppendContentHashToRmapFileName(string rmapPath)
+	private static string AppendContentHashToRmapFileName(string rmapPath, string sourceDirectory)
 	{
-		string blake3 = ComputeFileBlake3(rmapPath);
-		if (string.IsNullOrEmpty(blake3)) return rmapPath;
+		string shortHash = MapPackageHash.Short(MapPackageHash.ReadManifestHash(sourceDirectory));
+		if (string.IsNullOrEmpty(shortHash)) return rmapPath;
 
-		string shortHash = blake3.Length >= 4 ? blake3.Substring(0, 4) : blake3;
 		string directory = Path.GetDirectoryName(rmapPath) ?? string.Empty;
 		string baseName = Path.GetFileNameWithoutExtension(rmapPath);
+		if (baseName.Length > MapPackageHash.DisplayLength + 1 && baseName[baseName.Length - MapPackageHash.DisplayLength - 1] == '_')
+		{
+			string suffix = baseName.Substring(baseName.Length - MapPackageHash.DisplayLength);
+			if (suffix.All(Uri.IsHexDigit))
+			{
+				baseName = baseName.Substring(0, baseName.Length - MapPackageHash.DisplayLength - 1);
+			}
+		}
+
 		string renamedPath = Path.Combine(directory, $"{baseName}_{shortHash}.rmap");
+		if (string.Equals(Path.GetFullPath(rmapPath), Path.GetFullPath(renamedPath), StringComparison.OrdinalIgnoreCase)) return rmapPath;
 
 		File.Move(rmapPath, renamedPath, overwrite: true);
 		return renamedPath;
-	}
-
-	private static string ComputeFileBlake3(string filePath)
-	{
-		if (!File.Exists(filePath)) return string.Empty;
-
-		using var hasher = Hasher.New();
-		byte[] buffer = new byte[81920];
-
-		using var fileStream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.SequentialScan);
-		int read;
-		while ((read = fileStream.Read(buffer, 0, buffer.Length)) > 0)
-		{
-			hasher.Update(new ReadOnlySpan<byte>(buffer, 0, read));
-		}
-
-		return hasher.Finalize().ToString();
 	}
 
 	private static void PrepareArchiveDestination(string sourceDirectory, string destinationRmapPath)
@@ -94,18 +86,29 @@ public static class MapArchiveHelper
 		}
 	}
 
-private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOnlyList<string> filesToArchive, DistributionReferences? references)
+public static void SyncManifestReferences(string sourceDirectory)
+	{
+		if (string.IsNullOrWhiteSpace(sourceDirectory) || !Directory.Exists(sourceDirectory)) return;
+		DistributionReferences? references = BuildDistributionReferences(sourceDirectory);
+		if (references == null) return;
+		IndexArchivedFilesInManifest(sourceDirectory, GetFilesToArchive(sourceDirectory), references, requireArchiveMembership: false);
+	}
+
+	private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOnlyList<string> filesToArchive, DistributionReferences? references, bool requireArchiveMembership = true)
 	{
 		if (references == null) return;
 
-		bool carriesReferences = false;
-		foreach (string filePath in filesToArchive)
+		bool carriesReferences = !requireArchiveMembership && File.Exists(Path.Combine(sourceDirectory, references.RelativePath));
+		if (requireArchiveMembership)
 		{
-			string relativePath = Path.GetRelativePath(sourceDirectory, filePath).Replace('\\', '/');
-			if (string.Equals(relativePath, references.RelativePath, StringComparison.OrdinalIgnoreCase))
+			foreach (string filePath in filesToArchive)
 			{
-				carriesReferences = true;
-				break;
+				string relativePath = Path.GetRelativePath(sourceDirectory, filePath).Replace('\\', '/');
+				if (string.Equals(relativePath, references.RelativePath, StringComparison.OrdinalIgnoreCase))
+				{
+					carriesReferences = true;
+					break;
+				}
 			}
 		}
 
@@ -127,9 +130,16 @@ private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOn
 		if (manifest == null) return;
 
 		Dictionary<string, string> listedFiles = manifest.Files;
+		if (listedFiles.TryGetValue(references.RelativePath, out string? existingHash) && string.Equals(existingHash, references.AssetKey, StringComparison.OrdinalIgnoreCase))
+		{
+			return;
+		}
+
 		listedFiles[references.RelativePath] = references.AssetKey;
 		manifest.FileSizes![references.RelativePath] = references.Bytes.Length;
+		manifest.AuthorKey = null;
 		MapFileService.WriteAllTextAtomically(manifestPath, manifest.ToJson());
+		MapFileService.DeleteManifestSignature(manifestPath);
 	}
 
 	private static bool IsIgnoredPath(string relPath)
@@ -160,6 +170,8 @@ private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOn
 		MapManifest manifest = MapFileService.LoadManifest(manifestPath);
 		HashSet<string> manifestFiles = manifest.ResolveFilesOnDisk(sourceDirectory);
 		manifestFiles.Add(Path.GetFullPath(manifestPath));
+		string manifestSignaturePath = MapFileService.GetManifestSignaturePath(manifestPath);
+		if (File.Exists(manifestSignaturePath)) manifestFiles.Add(Path.GetFullPath(manifestSignaturePath));
 
 		var allFiles = Directory.GetFiles(sourceDirectory, "*", SearchOption.AllDirectories);
 		var filesToArchive = new List<string>(allFiles.Length);
@@ -291,7 +303,7 @@ private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOn
 		};
 	}
 
-	public static (string? ManifestJson, string RootPrefix) ReadManifestFromArchive(ZipArchive zipArchive)
+	public static (byte[]? ManifestBytes, string RootPrefix) ReadManifestBytesFromArchive(ZipArchive zipArchive)
 	{
 		if (zipArchive == null) return (null, string.Empty);
 		foreach (var entry in zipArchive.Entries)
@@ -305,13 +317,19 @@ private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOn
 					: string.Empty;
 
 				using var entryStream = entry.Open();
-				using var textReader = new StreamReader(entryStream, Encoding.UTF8);
-				string manifestJson = textReader.ReadToEnd();
-				return (manifestJson, rootPrefix);
+				using var memoryStream = new MemoryStream();
+				entryStream.CopyTo(memoryStream);
+				return (memoryStream.ToArray(), rootPrefix);
 			}
 		}
 
 		return (null, string.Empty);
+	}
+
+	public static (string? ManifestJson, string RootPrefix) ReadManifestFromArchive(ZipArchive zipArchive)
+	{
+		var (manifestBytes, rootPrefix) = ReadManifestBytesFromArchive(zipArchive);
+		return (manifestBytes == null ? null : Encoding.UTF8.GetString(manifestBytes), rootPrefix);
 	}
 
 	public static (string? ManifestJson, string RootPrefix) ReadManifestFromArchive(string archiveFilePath)
@@ -651,7 +669,8 @@ private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOn
 	private static int GetFilePriority(string relPath)
 	{
 		if (relPath.Equals("manifest.json", StringComparison.OrdinalIgnoreCase)) return 0;
-		if (relPath.Equals("metadata.json", StringComparison.OrdinalIgnoreCase)) return 1;
+		if (relPath.Equals(MapFileService.ManifestSignatureFileName, StringComparison.OrdinalIgnoreCase)) return 1;
+		if (relPath.Equals("metadata.json", StringComparison.OrdinalIgnoreCase)) return 2;
 		return 10;
 	}
 	public static void DeduplicateWorkspaceBuildArtifacts(string workspacePath)

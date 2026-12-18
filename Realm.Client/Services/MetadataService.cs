@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Godot;
 using Realm.Shared;
+using Realm.Shared.Distribution;
 using Realm.Shared.Services;
 
 namespace Realm.Client.Services;
@@ -154,11 +155,6 @@ public class MetadataService
 			GameLog.LogToConsole($"[MetadataService] Added '{addedMember}' to {Path.GetFileName(targetPath)} with its default value.");
 		}
 
-		if (result.SignatureDropped)
-		{
-			GameLog.LogToConsole($"[MetadataService] Dropped the authorship signature of {Path.GetFileName(targetPath)} because the document changed; sign the map again to cover the new file.");
-		}
-
 		return result;
 	}
 
@@ -190,6 +186,12 @@ public class MetadataService
 
 		ValidatePlayerSlots(metadata.MapProperties?.PlayerSlots, result);
 		ValidatePlayablePlayerSlots(metadata.MapProperties, result);
+
+		string? mapName = metadata.MapProperties?.MapName;
+		if (!string.IsNullOrWhiteSpace(mapName) && !MapNameNormalizer.IsValidMapName(mapName))
+		{
+			result.Errors.Add("Map name must use only ASCII letters, digits, spaces, and standard punctuation.");
+		}
 
 		return result;
 	}

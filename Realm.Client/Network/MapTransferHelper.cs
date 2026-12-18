@@ -4,33 +4,38 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Text.Json;
+using System.Text;
 using Godot;
 using Realm.Client.Core;
 using Realm.Client.Services;
-using Realm.Shared.Metadata;
 using Realm.Shared.Distribution;
+using Realm.Shared.Services;
 
 namespace Realm.Client.Network;
 
+public readonly record struct ReceivedMapManifest(string ManifestJson, string ManifestSignature, MapManifest? Manifest = null);
+
 public static class MapTransferHelper
 {
-	public static void HandleReceiveMapManifest(TaskCompletionSource<string>? tcs, string manifestJson)
+	public static void HandleReceiveMapManifest(TaskCompletionSource<ReceivedMapManifest>? tcs, string manifestJson, string manifestSignature)
 	{
-		tcs?.TrySetResult(manifestJson);
+		tcs?.TrySetResult(new ReceivedMapManifest(manifestJson, manifestSignature));
 	}
 
 	public static void HandleRequestMapManifest(Node rpcNode, int senderId, string targetMap, string receiveRpcMethodName)
 	{
-		var manifest = MapAssetManager.FindHostManifest(targetMap);
-		if (manifest != null)
+		string? manifestPath = MapAssetManager.FindManifestPath(targetMap);
+		if (manifestPath != null && File.Exists(manifestPath))
 		{
-			string json = JsonSerializer.Serialize(manifest);
-			Callable.From(() => rpcNode.RpcId(senderId, receiveRpcMethodName, targetMap, manifest.Version ?? "1.0.0", json)).CallDeferred();
+			string json = Encoding.UTF8.GetString(File.ReadAllBytes(manifestPath));
+			string signature = MapFileService.ReadManifestSignature(manifestPath) ?? string.Empty;
+			var manifest = MapManifest.LoadFromJson(json.TrimStart('\uFEFF'));
+			string version = string.IsNullOrWhiteSpace(manifest.Version) ? "1.0.0" : manifest.Version;
+			Callable.From(() => rpcNode.RpcId(senderId, receiveRpcMethodName, targetMap, version, json, signature)).CallDeferred();
 		}
 		else
 		{
-			Callable.From(() => rpcNode.RpcId(senderId, receiveRpcMethodName, targetMap, "", "")).CallDeferred();
+			Callable.From(() => rpcNode.RpcId(senderId, receiveRpcMethodName, targetMap, "", "", "")).CallDeferred();
 		}
 	}
 
@@ -50,12 +55,19 @@ public static class MapTransferHelper
 			{
 				string targetMapDir = MapAssetManager.GetMapDirectory(mapName, mapVersion);
 				MapAssetManager.ExtractManifestFiles(currentTransfer.Manifest, targetMapDir);
-				string localManifestPath = Path.Combine(targetMapDir, "manifest.json");
-				GameContext.AssetIndexService.RegisterManifest(currentTransfer.Manifest, localManifestPath);
+				WriteManifestFiles(currentTransfer, targetMapDir);
 
 				acknowledgeCompleteAction?.Invoke(transferId);
 			}
 		}
+	}
+
+	private static void WriteManifestFiles(ClientTransferSession session, string targetMapDir)
+	{
+		Directory.CreateDirectory(targetMapDir);
+		string manifestPath = Path.Combine(targetMapDir, "manifest.json");
+		File.WriteAllBytes(manifestPath, Encoding.UTF8.GetBytes(session.ManifestJson));
+		MapFileService.WriteManifestSignature(manifestPath, session.ManifestSignature);
 	}
 
 	public static Dictionary<string, string> BuildLocalFileMap(string mapName, string mapVersion, MapManifest? manifest)
@@ -191,8 +203,7 @@ public static class MapTransferHelper
 				await Task.Run(() =>
 				{
 					MapAssetManager.ExtractManifestFiles(transferSession.Manifest, targetMapDir);
-					string localManifestPath = Path.Combine(targetMapDir, "manifest.json");
-					GameContext.AssetIndexService.RegisterManifest(transferSession.Manifest, localManifestPath);
+					WriteManifestFiles(transferSession, targetMapDir);
 				});
 
 				Callable.From(() => acknowledgeCompleteRpc()).CallDeferred();

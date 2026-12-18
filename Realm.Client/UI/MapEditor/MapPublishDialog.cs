@@ -12,6 +12,7 @@ public sealed record PublishAccessModel(
 	bool Greenlit,
 	bool FirstPublish,
 	MapPublishDialog.PublishDestination DefaultDestination,
+	string NameError,
 	Func<string, (bool Accepted, string Message)> AddTesterCode);
 
 public partial class MapPublishDialog : Control
@@ -33,7 +34,7 @@ public partial class MapPublishDialog : Control
 	public Label TesterCodeMessageLabel { get; private set; } = null!;
 	public LineEdit TesterCodeInput { get; private set; } = null!;
 
-	private PublishAccessModel _access = new(0, 0, 0, false, true, PublishDestination.Public, _ => (false, string.Empty));
+	private PublishAccessModel _access = new(0, 0, 0, false, true, PublishDestination.Public, string.Empty, _ => (false, string.Empty));
 	private VBoxContainer _choiceSection = null!;
 
 	public event Action? PublishRequested;
@@ -83,6 +84,12 @@ public partial class MapPublishDialog : Control
 		body.AddChild(new Control { CustomMinimumSize = new Vector2(0, 5) });
 
 		BuildActionRow(body);
+		if (_access.NameError.Length > 0)
+		{
+			StatusLabel.Text = _access.NameError;
+			StatusLabel.AddThemeColorOverride("font_color", new Color(0.95f, 0.45f, 0.4f));
+			PublishButton.Disabled = true;
+		}
 	}
 
 	public void BeginUpload()

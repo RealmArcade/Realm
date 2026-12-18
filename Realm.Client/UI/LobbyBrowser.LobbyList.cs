@@ -1,10 +1,14 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using Realm.Client.Core;
 using Realm.Client.Network;
+using Realm.Client.Services.Steam;
 using Realm.Shared;
 using Steamworks;
 using Timer = Godot.Timer;
@@ -52,6 +56,8 @@ public partial class LobbyBrowser
 	{
 		string map = SteamLobbyDirectory.GetData(lobbyId, SteamLobbyDirectory.MapKey);
 		string mapVersion = SteamLobbyDirectory.GetData(lobbyId, SteamLobbyDirectory.MapVersionKey);
+		string mapHash = SteamLobbyDirectory.GetData(lobbyId, SteamLobbyDirectory.MapHashKey).Trim().ToLowerInvariant();
+		ulong.TryParse(SteamLobbyDirectory.GetData(lobbyId, SteamLobbyDirectory.MapWorkshopIdKey), NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong mapWorkshopId);
 		int seats = ParseSeatCount(SteamLobbyDirectory.GetData(lobbyId, SteamLobbyDirectory.SeatsKey));
 		int members = SteamLobbyDirectory.GetMemberCount(lobbyId);
 		ulong owner = SteamLobbyDirectory.GetOwnerSteamId(lobbyId);
@@ -63,6 +69,8 @@ public partial class LobbyBrowser
 			LobbyId = lobbyId.ToString(),
 			Map = string.IsNullOrEmpty(map) ? "melee" : map,
 			MapVersion = string.IsNullOrEmpty(mapVersion) ? "1.0.0" : mapVersion,
+			MapHash = mapHash,
+			MapWorkshopId = mapWorkshopId,
 			Mode = SteamLobbyDirectory.GetData(lobbyId, SteamLobbyDirectory.ModeKey),
 			HostName = DescribeHost(owner),
 			HostSteamId = SteamLobbyDirectory.GetData(lobbyId, SteamLobbyDirectory.HostSteamIdKey),
@@ -332,23 +340,47 @@ public partial class LobbyBrowser
 					return;
 				}
 
-				if (!data.Trust.IsTrusted)
+				bool hasLocalCopy = LobbyMapCompatibilityService.HasLocalMapCopy(data.Map, data.MapVersion, data.MapWorkshopId, data.MapHash);
+				if (hasLocalCopy)
 				{
-					GameContext.UserInterface?.PlayWarningSound();
-					AddChild(new UntrustedMapConfirmDialog(() => _ = JoinLobbyRowAsync(panel, data)));
+					string? localDirectory = ResolveLocalMapDirectory(data);
+					if (MapPackageVerifier.IsHackedMap(localDirectory))
+					{
+						GameContext.UserInterface?.PlayWarningSound();
+						GameContext.UserInterface?.ShowPopupMessage(TranslationServer.Translate("HACKED MAP"), TranslationServer.Translate(MapPackageVerifier.HackedMessageKey));
+						return;
+					}
+
+					_ = JoinLobbyRowAsync(panel, data);
 					return;
 				}
 
-				panel.MouseFilter = MouseFilterEnum.Ignore;
-				var connectingOverlay = ShowConnectingPopup();
+				if (!data.Trust.IsTrusted)
+				{
+					GameContext.UserInterface?.PlayWarningSound();
+					AddChild(new UntrustedMapConfirmDialog(() => ShowMapDownloadConfirmDialog(panel, data)));
+					return;
+				}
 
-				if (GameContext.Lobby is not { } lobby) return;
-
-				await CompleteLobbyJoinAsync(lobby, panel, data);
+				ShowMapDownloadConfirmDialog(panel, data);
 			}
 		};
 
 		return panel;
+	}
+
+	private static string? ResolveLocalMapDirectory(LobbyData data)
+	{
+		if (data.MapWorkshopId != 0) return SteamWorkshopService.GetInstalledFolder(data.MapWorkshopId);
+		return GameHost.ResolveMapDirectory(data.Map, data.MapVersion);
+	}
+
+	private void ShowMapDownloadConfirmDialog(PanelContainer panel, LobbyData data)
+	{
+		AddChild(new MapDownloadConfirmDialog(data.Map, data.MapVersion, data.MapHash, () =>
+		{
+			if (GodotObject.IsInstanceValid(panel)) _ = JoinLobbyRowAsync(panel, data);
+		}));
 	}
 
 	private async Task JoinLobbyRowAsync(PanelContainer panel, LobbyData data)

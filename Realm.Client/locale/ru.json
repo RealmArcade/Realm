@@ -2692,7 +2692,7 @@
   "Hide lobbies whose map Steam does not vouch for yet. Off by default: every lobby is listed.": "Скрывает лобби, карту которых Steam ещё не подтвердила. По умолчанию выключено: показываются все лобби.",
   "Hide maps Steam does not vouch for yet. Off by default: every map is listed with its trust mark.": "Скрывает карты, которые Steam ещё не подтвердила. По умолчанию выключено: каждая карта показывается со своей отметкой доверия.",
   "I ACCEPT": "ПРИНИМАЮ",
-  "Important: back up your key file. Your authorship key signs this map's metadata, so an update signed with a lost key cannot be shown as yours. Steam still owns the Workshop item, and you can publish updates without a key, unsigned.": "Важно: сохраните копию файла ключа. Ваш ключ автора подписывает метаданные этой карты, поэтому обновление, подписанное потерянным ключом, больше не будет показано как ваше. Элемент Workshop по-прежнему принадлежит Steam, и вы можете публиковать обновления без ключа, неподписанными.",
+  "Important: back up your key file. If you lose it, you won't be able to publish new versions of your map.": "Важно: сохраните копию файла ключа. Если вы его потеряете, то не сможете публиковать новые версии своей карты.",
   "In Discord, open Server Settings → Invites → Create Invite, set Expire After to Never and Max Uses to No Limit, then paste the invite link here. Do not use a temporary or single-use invite.": "В Discord откройте «Настройки сервера» → «Приглашения» → «Создать приглашение», задайте «Истекает через» — «Никогда» и «Макс. использований» — «Без ограничений», затем вставьте ссылку приглашения здесь. Не используйте временное приглашение или приглашение на один раз.",
   "In Lobby": "В лобби",
   "In Match": "В матче",

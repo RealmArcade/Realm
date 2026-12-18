@@ -5,9 +5,9 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Godot;
-using NSec.Cryptography;
 using Realm.Client.Network;
 using Realm.Shared;
+using Realm.Shared.Distribution;
 using Realm.Shared.Network;
 using static Godot.Control;
 using static Godot.CanvasItem;
@@ -116,55 +116,20 @@ public partial class LobbyRoom
 
 	private Task VerifyAuthorSignatureAsync(string mapJsonPath)
 	{
-		if (IsManifestMapFilePath(mapJsonPath))
-		{
-			if (IsCurrentAuthorshipMap(mapJsonPath)) ShowStatedAuthor(ReadManifestAuthor(mapJsonPath));
-			return Task.CompletedTask;
-		}
-
-		MapMetadata metadata = MapFileService.LoadMetadata(mapJsonPath);
-		bool claimsAuthorship = metadata.Signature != null || metadata.AuthorKey != null;
-
-		string? author = ReadStatedAuthor(metadata, mapJsonPath);
-		string? signatureBase64 = metadata.Signature;
-		string? publicKeyBase64 = metadata.AuthorKey;
-
-		if (string.IsNullOrWhiteSpace(signatureBase64) || string.IsNullOrWhiteSpace(publicKeyBase64))
-		{
-			if (claimsAuthorship && IsCurrentAuthorshipMap(mapJsonPath)) _authorshipWarningLabel.Visible = true;
-			return Task.CompletedTask;
-		}
-
-		bool isValid;
-		try
-		{
-			byte[] unsignedBytes = Encoding.UTF8.GetBytes(MapFileService.SaveUnsignedMetadataToJson(metadata));
-			string mapBlake3 = RealmMetadataHelper.ComputeBlake3(unsignedBytes, ".json");
-
-			byte[] signatureBytes = Convert.FromBase64String(signatureBase64);
-			byte[] publicKeyBytes = Convert.FromBase64String(publicKeyBase64);
-			byte[] hashBytes = Encoding.UTF8.GetBytes($"{mapBlake3}.json");
-
-			var publicKey = PublicKey.Import(SignatureAlgorithm.Ed25519, publicKeyBytes, KeyBlobFormat.RawPublicKey);
-			isValid = SignatureAlgorithm.Ed25519.Verify(publicKey, hashBytes, signatureBytes);
-		}
-		catch (Exception exception)
-		{
-			GameLog.LogError($"The authorship claim on '{mapJsonPath}' could not be checked: {exception.GetType().Name}: {exception.Message}");
-			if (IsCurrentAuthorshipMap(mapJsonPath)) _authorshipWarningLabel.Visible = true;
-			return Task.CompletedTask;
-		}
+		string mapDirectory = Path.GetDirectoryName(mapJsonPath) ?? string.Empty;
+		bool isValid = !MapPackageVerifier.IsHackedMap(mapDirectory);
 
 		if (!IsCurrentAuthorshipMap(mapJsonPath)) return Task.CompletedTask;
 
 		if (isValid)
 		{
 			_authorshipWarningLabel.Visible = false;
-			ShowStatedAuthor(string.IsNullOrWhiteSpace(author) ? null : author);
-			CollectStatedContributors(mapJsonPath);
+			if (IsManifestMapFilePath(mapJsonPath)) ShowStatedAuthor(ReadManifestAuthor(mapJsonPath));
+			else CollectStatedContributors(mapJsonPath);
 		}
 		else
 		{
+			_authorshipWarningLabel.Text = "⚠️ " + Tr(MapPackageVerifier.HackedMessageKey);
 			_authorshipWarningLabel.Visible = true;
 		}
 

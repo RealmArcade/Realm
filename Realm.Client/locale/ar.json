@@ -2692,7 +2692,7 @@
   "Hide lobbies whose map Steam does not vouch for yet. Off by default: every lobby is listed.": "يخفي الردهات التي لم يعتمد Steam خرائطها بعد. معطّل افتراضيًا: تُعرض كل الردهات.",
   "Hide maps Steam does not vouch for yet. Off by default: every map is listed with its trust mark.": "يخفي الخرائط التي لم يعتمدها Steam بعد. معطّل افتراضيًا: تُعرض كل خريطة مع علامة الثقة الخاصة بها.",
   "I ACCEPT": "أوافق",
-  "Important: back up your key file. Your authorship key signs this map's metadata, so an update signed with a lost key cannot be shown as yours. Steam still owns the Workshop item, and you can publish updates without a key, unsigned.": "مهم: احتفظ بنسخة احتياطية من ملف المفتاح. مفتاح التأليف يوقّع بيانات هذه الخريطة الوصفية، لذا لا يمكن عرض تحديث موقّع بمفتاح مفقود على أنه تحديثك. عنصر Workshop مملوك لـ Steam، ويمكنك نشر تحديثات بدون مفتاح، غير موقّعة.",
+  "Important: back up your key file. If you lose it, you won't be able to publish new versions of your map.": "مهم: احتفظ بنسخة احتياطية من ملف المفتاح. إذا فقدته، لن تتمكن من نشر إصدارات جديدة من خريطتك.",
   "In Discord, open Server Settings → Invites → Create Invite, set Expire After to Never and Max Uses to No Limit, then paste the invite link here. Do not use a temporary or single-use invite.": "في Discord، افتح إعدادات الخادم ← الدعوات ← إنشاء دعوة، واضبط «تنتهي بعد» على «أبدًا» و«الحد الأقصى للاستخدامات» على «بلا حد»، ثم الصق رابط الدعوة هنا. لا تستخدم دعوة مؤقتة أو لمرة واحدة.",
   "In Lobby": "في الردهة",
   "In Match": "في المباراة",

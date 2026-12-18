@@ -284,7 +284,7 @@ public partial class LobbyCreate
 
 	private static string DescribeMapForPicker(MapBriefingDetails map)
 	{
-		string version = string.IsNullOrWhiteSpace(map.Version) ? "1.0.0" : map.Version.TrimStart('v', 'V');
+		string version = MapInfoHelper.FormatVersionDisplay(map.Version, map.ManifestHash);
 		string description = $"{map.DisplayName}\n{string.Format(TranslationServer.Translate("Version: {0}"), version)}";
 
 		if (map.Tags != null)

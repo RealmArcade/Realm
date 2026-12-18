@@ -90,13 +90,14 @@ public static class MapImportPipeline
 		try
 		{
 			using ZipArchive zipArchive = ZipFile.OpenRead(archivePath);
-			var (manifestJson, _) = MapArchiveHelper.ReadManifestFromArchive(zipArchive);
-			if (string.IsNullOrWhiteSpace(manifestJson))
+			var (manifestBytes, _) = MapArchiveHelper.ReadManifestBytesFromArchive(zipArchive);
+			if (manifestBytes == null || manifestBytes.Length == 0)
 			{
 				MapAssetManager.LogErr($"[MapStorageService] Embedded map '{archiveFileName}' carries no manifest.json and was skipped.");
 				return false;
 			}
 
+			string manifestJson = Encoding.UTF8.GetString(manifestBytes).TrimStart('\uFEFF');
 			var manifest = MapManifest.LoadFromJson(manifestJson);
 			if (manifest == null)
 			{
@@ -109,7 +110,7 @@ public static class MapImportPipeline
 			manifest.MapName = mapTitle;
 			manifest.Version = mapVersion;
 
-			string manifestBlake3 = MapAssetManager.ComputeManifestBlake3(manifest);
+			string manifestBlake3 = RealmMetadataHelper.ComputeBlake3(manifestBytes, ".json");
 			string targetDirectory = Path.Combine(MapAssetManager.GlobalArchiveDirectory, mapTitle, mapVersion, manifestBlake3);
 			if (IsImportedMapComplete(targetDirectory, manifest))
 			{
@@ -154,12 +155,13 @@ public static class MapImportPipeline
 		Action<float>? progressCallback)
 	{
 		using var zipArchive = ZipFile.OpenRead(archivePath);
-		var (manifestJson, rootPrefix) = MapArchiveHelper.ReadManifestFromArchive(zipArchive);
-		if (string.IsNullOrWhiteSpace(manifestJson))
+		var (manifestBytes, rootPrefix) = MapArchiveHelper.ReadManifestBytesFromArchive(zipArchive);
+		if (manifestBytes == null || manifestBytes.Length == 0)
 		{
 			return Task.FromResult((false, "No manifest.json found in the selected map package.", (string?)null, (string?)null));
 		}
 
+		string manifestJson = Encoding.UTF8.GetString(manifestBytes).TrimStart('\uFEFF');
 		var manifest = MapManifest.LoadFromJson(manifestJson);
 		if (manifest == null)
 		{
@@ -171,8 +173,7 @@ public static class MapImportPipeline
 		manifest.MapName = mapTitle;
 		manifest.Version = mapVersion;
 
-		string manifestBlake3 = MapAssetManager.ComputeManifestBlake3(manifest);
-		byte[] manifestBytes = Encoding.UTF8.GetBytes(manifest.ToJson());
+		string manifestBlake3 = RealmMetadataHelper.ComputeBlake3(manifestBytes, ".json");
 		MapAssetManager.Storage.StoreAsset(manifestBytes, ".json", precomputedBlake3: manifestBlake3);
 
 		string targetDirectory = Path.Combine(MapAssetManager.GlobalArchiveDirectory, mapTitle, mapVersion, manifestBlake3);
@@ -193,7 +194,6 @@ public static class MapImportPipeline
 		);
 
 		string targetManifestPath = Path.Combine(targetDirectory, "manifest.json");
-		MapFileService.WriteAllTextAtomically(targetManifestPath, manifest.ToJson());
 
 		var validation = ValidateImportedMap(targetDirectory, manifest);
 		if (!validation.IsValid)
@@ -241,7 +241,8 @@ public static class MapImportPipeline
 
 		string manifestFilePath = manifestFiles[0];
 		string manifestSourceDir = Path.GetDirectoryName(manifestFilePath) ?? folderPath;
-		string manifestJson = File.ReadAllText(manifestFilePath);
+		byte[] manifestBytes = File.ReadAllBytes(manifestFilePath);
+		string manifestJson = Encoding.UTF8.GetString(manifestBytes).TrimStart('\uFEFF');
 		var manifest = MapManifest.LoadFromJson(manifestJson);
 		if (manifest == null)
 		{
@@ -255,15 +256,15 @@ public static class MapImportPipeline
 		manifest.MapName = mapTitle;
 		manifest.Version = mapVersion;
 
-		string manifestBlake3 = MapAssetManager.ComputeManifestBlake3(manifest);
-		byte[] manifestBytes = Encoding.UTF8.GetBytes(manifest.ToJson());
+		string manifestBlake3 = RealmMetadataHelper.ComputeBlake3(manifestBytes, ".json");
 		MapAssetManager.Storage.StoreAsset(manifestBytes, ".json", precomputedBlake3: manifestBlake3);
 
 		string targetDirectory = Path.Combine(MapAssetManager.GlobalArchiveDirectory, mapTitle, mapVersion, manifestBlake3);
 		Directory.CreateDirectory(targetDirectory);
 
 		string targetManifestPath = Path.Combine(targetDirectory, "manifest.json");
-		MapFileService.WriteAllTextAtomically(targetManifestPath, manifest.ToJson());
+		File.WriteAllBytes(targetManifestPath, manifestBytes);
+		CopyManifestSignature(manifestSourceDir, targetDirectory);
 
 		ProcessImportedManifestFiles(manifest, manifestSourceDir, targetDirectory, progressCallback);
 
@@ -400,7 +401,17 @@ public static class MapImportPipeline
 		       rel.StartsWith(".backups/", StringComparison.OrdinalIgnoreCase) ||
 		       rel.StartsWith("obj/", StringComparison.OrdinalIgnoreCase) ||
 		       rel.Contains("/obj/", StringComparison.OrdinalIgnoreCase) ||
-		       rel.Equals("manifest.json", StringComparison.OrdinalIgnoreCase);
+		       rel.Equals("manifest.json", StringComparison.OrdinalIgnoreCase) ||
+		       rel.Equals(MapFileService.ManifestSignatureFileName, StringComparison.OrdinalIgnoreCase);
+	}
+
+	private static void CopyManifestSignature(string sourceDir, string targetDir)
+	{
+		string sourceSignature = MapFileService.GetManifestSignaturePath(sourceDir);
+		if (!File.Exists(sourceSignature)) return;
+
+		string targetSignature = MapFileService.GetManifestSignaturePath(targetDir);
+		File.Copy(sourceSignature, targetSignature, overwrite: true);
 	}
 
 	private static void CopySingleCandidateFile(string file, string sourceDir, string targetDir)
@@ -422,16 +433,23 @@ public static class MapImportPipeline
 
 	public static (bool IsValid, string ErrorMessage) ValidateImportedMap(string targetDirectory, MapManifest manifest)
 	{
+		var missingFilesValidation = ValidateMissingFiles(targetDirectory, manifest);
+		if (!missingFilesValidation.IsValid)
+		{
+			GameLog.LogError($"[MapImportPipeline] '{targetDirectory}' was refused: {missingFilesValidation.ErrorMessage}");
+			return (false, TranslationServer.Translate(MapPackageVerifier.HackedMessageKey));
+		}
+
+		string verificationFailure = MapPackageVerifier.VerifyDirectory(targetDirectory);
+		if (verificationFailure.Length > 0)
+		{
+			return (false, verificationFailure);
+		}
+
 		var wasmValidation = ValidateWasmFiles(targetDirectory);
 		if (!wasmValidation.IsValid)
 		{
 			return wasmValidation;
-		}
-
-		var missingFilesValidation = ValidateMissingFiles(targetDirectory, manifest);
-		if (!missingFilesValidation.IsValid)
-		{
-			return missingFilesValidation;
 		}
 
 		return (true, string.Empty);

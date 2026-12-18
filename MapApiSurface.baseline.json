@@ -69,6 +69,7 @@
     "get-loot-item-position-z": "func(item-id: s32) -\u003E f32",
     "get-loot-item-type-id": "func(item-id: s32) -\u003E string",
     "get-loot-items-in-radius": "func(center-x: f32, center-y: f32, center-z: f32, radius: f32) -\u003E list\u003Cs32\u003E",
+    "get-map-key": "func(source-map-name: string) -\u003E string",
     "get-modifiers-count": "func(unit-id: s32) -\u003E s32",
     "get-modifiers-get": "func(unit-id: s32, index: s32) -\u003E string",
     "get-player-bot-genre": "func(player-index: s32) -\u003E string",

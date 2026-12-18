@@ -79,34 +79,16 @@ public partial class LobbyManager
 			return;
 		}
 
-		MapManifest manifest = MapFileService.LoadManifest(manifestPath);
+		byte[] mapBytes = File.ReadAllBytes(manifestPath);
+		MapManifest manifest = MapManifest.LoadFromJson(Encoding.UTF8.GetString(mapBytes).TrimStart('\uFEFF'));
 		if (!string.IsNullOrWhiteSpace(manifest.Version))
 		{
 			mapVersion = manifest.Version;
 		}
 
-		string? mapDirectory = Path.GetDirectoryName(manifestPath);
-		if (string.IsNullOrEmpty(mapDirectory))
-		{
-			return;
-		}
+		signature = MapFileService.ReadManifestSignature(manifestPath) ?? "";
+		publicKey = manifest.AuthorKey ?? "";
 
-		string metadataPath = Path.Combine(mapDirectory, "metadata.json");
-		if (!File.Exists(metadataPath))
-		{
-			return;
-		}
-
-		MapMetadata metadata = MapFileService.LoadMetadata(metadataPath);
-		signature = metadata.Signature ?? "";
-		publicKey = metadata.AuthorKey ?? "";
-
-		if (string.IsNullOrEmpty(signature) || string.IsNullOrEmpty(publicKey))
-		{
-			return;
-		}
-
-		byte[] mapBytes = File.ReadAllBytes(manifestPath);
 		string mapBlake3 = RealmMetadataHelper.ComputeBlake3(mapBytes, ".json");
 		mapHash = $"{mapBlake3}.json";
 	}

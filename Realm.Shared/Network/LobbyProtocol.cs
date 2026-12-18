@@ -282,6 +282,7 @@ public partial struct MapTransferReply
 	public string MapName;
 
 	public byte[] ManifestBytes;
+	public byte[] ManifestSignatureBytes;
 
 	public string Refusal;
 

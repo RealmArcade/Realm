@@ -130,8 +130,11 @@ public partial class StorageMenu
 		string versionsText = map.Versions.Count == 1
 			? TranslationServer.Translate("1 Version")
 			: string.Format(TranslationServer.Translate("{0} Versions"), map.Versions.Count);
-		subLbl.Text = $"{map.Author} • {versionsText} • {map.FormattedTotalSize}";
-		subLbl.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
+		bool anyHacked = map.Versions.Any(v => v.IsHackedMap);
+		subLbl.Text = anyHacked
+			? $"{map.Author} • {versionsText} • {map.FormattedTotalSize} • ⚠️ {TranslationServer.Translate("HACKED MAP")}"
+			: $"{map.Author} • {versionsText} • {map.FormattedTotalSize}";
+		subLbl.AddThemeColorOverride("font_color", anyHacked ? new Color(0.95f, 0.35f, 0.35f) : UIStyle.ColorGoldDull);
 		subLbl.AddThemeFontSizeOverride("font_size", 11);
 		subLbl.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 		subLbl.MouseFilter = MouseFilterEnum.Ignore;
@@ -227,7 +230,7 @@ public partial class StorageMenu
 
 		var verLabel = new Label();
 		verLabel.Name = "VerLabel_Label";
-		LocalizedText.Bind(verLabel, () => $"{TranslationServer.Translate("Version:")} {version.Version}");
+		LocalizedText.Bind(verLabel, () => $"{TranslationServer.Translate("Version:")} {MapInfoHelper.FormatVersionDisplay(version.Version, version.ManifestHash)}");
 		verLabel.AddThemeColorOverride("font_color", UIStyle.ColorGold);
 		verLabel.AddThemeFontSizeOverride("font_size", 14);
 		verLabel.MouseFilter = MouseFilterEnum.Ignore;
@@ -235,7 +238,7 @@ public partial class StorageMenu
 
 		var detailsLabel = new Label();
 		detailsLabel.Name = "DetailsLabel_Label";
-		string shortHash = version.ManifestHash.Length >= 12 ? version.ManifestHash.Substring(0, 12) + "..." : version.ManifestHash;
+		string shortHash = MapPackageHash.Short(version.ManifestHash);
 		LocalizedText.Bind(detailsLabel, () => string.Format(
 			TranslationServer.Translate("BLAKE3: {0}  •  Size: {1}  •  Modified: {2}"),
 			shortHash,
@@ -245,6 +248,18 @@ public partial class StorageMenu
 		detailsLabel.AddThemeFontSizeOverride("font_size", 11);
 		detailsLabel.MouseFilter = MouseFilterEnum.Ignore;
 		infoVBox.AddChild(detailsLabel);
+
+		if (version.IsHackedMap)
+		{
+			var hackedLabel = new Label();
+			hackedLabel.Name = "HackedLabel_Label";
+			hackedLabel.Text = "⚠️ " + TranslationServer.Translate(MapPackageVerifier.HackedMessageKey);
+			hackedLabel.AddThemeColorOverride("font_color", new Color(0.95f, 0.35f, 0.35f));
+			hackedLabel.AddThemeFontSizeOverride("font_size", 11);
+			hackedLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+			hackedLabel.MouseFilter = MouseFilterEnum.Ignore;
+			infoVBox.AddChild(hackedLabel);
+		}
 
 		var openInEditorBtn = new Button();
 		openInEditorBtn.Name = "OpenInEditorBtn_Button";

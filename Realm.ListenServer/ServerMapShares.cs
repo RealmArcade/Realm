@@ -11,6 +11,7 @@ public class ServerMapShares
 	private readonly ServerLog _log;
 	private readonly MapManifest? _manifest;
 	private readonly byte[] _manifestBytes = Array.Empty<byte>();
+	private readonly byte[] _manifestSignatureBytes = Array.Empty<byte>();
 	private readonly Dictionary<string, string> _pathByHash = new(StringComparer.OrdinalIgnoreCase);
 
 	private readonly List<List<MapShareFile>> _chunks = new();
@@ -29,6 +30,8 @@ public class ServerMapShares
 			_manifest = MapFileService.LoadManifest(mapFolder);
 			string manifestPath = Path.Combine(mapFolder, "manifest.json");
 			if (File.Exists(manifestPath)) _manifestBytes = File.ReadAllBytes(manifestPath);
+			string manifestSignaturePath = MapFileService.GetManifestSignaturePath(mapFolder);
+			if (File.Exists(manifestSignaturePath)) _manifestSignatureBytes = File.ReadAllBytes(manifestSignaturePath);
 
 			if (_manifest.Files.Count > 0)
 			{
@@ -51,6 +54,8 @@ public class ServerMapShares
 	}
 
 	public byte[] ManifestBytes => _manifest == null ? Array.Empty<byte>() : _manifestBytes;
+
+	public byte[] ManifestSignatureBytes => _manifest == null ? Array.Empty<byte>() : _manifestSignatureBytes;
 
 	public long TotalBytes
 	{
@@ -87,6 +92,7 @@ public class ServerMapShares
 				TransferId = request.TransferId,
 				MapName = request.MapName,
 				ManifestBytes = ManifestBytes,
+				ManifestSignatureBytes = ManifestSignatureBytes,
 				TotalChunks = _chunks.Count,
 				TotalBytes = TotalBytes
 			});

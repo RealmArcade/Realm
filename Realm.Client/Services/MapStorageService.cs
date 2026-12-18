@@ -36,8 +36,8 @@ public class MapStorageService
 		string cleanMapVersion = string.Join("_", mapVersion.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries)).Trim();
 		if (string.IsNullOrEmpty(cleanMapVersion)) cleanMapVersion = "1.0.0";
 
-		string normHash = !string.IsNullOrEmpty(manifestBlake3) ? ContentAddressableStorage.NormalizeBlake3Hash(manifestBlake3) : string.Empty;
-		string shortHash = normHash.Length >= 4 ? normHash.Substring(0, 4) : (normHash.Length > 0 ? normHash : "0000");
+		string shortHash = MapPackageHash.Short(manifestBlake3);
+		if (string.IsNullOrEmpty(shortHash)) shortHash = "0000";
 
 		return $"{cleanMapName}_{cleanMapVersion}_{shortHash}.rmap";
 	}
@@ -158,6 +158,8 @@ public class MapStorageService
 			MapAssetManager.LogErr($"[MapStorageService] Error deleting map version '{mapTitle}' v{mapVersion}: {deletionError}");
 			return false;
 		}
+
+		MapFirstUsePinStore.RemoveForDirectory(OS.GetUserDataDir(), targetDir);
 
 		try
 		{
@@ -400,15 +402,39 @@ public class MapStorageService
 		var extracted = ExtractTitleAndVersionFromMetadataFile(metaJsonPath, mapTitle, mapVersion);
 		mapTitle = extracted.mapTitle;
 		mapVersion = extracted.mapVersion;
+		if (!Realm.Shared.Distribution.MapNameNormalizer.IsValidMapName(mapTitle))
+		{
+			throw new InvalidOperationException("Map name must use only ASCII letters, digits, spaces, and standard punctuation.");
+		}
 
 		MapAssetHelper.SyncManifestWithWorkspace(editingDirectory);
 		var manifest = MapFileService.LoadManifest(editingDirectory);
 		manifest.MapName = mapTitle;
 		manifest.Author = author;
 		manifest.Version = mapVersion;
+		manifest.AuthorKey = null;
 		GameContext.MapAttributionService.ApplyAttribution(manifest, editingDirectory);
 		string manifestJsonPath = Path.Combine(editingDirectory, "manifest.json");
 		MapFileService.WriteAllTextAtomically(manifestJsonPath, manifest.ToJson());
+		MapFileService.DeleteManifestSignature(manifestJsonPath);
+	}
+
+	public bool SignMapManifest(string workspace, Key authorshipKey, string publicKeyBase64)
+	{
+		string manifestPath = Path.Combine(workspace, "manifest.json");
+		if (!File.Exists(manifestPath)) return false;
+
+		try
+		{
+			MapManifest manifest = MapFileService.LoadManifest(workspace);
+			MapFileService.SaveSignedManifest(workspace, manifest, authorshipKey, publicKeyBase64);
+			return true;
+		}
+		catch (Exception exception)
+		{
+			GameLog.LogError($"[MapStorageService] Could not sign '{manifestPath}': {exception.Message}");
+			return false;
+		}
 	}
 
 	public (string mapTitle, string mapVersion) ExtractTitleAndVersionFromMetadataFile(string metaJsonPath, string defaultTitle, string defaultVersion)
@@ -645,33 +671,28 @@ public class MapStorageService
 		}
 	}
 
-	public async Task<bool> SignMapMetadataAsync(string workspace, string mapTitle, string mapVersion, string authorName, Key authorshipKey, string publicKeyBase64)
+	public Task<bool> PrepareMapMetadataAsync(string workspace, string mapTitle, string mapVersion, string authorName)
 	{
 		string metadataJsonPath = Path.Combine(workspace, "metadata.json");
-		if (!File.Exists(metadataJsonPath)) return false;
+		if (!File.Exists(metadataJsonPath)) return Task.FromResult(false);
 
 		try
-			{
-				MapMetadata metadata = GameContext.MetadataService.LoadMetadata(metadataJsonPath);
+		{
+			MapMetadata metadata = GameContext.MetadataService.LoadMetadata(metadataJsonPath);
 
-				var contributorsList = ExtractExistingContributors(metadata);
-				if (!string.IsNullOrWhiteSpace(authorName)) contributorsList.Add(authorName);
+			var contributorsList = ExtractExistingContributors(metadata);
+			if (!string.IsNullOrWhiteSpace(authorName)) contributorsList.Add(authorName);
 
-				var authorCounts = CollectWorkspaceAssetAuthors(workspace, mapTitle, mapVersion, authorName, contributorsList);
+			var authorCounts = CollectWorkspaceAssetAuthors(workspace, mapTitle, mapVersion, authorName, contributorsList);
 
-				ApplyContributorsAndAttributions(metadata, contributorsList, authorCounts, publicKeyBase64);
-
-				byte[] unsignedBytes = Encoding.UTF8.GetBytes(MapFileService.SaveUnsignedMetadataToJson(metadata));
-				string mapBlake3 = RealmMetadataHelper.ComputeBlake3(unsignedBytes, ".json");
-				byte[] signatureBytes = SignatureAlgorithm.Ed25519.Sign(authorshipKey, Encoding.UTF8.GetBytes($"{mapBlake3}.json"));
-
-				MapFileService.SaveSignedMetadata(metadataJsonPath, metadata, Convert.ToBase64String(signatureBytes));
-				return true;
-			}
+			ApplyContributorsAndAttributions(metadata, contributorsList, authorCounts);
+			MapFileService.SaveMetadata(metadataJsonPath, metadata);
+			return Task.FromResult(true);
+		}
 		catch (Exception exception)
 		{
-			GameLog.LogError($"[MapStorageService] Could not sign '{metadataJsonPath}': {exception.Message}");
-			return false;
+			GameLog.LogError($"[MapStorageService] Could not prepare '{metadataJsonPath}': {exception.Message}");
+			return Task.FromResult(false);
 		}
 	}
 
@@ -718,7 +739,7 @@ public class MapStorageService
 		return contributorsList;
 	}
 
-	public void ApplyContributorsAndAttributions(MapMetadata metadata, HashSet<string> contributorsList, Dictionary<string, int> authorCounts, string pubKeyStr)
+	public void ApplyContributorsAndAttributions(MapMetadata metadata, HashSet<string> contributorsList, Dictionary<string, int> authorCounts)
 	{
 		metadata.Contributors = contributorsList.ToList();
 
@@ -726,8 +747,6 @@ public class MapStorageService
 		sortedAuthors.Sort((a, b) => authorCounts[b].CompareTo(authorCounts[a]));
 		metadata.Attributions = sortedAuthors;
 		metadata.EngineVersion = RealmVersion.GameBinaryVersion;
-		metadata.AuthorKey = pubKeyStr;
-		metadata.Signature = null;
 	}
 
 	public string ResolveMapDirectoryDomain(string customPath, string currentDir, string defaultPath, bool ensureGlbOptimized, Func<string, string> globalizePath)

@@ -31,7 +31,8 @@ public partial class LobbyManager
 {
 	private async Task<bool> TryDownloadMapFromHostAsync(string targetMap)
 	{
-		var manifest = await RequestManifestFromHostAsync(targetMap);
+		var received = await RequestManifestFromHostAsync(targetMap);
+		MapManifest? manifest = received.Manifest;
 		if (manifest == null) return false;
 
 		var allHashes = manifest.Files != null ? manifest.Files.Values.ToList() : new List<string>();
@@ -45,19 +46,17 @@ public partial class LobbyManager
 
 			if (missingHashes.Count == 0)
 			{
-				return await RegisterDownloadedMapAsync(targetMap, manifest);
+				return await RegisterDownloadedMapAsync(targetMap, manifest, received.ManifestJson, received.ManifestSignature);
 			}
 
 			float initialProgress = totalManifestFiles > 0 ? Math.Clamp((float)(totalManifestFiles - missingHashes.Count) / totalManifestFiles, 0.0f, 1.0f) : 0.0f;
 			CallDeferred(nameof(EmitDownloadProgress), initialProgress);
 
-			bool transferSuccess = await PerformMapAssetTransferAsync(targetMap, manifest, missingHashes, totalManifestFiles);
+			bool transferSuccess = await PerformMapAssetTransferAsync(targetMap, manifest, received.ManifestJson, received.ManifestSignature, missingHashes, totalManifestFiles);
 
 			if (transferSuccess)
 			{
-				CallDeferred(nameof(EmitDownloadProgress), 1.0f);
-				CallDeferred(nameof(EmitDownloadCompleted));
-				return true;
+				return await RegisterDownloadedMapAsync(targetMap, manifest, received.ManifestJson, received.ManifestSignature);
 			}
 
 			if (!_isConnectedToHost) break;
@@ -69,46 +68,64 @@ public partial class LobbyManager
 		return false;
 	}
 
-	private async Task<MapManifest?> RequestManifestFromHostAsync(string targetMap)
+	private async Task<ReceivedMapManifest> RequestManifestFromHostAsync(string targetMap)
 	{
-		_manifestTcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+		_manifestTcs = new TaskCompletionSource<ReceivedMapManifest>(TaskCreationOptions.RunContinuationsAsynchronously);
 
 		Callable.From(() => RpcId(1, nameof(RequestMapManifestRpc), targetMap)).CallDeferred();
 
 		var manifestTask = await Task.WhenAny(_manifestTcs.Task, Task.Delay(10000));
-		string? manifestJson = manifestTask == _manifestTcs.Task ? _manifestTcs.Task.Result : null;
+		ReceivedMapManifest received = manifestTask == _manifestTcs.Task ? _manifestTcs.Task.Result : default;
 
-		if (string.IsNullOrWhiteSpace(manifestJson)) return null;
+		if (string.IsNullOrWhiteSpace(received.ManifestJson)) return default;
 
 		try
 		{
-			return MapManifest.LoadFromJson(manifestJson);
+			MapManifest? manifest = MapManifest.LoadFromJson(received.ManifestJson.TrimStart('\uFEFF'));
+			return manifest == null ? default : new ReceivedMapManifest(received.ManifestJson, received.ManifestSignature, manifest);
 		}
 		catch (Exception ex)
 		{
 			GameLog.LogError($"[LobbyManager] Failed to deserialize manifest from host: {ex.Message}");
-			return null;
+			return default;
 		}
 	}
 
-	private async Task<bool> RegisterDownloadedMapAsync(string targetMap, MapManifest manifest)
+	private async Task<bool> RegisterDownloadedMapAsync(string targetMap, MapManifest manifest, string manifestJson, string manifestSignature)
 	{
 		string targetMapDir = MapAssetManager.GetMapDirectory(targetMap, manifest.Version ?? "1.0.0");
+		string verificationFailure = string.Empty;
 		await Task.Run(() =>
 		{
 			MapReferenceResolver.ClearReadOnlyRecursive(targetMapDir);
+			DirectoryDeletion.TryDelete(targetMapDir, out _);
 			MapAssetManager.ExtractManifestFiles(manifest, targetMapDir);
 			string localManifestPath = Path.Combine(targetMapDir, "manifest.json");
+			File.WriteAllBytes(localManifestPath, Encoding.UTF8.GetBytes(manifestJson));
+			MapFileService.WriteManifestSignature(localManifestPath, manifestSignature);
+			verificationFailure = MapPackageVerifier.VerifyDirectory(targetMapDir);
+			if (verificationFailure.Length > 0) return;
+
 			GameContext.AssetIndexService.RegisterManifest(manifest, localManifestPath);
 			MapReferenceResolver.SetReadOnlyRecursive(targetMapDir);
 		});
 
+		if (verificationFailure.Length > 0)
+		{
+			GameLog.LogError($"[LobbyManager] '{targetMap}' from the host was refused: {verificationFailure}");
+			DirectoryDeletion.TryDelete(targetMapDir, out _);
+			MapDownloadFailureMessage = verificationFailure;
+			CallDeferred(nameof(EmitDownloadFailed));
+			return false;
+		}
+
+		MapDownloadFailureMessage = string.Empty;
 		CallDeferred(nameof(EmitDownloadProgress), 1.0f);
 		CallDeferred(nameof(EmitDownloadCompleted));
 		return true;
 	}
 
-	private async Task<bool> PerformMapAssetTransferAsync(string targetMap, MapManifest manifest, List<string> missingHashes, int totalManifestFiles)
+	private async Task<bool> PerformMapAssetTransferAsync(string targetMap, MapManifest manifest, string manifestJson, string manifestSignature, List<string> missingHashes, int totalManifestFiles)
 	{
 		string transferId = Guid.NewGuid().ToString("N");
 
@@ -118,6 +135,8 @@ public partial class LobbyManager
 			MapName = targetMap,
 			MapVersion = manifest.Version ?? "1.0.0",
 			Manifest = manifest,
+			ManifestJson = manifestJson,
+			ManifestSignature = manifestSignature,
 			CurrentChunkStream = new MemoryStream(),
 			TotalAssetsInManifest = totalManifestFiles,
 			AlreadyPresentAssets = totalManifestFiles - missingHashes.Count,

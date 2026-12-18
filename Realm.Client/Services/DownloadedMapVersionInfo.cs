@@ -11,4 +11,5 @@ public class DownloadedMapVersionInfo
 	public long TotalSizeBytes { get; set; }
 	public string FormattedSize { get; set; } = "0 B";
 	public DateTime LastModified { get; set; }
+	public bool IsHackedMap { get; set; }
 }

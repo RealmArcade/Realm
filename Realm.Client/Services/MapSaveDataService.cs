@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Godot;
+using Realm.Shared.Distribution;
 
 namespace Realm.Client.Services;
 
@@ -14,39 +15,22 @@ public class MapSaveDataService
 			return;
 		}
 
-		string mapNameOnly = GetMapNameOnly(mapName);
-		if (IsInvalidPathString(mapNameOnly))
-		{
-			GameLog.LogError($"[Sandbox block] Blocked invalid or traversal map name: '{mapName}'");
-			return;
-		}
-
-		string targetDir = Path.Combine(OS.GetUserDataDir(), "saved_data", mapNameOnly);
+		string mapKey = ResolveActiveMapKey(mapName);
+		string targetDir = MapSaveStorage.DirectoryFor(OS.GetUserDataDir(), mapName, mapKey);
 		Directory.CreateDirectory(targetDir);
 		string targetFile = Path.Combine(targetDir, fileName);
 
-		CreateBackupFile(mapNameOnly, fileName, targetFile);
+		CreateBackupFile(mapName, mapKey, fileName, targetFile);
 
 		File.WriteAllText(targetFile, content);
 	}
 
 	public string ReadSavedData(string mapName, string fileName)
 	{
-		if (IsInvalidPathString(fileName))
-		{
-			GameLog.LogError($"[Sandbox block] Blocked invalid or traversal save file path: '{fileName}'");
-			return string.Empty;
-		}
+		if (IsInvalidPathString(fileName)) return ReadInvalidPathError(fileName);
 
-		string mapNameOnly = GetMapNameOnly(mapName);
-		if (IsInvalidPathString(mapNameOnly))
-		{
-			GameLog.LogError($"[Sandbox block] Blocked invalid or traversal map name: '{mapName}'");
-			return string.Empty;
-		}
-
-		string targetDir = Path.Combine(OS.GetUserDataDir(), "saved_data", mapNameOnly);
-		string targetFile = Path.Combine(targetDir, fileName);
+		string mapKey = ResolveActiveMapKey(mapName);
+		string targetFile = Path.Combine(MapSaveStorage.DirectoryFor(OS.GetUserDataDir(), mapName, mapKey), fileName);
 
 		if (!File.Exists(targetFile))
 		{
@@ -58,19 +42,29 @@ public class MapSaveDataService
 
 	public bool SavedDataExists(string mapName, string fileName)
 	{
-		if (IsInvalidPathString(fileName))
-		{
-			return false;
-		}
+		if (IsInvalidPathString(fileName)) return false;
 
-		string mapNameOnly = GetMapNameOnly(mapName);
-		if (IsInvalidPathString(mapNameOnly))
-		{
-			return false;
-		}
-
-		string targetFile = Path.Combine(OS.GetUserDataDir(), "saved_data", mapNameOnly, fileName);
+		string mapKey = ResolveActiveMapKey(mapName);
+		string targetFile = Path.Combine(MapSaveStorage.DirectoryFor(OS.GetUserDataDir(), mapName, mapKey), fileName);
 		return File.Exists(targetFile);
+	}
+
+	private static string ReadInvalidPathError(string fileName)
+	{
+		GameLog.LogError($"[Sandbox block] Blocked invalid or traversal save file path: '{fileName}'");
+		return string.Empty;
+	}
+
+	private static string ResolveActiveMapKey(string mapName)
+	{
+		string? sessionDirectory = GameContext.Lobby?.ActiveMapSessionDirectory;
+		if (!string.IsNullOrWhiteSpace(sessionDirectory))
+		{
+			string sessionKey = MapSaveStorage.ReadMapKey(sessionDirectory);
+			if (sessionKey.Length > 0) return sessionKey;
+		}
+
+		return MapSaveStorage.ResolveMapKey(OS.GetUserDataDir(), mapName);
 	}
 
 	private static bool IsInvalidPathString(string path)
@@ -82,13 +76,7 @@ public class MapSaveDataService
 		       path.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0;
 	}
 
-	private static string GetMapNameOnly(string mapName)
-	{
-		string mapNameOnly = Path.GetFileNameWithoutExtension(mapName);
-		return string.IsNullOrWhiteSpace(mapNameOnly) ? "DefaultMap" : mapNameOnly;
-	}
-
-	private static void CreateBackupFile(string mapNameOnly, string fileName, string targetFile)
+	private static void CreateBackupFile(string mapName, string mapKey, string fileName, string targetFile)
 	{
 		if (!File.Exists(targetFile))
 		{
@@ -97,7 +85,7 @@ public class MapSaveDataService
 
 		try
 		{
-			string backupsDir = Path.Combine(OS.GetUserDataDir(), "saved_data_backups", mapNameOnly);
+			string backupsDir = MapSaveStorage.BackupsDirectoryFor(OS.GetUserDataDir(), mapName, mapKey);
 			Directory.CreateDirectory(backupsDir);
 
 			string fileNameWithoutExt = Path.GetFileNameWithoutExtension(fileName);

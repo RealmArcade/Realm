@@ -1,12 +1,10 @@
 using System.Collections.Concurrent;
+using Realm.Shared.Distribution;
 
 namespace Realm.ListenServer;
 
 public class ServerSavedData : IDisposable
 {
-	private const string SavedDataFolderName = "saved_data";
-	private const string BackupFolderName = "saved_data_backups";
-
 	private const int MaximumPendingWrites = 256;
 	private const int ShutdownJoinMilliseconds = 5000;
 
@@ -39,33 +37,33 @@ public class ServerSavedData : IDisposable
 
 	public int DroppedWriteCount => Volatile.Read(ref _droppedWriteCount);
 
-	public void Write(string mapName, string fileName, string content)
+	public void Write(string mapName, string? mapKey, string fileName, string content)
 	{
-		if (IsInvalidPathString(fileName) || IsInvalidPathString(MapNameOnly(mapName)))
+		if (IsInvalidPathString(fileName))
 		{
 			_log.Write($"refused to write saved data '{fileName}': the name is not a plain file name");
 			return;
 		}
 
-		string targetFile = TargetFile(mapName, fileName);
+		string targetFile = TargetFile(mapName, mapKey, fileName);
 		_contentsByPath[targetFile] = content ?? string.Empty;
-		Enqueue(targetFile, MapNameOnly(mapName), fileName, content ?? string.Empty);
+		Enqueue(targetFile, mapName, mapKey, fileName, content ?? string.Empty);
 	}
 
-	public string Read(string mapName, string fileName)
+	public string Read(string mapName, string? mapKey, string fileName)
 	{
-		if (IsInvalidPathString(fileName) || IsInvalidPathString(MapNameOnly(mapName))) return string.Empty;
+		if (IsInvalidPathString(fileName)) return string.Empty;
 
-		return _contentsByPath.TryGetValue(TargetFile(mapName, fileName), out string? content) ? content : string.Empty;
+		return _contentsByPath.TryGetValue(TargetFile(mapName, mapKey, fileName), out string? content) ? content : string.Empty;
 	}
 
-	public string DirectoryFor(string mapName) => Path.Combine(_dataDirectory, SavedDataFolderName, MapNameOnly(mapName));
+	public string DirectoryFor(string mapName, string? mapKey) => MapSaveStorage.DirectoryFor(_dataDirectory, mapName, mapKey);
 
-	private string TargetFile(string mapName, string fileName) => Path.Combine(DirectoryFor(mapName), fileName);
+	private string TargetFile(string mapName, string? mapKey, string fileName) => Path.Combine(DirectoryFor(mapName, mapKey), fileName);
 
 	private void PreloadSavedData()
 	{
-		string root = Path.Combine(_dataDirectory, SavedDataFolderName);
+		string root = Path.Combine(_dataDirectory, MapSaveStorage.SavedDataFolderName);
 		try
 		{
 			if (!Directory.Exists(root)) return;
@@ -86,11 +84,11 @@ public class ServerSavedData : IDisposable
 		}
 	}
 
-	private void Enqueue(string targetFile, string mapName, string fileName, string content)
+	private void Enqueue(string targetFile, string mapName, string? mapKey, string fileName, string content)
 	{
 		if (_disposed || _pendingPaths.IsAddingCompleted) return;
 
-		_pendingByPath[targetFile] = new PendingWrite(mapName, fileName, content);
+		_pendingByPath[targetFile] = new PendingWrite(mapName, mapKey, fileName, content);
 
 		if (!_queuedPaths.TryAdd(targetFile, 0)) return;
 
@@ -121,20 +119,20 @@ public class ServerSavedData : IDisposable
 
 	private void WriteFile(PendingWrite pending, string targetFile)
 	{
-		string targetDirectory = DirectoryFor(pending.MapName);
+		string targetDirectory = Path.GetDirectoryName(targetFile) ?? DirectoryFor(pending.MapName, pending.MapKey);
 		Directory.CreateDirectory(targetDirectory);
 
-		CreateBackup(pending.MapName, pending.FileName, targetFile);
+		CreateBackup(pending.MapName, pending.MapKey, pending.FileName, targetFile);
 		File.WriteAllText(targetFile, pending.Content);
 	}
 
-	private void CreateBackup(string mapName, string fileName, string targetFile)
+	private void CreateBackup(string mapName, string? mapKey, string fileName, string targetFile)
 	{
 		if (!File.Exists(targetFile)) return;
 
 		try
 		{
-			string backupsDirectory = Path.Combine(_dataDirectory, BackupFolderName, mapName);
+			string backupsDirectory = MapSaveStorage.BackupsDirectoryFor(_dataDirectory, mapName, mapKey);
 			Directory.CreateDirectory(backupsDirectory);
 
 			string timestamp = DateTime.UtcNow.ToString("yyyyMMdd_HHmmssfff");
@@ -152,13 +150,7 @@ public class ServerSavedData : IDisposable
 		return string.IsNullOrWhiteSpace(path) || path.Contains("..") || path.Contains('/') || path.Contains('\\') || path.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0;
 	}
 
-	private static string MapNameOnly(string mapName)
-	{
-		string name = Path.GetFileNameWithoutExtension(mapName);
-		return string.IsNullOrWhiteSpace(name) ? "DefaultMap" : name;
-	}
-
-	private readonly record struct PendingWrite(string MapName, string FileName, string Content);
+	private readonly record struct PendingWrite(string MapName, string? MapKey, string FileName, string Content);
 
 	public void Dispose()
 	{

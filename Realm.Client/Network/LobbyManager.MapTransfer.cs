@@ -41,13 +41,28 @@ public partial class LobbyManager
 
 		if (HoldsAdvertisedMapCopy(targetMap, targetVersion))
 		{
-		_downloadingMapName = null;
-		CallDeferred(nameof(EmitDownloadCompleted));
-		StartMatchPreparationForCurrentMap();
-		return true;
-	}
+			string? localDirectory = GameHost.ResolveMapDirectory(targetMap, targetVersion);
+			if (!string.IsNullOrEmpty(localDirectory))
+			{
+				string localFailure = MapPackageVerifier.VerifyDirectory(localDirectory);
+				if (localFailure.Length > 0)
+				{
+					MapDownloadFailureMessage = localFailure;
+					CallDeferred(nameof(EmitDownloadFailed));
+					return false;
+				}
+			}
+
+			_downloadingMapName = null;
+			MapDownloadFailureMessage = string.Empty;
+			CallDeferred(nameof(EmitDownloadCompleted));
+			StartMatchPreparationForCurrentMap();
+			return true;
+		}
 
 		if (_downloadingMapName == targetMap) return false;
+
+		MapDownloadFailureMessage = string.Empty;
 
 		if (_lobbySession == null && _isConnectedToHost) return await TryDownloadMapFromHostAsync(targetMap);
 		if (_lobbySession == null) return false;
@@ -84,7 +99,7 @@ public partial class LobbyManager
 				return false;
 			}
 
-			MapManifest? manifest = MapManifest.LoadFromJson(Encoding.UTF8.GetString(servedManifestBytes));
+			MapManifest? manifest = MapManifest.LoadFromJson(Encoding.UTF8.GetString(servedManifestBytes).TrimStart('\uFEFF'));
 			if (manifest == null)
 			{
 				CallDeferred(nameof(EmitDownloadFailed));
@@ -212,18 +227,35 @@ public partial class LobbyManager
 			}
 
 			string targetDirectory = MapAssetManager.GetMapDirectory(targetMap, targetVersion);
-			await Task.Run(() =>
+			string verificationFailure = await Task.Run(() =>
 			{
 				MapReferenceResolver.ClearReadOnlyRecursive(targetDirectory);
+				DirectoryDeletion.TryDelete(targetDirectory, out _);
 				MapAssetManager.ExtractManifestFiles(manifest, targetDirectory);
-				File.WriteAllBytes(Path.Combine(targetDirectory, "manifest.json"), servedManifestBytes);
+				string targetManifestPath = Path.Combine(targetDirectory, "manifest.json");
+				File.WriteAllBytes(targetManifestPath, servedManifestBytes);
+				File.WriteAllBytes(MapFileService.GetManifestSignaturePath(targetManifestPath), servedManifest.ManifestSignatureBytes ?? Array.Empty<byte>());
+				string failure = MapPackageVerifier.VerifyDirectory(targetDirectory);
+				if (failure.Length > 0) return failure;
+
 				GameContext.AssetIndexService.RegisterManifest(manifest, Path.Combine(targetDirectory, "manifest.json"));
 				MapReferenceResolver.SetReadOnlyRecursive(targetDirectory);
+				return string.Empty;
 			});
+
+			if (verificationFailure.Length > 0)
+			{
+				GameLog.LogError($"[LobbyManager] '{targetMap}' from the host was refused: {verificationFailure}");
+				DirectoryDeletion.TryDelete(targetDirectory, out _);
+				MapDownloadFailureMessage = verificationFailure;
+				CallDeferred(nameof(EmitDownloadFailed));
+				return false;
+			}
 
 			double seconds = Math.Max(transferClock.Elapsed.TotalSeconds, 0.001);
 			GameLog.LogToConsole($"[LobbyManager] '{targetMap}' arrived as {transferredBytes} byte(s) in {seconds:F1} s ({transferredBytes / seconds / 1024.0:F0} KB/s)");
 
+			MapDownloadFailureMessage = string.Empty;
 			CallDeferred(nameof(EmitDownloadCompleted));
 			StartMatchPreparationForCurrentMap();
 			return true;
@@ -231,6 +263,7 @@ public partial class LobbyManager
 		catch (Exception ex)
 		{
 			GameLog.LogError($"[LobbyManager] Map download failed for '{targetMap}': {ex.Message}");
+			MapDownloadFailureMessage = string.Empty;
 			CallDeferred(nameof(EmitDownloadFailed));
 			return false;
 		}

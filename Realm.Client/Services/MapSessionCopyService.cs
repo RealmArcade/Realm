@@ -9,6 +9,7 @@ using System.Text.Json.Serialization;
 using Godot;
 using Realm.Client.Services.Steam;
 using Realm.Shared;
+using Realm.Shared.Distribution;
 using Realm.Shared.Metadata;
 using Realm.Shared.Services;
 
@@ -207,21 +208,7 @@ public class MapSessionCopyService
 
 	public static string ReadStatedPackageHash(string mapDirectory)
 	{
-		string manifestPath = Path.Combine(mapDirectory, "manifest.json");
-		if (!File.Exists(manifestPath)) return string.Empty;
-
-		try
-		{
-			byte[] manifest = File.ReadAllBytes(manifestPath);
-			if (manifest.Length == 0) return string.Empty;
-
-			return Convert.ToHexString(SHA256.HashData(manifest)).ToLowerInvariant();
-		}
-		catch (Exception exception)
-		{
-			GameLog.LogError($"[MapSessionCopy] '{manifestPath}' could not be read: {exception.Message}");
-			return string.Empty;
-		}
+		return MapPackageHash.ReadManifestHash(mapDirectory);
 	}
 
 	public static string ComputePackageSignature(string mapDirectory)

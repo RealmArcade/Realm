@@ -11,7 +11,7 @@ public class MapInfoMetadata
 	public const int MaxPlayablePlayerSlots = 24;
 	public const int MinPlayablePlayerSlots = 1;
 
-	[SchemaDescription("The title the map is listed under in the lobby.")]
+	[SchemaDescription("The title the map is listed under in the lobby. It must use only ASCII characters.")]
 	public string? MapName { get; set; }
 
 	[SchemaDescription("The short introduction shown beside the map in the lobby.")]

@@ -9,6 +9,8 @@ public class ClientTransferSession
 	public string MapName { get; set; } = string.Empty;
 	public string MapVersion { get; set; } = string.Empty;
 	public MapManifest Manifest { get; set; } = new();
+	public string ManifestJson { get; set; } = string.Empty;
+	public string ManifestSignature { get; set; } = string.Empty;
 	public long ExpectedTotalBytes { get; set; }
 	public int ExpectedTotalChunks { get; set; }
 	public int CurrentChunkIndex { get; set; }

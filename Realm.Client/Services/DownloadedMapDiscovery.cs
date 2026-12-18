@@ -165,7 +165,7 @@ public static class DownloadedMapDiscovery
 				return;
 			}
 
-			ExtractManifestData(manifest, jsonText, fileName, mapFolderName, out string mapName, out string author, out string version, out string description, out List<string> tags, out string manifestHash);
+			ExtractManifestData(manifest, jsonText, fileName, mapFolderName, filePath, out string mapName, out string author, out string version, out string description, out List<string> tags, out string manifestHash);
 
 			long versionSize = CalculateDirectorySize(versionDir);
 			var versionInfo = new DownloadedMapVersionInfo
@@ -176,7 +176,8 @@ public static class DownloadedMapDiscovery
 				ManifestFilePath = filePath,
 				TotalSizeBytes = versionSize,
 				FormattedSize = MapStorageService.FormatBytes(versionSize),
-				LastModified = File.GetLastWriteTime(filePath)
+				LastModified = File.GetLastWriteTime(filePath),
+				IsHackedMap = MapPackageVerifier.IsHackedMap(versionDir)
 			};
 
 			UpdateMapDictionary(mapDictionary, versionDir, mapName, author, description, tags, manifestHash, version, versionInfo);
@@ -187,7 +188,7 @@ public static class DownloadedMapDiscovery
 		}
 	}
 
-	private static void ExtractManifestData(MapManifest? manifest, string jsonText, string fileName, string mapFolderName, out string mapName, out string author, out string version, out string description, out List<string> tags, out string manifestHash)
+	private static void ExtractManifestData(MapManifest? manifest, string jsonText, string fileName, string mapFolderName, string manifestFilePath, out string mapName, out string author, out string version, out string description, out List<string> tags, out string manifestHash)
 	{
 		tags = new List<string>();
 		if (IsManifestValid(manifest))
@@ -197,7 +198,7 @@ public static class DownloadedMapDiscovery
 			version = !string.IsNullOrWhiteSpace(manifest.Version) ? manifest.Version.Trim() : "1.0.0";
 			description = !string.IsNullOrWhiteSpace(manifest.Description) ? manifest.Description : string.Empty;
 			if (manifest.Tags != null) tags.AddRange(manifest.Tags);
-			manifestHash = MapAssetManager.ComputeManifestBlake3(manifest);
+			manifestHash = RealmMetadataHelper.ComputeBlake3(File.ReadAllBytes(manifestFilePath), ".json");
 		}
 		else
 		{

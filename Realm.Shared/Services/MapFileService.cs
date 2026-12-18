@@ -13,6 +13,8 @@ public static class MapFileService
 {
 	public const string ScriptOutputDirectoryName = "script";
 
+	public const string ManifestSignatureFileName = "manifest.json.sig";
+
 	public const string RetiredBuildFlavorFileName = ".build-flavor";
 
 	public const string DebugBuildFlavor = "Debug";
@@ -98,6 +100,7 @@ public static class MapFileService
 			try
 			{
 				WriteAllTextAtomically(targetPath, repairedJson);
+				DeleteManifestSignature(targetPath);
 			}
 			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
 			{
@@ -290,9 +293,58 @@ public static class MapFileService
 		return new JsonException(ExplainFailure(targetPath, exception), exception.Path, exception.LineNumber, exception.BytePositionInLine, exception);
 	}
 
+	public static string GetManifestSignaturePath(string pathOrDirectory)
+	{
+		string manifestPath = ResolvePath(pathOrDirectory, "manifest.json");
+		string? directory = Path.GetDirectoryName(manifestPath);
+		return string.IsNullOrEmpty(directory) ? ManifestSignatureFileName : Path.Combine(directory, ManifestSignatureFileName);
+	}
+
+	public static string? ReadManifestSignature(string pathOrDirectory)
+	{
+		try
+		{
+			string signaturePath = GetManifestSignaturePath(pathOrDirectory);
+			if (!File.Exists(signaturePath)) return null;
+			string signature = File.ReadAllText(signaturePath).Trim();
+			return signature.Length > 0 ? signature : null;
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+			return null;
+		}
+	}
+
+	public static void WriteManifestSignature(string pathOrDirectory, string signatureBase64)
+	{
+		if (string.IsNullOrWhiteSpace(signatureBase64)) return;
+
+		string signaturePath = GetManifestSignaturePath(pathOrDirectory);
+		string? directory = Path.GetDirectoryName(signaturePath);
+		if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+		{
+			Directory.CreateDirectory(directory);
+		}
+
+		WriteAllTextAtomically(signaturePath, signatureBase64.Trim());
+	}
+
+	public static void DeleteManifestSignature(string pathOrDirectory)
+	{
+		try
+		{
+			string signaturePath = GetManifestSignaturePath(pathOrDirectory);
+			if (File.Exists(signaturePath)) File.Delete(signaturePath);
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+		}
+	}
+
 	public static void SaveManifest(string pathOrDirectory, MapManifest manifest)
 	{
 		if (manifest == null) return;
+		manifest.AuthorKey = null;
 		string targetPath = ResolvePath(pathOrDirectory, "manifest.json");
 		string? dir = Path.GetDirectoryName(targetPath);
 		if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
@@ -302,6 +354,26 @@ public static class MapFileService
 
 		string json = SaveManifestToJson(manifest);
 		WriteAllTextAtomically(targetPath, json);
+		DeleteManifestSignature(targetPath);
+	}
+
+	public static string SaveSignedManifest(string pathOrDirectory, MapManifest manifest, NSec.Cryptography.Key authorshipKey, string publicKeyBase64)
+	{
+		if (manifest == null) return string.Empty;
+
+		manifest.AuthorKey = publicKeyBase64;
+		string json = manifest.ToJson();
+		string signature = AuthorSignatureHelper.SignManifestJson(authorshipKey, json);
+		string targetPath = ResolvePath(pathOrDirectory, "manifest.json");
+		string? dir = Path.GetDirectoryName(targetPath);
+		if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+		{
+			Directory.CreateDirectory(dir);
+		}
+
+		WriteAllTextAtomically(targetPath, json);
+		WriteManifestSignature(targetPath, signature);
+		return signature;
 	}
 
 	public static string SaveManifestToJson(MapManifest manifest)
@@ -334,7 +406,6 @@ public static class MapFileService
 	public static void SaveMetadata(string pathOrDirectory, MapMetadata metadata)
 	{
 		if (metadata == null) return;
-		metadata.Signature = null;
 		string targetPath = ResolvePath(pathOrDirectory, "metadata.json");
 		string? dir = Path.GetDirectoryName(targetPath);
 		if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
@@ -349,35 +420,6 @@ public static class MapFileService
 	public static string SaveMetadataToJson(MapMetadata metadata)
 	{
 		return JsonSerializer.Serialize(metadata, MetadataJsonOptions);
-	}
-
-	public static string SaveUnsignedMetadataToJson(MapMetadata metadata)
-	{
-		if (metadata == null) return string.Empty;
-		string? signature = metadata.Signature;
-		metadata.Signature = null;
-		try
-		{
-			return SaveMetadataToJson(metadata);
-		}
-		finally
-		{
-			metadata.Signature = signature;
-		}
-	}
-
-	public static void SaveSignedMetadata(string pathOrDirectory, MapMetadata metadata, string signatureBase64)
-	{
-		if (metadata == null || string.IsNullOrWhiteSpace(signatureBase64)) return;
-		metadata.Signature = signatureBase64;
-		string targetPath = ResolvePath(pathOrDirectory, "metadata.json");
-		string? dir = Path.GetDirectoryName(targetPath);
-		if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-		{
-			Directory.CreateDirectory(dir);
-		}
-
-		WriteAllTextAtomically(targetPath, SaveMetadataToJson(metadata));
 	}
 
 	public static MapSaveData LoadTerrain(string pathOrDirectory)

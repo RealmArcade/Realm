@@ -99,6 +99,13 @@ public partial class LobbyRoom
 			_downloadLabel.Text = Tr("Map download failed!");
 			_downloadLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.3f, 0.3f));
 		}
+
+		string failureMessage = Lobby.MapDownloadFailureMessage;
+		if (!string.IsNullOrEmpty(failureMessage))
+		{
+			GameContext.UserInterface?.PlayWarningSound();
+			GameContext.UserInterface?.ShowPopupMessage(TranslationServer.Translate("HACKED MAP"), failureMessage);
+		}
 	}
 
 	private void OnStartButtonMouseEntered() => GameContext.UserInterface?.PlayHoverSound();

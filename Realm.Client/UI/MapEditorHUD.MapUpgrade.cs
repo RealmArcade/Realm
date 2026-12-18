@@ -198,7 +198,7 @@ namespace Realm.Client.UI
 				(out NSec.Cryptography.Key? key) => TryGetSelectedAuthorshipKey(out key, out _, out _),
 				workspace => SaveMapWorkspaceAsync(workspace, reloadTerrain: false, saveOpenFiles: true),
 				CheckScriptIsOptimized, CheckAssetSizeValidation, () => GetMapNameFromMetadata(), () => GetMapVersionFromMetadata(),
-				SignMapMetadataAsync, GetPublishAuthorName, path => CompileWorkspaceScriptAsync(path, MapBuild.Publish),
+				PrepareMapMetadataAsync, GetPublishAuthorName, path => CompileWorkspaceScriptAsync(path, MapBuild.Publish),
 				_minimapController == null ? null : path => _minimapController.GenerateAndSaveMinimapThumbnailAsync(path)));
 			_publishController.RunAsync();
 		}

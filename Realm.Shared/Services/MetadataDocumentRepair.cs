@@ -11,7 +11,6 @@ public class MetadataDocumentRepairResult
 {
 	public bool Success { get; init; } = true;
 	public bool Changed { get; init; }
-	public bool SignatureDropped { get; init; }
 	public string? ErrorMessage { get; init; }
 	public List<string> RemovedMembers { get; init; } = new();
 	public List<string> AddedMembers { get; init; } = new();
@@ -66,9 +65,7 @@ public static class MetadataDocumentRepair
 			return Failed($"metadata.json cannot be read by this build{DescribeLocation(exception)}: {exception.Message}");
 		}
 
-		bool carriedSignature = !string.IsNullOrWhiteSpace(metadata.Signature);
 		fillDefaults(metadata);
-		metadata.Signature = null;
 
 		string canonicalJson = MapFileService.SaveMetadataToJson(metadata);
 		var addedMembers = new List<string>();
@@ -98,7 +95,6 @@ public static class MetadataDocumentRepair
 		return new MetadataDocumentRepairResult
 		{
 			Changed = changed,
-			SignatureDropped = changed && carriedSignature,
 			RemovedMembers = removedMembers,
 			AddedMembers = addedMembers
 		};

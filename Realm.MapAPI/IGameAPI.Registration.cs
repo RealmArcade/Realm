@@ -78,21 +78,28 @@ public partial interface IGameAPI
 	void EnableUnitAutoCombat(UnitId unit, bool enabled);
 
 	/// <summary>
-	/// Writes string content to a file in the whitelisted, map-specific subfolder in AppData saved_data directory.
-	/// The target location is sandboxed to user://saved_data/{mapName}/{fileName}.
+	/// Writes string content to a file in the keyed, map-specific subfolder in AppData saved_data directory.
+	/// The target location is sandboxed to user://saved_data/{mapName}_{mapKey}/{fileName}, where mapKey is the author public key of the active map.
 	/// </summary>
 	/// <param name="fileName">The name of the file to write to. Must be a safe, relative file name without directory traversal characters.</param>
 	/// <param name="content">The string content to write to the file.</param>
 	void WriteSavedData(string fileName, string content);
 
 	/// <summary>
-	/// Reads string content from a file in the whitelisted, map-specific subfolder in AppData saved_data directory.
-	/// The target location is sandboxed to user://saved_data/{sourceMapName}/{fileName}.
+	/// Reads string content from a file in the keyed, map-specific subfolder in AppData saved_data directory.
+	/// The target location is sandboxed to user://saved_data/{sourceMapName}_{sourceMapKey}/{fileName}.
 	/// </summary>
 	/// <param name="fileName">The name of the file to read from. Must be a safe, relative file name without directory traversal characters.</param>
 	/// <param name="sourceMapName">The name of the source map to read saved data from, or empty string to use the active map.</param>
 	/// <returns>The string content read from the file, or an empty string if the file does not exist or has invalid path characters.</returns>
 	string ReadSavedData(string fileName, string sourceMapName = "");
+
+	/// <summary>
+	/// Gets the author public key that keys the saved data folder for the active map or a named source map.
+	/// </summary>
+	/// <param name="sourceMapName">The name of the source map, or empty string to use the active map.</param>
+	/// <returns>The author public key, or an empty string when the map has no author key.</returns>
+	string GetMapKey(string sourceMapName = "");
 
 	/// <summary>
 	/// Triggered when a unit buys or receives an item from a shop or altar.

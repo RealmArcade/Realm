@@ -9,6 +9,8 @@ namespace Realm.Shared.Distribution;
 
 public static class AuthorSignatureHelper
 {
+	private const string ManifestSignaturePrefix = "realm-manifest-v1:";
+
 	private static readonly SignatureAlgorithm Algorithm = SignatureAlgorithm.Ed25519;
 
 	public static (string PrivateKeyBase64, string PublicKeyBase64) GenerateKeyPair()
@@ -66,6 +68,23 @@ public static class AuthorSignatureHelper
 		{
 			return false;
 		}
+	}
+
+	public static string SignManifestJson(Key authorshipKey, string manifestJson)
+	{
+		byte[] manifestBytes = Encoding.UTF8.GetBytes(manifestJson);
+		string manifestBlake3 = RealmMetadataHelper.ComputeBlake3(manifestBytes, ".json");
+		byte[] signatureBytes = Algorithm.Sign(authorshipKey, Encoding.UTF8.GetBytes(ManifestSignaturePrefix + manifestBlake3));
+		return Convert.ToBase64String(signatureBytes);
+	}
+
+	public static bool VerifyManifestSignature(byte[] manifestBytes, string? authorKeyBase64, string? signatureBase64)
+	{
+		if (manifestBytes == null || manifestBytes.Length == 0) return false;
+		if (string.IsNullOrWhiteSpace(authorKeyBase64) || string.IsNullOrWhiteSpace(signatureBase64)) return false;
+
+		string manifestBlake3 = RealmMetadataHelper.ComputeBlake3(manifestBytes, ".json");
+		return VerifySignature(authorKeyBase64, ManifestSignaturePrefix + manifestBlake3, signatureBase64);
 	}
 
 	public static bool VerifySignatureAny(IEnumerable<string> publicKeys, string message, string signatureBase64)

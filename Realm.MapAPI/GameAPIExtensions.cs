@@ -41,7 +41,8 @@ public static class GameAPIExtensions
 		}
 
 		string payloadJson = JsonSerializer.Serialize(data, s_jsonOptions);
-		string signature = SaveSignatureHelper.ComputeSignature(mapName, resolvedPlayerName, dataVersion, payloadJson);
+		string mapKey = api.GetMapKey();
+		string signature = SaveSignatureHelper.ComputeSignature(mapName, mapKey, resolvedPlayerName, dataVersion, payloadJson);
 
 		var envelope = new SaveEnvelope<T>
 		{
@@ -88,7 +89,7 @@ public static class GameAPIExtensions
 
 		try
 		{
-			result = TryDeserializeData<T>(rawContent, targetVersion, migrations, mapName, playerName);
+			result = TryDeserializeData<T>(api, rawContent, targetVersion, migrations, mapName, playerName);
 			return result != null;
 		}
 		catch
@@ -99,6 +100,7 @@ public static class GameAPIExtensions
 	}
 
 	private static T? TryDeserializeData<T>(
+		IGameAPI api,
 		string rawContent,
 		int targetVersion,
 		SaveMigrationRegistry? migrations,
@@ -123,9 +125,10 @@ public static class GameAPIExtensions
 
 		string checkMap = !string.IsNullOrEmpty(mapName) ? mapName : fileMap;
 		string checkPlayer = !string.IsNullOrEmpty(playerName) ? playerName : filePlayer;
+		string checkKey = api.GetMapKey(checkMap);
 
 		if (!string.IsNullOrEmpty(fileSignature) &&
-		    !SaveSignatureHelper.VerifySignature(checkMap, checkPlayer, fileVersion, payloadJson, fileSignature))
+		    !SaveSignatureHelper.VerifySignature(checkMap, checkKey, checkPlayer, fileVersion, payloadJson, fileSignature))
 		{
 			return default;
 		}

@@ -15,6 +15,9 @@ namespace Realm.Client.UI;
 [GlobalClass]
 public partial class UIManager : Control
 {
+	private const int ProgressOverlayZIndex = 3000;
+	private const int DialogOverlayZIndex = 3100;
+
 	public UIManager()
 	{
 		GameContext.RegisterUserInterface(this);
@@ -383,6 +386,7 @@ public partial class UIManager : Control
 		overlay.Name = "ConfirmationOverlay";
 		overlay.Color = new Color(0, 0, 0, 0.5f);
 		overlay.SetAnchorsPreset(LayoutPreset.FullRect);
+		overlay.ZIndex = DialogOverlayZIndex;
 		AddChild(overlay);
 
 		var panel = new PanelContainer();
@@ -498,7 +502,7 @@ public partial class UIManager : Control
 		overlay.Name = "ImportMapProgressOverlay";
 		overlay.Color = new Color(0, 0, 0, 0.65f);
 		overlay.SetAnchorsPreset(LayoutPreset.FullRect);
-		overlay.ZIndex = 1100;
+		overlay.ZIndex = ProgressOverlayZIndex;
 		AddChild(overlay);
 
 		var center = UIStyle.CreateCenteredOverlay();

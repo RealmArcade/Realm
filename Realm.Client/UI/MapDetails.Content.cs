@@ -119,7 +119,7 @@ public partial class MapDetails
 		AddStatRow(_techInfoContainer, "res://Assets/UI/gold_g.webp", "ENGINE VERSION: {0}", _mapData.EngineVersion);
 		AddStatRow(_techInfoContainer, "res://Assets/UI/battle_shield.webp", "WORKSHOP ITEM: {0}",
 			_mapData.WorkshopId != 0 ? _mapData.WorkshopId.ToString() : TranslationServer.Translate("not published"));
-		AddStatRow(_techInfoContainer, "res://Assets/UI/battle_axe.webp", "VERSION: {0}", _mapData.Version);
+		AddStatRow(_techInfoContainer, "res://Assets/UI/battle_axe.webp", "VERSION: {0}", MapInfoHelper.FormatVersionDisplay(_mapData.Version, _mapData.ManifestHash));
 	}
 
 	private void AddStatRow(VBoxContainer container, string iconPath, string template, params object?[] arguments)

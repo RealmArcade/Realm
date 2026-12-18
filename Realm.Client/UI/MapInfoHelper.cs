@@ -484,8 +484,7 @@ public static partial class MapInfoHelper
 
 		if (!string.IsNullOrWhiteSpace(manifestBlake3))
 		{
-			string normHash = ContentAddressableStorage.NormalizeBlake3Hash(manifestBlake3);
-			string shortHash = normHash.Length >= 4 ? normHash.Substring(0, 4) : normHash;
+			string shortHash = MapPackageHash.Short(manifestBlake3);
 			if (!string.IsNullOrEmpty(shortHash))
 			{
 				return $"v{cleanVer} ({shortHash})";

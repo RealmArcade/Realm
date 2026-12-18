@@ -20,6 +20,7 @@ public static class PublishPackageBuilder
 {
 	public readonly record struct Package(
 		string ManifestJsonContent,
+		string ManifestBlake3,
 		string ManifestSigBase64,
 		string PubKeyBase64,
 		List<string> ReferencedHashes,
@@ -27,7 +28,7 @@ public static class PublishPackageBuilder
 
 	public static async Task<Package> BuildAsync(
 		string workspace, string metadataPath, string mapTitle, string mapVersion, string authorName,
-		Key authorshipKey, bool isTestVersion, Func<Task> signMetadataAsync)
+		Key authorshipKey, bool isTestVersion, Func<Task> prepareMetadataAsync)
 	{
 		string pubKeyBase64 = Convert.ToBase64String(authorshipKey.PublicKey.Export(KeyBlobFormat.RawPublicKey));
 
@@ -51,9 +52,10 @@ public static class PublishPackageBuilder
 
 		MapAssetHelper.SyncManifestWithWorkspace(workspace);
 
-		await signMetadataAsync();
+		await prepareMetadataAsync();
 
 		MapAssetHelper.SyncManifestWithWorkspace(workspace);
+		MapArchiveHelper.SyncManifestReferences(workspace);
 
 		var manifest = MapFileService.LoadManifest(workspace);
 		manifest.MapName = mapTitle;
@@ -62,15 +64,12 @@ public static class PublishPackageBuilder
 		manifest.Attribution_SourceMap = GameContext.MapAttributionService.CollectSortedSourceMapNames(workspace).ToList();
 		manifest.IsTestVersion = isTestVersion;
 		string manifestJsonPath = Path.Combine(workspace, "manifest.json");
-		string manifestJsonContent = manifest.ToJson();
-		File.WriteAllText(manifestJsonPath, manifestJsonContent);
+		string manifestSigBase64 = MapFileService.SaveSignedManifest(workspace, manifest, authorshipKey, pubKeyBase64);
+		string manifestJsonContent = File.ReadAllText(manifestJsonPath);
 
-		byte[] manifestBytes = Encoding.UTF8.GetBytes(manifestJsonContent);
+		byte[] manifestBytes = File.ReadAllBytes(manifestJsonPath);
 		string manifestBlake3 = RealmMetadataHelper.ComputeBlake3(manifestBytes, ".json");
 		string manifestHash = $"{manifestBlake3}.json";
-		byte[] manifestHashBytes = Encoding.UTF8.GetBytes(manifestHash);
-		byte[] manifestSigBytes = SignatureAlgorithm.Ed25519.Sign(authorshipKey, manifestHashBytes);
-		string manifestSigBase64 = Convert.ToBase64String(manifestSigBytes);
 
 		MapAssetManager.Storage.StoreAsset(manifestBytes, ".json", null, pubKeyBase64, manifestSigBase64, precomputedBlake3: manifestBlake3);
 
@@ -93,6 +92,7 @@ public static class PublishPackageBuilder
 		hashToRelativePath[manifestBlake3] = "manifest.json";
 		hashToRelativePath[manifestHash] = "manifest.json";
 		hashToRelativePath["manifest.json"] = "manifest.json";
+		hashToRelativePath[MapFileService.ManifestSignatureFileName] = MapFileService.ManifestSignatureFileName;
 
 		if (File.Exists(metadataPath))
 		{
@@ -110,6 +110,7 @@ public static class PublishPackageBuilder
 
 		return new Package(
 			manifestJsonContent,
+			manifestBlake3,
 			manifestSigBase64,
 			pubKeyBase64,
 			manifest.Files.Values.ToList(),

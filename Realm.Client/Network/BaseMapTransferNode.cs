@@ -9,7 +9,7 @@ namespace Realm.Client.Network;
 public abstract partial class BaseMapTransferNode : Node
 {
     protected readonly ConcurrentDictionary<string, HostTransferSession> _hostTransfers = new();
-    protected TaskCompletionSource<string>? _manifestTcs;
+    protected TaskCompletionSource<ReceivedMapManifest>? _manifestTcs;
     protected TaskCompletionSource<bool>? _transferCompleteTcs;
     protected ClientTransferSession? _currentClientTransfer;
     protected int _activeEphemeralTransferPeerId = 0;
@@ -26,8 +26,8 @@ public abstract partial class BaseMapTransferNode : Node
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    protected void ReceiveMapManifestRpc(string mapName, string mapVersion, string manifestJson) => 
-        MapTransferHelper.HandleReceiveMapManifest(_manifestTcs, manifestJson);
+    protected void ReceiveMapManifestRpc(string mapName, string mapVersion, string manifestJson, string manifestSignature) => 
+        MapTransferHelper.HandleReceiveMapManifest(_manifestTcs, manifestJson, manifestSignature);
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     protected void RequestMapAssetTransferRpc(string transferId, string mapName, string mapVersion, string[] missingHashes)

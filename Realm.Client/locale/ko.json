@@ -2692,7 +2692,7 @@
   "Hide lobbies whose map Steam does not vouch for yet. Off by default: every lobby is listed.": "Steam이 아직 보증하지 않은 맵의 로비를 숨깁니다. 기본값은 꺼짐이며 모든 로비가 표시됩니다.",
   "Hide maps Steam does not vouch for yet. Off by default: every map is listed with its trust mark.": "Steam이 아직 보증하지 않은 맵을 숨깁니다. 기본값은 꺼짐이며 모든 맵이 신뢰 표시와 함께 표시됩니다.",
   "I ACCEPT": "동의합니다",
-  "Important: back up your key file. Your authorship key signs this map's metadata, so an update signed with a lost key cannot be shown as yours. Steam still owns the Workshop item, and you can publish updates without a key, unsigned.": "중요: 키 파일을 백업하세요. 제작자 키가 이 맵의 메타데이터에 서명하므로, 잃어버린 키로 서명한 업데이트는 더 이상 내 것으로 표시할 수 없습니다. Workshop 아이템은 여전히 Steam 소유이며, 키 없이 서명하지 않은 업데이트를 게시할 수도 있습니다.",
+  "Important: back up your key file. If you lose it, you won't be able to publish new versions of your map.": "중요: 키 파일을 백업하세요. 키 파일을 잃어버리면 맵의 새 버전을 게시할 수 없습니다.",
   "In Discord, open Server Settings → Invites → Create Invite, set Expire After to Never and Max Uses to No Limit, then paste the invite link here. Do not use a temporary or single-use invite.": "Discord에서 서버 설정 → 초대 → 초대 만들기를 열고 '만료 기간'을 '없음', '최대 사용 횟수'를 '무제한'으로 설정한 뒤 초대 링크를 여기에 붙여넣으세요. 기간 제한이나 일회용 초대는 사용하지 마세요.",
   "In Lobby": "로비에서",
   "In Match": "경기 중",

@@ -6,6 +6,7 @@ using Godot;
 using Realm.Client.Core;
 using Realm.Client.Services;
 using Realm.Client.UI;
+using Realm.Shared.Distribution;
 using Realm.Shared.Metadata;
 using Realm.Shared.Services;
 
@@ -28,6 +29,7 @@ public partial class MapSettingsDialog : FloatingDialogBase
 	private readonly List<string> _skyboxFiles = new();
 	private bool _suppressSkyboxSelection;
 	private bool _skyboxListRebuilding;
+	private bool _filteringMapName;
 
 	private Label? _lblCamLeftVal;
 	private Label? _lblCamRightVal;
@@ -103,8 +105,20 @@ public partial class MapSettingsDialog : FloatingDialogBase
 		_txtMapName.Name = "TxtMapName_LineEdit";
 		_txtMapName.PlaceholderText = TranslationServer.Translate("Enter map name...");
 
-		_txtMapName.TextChanged += (_) =>
+		_txtMapName.TextChanged += (text) =>
 		{
+			if (_filteringMapName) return;
+
+			string filtered = MapNameNormalizer.FilterAsciiMapName(text);
+			if (!string.Equals(filtered, text, StringComparison.Ordinal))
+			{
+				_filteringMapName = true;
+				int caretColumn = _txtMapName.CaretColumn;
+				_txtMapName.Text = filtered;
+				_txtMapName.CaretColumn = Math.Min(caretColumn, filtered.Length);
+				_filteringMapName = false;
+			}
+
 			SaveMapProperties();
 			Hud?.UpdateMapNameHeader();
 		};
@@ -541,7 +555,7 @@ public partial class MapSettingsDialog : FloatingDialogBase
 
 		if (string.IsNullOrEmpty(name)) return;
 
-		_txtMapName.Text = name.Trim();
+		_txtMapName.Text = MapNameNormalizer.FilterAsciiMapName(name).Trim();
 	}
 
 	private void UpdateDiscordInviteProperty(MapMetadata metadata)

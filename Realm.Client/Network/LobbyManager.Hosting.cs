@@ -196,6 +196,14 @@ public partial class LobbyManager
 			return false;
 		}
 
+		string verificationFailure = MapPackageVerifier.VerifyDirectory(installedMapDirectory);
+		if (verificationFailure.Length > 0)
+		{
+			LastHostError = verificationFailure;
+			GameLog.LogError($"[LobbyManager] '{mapPathName}' cannot be hosted: {LastHostError}");
+			return false;
+		}
+
 		string? mapDirectory = GameContext.MapSessionCopy.TryResolvePlayableDirectory(installedMapDirectory);
 		if (string.IsNullOrEmpty(mapDirectory))
 		{
@@ -456,6 +464,14 @@ public partial class LobbyManager
 		{
 			LastHostError = $"The map folder for '{mapPathName}' could not be found.";
 			GD.PushError($"[LobbyManager] {LastHostError}");
+			return false;
+		}
+
+		string verificationFailure = MapPackageVerifier.VerifyDirectory(installedMapDirectory);
+		if (verificationFailure.Length > 0)
+		{
+			LastHostError = verificationFailure;
+			GD.PushError($"[LobbyManager] '{mapPathName}' cannot be hosted: {LastHostError}");
 			return false;
 		}
 

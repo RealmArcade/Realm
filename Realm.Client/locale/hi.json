@@ -2692,7 +2692,7 @@
   "Hide lobbies whose map Steam does not vouch for yet. Off by default: every lobby is listed.": "उन लॉबी को छिपाता है जिनका मानचित्र Steam ने अभी प्रमाणित नहीं किया। डिफ़ॉल्ट रूप से बंद: सभी लॉबी सूचीबद्ध होती हैं।",
   "Hide maps Steam does not vouch for yet. Off by default: every map is listed with its trust mark.": "उन मानचित्रों को छिपाता है जिन्हें Steam ने अभी प्रमाणित नहीं किया। डिफ़ॉल्ट रूप से बंद: हर मानचित्र अपने विश्वास चिह्न के साथ सूचीबद्ध होता है।",
   "I ACCEPT": "मैं सहमत हूं",
-  "Important: back up your key file. Your authorship key signs this map's metadata, so an update signed with a lost key cannot be shown as yours. Steam still owns the Workshop item, and you can publish updates without a key, unsigned.": "महत्वपूर्ण: अपनी कुंजी फ़ाइल का बैकअप रखें। आपकी लेखक-कुंजी इस मानचित्र के मेटाडेटा पर हस्ताक्षर करती है, इसलिए खोई कुंजी से हस्ताक्षरित अपडेट को आपका नहीं दिखाया जा सकेगा। Workshop आइटम अभी भी Steam का है, और आप बिना कुंजी के, बिना हस्ताक्षर वाले अपडेट भी प्रकाशित कर सकते हैं।",
+  "Important: back up your key file. If you lose it, you won't be able to publish new versions of your map.": "महत्वपूर्ण: अपनी कुंजी फ़ाइल का बैकअप रखें। यदि आप उसे खो देते हैं, तो आप अपने मानचित्र के नए संस्करण प्रकाशित नहीं कर पाएंगे।",
   "In Discord, open Server Settings → Invites → Create Invite, set Expire After to Never and Max Uses to No Limit, then paste the invite link here. Do not use a temporary or single-use invite.": "Discord में सर्वर सेटिंग्स → आमंत्रण → आमंत्रण बनाएं खोलें, «इसके बाद समाप्त» को «कभी नहीं» और «अधिकतम उपयोग» को «असीमित» पर सेट करें, फिर आमंत्रण लिंक यहां चिपकाएं। अस्थायी या एकबार-उपयोग वाला आमंत्रण न दें।",
   "In Lobby": "लॉबी में",
   "In Match": "मैच में",

@@ -231,7 +231,7 @@ public partial class MapDetails : Control
 		for (int i = 0; i < _mapData.AvailableVersions.Count; i++)
 		{
 			var vData = _mapData.AvailableVersions[i];
-			string vLabel = !string.IsNullOrWhiteSpace(vData.Version) ? $"v{vData.Version}" : "v1.0.0";
+			string vLabel = MapInfoHelper.FormatVersionDisplay(vData.Version, vData.ManifestHash);
 			if (vData.IsTestVersion)
 			{
 				vLabel += " " + TranslationServer.Translate("(Test)");

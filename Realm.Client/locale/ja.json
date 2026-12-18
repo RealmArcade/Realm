@@ -2692,7 +2692,7 @@
   "Hide lobbies whose map Steam does not vouch for yet. Off by default: every lobby is listed.": "Steam がまだ保証していないマップのロビーを隠します。既定ではオフで、すべてのロビーが表示されます。",
   "Hide maps Steam does not vouch for yet. Off by default: every map is listed with its trust mark.": "Steam がまだ保証していないマップを隠します。既定ではオフで、すべてのマップが信頼マーク付きで表示されます。",
   "I ACCEPT": "同意します",
-  "Important: back up your key file. Your authorship key signs this map's metadata, so an update signed with a lost key cannot be shown as yours. Steam still owns the Workshop item, and you can publish updates without a key, unsigned.": "重要: キーファイルをバックアップしてください。作者キーはこのマップのメタデータに署名するため、失ったキーで署名された更新はあなたのものとして表示できません。Workshop アイテムの所有者は Steam のままで、キーなしの未署名の更新も公開できます。",
+  "Important: back up your key file. If you lose it, you won't be able to publish new versions of your map.": "重要: キーファイルをバックアップしてください。紛失すると、マップの新しいバージョンを公開できなくなります。",
   "In Discord, open Server Settings → Invites → Create Invite, set Expire After to Never and Max Uses to No Limit, then paste the invite link here. Do not use a temporary or single-use invite.": "Discord で「サーバー設定」→「招待」→「招待を作成」を開き、「有効期限」を「なし」、「最大使用回数」を「無制限」に設定して、招待リンクをここに貼り付けてください。期限付きや 1 回限りの招待は使わないでください。",
   "In Lobby": "ロビー内",
   "In Match": "試合中",

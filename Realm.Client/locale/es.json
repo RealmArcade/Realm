@@ -2692,7 +2692,7 @@
   "Hide lobbies whose map Steam does not vouch for yet. Off by default: every lobby is listed.": "Oculta las salas cuyo mapa Steam aún no avala. Desactivado por defecto: se listan todas las salas.",
   "Hide maps Steam does not vouch for yet. Off by default: every map is listed with its trust mark.": "Oculta los mapas que Steam aún no avala. Desactivado por defecto: cada mapa se lista con su marca de confianza.",
   "I ACCEPT": "ACEPTO",
-  "Important: back up your key file. Your authorship key signs this map's metadata, so an update signed with a lost key cannot be shown as yours. Steam still owns the Workshop item, and you can publish updates without a key, unsigned.": "Importante: haz una copia de seguridad de tu archivo de clave. Tu clave de autoría firma los metadatos de este mapa, así que una actualización firmada con una clave perdida no podrá mostrarse como tuya. El elemento del Workshop sigue siendo de Steam, y puedes publicar actualizaciones sin clave, sin firmar.",
+  "Important: back up your key file. If you lose it, you won't be able to publish new versions of your map.": "Importante: haz una copia de seguridad de tu archivo de clave. Si la pierdes, no podrás publicar nuevas versiones de tu mapa.",
   "In Discord, open Server Settings → Invites → Create Invite, set Expire After to Never and Max Uses to No Limit, then paste the invite link here. Do not use a temporary or single-use invite.": "En Discord, abre Ajustes del servidor → Invitaciones → Crear invitación, pon «Caduca después de» en «Nunca» y «Usos máximos» en «Ilimitados», y pega aquí el enlace de invitación. No uses una invitación temporal ni de un solo uso.",
   "In Lobby": "En la sala",
   "In Match": "En partida",

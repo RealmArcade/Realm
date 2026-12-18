@@ -58,6 +58,28 @@ public static class LobbyMapCompatibilityService
 		return PrepareForPlay(itemDirectory);
 	}
 
+	public static bool HasLocalMapCopy(string mapName, string mapVersion, ulong advertisedWorkshopId, string advertisedHash)
+	{
+		if (string.IsNullOrWhiteSpace(mapName)) return true;
+
+		if (advertisedWorkshopId != 0)
+		{
+			string? itemDirectory = SteamWorkshopService.GetInstalledFolder(advertisedWorkshopId);
+			if (string.IsNullOrEmpty(itemDirectory) || !Directory.Exists(itemDirectory)) return false;
+
+			if (advertisedHash.Length == 0) return true;
+			string itemHash = MapSessionCopyService.ReadStatedPackageHash(itemDirectory);
+			return itemHash.Length > 0 && string.Equals(itemHash, advertisedHash, StringComparison.OrdinalIgnoreCase);
+		}
+
+		string? installedDirectory = GameHost.ResolveMapDirectory(mapName, mapVersion);
+		if (string.IsNullOrEmpty(installedDirectory) || !Directory.Exists(installedDirectory)) return false;
+
+		if (advertisedHash.Length == 0) return true;
+		string localHash = MapSessionCopyService.ReadStatedPackageHash(installedDirectory);
+		return localHash.Length > 0 && string.Equals(localHash, advertisedHash, StringComparison.OrdinalIgnoreCase);
+	}
+
 	private static async Task<string?> EnsureAdvertisedItemAsync(ulong advertisedWorkshopId, string advertisedHash)
 	{
 		string? installedDirectory = InstalledItemFolder(advertisedWorkshopId, advertisedHash);
@@ -87,6 +109,9 @@ public static class LobbyMapCompatibilityService
 
 	private static string PrepareForPlay(string installedDirectory)
 	{
+		string verificationFailure = MapPackageVerifier.VerifyDirectory(installedDirectory);
+		if (verificationFailure.Length > 0) return verificationFailure;
+
 		string? sessionDirectory = GameContext.MapSessionCopy.TryPrepare(installedDirectory);
 		if (string.IsNullOrEmpty(sessionDirectory)) return GameContext.MapSessionCopy.LastRefusal;
 

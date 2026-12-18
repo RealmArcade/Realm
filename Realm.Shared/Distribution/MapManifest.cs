@@ -34,7 +34,7 @@ public class MapManifest
 	private Dictionary<string, string> _files = new(StringComparer.OrdinalIgnoreCase);
 	private HashSet<string>? _fileNamesSet;
 
-	[SchemaDescription("The name the map is published and downloaded under.")]
+	[SchemaDescription("The name the map is published and downloaded under. It must use only ASCII characters.")]
 	public string MapName { get; set; } = string.Empty;
 
 	[SchemaDescription("The name the map credits as its author, which is the identity its publisher proves ownership against.")]
@@ -60,6 +60,11 @@ public class MapManifest
 
 	[SchemaDescription("Whether this publication is a test build, which is kept out of the public listing.")]
 	public bool IsTestVersion { get; set; }
+
+	[JsonPropertyName("author_key")]
+	[SchemaDescription("The public key of the author that signed this manifest.")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? AuthorKey { get; set; }
 
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	[SchemaDescription("Every asset file the map ships, grouped by the kind of asset it is.")]
@@ -589,6 +594,9 @@ public class MapManifest
 	private static bool IsIgnoredExactFile(string relativePath)
 	{
 		if (string.Equals(relativePath, "manifest.json", StringComparison.OrdinalIgnoreCase))
+			return true;
+
+		if (string.Equals(relativePath, MapFileService.ManifestSignatureFileName, StringComparison.OrdinalIgnoreCase))
 			return true;
 
 		if (string.Equals(relativePath, MapMetadataMerger.MetadataPartialFileName, StringComparison.OrdinalIgnoreCase))

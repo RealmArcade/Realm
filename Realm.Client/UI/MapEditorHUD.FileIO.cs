@@ -678,19 +678,25 @@ namespace Realm.Client.UI
 			}
 		}
 
-		private async Task SignMapMetadataAsync(string workspace, string mapTitle, string mapVersion, string author)
+		private async Task PrepareMapMetadataAsync(string workspace, string mapTitle, string mapVersion, string author)
+		{
+			bool prepared = await GameContext.MapStorageService.PrepareMapMetadataAsync(workspace, mapTitle, mapVersion, author);
+			AppendWasmConsoleLog(prepared ? "[INFO] metadata.json carries its contributor list and attributions." : "[WARN] metadata.json could not be prepared.");
+		}
+
+		private bool SignMapManifest(string workspace)
 		{
 			NSec.Cryptography.Key? authorshipKey = GetSelectedAuthorshipKey();
 			if (authorshipKey == null)
 			{
-				ShowFeedback(TranslationServer.Translate("Sign in and choose an authorship key to sign this export."));
-				AppendWasmConsoleLog("[WARN] The map was left unsigned: no authorship key is selected.");
-				return;
+				AppendWasmConsoleLog("[WARN] The manifest was left unsigned: no authorship key is selected.");
+				return false;
 			}
 
 			string publicKeyBase64 = Convert.ToBase64String(authorshipKey.PublicKey.Export(KeyBlobFormat.RawPublicKey));
-			bool signed = await GameContext.MapStorageService.SignMapMetadataAsync(workspace, mapTitle, mapVersion, author, authorshipKey, publicKeyBase64);
-			AppendWasmConsoleLog(signed ? "[INFO] metadata.json carries its author key, its contributor list and its signature." : "[WARN] metadata.json could not be signed.");
+			bool signed = GameContext.MapStorageService.SignMapManifest(workspace, authorshipKey, publicKeyBase64);
+			AppendWasmConsoleLog(signed ? "[INFO] manifest.json and manifest.json.sig carry the author key and signature." : "[WARN] manifest.json could not be signed.");
+			return signed;
 		}
 
 		public void OpenAssetBrowser(string title, IEnumerable<string> allowedExtensions, Action<string> onAssetSelected, bool requireRealmMetadata = false, string? requiredAssetType = null)

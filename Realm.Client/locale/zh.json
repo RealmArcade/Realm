@@ -2692,7 +2692,7 @@
   "Hide lobbies whose map Steam does not vouch for yet. Off by default: every lobby is listed.": "隐藏 Steam 尚未认可其地图的大厅。默认关闭：所有大厅都会列出。",
   "Hide maps Steam does not vouch for yet. Off by default: every map is listed with its trust mark.": "隐藏 Steam 尚未认可的地图。默认关闭：每张地图都会连同其信任标记一起列出。",
   "I ACCEPT": "我接受",
-  "Important: back up your key file. Your authorship key signs this map's metadata, so an update signed with a lost key cannot be shown as yours. Steam still owns the Workshop item, and you can publish updates without a key, unsigned.": "重要：请备份你的密钥文件。你的作者密钥会为这张地图的元数据签名，因此用已丢失的密钥签署的更新将无法再显示为你的更新。Workshop 物品仍归 Steam 所有，你也可以在没有密钥的情况下发布未签名的更新。",
+  "Important: back up your key file. If you lose it, you won't be able to publish new versions of your map.": "重要：请备份你的密钥文件。如果丢失，你将无法发布地图的新版本。",
   "In Discord, open Server Settings → Invites → Create Invite, set Expire After to Never and Max Uses to No Limit, then paste the invite link here. Do not use a temporary or single-use invite.": "在 Discord 中打开“服务器设置”→“邀请”→“创建邀请”，将“有效期”设为“永不过期”，将“最大使用次数”设为“无限制”，然后把邀请链接粘贴到这里。不要使用临时或一次性邀请。",
   "In Lobby": "在大厅中",
   "In Match": "对局中",
