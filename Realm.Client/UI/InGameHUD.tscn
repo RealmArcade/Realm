@@ -231,8 +231,8 @@ grow_vertical = 2
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
-theme_override_constants/h_separation = 4
-theme_override_constants/v_separation = 4
+theme_override_constants/h_separation = 0
+theme_override_constants/v_separation = 0
 columns = 2
 
 [node name="CommandFrame" type="PanelContainer" parent="BottomConsole/HBox" unique_id=1821134523]
@@ -249,8 +249,8 @@ grow_vertical = 2
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
-theme_override_constants/h_separation = 6
-theme_override_constants/v_separation = 6
+theme_override_constants/h_separation = 0
+theme_override_constants/v_separation = 0
 columns = 4
 
 [node name="BtnMove" type="Button" parent="BottomConsole/HBox/CommandFrame/GridContainer" unique_id=255567225]

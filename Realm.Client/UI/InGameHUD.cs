@@ -464,6 +464,8 @@ public partial class InGameHUD : Control
 
 	private void OnHUDResized()
 	{
+		_inventoryPanelController?.RefreshViewportScale();
+		_commandPanelController?.RefreshViewportScale();
 		UpdateBottomConsoleHeight();
 		ApplyHUDScale();
 

@@ -22,6 +22,10 @@ public partial class CommandPanel
 	public CommandPanel(GridContainer commandGrid)
 	{
 		_commandGrid = commandGrid;
+		if (_commandGrid == null) return;
+
+		_commandIconSize = ResolveCommandIconSize(_commandGrid);
+		_commandOuterSize = _commandIconSize;
 	}
 
 	private static Texture2D? s_whiteTexture;
@@ -73,6 +77,11 @@ public partial class CommandPanel
 	private int _lastAbilityStateRevision = int.MinValue;
 	private int _lastLanguageRevision = LocalizationManager.LanguageRevision;
 	private string _lastItemSignature = string.Empty;
+
+	private const int CommandSlotCount = 12;
+	private const int CommandIconPixels = 90;
+	private float _commandIconSize = CommandIconPixels;
+	private float _commandOuterSize = CommandIconPixels;
 
 	private const string BuildCommandAbilityId = "ability/build";
 
@@ -529,6 +538,69 @@ public partial class CommandPanel
 		}
 	}
 
+	private static float ResolveCommandIconSize(Control control)
+	{
+		float pixelScale = UIStyle.GetViewportPixelScale(control);
+		return MathF.Max(1f, CommandIconPixels / pixelScale);
+	}
+
+	public void RefreshViewportScale()
+	{
+		if (_commandGrid == null) return;
+
+		float iconSize = ResolveCommandIconSize(_commandGrid);
+		float outerSize = iconSize;
+		if (Mathf.IsEqualApprox(iconSize, _commandIconSize) && Mathf.IsEqualApprox(outerSize, _commandOuterSize)) return;
+
+		_commandIconSize = iconSize;
+		_commandOuterSize = outerSize;
+		int iconMaxWidth = Mathf.RoundToInt(iconSize);
+		foreach (Node child in _commandGrid.GetChildren())
+		{
+			if (child is Panel tile && tile.Name == "Tile_Panel")
+			{
+				tile.CustomMinimumSize = new Vector2(outerSize, outerSize);
+			}
+			else if (child is Button btn && (btn.Name == "Btn_CommandCard" || btn.Name == "Btn_Button"))
+			{
+				btn.CustomMinimumSize = new Vector2(outerSize, outerSize);
+				btn.AddThemeConstantOverride("icon_max_width", iconMaxWidth);
+			}
+		}
+	}
+
+	public static Vector2 MeasureGrid(GridContainer grid)
+	{
+		int columns = Math.Max(1, grid.Columns);
+		int rows = (CommandSlotCount + columns - 1) / columns;
+		int horizontalSeparation = Math.Max(0, grid.GetThemeConstant("h_separation"));
+		int verticalSeparation = Math.Max(0, grid.GetThemeConstant("v_separation"));
+		float outerSize = ResolveCommandIconSize(grid);
+		return new Vector2(
+			columns * outerSize + (columns - 1) * horizontalSeparation,
+			rows * outerSize + (rows - 1) * verticalSeparation);
+	}
+
+	private static StyleBoxFlat CreateCommandSlotStyle(bool isHover, bool isPressed)
+	{
+		StyleBoxFlat style = UIStyle.CreateHUDButtonStyle(isHover, isPressed);
+		style.SetBorderWidthAll(0);
+		style.ContentMarginLeft = 0;
+		style.ContentMarginRight = 0;
+		style.ContentMarginTop = 0;
+		style.ContentMarginBottom = 0;
+		return style;
+	}
+
+	private static void ApplyCommandSlotStyles(Button btn)
+	{
+		btn.AddThemeStyleboxOverride("normal", CreateCommandSlotStyle(false, false));
+		btn.AddThemeStyleboxOverride("hover", CreateCommandSlotStyle(true, false));
+		btn.AddThemeStyleboxOverride("pressed", CreateCommandSlotStyle(false, true));
+		btn.AddThemeStyleboxOverride("disabled", CreateCommandSlotStyle(false, false));
+		btn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+	}
+
 	private Control CreateBlackTile()
 	{
 		var tile = new Panel();
@@ -536,10 +608,12 @@ public partial class CommandPanel
 		tile.AddThemeStyleboxOverride("panel", UIStyle.CreateButtonPlate(
 			new Color(0.04f, 0.04f, 0.06f, 0.35f),
 			new Color(UIStyle.ColorBronze.R, UIStyle.ColorBronze.G, UIStyle.ColorBronze.B, 0.2f),
-			3));
-		tile.CustomMinimumSize = new Vector2(56, 56);
+			3,
+			0));
+		tile.CustomMinimumSize = new Vector2(_commandOuterSize, _commandOuterSize);
 		tile.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		tile.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+		tile.AddChild(new IconBevelOverlay());
 		return tile;
 	}
 
@@ -552,13 +626,14 @@ public partial class CommandPanel
 		btn.ExpandIcon = true;
 		btn.Icon = TrimmedTextureLoader.LoadTrimmedTexture("res://Assets/UI/command_card_next_arrow.webp");
 		btn.TooltipText = TranslationServer.Translate("Cycle Abilities / Commands");
-		btn.CustomMinimumSize = new Vector2(56, 56);
+		btn.CustomMinimumSize = new Vector2(_commandOuterSize, _commandOuterSize);
 		btn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		btn.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
 		btn.FocusMode = Control.FocusModeEnum.None;
-		btn.AddThemeConstantOverride("icon_max_width", 50);
+		btn.AddThemeConstantOverride("icon_max_width", Mathf.RoundToInt(_commandIconSize));
 
-		UIStyle.ApplyHudButtonStyleboxes(btn);
+		ApplyCommandSlotStyles(btn);
+		ButtonPressFeedback.Attach(btn);
 
 		var label = new Label();
 		label.Name = "Label_Label";
@@ -572,6 +647,7 @@ public partial class CommandPanel
 		label.GrowHorizontal = Control.GrowDirection.Both;
 		label.HorizontalAlignment = HorizontalAlignment.Center;
 		btn.AddChild(label);
+		btn.AddChild(new IconBevelOverlay());
 
 		btn.Pressed += () =>
 		{
@@ -628,6 +704,8 @@ public partial class CommandPanel
 			ApplyStandardButtonState(btn, item);
 		}
 
+		btn.AddChild(new IconBevelOverlay());
+		ButtonPressFeedback.Attach(btn);
 		btn.Pressed += () => item.Callback?.Invoke();
 		return btn;
 	}
@@ -652,12 +730,12 @@ public partial class CommandPanel
 		if (item.HotkeyFromGrid) transTooltip = WithGridHotkey(transTooltip, item.Hotkey);
 		btn.TooltipText = transTooltip;
 
-		btn.CustomMinimumSize = new Vector2(56, 56);
+		btn.CustomMinimumSize = new Vector2(_commandOuterSize, _commandOuterSize);
 		btn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		btn.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
 		btn.FocusMode = Control.FocusModeEnum.None;
 		btn.ClipContents = true;
-		btn.AddThemeConstantOverride("icon_max_width", 50);
+		btn.AddThemeConstantOverride("icon_max_width", Mathf.RoundToInt(_commandIconSize));
 	}
 
 	private static string WithGridHotkey(string tooltip, HotkeySpec hotkey)
@@ -693,7 +771,7 @@ public partial class CommandPanel
 
 	private void SetButtonStyles(Button btn)
 	{
-		UIStyle.ApplyHudButtonStyleboxes(btn);
+		ApplyCommandSlotStyles(btn);
 	}
 
 
@@ -721,6 +799,7 @@ public partial class CommandPanel
 		UIStyle.SetupHUDButton(btn, tooltip);
 
 		UIStyle.ApplyHudButtonStyleboxes(btn);
+		ButtonPressFeedback.Attach(btn);
 
 		btn.Pressed += () => onClick?.Invoke();
 	}

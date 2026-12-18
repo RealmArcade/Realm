@@ -23,6 +23,7 @@ public sealed record ConsoleLayoutNodes(
 public sealed class BottomConsoleLayout
 {
 	public const float BaseConsoleHeight = 240f;
+	private const float BottomGapPixels = 2f;
 
 	private const float ConsoleArtworkHeight = 240f;
 	private const float PortraitSlotLeft = 370f;
@@ -52,6 +53,7 @@ public sealed class BottomConsoleLayout
 		float s = proportionalHeight / 433f;
 		float wLeft = 935f * s;
 		float wRight = 912f * s;
+		float bottomGap = BottomGapPixels / UIStyle.GetViewportPixelScale(nodes.Owner);
 
 		Place(nodes.MinimapFrame(), s, 38f, 426f, 61f, 426f);
 		Place(nodes.MinimapControls(), s, 438f, 534f, 64f, 424f);
@@ -77,19 +79,36 @@ public sealed class BottomConsoleLayout
 		if (inventoryFrame != null)
 		{
 			Pin(inventoryFrame);
-			inventoryFrame.OffsetLeft = Mathf.Round(viewportWidth - (2752f - 1850f) * s);
-			inventoryFrame.OffsetRight = Mathf.Round(viewportWidth - (2752f - 2150f) * s);
-			inventoryFrame.OffsetTop = Mathf.Round(170f * s);
-			inventoryFrame.OffsetBottom = Mathf.Round(425f * s);
+			float inventoryLeft = viewportWidth - (2752f - 1850f) * s;
+			float inventoryRight = viewportWidth - (2752f - 2150f) * s;
+			float inventoryTop = 170f * s;
+			float inventoryBottom = proportionalHeight - bottomGap;
+			var inventoryGrid = inventoryFrame.GetNodeOrNull<GridContainer>("InventoryGrid");
+			Vector2 inventoryMinimum = inventoryGrid != null ? InventoryPanel.MeasureGrid(inventoryGrid) : Vector2.Zero;
+			float inventoryWidth = MathF.Max(inventoryRight - inventoryLeft, inventoryMinimum.X);
+			float inventoryHeight = inventoryMinimum.Y > 0f ? inventoryMinimum.Y : MathF.Max(inventoryBottom - inventoryTop, 0f);
+			float inventoryCenter = (inventoryLeft + inventoryRight) * 0.5f;
+			inventoryFrame.OffsetLeft = Mathf.Round(inventoryCenter - inventoryWidth * 0.5f);
+			inventoryFrame.OffsetRight = Mathf.Round(inventoryCenter + inventoryWidth * 0.5f);
+			inventoryFrame.OffsetBottom = inventoryBottom;
+			inventoryFrame.OffsetTop = inventoryBottom - inventoryHeight;
 		}
 
 		if (nodes.CommandFrame() is { } commandFrame)
 		{
 			Pin(commandFrame);
-			commandFrame.OffsetLeft = Mathf.Round(viewportWidth - (2752f - 2250f) * s);
-			commandFrame.OffsetRight = Mathf.Round(viewportWidth - (2752f - 2725f) * s);
-			commandFrame.OffsetTop = Mathf.Round(60f * s);
-			commandFrame.OffsetBottom = Mathf.Round(415f * s);
+			float commandLeft = viewportWidth - (2752f - 2250f) * s;
+			float commandRight = viewportWidth - (2752f - 2725f) * s;
+			float commandTop = 60f * s;
+			float commandBottom = proportionalHeight - bottomGap;
+			var commandGrid = commandFrame.GetNodeOrNull<GridContainer>("GridContainer");
+			Vector2 commandMinimum = commandGrid != null ? CommandPanel.MeasureGrid(commandGrid) : Vector2.Zero;
+			float commandWidth = MathF.Max(commandRight - commandLeft, commandMinimum.X);
+			float commandHeight = commandMinimum.Y > 0f ? commandMinimum.Y : MathF.Max(commandBottom - commandTop, 0f);
+			commandFrame.OffsetRight = Mathf.Round(commandRight);
+			commandFrame.OffsetLeft = Mathf.Round(commandRight - commandWidth);
+			commandFrame.OffsetBottom = commandBottom;
+			commandFrame.OffsetTop = commandBottom - commandHeight;
 		}
 
 		if (nodes.ChatPanel() is { } chatPanel)

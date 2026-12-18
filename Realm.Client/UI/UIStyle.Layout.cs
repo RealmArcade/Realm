@@ -10,6 +10,16 @@ namespace Realm.Client.UI;
 
 public static partial class UIStyle
 {
+	public static float GetViewportPixelScale(Control control)
+	{
+		Viewport? viewport = control.GetViewport();
+		if (viewport == null) return 1f;
+
+		Vector2 scale = viewport.GetStretchTransform().Scale;
+		float uniformScale = MathF.Max(scale.X, scale.Y);
+		return uniformScale > 0.001f ? uniformScale : 1f;
+	}
+
 	public static ProgressBar CreateProgressBar(float width, float height)
 	{
 		var progressBar = new ProgressBar();

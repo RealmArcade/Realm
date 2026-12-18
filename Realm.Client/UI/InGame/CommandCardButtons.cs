@@ -46,6 +46,7 @@ public static class CommandCardButtons
 		UIStyle.SetupHUDButton(btn, tooltip);
 
 		UIStyle.ApplyHudButtonStyleboxes(btn);
+		ButtonPressFeedback.Attach(btn);
 
 		btn.Pressed += () => onClick?.Invoke();
 	}
