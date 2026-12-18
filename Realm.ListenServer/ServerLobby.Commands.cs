@@ -57,6 +57,10 @@ public partial class ServerLobby
 				if (!RequireAdmin(peerId, isAdmin, out _, "change whether teams sit together")) return;
 				Roster?.TrySetTeamsTogether(command.Flag);
 				break;
+			case LobbyCommandKind.SetPlaytestVoteRequest:
+				if (!RequireAdmin(peerId, isAdmin, out _, "ask players for a publish vote")) return;
+				SetPlaytestVoteRequest(command.Flag);
+				break;
 			case LobbyCommandKind.SetShroudMode:
 				if (!RequireAdmin(peerId, isAdmin, out _, "change the shroud mode")) return;
 				if (Enum.IsDefined(typeof(MatchShroudMode), command.Progress)) TrySetShroudMode((MatchShroudMode)command.Progress);

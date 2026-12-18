@@ -76,6 +76,7 @@ public partial class ServerLobby
 			TeamsTogether = Roster?.TeamsTogether ?? false,
 			ShroudMode = (int)EffectiveShroudMode,
 			JoinCodeRequired = _joinCode.Length > 0,
+			PlaytestVoteRequested = PlaytestVoteRequested,
 			HostStability = HostStability,
 			CountdownActive = _countdownActive,
 			CountdownRemainingSeconds = _countdownActive ? Math.Max(0, _lastCountdownSeconds) : 0,

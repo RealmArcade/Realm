@@ -71,6 +71,42 @@ namespace Realm.Client.UI
 			mapSaveFolder = fullTarget;
 		}
 
+		private async Task<bool> SaveMapWorkspaceAsync(string workspace, bool reloadTerrain, bool saveOpenFiles)
+		{
+			if (string.IsNullOrEmpty(workspace) || !Directory.Exists(workspace)) return false;
+
+			WorkspaceMetadataBootstrapper.EnsureLicenseFile(workspace);
+			MapWorkspaceService.EnsureSourceMapAttributionAttribute(workspace);
+			MapWorkspaceService.EnsureWasmEntryPoint(workspace);
+			string terrainPath = Path.Combine(workspace, "terrain.json");
+			if (GameContext.Host != null)
+			{
+				GameContext.Host.SaveMapToFile(terrainPath, performReload: reloadTerrain);
+				GameContext.Host.EditorHasUnsavedChanges = false;
+				InvalidateMetadataCache();
+			}
+
+			if (!ApplyMapReferencesOnSave(workspace))
+			{
+				return false;
+			}
+
+			if (saveOpenFiles && OperatingSystem.IsWindows())
+			{
+				await GameContext.VSCode.SaveAllOpenFilesAsync();
+			}
+
+			await Task.Run(() =>
+			{
+				MapAssetHelper.SyncManifestWithWorkspace(workspace);
+				GameContext.MapAttributionService.UpdateManifestAttribution(workspace);
+			});
+
+			GameContext.EditorService.LastTerrainSyncTime = GameContext.EditorService.GetMaxTerrainWriteTime(terrainPath);
+			GameContext.EditorService.LastMetadataSyncTime = GameContext.EditorService.GetLastWriteTimeSafe(Path.Combine(workspace, "metadata.json"));
+			return true;
+		}
+
 		private async Task SaveMapToFolderAsync(string targetFolder)
 		{
 			string editingDirectory = GetActiveEditingDirectory();
@@ -79,41 +115,21 @@ namespace Realm.Client.UI
 				AdoptMapFolderAsEditingDirectory(targetFolder);
 			}
 
-			WorkspaceMetadataBootstrapper.EnsureLicenseFile(GameContext.EditorService._editingDirectory);
-			MapWorkspaceService.EnsureSourceMapAttributionAttribute(GameContext.EditorService._editingDirectory);
-			MapWorkspaceService.EnsureWasmEntryPoint(GameContext.EditorService._editingDirectory);
-			string tempTerrainPath = Path.Combine(GameContext.EditorService._editingDirectory, "terrain.json");
-			if (GameContext.Host != null)
-			{
-				GameContext.Host.SaveMapToFile(tempTerrainPath);
-				GameContext.Host.EditorHasUnsavedChanges = false;
-				InvalidateMetadataCache();
-			}
-
-			if (!ApplyMapReferencesOnSave(GameContext.EditorService._editingDirectory))
-			{
-				return;
-			}
-
 			ShowFeedback(TranslationServer.Translate("Saving map folder..."));
 
 			try
 			{
 				editingDirectory = GetActiveEditingDirectory();
-				bool savesIntoEditingFolder = IsSameDirectory(targetFolder, editingDirectory);
-
 				GameContext.EditorService.IsSyncing = true;
-				await Task.Run(() =>
+				if (!await SaveMapWorkspaceAsync(editingDirectory, reloadTerrain: true, saveOpenFiles: false))
 				{
-					GameContext.MapAttributionService.UpdateManifestAttribution(editingDirectory);
-					if (!savesIntoEditingFolder)
-					{
-						CopyEditingDirectoryToFolder(targetFolder);
-					}
-				});
+					return;
+				}
 
+				bool savesIntoEditingFolder = IsSameDirectory(targetFolder, editingDirectory);
 				if (!savesIntoEditingFolder)
 				{
+					await Task.Run(() => CopyEditingDirectoryToFolder(targetFolder));
 					GameContext.EditorService.SetActiveMapDirectory(Path.GetFullPath(targetFolder));
 					GameContext.EditorService.SetCurrentSourceFolder(Path.GetFullPath(targetFolder));
 					EditorWorkspaceWatcher.Start(Path.GetFullPath(targetFolder));
@@ -124,8 +140,9 @@ namespace Realm.Client.UI
 				MapWorkspaceService.EnsureWasmEntryPoint(targetFolder);
 
 				RefreshSavedDirectoryHash();
-				GameContext.EditorService.LastTerrainSyncTime = GameContext.EditorService.GetMaxTerrainWriteTime(tempTerrainPath);
-				GameContext.EditorService.LastMetadataSyncTime = GameContext.EditorService.GetLastWriteTimeSafe(Path.Combine(GameContext.EditorService._editingDirectory, "metadata.json"));
+				string savedDirectory = GetActiveEditingDirectory();
+				GameContext.EditorService.LastTerrainSyncTime = GameContext.EditorService.GetMaxTerrainWriteTime(Path.Combine(savedDirectory, "terrain.json"));
+				GameContext.EditorService.LastMetadataSyncTime = GameContext.EditorService.GetLastWriteTimeSafe(Path.Combine(savedDirectory, "metadata.json"));
 
 				ShowFeedback(string.Format(TranslationServer.Translate("Map saved successfully to folder {0}!"), Path.GetFileName(targetFolder)));
 				RecordMapVersion(MapVersionKind.ManualSave, TranslationServer.Translate("Save"));

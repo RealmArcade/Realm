@@ -220,9 +220,9 @@ public static partial class MapAssetHelper
 		}
 
 		string fullDirectoryPath = Path.GetFullPath(workspacePath);
-		string[] allFiles = Directory.GetFiles(fullDirectoryPath, "*.*", SearchOption.AllDirectories);
+		MapManifest manifest = MapFileService.LoadManifest(workspacePath);
 
-		foreach (string filePath in allFiles)
+		foreach (string filePath in manifest.ResolveFilesOnDisk(fullDirectoryPath))
 		{
 			string relativePath = Path.GetRelativePath(fullDirectoryPath, filePath).Replace('\\', '/');
 

@@ -256,6 +256,8 @@ public partial class InGameHUD : Control
 		AddChild(_playtestVoteChip.Root);
 	}
 
+	public void ShowPlaytestVoteChip() => _playtestVoteChip?.ShowFromCommand();
+
 	private static bool ShouldOfferPlaytestVote()
 	{
 		if (GameContext.SessionState.IsTestMode) return false;
@@ -621,7 +623,7 @@ public partial class InGameHUD : Control
 	{
 		float dt = (float)delta;
 
-		_playtestVoteChip?.Update(GameContext.Host?.GameElapsedTime ?? 0f);
+		_playtestVoteChip?.Update(GameContext.Host?.GameElapsedTime ?? 0f, GameContext.Lobby?.PlaytestVoteRequested == true);
 		_unitHealthBarOverlay?.Refresh(_camera3D ?? GetViewport()?.GetCamera3D());
 		_minimapPanelController?.UpdateMinimapIndicator();
 		if (_connectionWarningLabel != null)

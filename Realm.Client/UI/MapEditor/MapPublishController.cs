@@ -35,15 +35,15 @@ public sealed record PublishHooks(
 	Action<string, Color> SetWasmConsoleStatus,
 	Func<bool> EnsureSignedIn,
 	AuthorshipKeyProvider TryGetAuthorshipKey,
+	Func<string, Task<bool>> SaveMap,
 	Func<string, bool> CheckScriptOptimized,
 	Func<string, bool> CheckAssetSize,
 	Func<string> MapName,
 	Func<string> MapVersion,
 	Func<string, string, string, string, Task> SignMetadata,
 	Func<string> AuthorName,
-	Func<string, Task> CompileScript,
-	Func<string, Task>? SaveMinimapThumbnail,
-	Action InvalidateMetadataCache);
+			Func<string, Task> CompileScript,
+		Func<string, Task>? SaveMinimapThumbnail);
 
 public sealed class MapPublishController
 {
@@ -82,6 +82,17 @@ public sealed class MapPublishController
 		string workspace = activeEditor != null && !string.IsNullOrEmpty(activeEditor._editingDirectory)
 			? activeEditor._editingDirectory
 			: MapWorkspaceService.GetActiveWorkspacePath();
+
+		if (!await _hooks.SaveMap(workspace))
+		{
+			if (GameContext.EditorService != null)
+			{
+				GameContext.EditorService.IsSyncing = false;
+				GameContext.EditorService.IsPaused = false;
+			}
+
+			return;
+		}
 
 		var (assetsValid, missingAssets) = MapAssetHelper.ValidateWorkspaceAssets(workspace);
 		if (!assetsValid)
@@ -163,8 +174,6 @@ public sealed class MapPublishController
 
 			publishDialog.BeginUpload();
 
-			await SavePublishWorkspaceStateAsync(workspace, tempTerrainPath, view);
-
 			view.Stage(15, TranslationServer.Translate("Verifying map assets..."));
 			await _hooks.Owner.ToSignal(_hooks.Owner.GetTree(), SceneTree.SignalName.ProcessFrame);
 
@@ -187,6 +196,8 @@ public sealed class MapPublishController
 				_hooks.Feedback(TranslationServer.Translate("WASM compilation failed. Publish aborted."));
 				return;
 			}
+
+			MapAssetHelper.SyncManifestWithWorkspace(workspace);
 
 			(assetsValid, missingAssets) = MapAssetHelper.ValidateWorkspaceAssets(workspace);
 			if (!assetsValid)
@@ -339,23 +350,6 @@ public sealed class MapPublishController
 				syncingEditor.LastTerrainSyncTime = syncingEditor.GetMaxTerrainWriteTime(tempTerrainPath);
 				syncingEditor.IsSyncing = false;
 			}
-		}
-	}
-
-	private async Task SavePublishWorkspaceStateAsync(string workspace, string terrainPath, PublishProgressView view)
-	{
-		view.Stage(10, TranslationServer.Translate("Saving map state & workspace..."));
-		await _hooks.Owner.ToSignal(_hooks.Owner.GetTree(), SceneTree.SignalName.ProcessFrame);
-
-		WorkspaceMetadataBootstrapper.EnsureLicenseFile(workspace);
-		var host = GameContext.Host ?? throw new InvalidOperationException("Publishing requires an editor host.");
-		host.SaveMapToFile(terrainPath, performReload: false);
-		host.EditorHasUnsavedChanges = false;
-		_hooks.InvalidateMetadataCache();
-
-		if (OperatingSystem.IsWindows())
-		{
-			await GameContext.VSCode.SaveAllOpenFilesAsync();
 		}
 	}
 

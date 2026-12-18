@@ -29,13 +29,14 @@ namespace Realm.Client.UI
 		{
 			if (GameContext.Host == null) return;
 
-			EnsureMapHasRealName(_ => OpenExportFileDialogForCurrentMap());
+			EnsureMapHasRealName(mapName => { _ = OpenExportFileDialogForCurrentMapAsync(); });
 		}
 
-		private void OpenExportFileDialogForCurrentMap()
+		private async Task OpenExportFileDialogForCurrentMapAsync()
 		{
 			string wsPath = !string.IsNullOrEmpty(GameContext.EditorService._editingDirectory) ? GameContext.EditorService._editingDirectory : MapWorkspaceService.GetActiveWorkspacePath();
 
+			if (!await SaveMapWorkspaceAsync(wsPath, reloadTerrain: false, saveOpenFiles: true)) return;
 			if (!ValidateWorkspaceForExport(wsPath)) return;
 
 			string mapTitle = GetMapNameFromMetadata();
@@ -138,10 +139,13 @@ namespace Realm.Client.UI
 
 		private async Task<string?> PerformExportStepsAsync(ProgressBar progressBar, Label statusLabel, Button closeBtn, string destinationPath)
 		{
-			List<string> copiedFiles = await SaveMapStateAsync(progressBar, statusLabel);
+			string editingDirectory = GameContext.EditorService._editingDirectory;
+			List<string> copiedFiles = MapReferenceResolver.CollectReadOnlyPaths(editingDirectory);
+			MapReferenceResolver.ClearReadOnlyRecursive(editingDirectory);
 
 			try
 			{
+				progressBar.Value = 10;
 				if (!await CompileMapScriptAsync(progressBar, statusLabel, closeBtn)) return null;
 
 				if (!await VerifyMapAssetsAsync(progressBar, statusLabel, closeBtn)) return null;
@@ -158,20 +162,6 @@ namespace Realm.Client.UI
 			{
 				MapReferenceResolver.RestoreReadOnly(copiedFiles);
 			}
-		}
-
-		private async Task<List<string>> SaveMapStateAsync(ProgressBar progressBar, Label statusLabel)
-		{
-			progressBar.Value = 10;
-			statusLabel.Text = TranslationServer.Translate("Saving map state & workspace...");
-			await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-
-			string editingDirectory = GameContext.EditorService._editingDirectory;
-			ApplyMapReferencesOnSave(editingDirectory);
-			List<string> copiedFiles = MapReferenceResolver.CollectReadOnlyPaths(editingDirectory);
-			MapReferenceResolver.ClearReadOnlyRecursive(editingDirectory);
-			await GameContext.MapStorageService.SaveMapStateForExportAsync(editingDirectory, OperatingSystem.IsWindows());
-			return copiedFiles;
 		}
 
 		private async Task<bool> VerifyMapAssetsAsync(ProgressBar progressBar, Label statusLabel, Button closeBtn)
@@ -234,6 +224,7 @@ namespace Realm.Client.UI
 				return false;
 			}
 
+			MapAssetHelper.SyncManifestWithWorkspace(editingDirectory);
 			return true;
 		}
 
@@ -297,6 +288,7 @@ namespace Realm.Client.UI
 			string mapVersion = GetMapVersionFromMetadata();
 			string author = GetPublishAuthorName();
 
+			MapAssetHelper.SyncManifestWithWorkspace(editingDirectory);
 			await SignMapMetadataAsync(editingDirectory, mapTitle, mapVersion, author);
 
 			GameContext.MapStorageService.GenerateMapManifest(editingDirectory, mapTitle, mapVersion, author);

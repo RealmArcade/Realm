@@ -134,7 +134,7 @@ private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOn
 
 	private static bool IsIgnoredPath(string relPath)
 	{
-		string[] prefixes = [".git/", ".backups/", "obj/", ".godot/", ".sidecarcache/", ".vscode/", ".vs/", $"bin/{MapFileService.DebugBuildFlavor}/", $"bin/{MapFileService.ReleaseBuildFlavor}/", $"bin/{MapFileService.ScriptStagingDirectoryNamePrefix}"];
+		string[] prefixes = [".git/", ".agent/", "obj/", ".godot/", ".sidecarcache/", ".vscode/", ".vs/", $"bin/{MapFileService.DebugBuildFlavor}/", $"bin/{MapFileService.ReleaseBuildFlavor}/", $"bin/{MapFileService.ScriptStagingDirectoryNamePrefix}"];
 		string[] suffixes = [".tmp", ".rmap", ".7z", ".zip", ".rar", ".tar", ".gz", ".bak", ".backup", ".rkey", ".elf", ".jit.elf"];
 
 		if (prefixes.Any(p => relPath.StartsWith(p, StringComparison.OrdinalIgnoreCase))) return true;

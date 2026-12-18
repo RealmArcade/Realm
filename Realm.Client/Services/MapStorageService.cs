@@ -350,25 +350,6 @@ public class MapStorageService
 	}
 
 
-	public async Task SaveMapStateForExportAsync(string editingDirectory, bool isWindows)
-	{
-		string tempTerrainPath = Path.Combine(editingDirectory, "terrain.json");
-		WorkspaceMetadataBootstrapper.EnsureLicenseFile(editingDirectory);
-		MapWorkspaceService.EnsureWasmEntryPoint(editingDirectory);
-		if (GameContext.Host is not { } host)
-		{
-			throw new InvalidOperationException("[MapStorageService] Cannot save map state for export without an active game host.");
-		}
-
-		host.SaveMapToFile(tempTerrainPath, performReload: false);
-		host.EditorHasUnsavedChanges = false;
-
-		if (isWindows && OperatingSystem.IsWindows())
-		{
-			await GameContext.VSCode.SaveAllOpenFilesAsync();
-		}
-	}
-
 	public (bool assetsValid, List<string> missingAssets, bool sizesValid, List<(string RelativePath, long SizeBytes, double SizeMB)> oversizedAssets) ValidateMapAssetsForExport(string editingDirectory)
 	{
 		MapAssetHelper.PruneNonExistentAssetsFromManifest(editingDirectory);
@@ -420,7 +401,11 @@ public class MapStorageService
 		mapTitle = extracted.mapTitle;
 		mapVersion = extracted.mapVersion;
 
-		var manifest = MapManifest.CreateFromDirectory(editingDirectory, mapTitle, author, mapVersion);
+		MapAssetHelper.SyncManifestWithWorkspace(editingDirectory);
+		var manifest = MapFileService.LoadManifest(editingDirectory);
+		manifest.MapName = mapTitle;
+		manifest.Author = author;
+		manifest.Version = mapVersion;
 		GameContext.MapAttributionService.ApplyAttribution(manifest, editingDirectory);
 		string manifestJsonPath = Path.Combine(editingDirectory, "manifest.json");
 		MapFileService.WriteAllTextAtomically(manifestJsonPath, manifest.ToJson());
@@ -697,7 +682,7 @@ public class MapStorageService
 		List<string> referencedHashes;
 		try
 		{
-			referencedHashes = MapManifest.CreateFromDirectory(workspace, mapTitle, authorName, mapVersion).Files.Values.ToList();
+			referencedHashes = MapFileService.LoadManifest(workspace).Files.Values.ToList();
 		}
 		catch (Exception exception)
 		{

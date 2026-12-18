@@ -130,6 +130,20 @@ public partial class LobbyManager
 		});
 	}
 
+	public void UpdatePlaytestVoteRequest(bool requested)
+	{
+		if (!IsHost) return;
+		if (PlaytestVoteRequested == requested) return;
+
+		PlaytestVoteRequested = requested;
+		PlaytestVoteRequestChanged?.Invoke(requested);
+		_lobbySession?.SendLobbyCommand(new LobbyCommand
+		{
+			Kind = LobbyCommandKind.SetPlaytestVoteRequest,
+			Flag = requested
+		});
+	}
+
 	public void SetLobbySetting(int settingId, int value)
 	{
 		if (!IsHost) return;

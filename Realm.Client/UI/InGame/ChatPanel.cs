@@ -217,13 +217,23 @@ public class ChatPanel
 
 	private bool TryHandleCommand(string trimmedText)
 	{
-		if (!trimmedText.Equals("/pause", StringComparison.OrdinalIgnoreCase)) return false;
-		if (GameContext.Host != null)
+		if (trimmedText.Equals("/pause", StringComparison.OrdinalIgnoreCase))
 		{
-			GameContext.Host.TogglePauseRequest();
+			if (GameContext.Host != null)
+			{
+				GameContext.Host.TogglePauseRequest();
+			}
+
+			return true;
 		}
 
-		return true;
+		if (trimmedText.Equals("/vote", StringComparison.OrdinalIgnoreCase))
+		{
+			GameContext.InGameHud?.ShowPlaytestVoteChip();
+			return true;
+		}
+
+		return false;
 	}
 
 	private void DispatchChatMessage(string trimmedText)

@@ -39,6 +39,7 @@ public static class MapReferenceResolver
 		"wit/",
 		".vscode/",
 		".git/",
+		".agent/",
 		MapScriptComposer.ComposedDirectoryName + "/"
 	};
 

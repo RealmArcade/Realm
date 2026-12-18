@@ -15,6 +15,7 @@ using Realm.Client.Utils;
 using Realm.Client.UI.InGame;
 using Realm.Client.Services;
 using Realm.Shared.Services;
+using Realm.Shared.Steam;
 
 namespace Realm.Client.UI;
 
@@ -257,7 +258,91 @@ public partial class LobbyRoom
 			VerifyMapAuthorship(selectedMap.PathName);
 		}
 
+		UpdatePlaytestVoteRequestCheck();
 		_attributionPopover?.Close();
+	}
+
+	private CheckBox _playtestVoteCheck = null!;
+
+	private void CreatePlaytestVoteRequestUI()
+	{
+		_playtestVoteCheck = new CheckBox
+		{
+			Name = "PlaytestVoteRequestCheck",
+			Text = TranslationServer.Translate("Map Author: Ask users for a publish vote"),
+			FocusMode = FocusModeEnum.None,
+			Visible = false
+		};
+		_playtestVoteCheck.AddThemeFontSizeOverride("font_size", 13);
+		_playtestVoteCheck.Toggled += OnPlaytestVoteRequestToggled;
+		GetNode<VBoxContainer>("BriefingPanel/VBoxContainer").AddChild(_playtestVoteCheck);
+
+		Lobby.PlaytestVoteRequestChanged += OnPlaytestVoteRequestChanged;
+		UpdatePlaytestVoteRequestCheck();
+	}
+
+	private void OnPlaytestVoteRequestToggled(bool pressed)
+	{
+		GameContext.UserInterface?.PlayClickSound();
+		Lobby.UpdatePlaytestVoteRequest(pressed);
+		UpdatePlaytestVoteRequestCheck();
+	}
+
+	private void OnPlaytestVoteRequestChanged(bool requested) => UpdatePlaytestVoteRequestCheck();
+
+	private void UpdatePlaytestVoteRequestCheck()
+	{
+		if (_playtestVoteCheck == null) return;
+
+		bool eligible = Lobby.IsHost && HostCanAskForPublishVote();
+		_playtestVoteCheck.Visible = eligible;
+		if (_playtestVoteCheck.ButtonPressed != Lobby.PlaytestVoteRequested) _playtestVoteCheck.SetPressedNoSignal(Lobby.PlaytestVoteRequested);
+	}
+
+	private bool HostCanAskForPublishVote()
+	{
+		string? mapName = Lobby.ActiveMapName;
+		if (string.IsNullOrWhiteSpace(mapName)) return false;
+
+		string? mapJsonPath = TryGetMapJsonPath(mapName);
+		if (mapJsonPath == null) return false;
+
+		MapMetadata metadata;
+		try
+		{
+			metadata = MapFileService.LoadMetadata(mapJsonPath);
+		}
+		catch
+		{
+			return false;
+		}
+
+		string hostName = GameContext.Steam.UserName;
+		if (string.IsNullOrWhiteSpace(hostName)) hostName = Lobby.PlayerDisplayName;
+		hostName = hostName.Trim();
+		if (hostName.Length == 0) return false;
+
+		bool isAuthor = string.Equals(metadata.MapProperties?.Author?.Trim(), hostName, StringComparison.OrdinalIgnoreCase);
+		if (!isAuthor && metadata.Contributors != null)
+		{
+			foreach (string contributor in metadata.Contributors)
+			{
+				if (!string.Equals(contributor?.Trim(), hostName, StringComparison.OrdinalIgnoreCase)) continue;
+				isAuthor = true;
+				break;
+			}
+		}
+
+		if (!isAuthor) return false;
+
+		string mapTitle = metadata.MapProperties?.MapName?.Trim() ?? string.Empty;
+		if (mapTitle.Length == 0) return false;
+
+		ulong hostSteamId = GameContext.Steam.SteamId;
+		if (hostSteamId == 0) return false;
+
+		string mapKey = PlaytestStore.BuildMapKey(mapTitle, hostSteamId);
+		return GameContext.Playtest.Read(mapKey).Testers < PlaytestGreenlightRules.TesterThreshold;
 	}
 
 	private static string BuildBriefingText(MapBriefingDetails selectedMap)

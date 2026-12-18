@@ -92,6 +92,15 @@ public partial class ServerLobby
 		BroadcastState();
 	}
 
+	private void SetPlaytestVoteRequest(bool requested)
+	{
+		if (PlaytestVoteRequested == requested) return;
+
+		PlaytestVoteRequested = requested;
+		_log.Write($"the lobby's host {(requested ? "asks for" : "stops asking for")} publish votes");
+		BroadcastState();
+	}
+
 	private void RelayChat(LobbySeat sender, string? message)
 	{
 		string text = LobbyLimits.Sanitize(message, LobbyLimits.MaximumChatMessageLength);

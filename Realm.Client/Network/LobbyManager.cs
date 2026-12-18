@@ -161,6 +161,8 @@ public partial class LobbyManager : BaseMapTransferNode
 
 	public bool TeamsTogether { get; set; } = false;
 
+	public bool PlaytestVoteRequested { get; private set; }
+
 	public MatchShroudMode ShroudMode { get; private set; } = MatchShroudMode.FromMap;
 
 	public string HostedMapDisplayName { get; private set; } = string.Empty;
@@ -246,6 +248,7 @@ public partial class LobbyManager : BaseMapTransferNode
 	public event Action? MapDownloadFailed;
 	public event Action<bool>? SpectatorDelayChanged;
 	public event Action<bool>? TeamsTogetherChanged;
+	public event Action<bool>? PlaytestVoteRequestChanged;
 	public event Action<string, int>? CountdownStarted;
 	public event Action<int>? CountdownTick;
 	public event Action? CountdownCancelled;

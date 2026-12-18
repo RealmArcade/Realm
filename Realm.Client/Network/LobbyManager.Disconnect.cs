@@ -57,6 +57,7 @@ public partial class LobbyManager
 		_matchStarted = false;
 		JoinCodeRequired = false;
 		JoinCodeSeatHeld = false;
+		PlaytestVoteRequested = false;
 		_lobbyRevision = 0;
 		_matchColorRevision = 0;
 		_downloadingMapName = null;

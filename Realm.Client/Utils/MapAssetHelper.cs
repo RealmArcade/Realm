@@ -32,7 +32,7 @@ public static partial class MapAssetHelper
 		{ "shader", "Shader" }, { "shaders", "Shader" }
 	};
 
-	private static readonly string[] IgnoredPrefixes = { "bin/", "obj/", ".git/", ".vscode/", ".godot/", ".sidecarcache/", ".backups/" };
+	private static readonly string[] IgnoredPrefixes = { "bin/", "obj/", ".git/", ".vscode/", ".godot/", ".sidecarcache/", ".agent/" };
 	private static readonly string[] IgnoredExtensions = { ".tmp", ".rmap", ".7z", ".zip", ".rar", ".tar", ".gz", ".bak", ".backup", ".rkey", ".elf", ".jit.elf" };
 
 	public static MapManifestAssets LoadAssets(string mapDirectory)

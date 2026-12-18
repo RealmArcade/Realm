@@ -31,9 +31,9 @@ public partial class ListenServerHost
 		ServerSimulation? simulation = _simulation;
 		if (simulation == null) return;
 
-		if (!_seatedPeers.ContainsKey(peerId) || !_transport.TryGetPeerSteamId(peerId, out ulong steamId) || steamId == 0)
+		if (!_seatedPeers.ContainsKey(peerId) || !simulation.TryGetPeerSteamId(peerId, out ulong steamId))
 		{
-			SendPlaytestAnswer(peerId, false, string.Empty, "Only a seat with a Steam account behind it can answer for a map.");
+			SendPlaytestAnswer(peerId, false, string.Empty, "You must be logged in to Steam to vote for a map.");
 			return;
 		}
 

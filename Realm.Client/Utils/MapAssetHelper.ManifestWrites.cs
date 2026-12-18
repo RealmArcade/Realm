@@ -82,6 +82,150 @@ public static partial class MapAssetHelper
 		}
 	}
 
+	public static void SyncManifestWithWorkspace(string mapDirectory)
+	{
+		string targetDirectory = string.IsNullOrEmpty(mapDirectory)
+			? MapWorkspaceService.GetActiveWorkspacePath()
+			: mapDirectory;
+
+		if (!Directory.Exists(targetDirectory)) return;
+		string manifestPath = Path.Combine(targetDirectory, "manifest.json");
+		if (!File.Exists(manifestPath)) return;
+
+		try
+		{
+			MapManifest manifest = MapFileService.LoadManifest(targetDirectory);
+			MapMetadata metadata = MapFileService.LoadMetadata(targetDirectory);
+			string metadataJson = MapFileService.SaveMetadataToJson(metadata);
+			string fullRoot = Path.GetFullPath(targetDirectory);
+			var flatFiles = new Dictionary<string, string>(manifest.Files, StringComparer.OrdinalIgnoreCase);
+			var listedDiskPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			bool changed = false;
+
+			foreach (string key in flatFiles.Keys.ToList())
+			{
+				string? diskPath = manifest.ResolveFileOnDisk(targetDirectory, key);
+				if (string.IsNullOrEmpty(diskPath) || !File.Exists(diskPath))
+				{
+					flatFiles.Remove(key);
+					changed = true;
+					continue;
+				}
+
+				string relativePath = Path.GetRelativePath(fullRoot, diskPath).Replace('\\', '/');
+				if (MapManifest.IsIgnoredPath(relativePath))
+				{
+					flatFiles.Remove(key);
+					changed = true;
+					continue;
+				}
+
+				listedDiskPaths.Add(Path.GetFullPath(diskPath));
+				string assetKey = ComputeManifestAssetKey(diskPath);
+				if (!string.Equals(flatFiles[key], assetKey, StringComparison.OrdinalIgnoreCase))
+				{
+					flatFiles[key] = assetKey;
+					changed = true;
+				}
+			}
+
+			manifest.Files = flatFiles;
+
+			foreach (string filePath in EnumerateSyncFiles(fullRoot))
+			{
+				string relativePath = Path.GetRelativePath(fullRoot, filePath).Replace('\\', '/');
+				if (MapManifest.IsIgnoredPath(relativePath)) continue;
+
+				string fullPath = Path.GetFullPath(filePath);
+				if (listedDiskPaths.Contains(fullPath)) continue;
+				if (flatFiles.ContainsKey(relativePath)) continue;
+
+				bool include = relativePath.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase)
+					? IsAssetReferencedInMetadataJson(metadataJson, relativePath)
+					: manifest.IsCandidateFile(relativePath);
+				if (!include) continue;
+
+				flatFiles[relativePath] = ComputeManifestAssetKey(filePath);
+				listedDiskPaths.Add(fullPath);
+				changed = true;
+			}
+
+			if (!changed) return;
+
+			manifest.Assets = MapManifest.UnflattenFilesToAssets(flatFiles);
+			MapFileService.SaveManifest(targetDirectory, manifest);
+		}
+		catch (Exception ex)
+		{
+			GameLog.LogError($"[MapAssetHelper] SyncManifestWithWorkspace error: {ex.Message}");
+		}
+	}
+
+	private static string ComputeManifestAssetKey(string filePath)
+	{
+		byte[] fileBytes = File.ReadAllBytes(filePath);
+		string extension = Path.GetExtension(filePath).ToLowerInvariant();
+		string hash = RealmMetadataHelper.ComputeBlake3(fileBytes, extension);
+		return string.IsNullOrEmpty(extension) ? hash : $"{hash}{extension}";
+	}
+
+	private static IEnumerable<string> EnumerateSyncFiles(string root)
+	{
+		var directories = new Stack<string>();
+		directories.Push(root);
+
+		while (directories.Count > 0)
+		{
+			string directory = directories.Pop();
+			string[] files;
+			try
+			{
+				files = Directory.GetFiles(directory);
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+			{
+				continue;
+			}
+
+			foreach (string file in files)
+			{
+				yield return file;
+			}
+
+			string[] children;
+			try
+			{
+				children = Directory.GetDirectories(directory);
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+			{
+				continue;
+			}
+
+			foreach (string child in children)
+			{
+				string relativeDirectory = Path.GetRelativePath(root, child).Replace('\\', '/');
+				if (IsIgnoredSyncDirectory(relativeDirectory)) continue;
+				directories.Push(child);
+			}
+		}
+	}
+
+	private static bool IsIgnoredSyncDirectory(string relativeDirectory)
+	{
+		string[] ignored = { ".git", ".vs", ".vscode", ".godot", ".sidecarcache", "obj" };
+		foreach (string name in ignored)
+		{
+			if (string.Equals(relativeDirectory, name, StringComparison.OrdinalIgnoreCase) ||
+			    relativeDirectory.EndsWith("/" + name, StringComparison.OrdinalIgnoreCase))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	public static void PruneNonExistentAssetsFromManifest(string mapDirectory)
 	{
 		string targetDirectory = string.IsNullOrEmpty(mapDirectory)
@@ -205,6 +349,9 @@ public static partial class MapAssetHelper
 		       relativePath.StartsWith(".vs/", StringComparison.OrdinalIgnoreCase) ||
 		       relativePath.StartsWith(".sidecarcache/", StringComparison.OrdinalIgnoreCase) ||
 		       relativePath.StartsWith(".backups/", StringComparison.OrdinalIgnoreCase) ||
+		       relativePath.StartsWith(".tmp/", StringComparison.OrdinalIgnoreCase) ||
+		       relativePath.StartsWith(".agent/", StringComparison.OrdinalIgnoreCase) ||
+		       relativePath.StartsWith(".freebuff/", StringComparison.OrdinalIgnoreCase) ||
 		       relativePath.Contains("/obj/", StringComparison.OrdinalIgnoreCase) ||
 		       relativePath.Contains("/bin/", StringComparison.OrdinalIgnoreCase);
 	}

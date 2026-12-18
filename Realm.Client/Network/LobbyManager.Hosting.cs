@@ -557,6 +557,7 @@ public partial class LobbyManager
 		IsGameStarted = false;
 		SpectatorDelay = false;
 		TeamsTogether = false;
+		PlaytestVoteRequested = false;
 		LastHostError = null;
 		_downloadingMapName = null;
 		PlayerList.Clear();

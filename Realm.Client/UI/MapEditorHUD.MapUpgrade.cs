@@ -196,10 +196,10 @@ namespace Realm.Client.UI
 				this, ShowFeedback, AppendWasmConsoleLog, () => _wasmHasErrors, hasErrors => _wasmHasErrors = hasErrors,
 				SetWasmConsoleStatus, EnsureSignedInForPublishing,
 				(out NSec.Cryptography.Key? key) => TryGetSelectedAuthorshipKey(out key, out _, out _),
+				workspace => SaveMapWorkspaceAsync(workspace, reloadTerrain: false, saveOpenFiles: true),
 				CheckScriptIsOptimized, CheckAssetSizeValidation, () => GetMapNameFromMetadata(), () => GetMapVersionFromMetadata(),
 				SignMapMetadataAsync, GetPublishAuthorName, path => CompileWorkspaceScriptAsync(path, MapBuild.Publish),
-				_minimapController == null ? null : path => _minimapController.GenerateAndSaveMinimapThumbnailAsync(path),
-				InvalidateMetadataCache));
+				_minimapController == null ? null : path => _minimapController.GenerateAndSaveMinimapThumbnailAsync(path)));
 			_publishController.RunAsync();
 		}
 

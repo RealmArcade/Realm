@@ -463,6 +463,8 @@ public class ServerSimulation : IDisposable
 		else _peerSteamIds[peerId] = steamId;
 	}
 
+	public bool TryGetPeerSteamId(int peerId, out ulong steamId) => _peerSteamIds.TryGetValue(peerId, out steamId) && steamId != 0;
+
 	public bool IsPlayerOnSteam(int playerSlot)
 	{
 		if (playerSlot <= 0) return false;

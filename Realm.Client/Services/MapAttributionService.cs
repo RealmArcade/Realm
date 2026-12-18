@@ -39,9 +39,7 @@ public class MapAttributionService
 		".vs",
 		".godot",
 		".vscode",
-		".sidecarcache",
-		".backups",
-		"backups"
+		".sidecarcache"
 	};
 
 	public IReadOnlyList<string> CollectSortedSourceMapNames(string workspacePath)

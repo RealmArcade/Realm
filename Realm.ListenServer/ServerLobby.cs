@@ -310,4 +310,6 @@ public partial class ServerLobby : ILobbySeatTable
 	public bool TryGetSeatBySlot(int slot, out LobbySeat seat) => _seats.TryGetValue(slot, out seat);
 
 	public string HostStability { get; private set; } = "Excellent";
+
+	public bool PlaytestVoteRequested { get; private set; }
 }

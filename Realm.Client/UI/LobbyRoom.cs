@@ -251,6 +251,7 @@ public partial class LobbyRoom : Control
 		SetupAttributionButton();
 		CreateMatchSettingsUI();
 		CreateJoinCodeUI();
+		CreatePlaytestVoteRequestUI();
 
 		UpdateSelectedMapUI();
 	}
@@ -400,6 +401,7 @@ public partial class LobbyRoom : Control
 			Lobby.JoinCodeRequirementChanged -= OnJoinCodeRequirementChanged;
 			Lobby.JoinCodeRefused -= OnJoinCodeRefused;
 			Lobby.PlayerListUpdated -= UpdateJoinCodeVisibility;
+			Lobby.PlaytestVoteRequestChanged -= OnPlaytestVoteRequestChanged;
 		}
 
 		base._ExitTree();

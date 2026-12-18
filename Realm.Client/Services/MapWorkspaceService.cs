@@ -54,7 +54,7 @@ public static partial class MapWorkspaceService
 
 	public static bool IsIgnoredDirectoryDomain(string normalized)
 	{
-		string[] ignoredDirs = { ".git", ".vs", ".godot", ".idea", "bin", "obj", "lib", "map_backups", "map_upgrades", "backups", ".backups", ".dotnet", ".wasi", ".sidecarcache", ".cache" };
+		string[] ignoredDirs = { ".git", ".vs", ".godot", "bin", "obj", "lib", ".wasi", ".sidecarcache" };
 		foreach (var dir in ignoredDirs)
 		{
 			if (normalized.StartsWith(dir + "/", StringComparison.OrdinalIgnoreCase) ||

@@ -539,7 +539,7 @@ public class MapManifest
 		}
 	}
 
-	private static bool IsIgnoredPath(string relativePath)
+	public static bool IsIgnoredPath(string relativePath)
 	{
 		if (IsIgnoredBuildDirectory(relativePath))
 			return true;
@@ -582,7 +582,8 @@ public class MapManifest
 		       relativePath.StartsWith(".vs/", StringComparison.OrdinalIgnoreCase) ||
 		       relativePath.StartsWith(".godot/", StringComparison.OrdinalIgnoreCase) ||
 		       relativePath.StartsWith(".sidecarcache/", StringComparison.OrdinalIgnoreCase) ||
-		       relativePath.StartsWith(".backups/", StringComparison.OrdinalIgnoreCase);
+		       relativePath.StartsWith(".tmp/", StringComparison.OrdinalIgnoreCase) ||
+		       relativePath.StartsWith(".agent/", StringComparison.OrdinalIgnoreCase);
 	}
 
 	private static bool IsIgnoredExactFile(string relativePath)

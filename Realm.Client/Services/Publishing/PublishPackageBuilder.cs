@@ -12,6 +12,7 @@ using Realm.Client.Utils;
 using Realm.Shared;
 using Realm.Shared.Distribution;
 using Realm.Shared.Metadata;
+using Realm.Shared.Services;
 
 namespace Realm.Client.Services.Publishing;
 
@@ -48,9 +49,16 @@ public static class PublishPackageBuilder
 		}
 
 
+		MapAssetHelper.SyncManifestWithWorkspace(workspace);
+
 		await signMetadataAsync();
 
-		var manifest = MapManifest.CreateFromDirectory(workspace, mapTitle, authorName, mapVersion);
+		MapAssetHelper.SyncManifestWithWorkspace(workspace);
+
+		var manifest = MapFileService.LoadManifest(workspace);
+		manifest.MapName = mapTitle;
+		manifest.Author = authorName;
+		manifest.Version = mapVersion;
 		manifest.Attribution_SourceMap = GameContext.MapAttributionService.CollectSortedSourceMapNames(workspace).ToList();
 		manifest.IsTestVersion = isTestVersion;
 		string manifestJsonPath = Path.Combine(workspace, "manifest.json");

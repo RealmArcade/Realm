@@ -144,6 +144,7 @@ public partial class LobbyManager
 	{
 		IsHost = false;
 		IsGameStarted = false;
+		PlaytestVoteRequested = false;
 		ActiveLobbyId = lobbyId;
 		LastLobbyWarning = null;
 		LastHostError = null;
@@ -317,6 +318,11 @@ public partial class LobbyManager
 		{
 			TeamsTogether = state.TeamsTogether;
 			TeamsTogetherChanged?.Invoke(TeamsTogether);
+		}
+		if (PlaytestVoteRequested != state.PlaytestVoteRequested)
+		{
+			PlaytestVoteRequested = state.PlaytestVoteRequested;
+			PlaytestVoteRequestChanged?.Invoke(PlaytestVoteRequested);
 		}
 		if (!string.IsNullOrEmpty(state.HostStability) && !string.Equals(state.HostStability, HostStability, StringComparison.Ordinal))
 		{

@@ -48,7 +48,9 @@ public enum LobbyCommandKind : byte
 
 	PresentJoinCode = 23,
 
-	SetJoinCode = 24
+	SetJoinCode = 24,
+
+	SetPlaytestVoteRequest = 25
 }
 
 public static class LobbyBotDifficultyRules
@@ -162,6 +164,8 @@ public partial struct LobbyStateMessage
 	public int ShroudMode;
 
 	public bool JoinCodeRequired;
+
+	public bool PlaytestVoteRequested;
 
 	public uint[] ColorOverlays;
 

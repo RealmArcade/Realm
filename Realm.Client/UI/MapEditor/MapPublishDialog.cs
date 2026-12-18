@@ -96,6 +96,8 @@ public partial class MapPublishDialog : Control
 	private VBoxContainer BuildFrame()
 	{
 		var (_, body) = UIStyle.CreateModalCard(this, new Vector2(620, 560), new Vector2(580, 480));
+		body.OffsetLeft = 20;
+		body.OffsetRight = -20;
 		body.AddThemeConstantOverride("separation", 10);
 		return body;
 	}
@@ -179,7 +181,7 @@ public partial class MapPublishDialog : Control
 		if (!_access.Greenlit)
 		{
 			return string.Format(
-				TranslationServer.Translate("Before publishing your map, you need approval from {0} beta testers. You can reach out to any Steam user. There are also beta testers available on the official discord. You can share your map with testers by exporting to .rmap format from the editor and then hosting a match or sending the .rmap to the user directly."),
+				TranslationServer.Translate("Before publishing your map, you need approval from {0} beta testers. You can reach out to any Steam user. There are also beta testers available on the official discord.\nYou can share your map with testers by exporting to .rmap format from the editor and then hosting a match from the .rmap file.\nOffline voting: Send the .rmap file directly to the user and ask them to type the /vote command into the chat and send their approval code back to you."),
 				_access.Threshold);
 		}
 

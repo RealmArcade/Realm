@@ -21,16 +21,19 @@ public sealed class PlaytestVoteChip
 	private string _code = string.Empty;
 	private bool _voted;
 	private bool _lockedNoticeShown;
+	private bool _shownByCommand;
+	private bool _hostRequested;
 
 	private PlaytestVoteChip()
 	{
 		_root = new Control { Name = "PlaytestVoteChip" };
 		_root.SetAnchorsPreset(Control.LayoutPreset.TopRight);
 		_root.OffsetLeft = -312;
-		_root.OffsetTop = 96;
+		_root.OffsetTop = 136;
 		_root.OffsetRight = -12;
-		_root.OffsetBottom = 236;
+		_root.OffsetBottom = 276;
 		_root.MouseFilter = Control.MouseFilterEnum.Pass;
+		_root.Visible = false;
 
 		var column = new VBoxContainer { Name = "PlaytestVoteColumn" };
 		column.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -92,8 +95,20 @@ public sealed class PlaytestVoteChip
 
 	public static PlaytestVoteChip Create() => new();
 
-	public void Update(float gameElapsedSeconds)
+	public void ShowFromCommand()
 	{
+		_shownByCommand = true;
+		ApplyVisibility();
+	}
+
+	public void Update(float gameElapsedSeconds, bool hostRequested)
+	{
+		if (_hostRequested != hostRequested)
+		{
+			_hostRequested = hostRequested;
+			ApplyVisibility();
+		}
+
 		if (_voted) return;
 
 		if (gameElapsedSeconds >= MinimumSecondsBeforeVote)
@@ -102,7 +117,7 @@ public sealed class PlaytestVoteChip
 
 			_playtestedButton.Disabled = false;
 			_notReadyButton.Disabled = false;
-			_statusLabel.Text = TranslationServer.Translate("Answers stay with you until you send one; the map's author counts them.");
+			_statusLabel.Text = TranslationServer.Translate("Vote if the author should publish the map.");
 			return;
 		}
 
@@ -118,6 +133,8 @@ public sealed class PlaytestVoteChip
 		session.PlaytestVoteRecorded -= OnVoteRecorded;
 	}
 
+	private void ApplyVisibility() => _root.Visible = _shownByCommand || _hostRequested;
+
 	private void SetLockedState()
 	{
 		_playtestedButton.Disabled = true;
@@ -126,7 +143,7 @@ public sealed class PlaytestVoteChip
 		if (_lockedNoticeShown) return;
 		_lockedNoticeShown = true;
 		_statusLabel.Text = string.Format(
-			TranslationServer.Translate("Play {0} minutes of this match before answering for the map."),
+			TranslationServer.Translate("Play {0} minutes of this match before voting."),
 			MinimumSecondsBeforeVote / 60);
 	}
 
@@ -181,7 +198,9 @@ public sealed class PlaytestVoteChip
 		_code = answer.Code;
 		_playtestedButton.Disabled = false;
 		_notReadyButton.Disabled = false;
-		_statusLabel.Text = TranslationServer.Translate("Thank you. This code tells the map's author who you are, so you count once. Paste it to them.");
+		_statusLabel.Text = string.Format(
+			TranslationServer.Translate("Send this code to the map author. They need {0} votes before they can publish."),
+			PlaytestGreenlightRules.TesterThreshold);
 		_copyButton.Visible = true;
 	}
 

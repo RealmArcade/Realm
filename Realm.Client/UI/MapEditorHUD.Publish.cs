@@ -101,13 +101,14 @@ public partial class MapEditorHUD
 	{
 		if (!EnsureSignedInForPublishing()) return;
 
-		EnsureMapHasRealName(_ => OpenPublishMapPanel());
+		EnsureMapHasRealName(mapName => { _ = OpenPublishMapPanelAsync(); });
 	}
 
-	private void OpenPublishMapPanel()
+	private async Task OpenPublishMapPanelAsync()
 	{
 		string wsPath = !string.IsNullOrEmpty(GameContext.EditorService._editingDirectory) ? GameContext.EditorService._editingDirectory : MapWorkspaceService.GetActiveWorkspacePath();
 
+		if (!await SaveMapWorkspaceAsync(wsPath, reloadTerrain: false, saveOpenFiles: true)) return;
 		if (!TryValidateMapPublishRequirements(wsPath)) return;
 
 		bool createdAuthorshipKey = EnsureAuthorshipKeyForPublishing();
@@ -207,7 +208,7 @@ public partial class MapEditorHUD
 
 	private void BindPublishMapInstructions(RichTextLabel instructionsText)
 	{
-		string text = TranslationServer.Translate("🚀 [b]Publishing Your Map[/b]\nYour map is uploaded to the Steam Workshop under your Steam account.\n\n[b]Playing it before you publish:[/b] use Test Map to play it in single-player from the editor. Use 'Export Map', and host a lobby with it to play with other people.\n\n[b]Approval[/b]\nYou need to ask 5 other Steam users to beta test it, just as a sanity check that it's a real functional map, before it will be visible to the community. They can vote if they join a match you host, or you can send them an export .rmap archive and they can self-host to obtain an approval code to send you.\n\n[b]Updating it:[/b] publish again so subscribers receive the new version.\n\n[b]Asset Packs:[/b] You can publish assets (code libraries, artwork, audio) for others to use. Publish it like any other map. It should be a demo playground to quickly preview your assets.\n\n[b]Credit:[/b] Please give credit to authors you import assets from. The editor will automatically credit you when other authors import from your map.\n\n[b]Monetization:[/b] Steam bans maps that post links to external payment systems (Patreon etc.). Put your donation links on your Discord server instead.");
+		string text = TranslationServer.Translate("🚀 [b]Publishing Your Map:[/b]Your map is uploaded to the Steam Workshop under your Steam account.\n\n[b]Playing it before you publish:[/b] use Test Map to play it in single-player from the editor. Use 'Export Map', and host a lobby with it to play with other people.\n\n[b]Approval:[/b]You need to ask 5 other Steam users to beta test it, just as a sanity check that it's a real functional map, before it will be visible to the community. They can vote if they join a match you host, or you can send them an exported .rmap archive and they can self-host to obtain an approval code to send you.\n\n[b]Updating it:[/b] Publish again so subscribers receive the new version.\n\n[b]Asset Packs:[/b] You can publish assets (code libraries, artwork, audio) for others to use. Publish it like any other map. It should be a demo playground to quickly preview your assets.\n\n[b]Credit:[/b] Please give credit to authors you import assets from. The editor will automatically credit you when other authors import from your map.\n\n[b]Monetization:[/b] Steam bans maps that post links to external payment systems (Patreon etc.). Put your donation links on your Discord server instead.");
 		instructionsText.Text = text;
 	}
 
