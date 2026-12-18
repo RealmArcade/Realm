@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Godot;
 using Realm.Client.Services;
 using Realm.Shared.Distribution;
@@ -117,8 +118,10 @@ public static partial class MapAssetHelper
 
 		try
 		{
-			var manifest = MapFileService.LoadManifest(targetDirectory);
-			if (manifest.Assets == null) return;
+			var existingManifest = MapFileService.LoadManifest(targetDirectory);
+			if (existingManifest.Assets == null) return;
+
+			MapManifest manifest = RebuildManifestFromDisk(targetDirectory, existingManifest);
 
 			var metadata = MapFileService.LoadMetadata(targetDirectory);
 			if (PruneUnusedTerrainSwatches(targetDirectory, metadata))
@@ -127,10 +130,12 @@ public static partial class MapAssetHelper
 			}
 
 			string metadataJson = MapFileService.SaveMetadataToJson(metadata);
+			string referenceText = metadataJson + "\n" + CollectSourceReferenceText(targetDirectory);
 
 			foreach (var categoryKvp in manifest.Assets.GetAllCategories())
 			{
-				PruneUnusedCategoryAssets(categoryKvp.Value, metadataJson);
+				if (string.Equals(categoryKvp.Key, "other", StringComparison.OrdinalIgnoreCase)) continue;
+				PruneUnusedCategoryAssets(categoryKvp.Value, referenceText);
 			}
 
 			MapFileService.SaveManifest(targetDirectory, manifest);
@@ -140,6 +145,68 @@ public static partial class MapAssetHelper
 		{
 			GameLog.LogError($"[MapAssetHelper] PruneUnusedAssetsFromManifest error: {ex.Message}");
 		}
+	}
+
+	private static MapManifest RebuildManifestFromDisk(string mapDirectory, MapManifest existingManifest)
+	{
+		MapManifest rebuilt = MapManifest.CreateFromDirectory(
+			mapDirectory,
+			existingManifest.MapName,
+			existingManifest.Author,
+			existingManifest.Version,
+			existingManifest.Description,
+			existingManifest.Tags);
+
+		rebuilt.Maintainers = existingManifest.Maintainers != null ? new List<string>(existingManifest.Maintainers) : new List<string>();
+		rebuilt.Attribution_SourceMap = existingManifest.Attribution_SourceMap != null ? new List<string>(existingManifest.Attribution_SourceMap) : new List<string>();
+		rebuilt.IsTestVersion = existingManifest.IsTestVersion;
+
+		foreach (var categoryKvp in rebuilt.Assets!.GetAllCategories())
+		{
+			PruneCategoryAssets(mapDirectory, categoryKvp.Key, categoryKvp.Value);
+		}
+
+		return rebuilt;
+	}
+
+	private static string CollectSourceReferenceText(string mapDirectory)
+	{
+		var builder = new StringBuilder();
+		try
+		{
+			foreach (string filePath in Directory.EnumerateFiles(mapDirectory, "*.cs", SearchOption.AllDirectories))
+			{
+				string relativePath = Path.GetRelativePath(mapDirectory, filePath).Replace('\\', '/');
+				if (IsIgnoredReferenceSourcePath(relativePath)) continue;
+
+				try
+				{
+					builder.Append(File.ReadAllText(filePath)).Append('\n');
+				}
+				catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+				{
+				}
+			}
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+		}
+
+		return builder.ToString();
+	}
+
+	private static bool IsIgnoredReferenceSourcePath(string relativePath)
+	{
+		return relativePath.StartsWith("bin/", StringComparison.OrdinalIgnoreCase) ||
+		       relativePath.StartsWith("obj/", StringComparison.OrdinalIgnoreCase) ||
+		       relativePath.StartsWith(".git/", StringComparison.OrdinalIgnoreCase) ||
+		       relativePath.StartsWith(".vscode/", StringComparison.OrdinalIgnoreCase) ||
+		       relativePath.StartsWith(".godot/", StringComparison.OrdinalIgnoreCase) ||
+		       relativePath.StartsWith(".vs/", StringComparison.OrdinalIgnoreCase) ||
+		       relativePath.StartsWith(".sidecarcache/", StringComparison.OrdinalIgnoreCase) ||
+		       relativePath.StartsWith(".backups/", StringComparison.OrdinalIgnoreCase) ||
+		       relativePath.Contains("/obj/", StringComparison.OrdinalIgnoreCase) ||
+		       relativePath.Contains("/bin/", StringComparison.OrdinalIgnoreCase);
 	}
 
 	private static void DeleteUnreferencedAssetFiles(string mapDirectory)
@@ -265,26 +332,34 @@ public static partial class MapAssetHelper
 	{
 		if (string.IsNullOrWhiteSpace(assetName)) return false;
 
-		string doubleQuoted = $"\"{assetName}\"";
-		string singleQuoted = $"'{assetName}'";
+		if (ContainsJsonReference(metadataJson, assetName)) return true;
 
-		if (metadataJson.Contains(doubleQuoted, StringComparison.OrdinalIgnoreCase) ||
-		    metadataJson.Contains(singleQuoted, StringComparison.OrdinalIgnoreCase))
+		string baseName = Path.GetFileName(assetName);
+		if (!string.Equals(baseName, assetName, StringComparison.OrdinalIgnoreCase) &&
+		    ContainsJsonReference(metadataJson, baseName))
 		{
 			return true;
 		}
 
-		string baseName = Path.GetFileName(assetName);
-		if (!string.Equals(baseName, assetName, StringComparison.OrdinalIgnoreCase))
+		string stem = Path.GetFileNameWithoutExtension(baseName);
+		if (!string.IsNullOrEmpty(stem) &&
+		    !string.Equals(stem, baseName, StringComparison.OrdinalIgnoreCase) &&
+		    ContainsJsonReference(metadataJson, stem))
 		{
-			if (metadataJson.Contains($"\"{baseName}\"", StringComparison.OrdinalIgnoreCase) ||
-			    metadataJson.Contains($"'{baseName}'", StringComparison.OrdinalIgnoreCase))
-			{
-				return true;
-			}
+			return true;
 		}
 
 		return false;
+	}
+
+	private static bool ContainsJsonReference(string text, string value)
+	{
+		return text.Contains($"\"{value}\"", StringComparison.OrdinalIgnoreCase) ||
+		       text.Contains($"'{value}'", StringComparison.OrdinalIgnoreCase) ||
+		       text.Contains($"/{value}\"", StringComparison.OrdinalIgnoreCase) ||
+		       text.Contains($"/{value}'", StringComparison.OrdinalIgnoreCase) ||
+		       text.Contains($"\\{value}\"", StringComparison.OrdinalIgnoreCase) ||
+		       text.Contains($"\\{value}'", StringComparison.OrdinalIgnoreCase);
 	}
 
 	private static void PruneCategoryAssets(string targetDirectory, string rawCategory, Dictionary<string, string> catDict)

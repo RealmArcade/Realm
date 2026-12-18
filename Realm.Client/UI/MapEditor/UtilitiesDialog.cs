@@ -18,6 +18,7 @@ public partial class UtilitiesDialog : FloatingDialogBase
 		string Title { get; }
 		string Description { get; }
 		string Icon { get; }
+		bool ReloadMapAfterExecution { get; }
 		Control? CreateConfigurationControl();
 		Task ExecuteAsync(IProgress<(double Progress, string Status)> progress);
 	}
@@ -28,6 +29,7 @@ public partial class UtilitiesDialog : FloatingDialogBase
 		public string Title => TranslationServer.Translate("Auto-Fill Missing Assets");
 		public string Description => TranslationServer.Translate("Scans the active map's metadata templates and queries the local Content Addressable Storage (CAS) asset index to randomly assign matching models, textures, animations, and audio clips to templates with missing asset references.");
 		public string Icon => UnicodeIcons.DICE;
+		public bool ReloadMapAfterExecution => false;
 
 		private CheckBox _chkOnlyFillEmpty = null!;
 
@@ -78,6 +80,7 @@ public partial class UtilitiesDialog : FloatingDialogBase
 		public string Title => TranslationServer.Translate("Prune Unused Assets");
 		public string Description => TranslationServer.Translate("Removes manifest.json entries for asset files that no longer exist and for assets that are not referenced by any template in metadata.json.");
 		public string Icon => UnicodeIcons.TRASH;
+		public bool ReloadMapAfterExecution => true;
 
 		public Control? CreateConfigurationControl()
 		{
@@ -383,6 +386,7 @@ public partial class UtilitiesDialog : FloatingDialogBase
 		if (_selectedOperation == null || _isRunning) return;
 
 		string opName = _selectedOperation.Name;
+		bool reloadMapAfterExecution = _selectedOperation.ReloadMapAfterExecution;
 		SetRunningState(true);
 
 		_progressBar.Value = 0;
@@ -412,6 +416,12 @@ public partial class UtilitiesDialog : FloatingDialogBase
 		}
 
 		CloseDialog();
+
+		if (reloadMapAfterExecution && Hud != null)
+		{
+			bool reloaded = await Hud.ReloadMapAfterUtilityAsync();
+			if (!reloaded) return;
+		}
 
 		Hud?.RefreshAllInspectors();
 		Hud?.ShowFeedback(string.Format(TranslationServer.Translate("'{0}' Operation Completed"), opName));

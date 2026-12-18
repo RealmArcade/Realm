@@ -1,5 +1,7 @@
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Realm.Shared.Distribution;
 using Realm.Shared.Metadata;
@@ -90,7 +92,19 @@ public static class MapFileService
 		}
 
 		string json = File.ReadAllText(targetPath);
-		return DeserializeOrExplain<MapManifest>(json, ManifestJsonOptions, targetPath) ?? new MapManifest();
+		MapManifest manifest = DeserializeManifestWithRepair(json, targetPath, out string? repairedJson);
+		if (repairedJson != null)
+		{
+			try
+			{
+				WriteAllTextAtomically(targetPath, repairedJson);
+			}
+			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+			{
+			}
+		}
+
+		return manifest;
 	}
 
 	public static MapManifest LoadManifestFromJson(string json)
@@ -100,7 +114,180 @@ public static class MapFileService
 			return new MapManifest();
 		}
 
-		return JsonSerializer.Deserialize<MapManifest>(json, ManifestJsonOptions) ?? new MapManifest();
+		return DeserializeManifestWithRepair(json, "manifest.json", out _);
+	}
+
+	private static MapManifest DeserializeManifestWithRepair(string json, string targetPath, out string? repairedJson)
+	{
+		repairedJson = null;
+		try
+		{
+			return JsonSerializer.Deserialize<MapManifest>(json, ManifestJsonOptions) ?? new MapManifest();
+		}
+		catch (JsonException originalException)
+		{
+			JsonObject? document;
+			try
+			{
+				document = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions
+				{
+					AllowTrailingCommas = true,
+					CommentHandling = JsonCommentHandling.Skip
+				}) as JsonObject;
+			}
+			catch (JsonException)
+			{
+				throw CreateExplainedJsonException(targetPath, originalException);
+			}
+
+			if (document == null)
+			{
+				throw CreateExplainedJsonException(targetPath, originalException);
+			}
+
+			const int maximumRepairAttempts = 512;
+			for (int attempt = 0; attempt < maximumRepairAttempts; attempt++)
+			{
+				try
+				{
+					MapManifest manifest = JsonSerializer.Deserialize<MapManifest>(document.ToJsonString(), ManifestJsonOptions) ?? new MapManifest();
+					if (attempt > 0)
+					{
+						repairedJson = manifest.ToJson();
+					}
+
+					return manifest;
+				}
+				catch (JsonException exception)
+				{
+					if (!TryRemoveJsonProperty(document, exception.Path))
+					{
+						throw CreateExplainedJsonException(targetPath, exception);
+					}
+				}
+			}
+
+			throw CreateExplainedJsonException(targetPath, originalException);
+		}
+	}
+
+	private static bool TryRemoveJsonProperty(JsonObject root, string? path)
+	{
+		if (string.IsNullOrEmpty(path) || path[0] != '$') return false;
+
+		var segments = new List<JsonPathSegment>();
+		int index = 1;
+		while (index < path.Length)
+		{
+			char current = path[index];
+			if (current == '.')
+			{
+				index++;
+				int start = index;
+				while (index < path.Length && path[index] != '.' && path[index] != '[') index++;
+				if (index == start) return false;
+				segments.Add(JsonPathSegment.ForProperty(path.Substring(start, index - start)));
+				continue;
+			}
+
+			if (current == '[')
+			{
+				index++;
+				if (index >= path.Length) return false;
+
+				if (path[index] == '\'' || path[index] == '"')
+				{
+					char quote = path[index++];
+					var propertyName = new StringBuilder();
+					bool closed = false;
+					while (index < path.Length)
+					{
+						char character = path[index++];
+						if (character == '\\' && index < path.Length)
+						{
+							propertyName.Append(path[index++]);
+							continue;
+						}
+
+						if (character == quote)
+						{
+							closed = true;
+							break;
+						}
+
+						propertyName.Append(character);
+					}
+
+					if (!closed || index >= path.Length || path[index] != ']') return false;
+					index++;
+					segments.Add(JsonPathSegment.ForProperty(propertyName.ToString()));
+					continue;
+				}
+
+				int numberStart = index;
+				while (index < path.Length && char.IsDigit(path[index])) index++;
+				if (index == numberStart || index >= path.Length || path[index] != ']') return false;
+				if (!int.TryParse(path.AsSpan(numberStart, index - numberStart), out int arrayIndex)) return false;
+				index++;
+				segments.Add(JsonPathSegment.ForIndex(arrayIndex));
+				continue;
+			}
+
+			return false;
+		}
+
+		if (segments.Count == 0) return false;
+
+		JsonNode? node = root;
+		for (int segmentIndex = 0; segmentIndex < segments.Count - 1; segmentIndex++)
+		{
+			JsonPathSegment segment = segments[segmentIndex];
+			if (segment.IsIndex)
+			{
+				if (node is not JsonArray array || segment.Index >= array.Count) return false;
+				node = array[segment.Index];
+			}
+			else
+			{
+				if (node is not JsonObject jsonObject || !jsonObject.TryGetPropertyValue(segment.Property!, out node)) return false;
+			}
+
+			if (node == null) return false;
+		}
+
+		JsonPathSegment lastSegment = segments[^1];
+		if (lastSegment.IsIndex)
+		{
+			if (node is not JsonArray array || lastSegment.Index >= array.Count) return false;
+			array.RemoveAt(lastSegment.Index);
+			return true;
+		}
+
+		return node is JsonObject targetObject && targetObject.Remove(lastSegment.Property!);
+	}
+
+	private readonly struct JsonPathSegment
+	{
+		private JsonPathSegment(string? property, int index)
+		{
+			Property = property;
+			Index = index;
+		}
+
+		public string? Property { get; }
+
+		public int Index { get; }
+
+		public bool IsIndex => Property == null;
+
+		public static JsonPathSegment ForProperty(string property) => new(property, -1);
+
+		public static JsonPathSegment ForIndex(int index) => new(null, index);
+	}
+
+	private static JsonException CreateExplainedJsonException(string targetPath, JsonException exception)
+	{
+		return new JsonException(ExplainFailure(targetPath, exception), exception.Path, exception.LineNumber, exception.BytePositionInLine, exception);
 	}
 
 	public static void SaveManifest(string pathOrDirectory, MapManifest manifest)
@@ -242,7 +429,7 @@ public static class MapFileService
 		}
 		catch (JsonException exception)
 		{
-			throw new JsonException(ExplainFailure(targetPath, exception), exception.Path, exception.LineNumber, exception.BytePositionInLine, exception);
+			throw CreateExplainedJsonException(targetPath, exception);
 		}
 	}
 

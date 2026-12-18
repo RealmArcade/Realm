@@ -274,6 +274,21 @@ namespace Realm.Client.UI
 			});
 		}
 
+		public async Task<bool> ReloadMapAfterUtilityAsync()
+		{
+			string editingDirectory = GetActiveEditingDirectory();
+			if (string.IsNullOrEmpty(editingDirectory) || !Directory.Exists(editingDirectory)) return false;
+
+			bool loaded = await LoadMapFolderAsync(editingDirectory);
+			if (loaded)
+			{
+				RefreshAllInspectors();
+				UpdateMapNameHeader();
+			}
+
+			return loaded;
+		}
+
 		private bool FinalizeMapLoadAsync(string selectedFolder, string terrainPath, string metadataPath)
 		{
 			ViewLoadMapProperties();
