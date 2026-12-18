@@ -15,14 +15,12 @@ public static class MapArchiveHelper
 		string sourceDirectory,
 		string destinationRmapPath,
 		Action<float, string>? progressCallback = null,
-		int compressionLevel = 1,
-		bool fullExport = false,
-		IReadOnlyCollection<string>? excludedRelativePaths = null)
+		int compressionLevel = 1)
 	{
 		PrepareArchiveDestination(sourceDirectory, destinationRmapPath);
 
 		DistributionReferences? references = BuildDistributionReferences(sourceDirectory);
-		var filesToArchive = GetFilesToArchive(sourceDirectory, fullExport, excludedRelativePaths);
+		var filesToArchive = GetFilesToArchive(sourceDirectory);
 		IndexArchivedFilesInManifest(sourceDirectory, filesToArchive, references);
 		SortFilesForArchive(filesToArchive, sourceDirectory);
 
@@ -36,7 +34,7 @@ public static class MapArchiveHelper
 		if (Directory.Exists(destinationDirectory)) Directory.Delete(destinationDirectory, true);
 		Directory.CreateDirectory(destinationDirectory);
 
-		var filesToCopy = GetFilesToArchive(sourceDirectory, fullExport: true, excludedRelativePaths: null);
+		var filesToCopy = GetFilesToArchive(sourceDirectory);
 		foreach (string file in filesToCopy)
 		{
 			string relativePath = Path.GetRelativePath(sourceDirectory, file).Replace('\\', '/');
@@ -98,6 +96,21 @@ public static class MapArchiveHelper
 
 private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOnlyList<string> filesToArchive, DistributionReferences? references)
 	{
+		if (references == null) return;
+
+		bool carriesReferences = false;
+		foreach (string filePath in filesToArchive)
+		{
+			string relativePath = Path.GetRelativePath(sourceDirectory, filePath).Replace('\\', '/');
+			if (string.Equals(relativePath, references.RelativePath, StringComparison.OrdinalIgnoreCase))
+			{
+				carriesReferences = true;
+				break;
+			}
+		}
+
+		if (!carriesReferences) return;
+
 		string manifestPath = Path.Combine(sourceDirectory, "manifest.json");
 		if (!File.Exists(manifestPath)) return;
 
@@ -114,35 +127,8 @@ private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOn
 		if (manifest == null) return;
 
 		Dictionary<string, string> listedFiles = manifest.Files;
-		bool added = false;
-
-		foreach (string filePath in filesToArchive)
-		{
-			string relativePath = Path.GetRelativePath(sourceDirectory, filePath).Replace('\\', '/');
-			if (string.Equals(relativePath, "manifest.json", StringComparison.OrdinalIgnoreCase)) continue;
-			if (MapManifest.IsGeneratedWorkspaceFile(relativePath)) continue;
-			if (listedFiles.ContainsKey(relativePath)) continue;
-
-			var archivedFile = new FileInfo(filePath);
-			if (!archivedFile.Exists || archivedFile.Length == 0) continue;
-
-			string extension = Path.GetExtension(filePath).ToLowerInvariant();
-			string hash = RealmMetadataHelper.ComputeBlake3(File.ReadAllBytes(filePath), extension);
-			if (string.IsNullOrEmpty(hash)) continue;
-
-			listedFiles[relativePath] = string.IsNullOrEmpty(extension) ? hash : $"{hash}{extension}";
-			added = true;
-		}
-
-		if (references != null)
-		{
-			listedFiles[references.RelativePath] = references.AssetKey;
-			manifest.FileSizes![references.RelativePath] = references.Bytes.Length;
-			added = true;
-		}
-
-		if (!added) return;
-
+		listedFiles[references.RelativePath] = references.AssetKey;
+		manifest.FileSizes![references.RelativePath] = references.Bytes.Length;
 		MapFileService.WriteAllTextAtomically(manifestPath, manifest.ToJson());
 	}
 
@@ -163,28 +149,25 @@ private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOn
 		return string.Equals(fileName, "authorship_key.pem", StringComparison.OrdinalIgnoreCase);
 	}
 
-	private static bool IsAllowedExcludedFile(string relativePath)
+	private static List<string> GetFilesToArchive(string sourceDirectory)
 	{
-		string fn = Path.GetFileName(relativePath);
-		string[] allowedExact = ["manifest.json", "metadata.json", "terrain.json"];
-		string[] allowedSuffixes = [".cs", ".wasm", ".csproj"];
+		string manifestPath = Path.Combine(sourceDirectory, "manifest.json");
+		if (!File.Exists(manifestPath))
+		{
+			throw new FileNotFoundException("The map has no manifest.json, so there is no file list to package.", manifestPath);
+		}
 
-		if (allowedExact.Any(a => fn.Equals(a, StringComparison.OrdinalIgnoreCase))) return true;
-		if (allowedSuffixes.Any(s => fn.EndsWith(s, StringComparison.OrdinalIgnoreCase))) return true;
+		MapManifest manifest = MapFileService.LoadManifest(manifestPath);
+		HashSet<string> manifestFiles = manifest.ResolveFilesOnDisk(sourceDirectory);
+		manifestFiles.Add(Path.GetFullPath(manifestPath));
 
-		if (relativePath.StartsWith("locale/", StringComparison.OrdinalIgnoreCase)) return true;
-
-		return false;
-	}
-
-	private static List<string> GetFilesToArchive(string sourceDirectory, bool fullExport, IReadOnlyCollection<string>? excludedRelativePaths)
-	{
-		var allFiles = Directory.GetFiles(sourceDirectory, "*.*", SearchOption.AllDirectories);
+		var allFiles = Directory.GetFiles(sourceDirectory, "*", SearchOption.AllDirectories);
 		var filesToArchive = new List<string>(allFiles.Length);
 
 		foreach (var file in allFiles)
 		{
-			if (ShouldIncludeFile(file, sourceDirectory, fullExport, excludedRelativePaths))
+			if (!manifestFiles.Contains(Path.GetFullPath(file))) continue;
+			if (ShouldIncludeFile(file, sourceDirectory))
 			{
 				filesToArchive.Add(file);
 			}
@@ -193,16 +176,11 @@ private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOn
 		return filesToArchive;
 	}
 
-	private static bool ShouldIncludeFile(string file, string sourceDirectory, bool fullExport, IReadOnlyCollection<string>? excludedRelativePaths)
+	private static bool ShouldIncludeFile(string file, string sourceDirectory)
 	{
 		string relativePath = Path.GetRelativePath(sourceDirectory, file).Replace('\\', '/');
 
 		if (IsIgnoredPath(relativePath)) return false;
-
-		if (!fullExport && excludedRelativePaths != null && excludedRelativePaths.Contains(relativePath))
-		{
-			if (!IsAllowedExcludedFile(relativePath)) return false;
-		}
 
 		var fileInfo = new FileInfo(file);
 		if (!fileInfo.Exists) return false;

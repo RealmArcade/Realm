@@ -89,7 +89,7 @@ namespace Realm.Client.UI
 			}
 		}
 
-		public async Task ExportMapPackageAsync(string destinationPath, bool fullExport = false)
+		public async Task ExportMapPackageAsync(string destinationPath)
 		{
 			if (GameContext.Host == null) return;
 
@@ -102,7 +102,7 @@ namespace Realm.Client.UI
 
 			try
 			{
-				string? exportedPath = await PerformExportStepsAsync(progressBar, statusLabel, closeBtn, destinationPath, fullExport);
+				string? exportedPath = await PerformExportStepsAsync(progressBar, statusLabel, closeBtn, destinationPath);
 				if (string.IsNullOrEmpty(exportedPath))
 				{
 					return;
@@ -136,7 +136,7 @@ namespace Realm.Client.UI
 
 		private Action<string>? _exportLogHandler { get; set; }
 
-		private async Task<string?> PerformExportStepsAsync(ProgressBar progressBar, Label statusLabel, Button closeBtn, string destinationPath, bool fullExport)
+		private async Task<string?> PerformExportStepsAsync(ProgressBar progressBar, Label statusLabel, Button closeBtn, string destinationPath)
 		{
 			List<string> copiedFiles = await SaveMapStateAsync(progressBar, statusLabel);
 
@@ -152,7 +152,7 @@ namespace Realm.Client.UI
 
 				await GenerateMapMetadataAsync(progressBar, statusLabel);
 
-				return await CreateMapArchiveAsync(progressBar, statusLabel, destinationPath, fullExport);
+				return await CreateMapArchiveAsync(progressBar, statusLabel, destinationPath);
 			}
 			finally
 			{
@@ -303,7 +303,7 @@ namespace Realm.Client.UI
 		}
 
 
-		private async Task<string> CreateMapArchiveAsync(ProgressBar progressBar, Label statusLabel, string destinationPath, bool fullExport)
+		private async Task<string> CreateMapArchiveAsync(ProgressBar progressBar, Label statusLabel, string destinationPath)
 		{
 			progressBar.Value = 80;
 			statusLabel.Text = TranslationServer.Translate("Compressing package into .rmap archive...");
@@ -312,7 +312,7 @@ namespace Realm.Client.UI
 			string editingDirectory = GameContext.EditorService._editingDirectory;
 			long lastProgressUpdateTicks = 0;
 
-			return await GameContext.MapStorageService.CreateMapArchiveAsync(editingDirectory, destinationPath, fullExport, (pct, file) =>
+			return await GameContext.MapStorageService.CreateMapArchiveAsync(editingDirectory, destinationPath, (pct, file) =>
 			{
 				long now = Environment.TickCount64;
 				if (now - lastProgressUpdateTicks < 50 && pct < 1.0f)

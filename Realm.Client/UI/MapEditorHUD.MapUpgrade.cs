@@ -176,7 +176,7 @@ namespace Realm.Client.UI
 
 		private MapPublishController? _publishController;
 
-		private void PublishMapActionView(bool fullExport = false)
+		private void PublishMapActionView()
 		{
 			if (!UgcLicenseAcceptance.IsAccepted(MetadataService.UgcLicenseVersion))
 			{
@@ -186,7 +186,7 @@ namespace Realm.Client.UI
 					if (!accepted) return;
 
 					UgcLicenseAcceptance.RecordAcceptance(MetadataService.UgcLicenseVersion);
-					PublishMapActionView(fullExport);
+					PublishMapActionView();
 				});
 				AddChild(licenseDialog);
 				return;
@@ -200,7 +200,7 @@ namespace Realm.Client.UI
 				SignMapMetadataAsync, GetPublishAuthorName, path => CompileWorkspaceScriptAsync(path, MapBuild.Publish),
 				_minimapController == null ? null : path => _minimapController.GenerateAndSaveMinimapThumbnailAsync(path),
 				InvalidateMetadataCache));
-			_publishController.RunAsync(fullExport);
+			_publishController.RunAsync();
 		}
 
 

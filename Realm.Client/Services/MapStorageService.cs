@@ -464,10 +464,9 @@ public class MapStorageService
 		}
 	}
 
-	public async Task<string> CreateMapArchiveAsync(string editingDirectory, string destinationPath, bool fullExport, Action<float, string> progressCallback)
+	public async Task<string> CreateMapArchiveAsync(string editingDirectory, string destinationPath, Action<float, string> progressCallback)
 	{
-		var excludedPaths = !fullExport ? MapNormalizationHelper.GetExcludedRelativePaths(editingDirectory) : null;
-		return await Task.Run(() => MapArchiveHelper.CreateRmapArchive(editingDirectory, destinationPath, progressCallback, compressionLevel: 1, fullExport: fullExport, excludedRelativePaths: excludedPaths));
+		return await Task.Run(() => MapArchiveHelper.CreateRmapArchive(editingDirectory, destinationPath, progressCallback, compressionLevel: 1));
 	}
 
 	public bool HasNewerSourceFiles(string workspace, DateTime wasmTime, string? currentSourceFolder)

@@ -55,9 +55,6 @@ public class MapManifest
 	[SchemaDescription("The other authors allowed to publish new versions of this map.")]
 	public List<string> Maintainers { get; set; } = new();
 
-	[SchemaDescription("The maps this map's publication was greenlit from, kept so a derived release can be traced back.")]
-	public List<string> GreenlitReferences { get; set; } = new();
-
 	[SchemaDescription("The maps this map's assets were imported from, kept so attribution is carried into the published listing.")]
 	public List<string> Attribution_SourceMap { get; set; } = new();
 
@@ -662,9 +659,6 @@ public class MapManifest
 
 		if (ShouldMergeList(manifest.Maintainers, existing.Maintainers))
 			manifest.Maintainers = new List<string>(existing.Maintainers);
-
-		if (ShouldMergeList(manifest.GreenlitReferences, existing.GreenlitReferences))
-			manifest.GreenlitReferences = new List<string>(existing.GreenlitReferences);
 	}
 
 	private static bool ShouldMergeVersion(MapManifest manifest, MapManifest existing)
@@ -732,6 +726,75 @@ public class MapManifest
 	public static MapManifest LoadFromFile(string filePath)
 	{
 		return MapFileService.LoadManifest(filePath);
+	}
+
+	public HashSet<string> ResolveFilesOnDisk(string directoryPath)
+	{
+		var resolvedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		if (string.IsNullOrWhiteSpace(directoryPath) || !Directory.Exists(directoryPath)) return resolvedFiles;
+
+		foreach (string manifestPath in Files.Keys)
+		{
+			string? resolvedPath = ResolveFileOnDisk(directoryPath, manifestPath);
+			if (!string.IsNullOrEmpty(resolvedPath)) resolvedFiles.Add(resolvedPath);
+		}
+
+		return resolvedFiles;
+	}
+
+	public string? ResolveFileOnDisk(string directoryPath, string manifestPath)
+	{
+		if (string.IsNullOrWhiteSpace(directoryPath) || string.IsNullOrWhiteSpace(manifestPath)) return null;
+
+		string relativePath = manifestPath.Replace('\\', '/');
+		if (relativePath.StartsWith("res://", StringComparison.OrdinalIgnoreCase)) relativePath = relativePath.Substring(6);
+		relativePath = relativePath.TrimStart('/');
+		if (relativePath.Length == 0) return null;
+
+		string root = Path.GetFullPath(directoryPath);
+		string exactPath = Path.GetFullPath(Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+		if (File.Exists(exactPath)) return exactPath;
+
+		return ResolveModelFileOnDisk(root, relativePath);
+	}
+
+	private static string? ResolveModelFileOnDisk(string root, string relativePath)
+	{
+		if (!relativePath.StartsWith("Assets/models/", StringComparison.OrdinalIgnoreCase)) return null;
+
+		string fileName = Path.GetFileName(relativePath);
+		if (string.IsNullOrEmpty(fileName)) return null;
+
+		string modelsDirectory = Path.Combine(root, "Assets", "models");
+		if (!Directory.Exists(modelsDirectory)) return null;
+
+		var checkedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		string[] pathParts = relativePath.Split('/');
+		if (pathParts.Length >= 4 && !string.IsNullOrEmpty(pathParts[2]))
+		{
+			checkedFolders.Add(pathParts[2]);
+			string preferredCandidate = Path.Combine(modelsDirectory, pathParts[2], fileName);
+			if (File.Exists(preferredCandidate)) return preferredCandidate;
+		}
+
+		string[] knownSubFolders = ["units", "buildings", "resources", "props", "projectiles", "attachments", "weapons", "environment"];
+		foreach (string subFolder in knownSubFolders)
+		{
+			if (!checkedFolders.Add(subFolder)) continue;
+			string candidate = Path.Combine(modelsDirectory, subFolder, fileName);
+			if (File.Exists(candidate)) return candidate;
+		}
+
+		foreach (string subFolderPath in Directory.GetDirectories(modelsDirectory))
+		{
+			string subFolder = Path.GetFileName(subFolderPath);
+			if (!checkedFolders.Add(subFolder)) continue;
+			string candidate = Path.Combine(subFolderPath, fileName);
+			if (File.Exists(candidate)) return candidate;
+		}
+
+		string directCandidate = Path.Combine(modelsDirectory, fileName);
+		return File.Exists(directCandidate) ? directCandidate : null;
 	}
 
 	private static readonly HashSet<string> ValidCandidateFileNames = new(StringComparer.OrdinalIgnoreCase)

@@ -51,17 +51,6 @@
         ]
       }
     },
-    "GreenlitReferences": {
-      "type": "array",
-      "title": "GreenlitReferences",
-      "description": "The maps this map's publication was greenlit from, kept so a derived release can be traced back.",
-      "items": {
-        "type": [
-          "string",
-          "null"
-        ]
-      }
-    },
     "Attribution_SourceMap": {
       "type": "array",
       "title": "Attribution_SourceMap",

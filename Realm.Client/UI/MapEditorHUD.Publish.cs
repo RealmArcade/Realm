@@ -144,16 +144,9 @@ public partial class MapEditorHUD
 
 		BindPublishMapInstructions(instructionsText);
 
-		CreatePublishMapOptimizationTip(wsPath, vbox);
-
-		var chkFullExport = new CheckBox { Text = TranslationServer.Translate("Full Export (include every physical asset in the package instead of referencing copies already shared)"), ButtonPressed = false };
-		chkFullExport.AddThemeConstantOverride("icon_max_width", 0);
-		UIStyle.ApplyCheckboxStyle(chkFullExport);
-		vbox.AddChild(chkFullExport);
-
 		CreatePublishMapIdentityPanel(vbox);
 
-		AddPublishMapActionButtons(vbox, overlay, chkFullExport);
+		AddPublishMapActionButtons(vbox, overlay);
 
 		if (createdAuthorshipKey && TryGetSelectedAuthorshipKey(out NSec.Cryptography.Key? createdPublishKey, out _, out _) && createdPublishKey != null)
 		{
@@ -216,31 +209,6 @@ public partial class MapEditorHUD
 	{
 		string text = TranslationServer.Translate("🚀 [b]Publishing Your Map[/b]\nYour map is uploaded to the Steam Workshop under your Steam account.\n\n[b]Playing it before you publish:[/b] use Test Map to play it in single-player from the editor. Use 'Export Map', and host a lobby with it to play with other people.\n\n[b]Approval[/b]\nYou need to ask 5 other Steam users to beta test it, just as a sanity check that it's a real functional map, before it will be visible to the community. They can vote if they join a match you host, or you can send them an export .rmap archive and they can self-host to obtain an approval code to send you.\n\n[b]Updating it:[/b] publish again so subscribers receive the new version.\n\n[b]Asset Packs:[/b] You can publish assets (code libraries, artwork, audio) for others to use. Publish it like any other map. It should be a demo playground to quickly preview your assets.\n\n[b]Credit:[/b] Please give credit to authors you import assets from. The editor will automatically credit you when other authors import from your map.\n\n[b]Monetization:[/b] Steam bans maps that post links to external payment systems (Patreon etc.). Put your donation links on your Discord server instead.");
 		instructionsText.Text = text;
-	}
-
-	private void CreatePublishMapOptimizationTip(string wsPath, VBoxContainer vbox)
-	{
-		var (unprunedCount, unnormalizedPotentialCount, potentialSavedBytes) = MapNormalizationHelper.CheckOptimizationState(wsPath);
-		if (unprunedCount <= 0 && unnormalizedPotentialCount <= 0) return;
-
-		var tipPanel = new PanelContainer();
-		tipPanel.Name = "TipPanel_PanelContainer";
-		tipPanel.AddThemeStyleboxOverride("panel",
-			UIStyle.CreateButtonPlate(new Color(0.2f, 0.17f, 0.1f, 0.95f), UIStyle.ColorGoldDull));
-
-		var tipMargin = new MarginContainer();
-		tipMargin.Name = "TipMargin_MarginContainer";
-		tipMargin.AddThemeConstantOverride("margin_top", 6);
-		tipMargin.AddThemeConstantOverride("margin_bottom", 6);
-		tipMargin.AddThemeConstantOverride("margin_left", 10);
-		tipMargin.AddThemeConstantOverride("margin_right", 10);
-		tipPanel.AddChild(tipMargin);
-
-		var tipLabel = new Label { Text = "💡 " + string.Format(TranslationServer.Translate("Optimization Advisory: We recommend running 'Prune Unused Assets' and 'Normalize References' in the Map Utilities dialog before publishing to remove unused files and reference assets that are already shared (potential savings: {0})."), MapStorageService.FormatBytes(potentialSavedBytes)), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(1160, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		tipLabel.AddThemeFontSizeOverride("font_size", 12);
-		tipLabel.AddThemeColorOverride("font_color", UIStyle.ColorGold);
-		tipMargin.AddChild(tipLabel);
-		vbox.AddChild(tipPanel);
 	}
 
 	private void CreatePublishMapIdentityPanel(VBoxContainer vbox)
@@ -395,7 +363,7 @@ public partial class MapEditorHUD
 		vbox.AddChild(identityPanel);
 	}
 
-	private void AddPublishMapActionButtons(VBoxContainer vbox, ColorRect overlay, CheckBox chkFullExport)
+	private void AddPublishMapActionButtons(VBoxContainer vbox, ColorRect overlay)
 	{
 		var hbox = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
 		hbox.AddThemeConstantOverride("separation", 20);
@@ -405,9 +373,8 @@ public partial class MapEditorHUD
 		btnPublish.AddThemeConstantOverride("icon_max_width", 0);
 		btnPublish.Pressed += () =>
 		{
-			bool isFullExport = chkFullExport.ButtonPressed;
 			overlay.QueueFree();
-			PublishMapActionView(isFullExport);
+			PublishMapActionView();
 		};
 		hbox.AddChild(btnPublish);
 

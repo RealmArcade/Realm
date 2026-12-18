@@ -5,6 +5,8 @@ using System.Linq;
 using Godot;
 using Realm.Client.Services;
 using Realm.Shared.Distribution;
+using Realm.Shared.Maps;
+using Realm.Shared.Metadata;
 using Realm.Shared.Services;
 
 namespace Realm.Client.Utils;
@@ -119,6 +121,11 @@ public static partial class MapAssetHelper
 			if (manifest.Assets == null) return;
 
 			var metadata = MapFileService.LoadMetadata(targetDirectory);
+			if (PruneUnusedTerrainSwatches(targetDirectory, metadata))
+			{
+				MapFileService.SaveMetadata(targetDirectory, metadata);
+			}
+
 			string metadataJson = MapFileService.SaveMetadataToJson(metadata);
 
 			foreach (var categoryKvp in manifest.Assets.GetAllCategories())
@@ -127,11 +134,113 @@ public static partial class MapAssetHelper
 			}
 
 			MapFileService.SaveManifest(targetDirectory, manifest);
+			DeleteUnreferencedAssetFiles(targetDirectory);
 		}
 		catch (Exception ex)
 		{
 			GameLog.LogError($"[MapAssetHelper] PruneUnusedAssetsFromManifest error: {ex.Message}");
 		}
+	}
+
+	private static void DeleteUnreferencedAssetFiles(string mapDirectory)
+	{
+		string assetsDirectory = Path.Combine(mapDirectory, "Assets");
+		if (!Directory.Exists(assetsDirectory)) return;
+
+		MapManifest manifest = MapFileService.LoadManifest(mapDirectory);
+		HashSet<string> referencedFiles = manifest.ResolveFilesOnDisk(mapDirectory);
+
+		foreach (string filePath in Directory.GetFiles(assetsDirectory, "*", SearchOption.AllDirectories))
+		{
+			string fullPath = Path.GetFullPath(filePath);
+			if (referencedFiles.Contains(fullPath)) continue;
+
+			try
+			{
+				File.Delete(fullPath);
+			}
+			catch (Exception ex)
+			{
+				GameLog.LogError($"[MapAssetHelper] Failed to delete unreferenced asset '{fullPath}': {ex.Message}");
+			}
+		}
+	}
+
+	private static bool PruneUnusedTerrainSwatches(string mapDirectory, MapMetadata metadata)
+	{
+		if (metadata?.Textures == null || metadata.Textures.Count == 0) return false;
+
+		var usedSwatchIndices = new HashSet<int>();
+		if (!TryCollectSplatSwatchIndices(mapDirectory, MapTerrainFiles.SplatPrefix, 0, usedSwatchIndices) ||
+		    !TryCollectSplatSwatchIndices(mapDirectory, MapTerrainFiles.CliffSplatPrefix, 1, usedSwatchIndices))
+		{
+			return false;
+		}
+
+		if (usedSwatchIndices.Count == 0) return false;
+
+		SwatchSlotInfo[] slots = TextureSwatchSlots.ResolveSlots(metadata.Textures, mapDirectory);
+		var usedTextures = new HashSet<TextureMetadata>();
+		foreach (int swatchIndex in usedSwatchIndices)
+		{
+			if (swatchIndex < 0 || swatchIndex >= slots.Length) continue;
+
+			TextureMetadata? texture = slots[swatchIndex].MetadataNode;
+			if (texture == null) continue;
+
+			texture.SwatchIndex = swatchIndex;
+			usedTextures.Add(texture);
+		}
+
+		var keysToRemove = new List<string>();
+		foreach (var textureKvp in metadata.Textures)
+		{
+			if (textureKvp.Value == null || !usedTextures.Contains(textureKvp.Value))
+			{
+				keysToRemove.Add(textureKvp.Key);
+			}
+		}
+
+		foreach (string key in keysToRemove)
+		{
+			metadata.Textures.Remove(key);
+		}
+
+		return keysToRemove.Count > 0;
+	}
+
+	private static bool TryCollectSplatSwatchIndices(string mapDirectory, string prefix, int fallbackIndex, HashSet<int> usedIndices)
+	{
+		float[]? indices = MapTerrainFiles.TryReadSplatIndices(mapDirectory, prefix, out int indicesWidth, out int indicesHeight);
+		float[]? weights = MapTerrainFiles.TryReadSplatWeights(mapDirectory, prefix, out int weightsWidth, out int weightsHeight);
+		if (indices == null || weights == null)
+		{
+			usedIndices.Add(fallbackIndex);
+			return true;
+		}
+
+		if (indicesWidth != weightsWidth || indicesHeight != weightsHeight) return false;
+
+		int texelCount = indicesWidth * indicesHeight;
+		int requiredLength = texelCount * MapTerrainFiles.ChannelsPerTexel;
+		if (texelCount <= 0 || indices.Length < requiredLength || weights.Length < requiredLength) return false;
+
+		for (int texel = 0; texel < texelCount; texel++)
+		{
+			int baseIndex = texel * MapTerrainFiles.ChannelsPerTexel;
+			for (int channel = 0; channel < MapTerrainFiles.ChannelsPerTexel; channel++)
+			{
+				if (weights[baseIndex + channel] <= 0f) continue;
+
+				int swatchIndex = (int)MathF.Round(indices[baseIndex + channel]);
+				if (swatchIndex >= 0 && swatchIndex < TextureSwatchSlots.MaxSlots)
+				{
+					usedIndices.Add(swatchIndex);
+				}
+			}
+		}
+
+		return true;
 	}
 
 	private static void PruneUnusedCategoryAssets(Dictionary<string, string> catDict, string metadataJson)

@@ -73,8 +73,8 @@ public static class PublishPackageBuilder
 			hashToRelativePath[norm] = pair.Key;
 			hashToRelativePath[pair.Value] = pair.Key;
 
-			string localPath = Path.Combine(workspace, pair.Key);
-			if (File.Exists(localPath))
+			string? localPath = manifest.ResolveFileOnDisk(workspace, pair.Key);
+			if (!string.IsNullOrEmpty(localPath) && File.Exists(localPath))
 			{
 				byte[] fileBytes = File.ReadAllBytes(localPath);
 				string ext = Path.GetExtension(localPath).ToLowerInvariant();

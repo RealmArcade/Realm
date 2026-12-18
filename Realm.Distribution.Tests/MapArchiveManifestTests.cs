@@ -46,7 +46,7 @@ public class MapArchiveManifestTests
 	}
 
 	[Test]
-	public void TheArchiveManifestNamesEveryFileTheArchiveCarries()
+	public void TheArchiveCarriesOnlyTheFilesTheManifestNames()
 	{
 		string archivePath = MapArchiveHelper.CreateRmapArchive(_workspace, _destination);
 		var (manifestJson, _) = MapArchiveHelper.ReadManifestFromArchive(archivePath);
@@ -68,10 +68,10 @@ public class MapArchiveManifestTests
 			Assert.That(listedHashes, Does.Contain(hash), $"The package carries '{entryPath}' without naming it in manifest.json, so a download would leave it behind.");
 		}
 
-		Assert.That(entries, Does.Contain("terrain.json"), "The terrain the package carries has to travel in the archive.");
-		Assert.That(archivedManifest.Files.Keys, Does.Contain("terrain.json"), "The terrain has to be downloadable, which means the manifest names it.");
-		Assert.That(archivedManifest.Files.Keys, Does.Contain("metadata.json"), "A package whose metadata is unnamed downloads as a map with no rules.");
-		Assert.That(archivedManifest.Files.Keys, Does.Contain("MapScript.cs"), "The script source has to be named for anyone opening the package later.");
+		Assert.That(entries, Does.Contain("Assets/models/units/hero.rmesh"), "A file the manifest names travels in the archive.");
+		Assert.That(entries, Does.Not.Contain("terrain.json"), "A file the manifest does not name is not packaged.");
+		Assert.That(entries, Does.Not.Contain("metadata.json"), "A file the manifest does not name is not packaged.");
+		Assert.That(entries, Does.Not.Contain("MapScript.cs"), "A file the manifest does not name is not packaged.");
 	}
 
 	[Test]
@@ -82,8 +82,8 @@ public class MapArchiveManifestTests
 		MapManifest archivedManifest = MapManifest.LoadFromJson(manifestJson!);
 
 		Assert.That(archivedManifest.Files["Assets/models/units/hero.rmesh"], Is.EqualTo(AssetKeyOf("Assets/models/units/hero.rmesh")), "An asset the manifest already named keeps the key it had.");
-		Assert.That(ContentAddressableStorage.NormalizeBlake3Hash(archivedManifest.Files["terrain.json"]), Is.EqualTo(ContentAddressableStorage.NormalizeBlake3Hash(AssetKeyOf("terrain.json"))), "A file the manifest gains is keyed by the bytes the archive carries.");
-		Assert.That(archivedManifest.MapName, Is.EqualTo("Stale Manifest"), "Indexing the archive leaves the package's identity untouched.");
+		Assert.That(archivedManifest.Files.Keys, Does.Not.Contain("terrain.json"), "A file the manifest did not name is not added to the package.");
+		Assert.That(archivedManifest.MapName, Is.EqualTo("Stale Manifest"), "Packaging leaves the package's identity untouched.");
 	}
 
 	private string AssetKeyOf(string relativePath)

@@ -60,7 +60,7 @@ public sealed class MapPublishController
 		_hooks.AppendLog($"[ERROR] Publish failed. Missing required asset files:\n  {string.Join("\n  ", missingAssets)}");
 	}
 
-	public async void RunAsync(bool fullExport = false)
+	public async void RunAsync()
 	{
 		if (GameContext.Host == null || GameContext.EditorService.IsSyncing) return;
 
