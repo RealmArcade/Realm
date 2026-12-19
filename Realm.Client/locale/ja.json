@@ -2163,6 +2163,7 @@
   "What each player can see of the board.": "各プレイヤーが盤面のどこまで見えるか。",
   "When checked, templates that already have valid asset assignments will not be changed. When unchecked, existing assignments are re-rolled.": "チェックを入れると、すでに有効なアセットが割り当てられているテンプレートは変更されません。チェックを外すと、既存の割り当てが再抽選されます。",
   "Wind Response Multiplier:": "風反応乗数:",
+  "Render Scale": "レンダースケール",
   "Window Mode": "ウィンドウモード",
   "Windowed": "ウィンドウ",
   "Winner": "勝者",

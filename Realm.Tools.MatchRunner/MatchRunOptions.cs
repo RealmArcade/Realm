@@ -16,6 +16,8 @@ public class MatchRunOptions
 	public float MaxSeconds { get; private set; } = 1800f;
 	public string Policy { get; set; } = DefaultPolicy;
 	public Dictionary<int, string> SeatPolicies { get; } = new();
+	public List<ChatLine> Chats { get; } = new();
+	public readonly record struct ChatLine(float AtSeconds, int Slot, string Message);
 	public string OutputPath { get; private set; } = "match-outcomes.jsonl";
 	public int Parallel { get; private set; } = 1;
 	public bool IsBlockChild { get; private set; }
@@ -55,6 +57,7 @@ public class MatchRunOptions
 		  --max-seconds <value>   stop a match after this many simulated seconds (default 1800)
 		  --policy <spec>         policy for every seat: uniform, none, fixed:<payloadId>, random-payload:<prefix>, profile:<path> (default uniform)
 		  --seat-policy <s>=<spec> override the policy of one seat (repeatable)
+		  --chat <at>:<slot>:<message>  send a chat line to a seat at a simulated second (repeatable)
 		  --output <path>         jsonl file that receives one line per match (default match-outcomes.jsonl)
 		  --parallel <n>          matches played at the same time, one process each (default 1)
 		  --train                 evolve a bot profile by playing real matches instead of a batch
@@ -115,6 +118,9 @@ public class MatchRunOptions
 					break;
 				case "--seat-policy":
 					ReadSeatPolicy(options, ReadValue(args, ref index, argument));
+					break;
+				case "--chat":
+					ReadChat(options, ReadValue(args, ref index, argument));
 					break;
 				case "--output":
 					options.OutputPath = ReadValue(args, ref index, argument);
@@ -287,6 +293,32 @@ public class MatchRunOptions
 		}
 
 		return (start, end);
+	}
+
+	private static void ReadChat(MatchRunOptions options, string text)
+	{
+		string[] parts = text.Split(':', 3);
+		if (parts.Length != 3)
+		{
+			throw new ArgumentException($"--chat expects '<at>:<slot>:<message>', not '{text}'");
+		}
+
+		if (!float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float atSeconds) || !float.IsFinite(atSeconds) || atSeconds < 0f)
+		{
+			throw new ArgumentException($"--chat needs a simulated second of zero or more, not '{parts[0]}'");
+		}
+
+		if (!int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int slot) || slot < 1)
+		{
+			throw new ArgumentException($"--chat needs a seat slot of one or more, not '{parts[1]}'");
+		}
+
+		if (string.IsNullOrWhiteSpace(parts[2]))
+		{
+			throw new ArgumentException("--chat needs a message to send");
+		}
+
+		options.Chats.Add(new MatchRunOptions.ChatLine(atSeconds, slot, parts[2]));
 	}
 
 	private static void ReadSeatPolicy(MatchRunOptions options, string text)

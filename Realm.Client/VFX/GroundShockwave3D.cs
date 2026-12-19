@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using Realm.Client.Services;
 
@@ -26,6 +27,16 @@ public partial class GroundShockwave3D : Node3D
 	private float _currentRadius;
 	private readonly Random _rng = new();
 
+	private const int MaximumActiveWaves = 12;
+
+	private static readonly GroundShockwave3D?[] ActiveWaves = new GroundShockwave3D?[MaximumActiveWaves];
+	private static int _nextWaveSlot;
+
+	/// <summary>
+	///     Creates a wave. A wave re-samples the terrain on every frame it lives, so the live ones are capped and a new
+	///     one takes the place of the oldest, which is what keeps a fight that slams in a loop from spending the frame on
+	///     rings nobody can tell apart.
+	/// </summary>
 	public static GroundShockwave3D Create(Node parent, Vector3 center, ShockwaveType type, float maxRadius = 8.0f, float speed = 12.0f, float duration = 1.0f, Color? color = null)
 	{
 		var shockwave = new GroundShockwave3D();
@@ -36,6 +47,11 @@ public partial class GroundShockwave3D : Node3D
 		shockwave.Speed = speed;
 		shockwave.Duration = duration;
 		if (color.HasValue) shockwave.WaveColor = color.Value;
+
+		GroundShockwave3D? oldest = ActiveWaves[_nextWaveSlot];
+		if (oldest != null && GodotObject.IsInstanceValid(oldest)) oldest.QueueFree();
+		ActiveWaves[_nextWaveSlot] = shockwave;
+		_nextWaveSlot = (_nextWaveSlot + 1) % MaximumActiveWaves;
 
 		parent.AddChild(shockwave);
 		shockwave.GlobalPosition = center;

@@ -21,6 +21,8 @@ namespace Realm.Ecs.Services
 		private void ProcessMovementWorkItemParallel(int index)
 		{
 			ref var item = ref _movementWorkItems[index];
+			item.HasArrived = false;
+			item.OrderOutcome = 0;
 			Entity entity = item.Entity;
 			Vector3 posValue = item.PosValue;
 			Vector3 moveTarget = item.MoveTarget;
@@ -38,6 +40,12 @@ namespace Realm.Ecs.Services
 			item.StartRecovery = startRecovery;
 			item.ReplanCause = replanCause;
 
+			if (pf.WaypointCount == 0 && !isFlying && _hasTerrainState)
+			{
+				item.OrderOutcome = 2;
+				return;
+			}
+
 			Vector3 currentTarget = GetCurrentWaypointTarget(moveTarget, pf);
 			float diffX = posValue.X - currentTarget.X;
 			float diffZ = posValue.Z - currentTarget.Z;
@@ -52,6 +60,7 @@ namespace Realm.Ecs.Services
 			if (pf.CurrentWaypointIndex >= pf.WaypointCount)
 			{
 				item.HasArrived = true;
+				item.OrderOutcome = 1;
 				return;
 			}
 
@@ -136,7 +145,7 @@ namespace Realm.Ecs.Services
 				if (navQuery != null)
 				{
 					var pathfinder = _threadLocalPathfinder.Value!;
-					pathfinder.ComputePath(navQuery, start, target, pathingFlags, ref pf, out startRecovery);
+					pathfinder.ComputePath(navQuery, start, target, pathingFlags, ref pf, out startRecovery, new ReadOnlySpan<RouteObstacle>(_routeObstacleSnapshot, 0, _routeObstacleSnapshotCount));
 				}
 			}
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using Realm.Ecs;
@@ -11,6 +11,7 @@ using Realm.Ecs.Components.Tags;
 using Realm.Ecs.Services;
 using Realm.Client.Utils;
 using Realm.Shared.Abilities;
+using Realm.Shared.Metadata;
 
 namespace Realm.Client.UI.InGame;
 
@@ -283,16 +284,29 @@ public partial class CommandPanel
 			return;
 		}
 
-		if (viewModel.SelectedUnits.Count == 0 || GetFocusedUnit(viewModel, out var focusedUnit) || focusedUnit.IsEnemy || !GameContext.PerspectiveFilter.CanControl(focusedUnit.Player))
-		{
-			ClearCommandPanelState();
-			return;
-		}
+		        if (viewModel.SelectedUnits.Count == 0 || GetFocusedUnit(viewModel, out var focusedUnit))
+        {
+            ClearCommandPanelState();
+            return;
+        }
+
+        bool publicShop = IsPublicShop(focusedUnit);
+        if ((focusedUnit.IsEnemy && !publicShop) || (!GameContext.PerspectiveFilter.CanControl(focusedUnit.Player) && !publicShop))
+        {
+            ClearCommandPanelState();
+            return;
+        }
 
 		UpdateCommandPanelState(focusedUnit, viewModel.IsBuildSubMenuOpen);
 	}
 
-	private static bool IsPointerOver(Control control)
+		private static bool IsPublicShop(SelectedUnitInfo unit)
+	{
+		if (string.IsNullOrEmpty(unit.UnitId)) return false;
+		return GameHost.TryGetUnitOrBuildingMetadata(unit.UnitId, out UnitMetadata? meta) && meta.PublicShop;
+	}
+
+    private static bool IsPointerOver(Control control)
 	{
 		if (!GodotObject.IsInstanceValid(control) || !control.IsVisibleInTree()) return false;
 		if (control.GetViewport() == null) return false;
@@ -387,9 +401,23 @@ public partial class CommandPanel
 	private void UpdateItemHotkeys()
 	{
 		int totalItems = _activeItems.Count;
+		GetHotkeyCheckRange(out int startIndex, out int itemsToCheck);
+		int pageEnd = startIndex + itemsToCheck;
+
+		for (int i = 0; i < totalItems; i++)
+		{
+			if (i >= startIndex && i < pageEnd) continue;
+
+			CommandCardItem offPage = _activeItems[i];
+			if (!offPage.HotkeyFromSlot) continue;
+
+			offPage.Hotkey = HotkeySpec.None;
+			offPage.HotkeyFromSlot = false;
+			offPage.Tooltip = StripHotkeyPrefix(offPage.Tooltip);
+		}
+
 		if (totalItems == 0) return;
 
-		GetHotkeyCheckRange(out int startIndex, out int itemsToCheck);
 		CommandCardItem?[] slots = PlaceItemsOnGrid(startIndex, itemsToCheck, totalItems);
 		for (int i = 0; i < itemsToCheck; i++)
 		{
@@ -399,7 +427,12 @@ public partial class CommandPanel
 
 	private static void ApplyGridHotkey(CommandCardItem item, Key key)
 	{
-		if (item.Hotkey.IsNone) item.Hotkey = key;
+		if (item.Hotkey.IsNone)
+		{
+			item.Hotkey = key;
+			item.HotkeyFromSlot = true;
+		}
+
 		FormatItemTooltipHotkey(item);
 	}
 
@@ -415,6 +448,19 @@ public partial class CommandPanel
 		item.Tooltip = $"[{item.Hotkey}] {tooltip}";
 	}
 
+	private static string StripHotkeyPrefix(string tooltip)
+	{
+		if (string.IsNullOrEmpty(tooltip) || !tooltip.StartsWith('[')) return tooltip;
+
+		int close = tooltip.IndexOf(']');
+		return close > 0 ? tooltip[(close + 1)..].TrimStart() : tooltip;
+	}
+
+	/// <summary>
+	///     Where each card of the current page is drawn: a card that names a grid slot takes it, and the rest fill what is
+	///     left in the order they were added. Drawing the page and reading its hotkeys both go through here, so a card's
+	///     key can never describe a slot other than the one its icon sits in.
+	/// </summary>
 	private CommandCardItem?[] PlaceItemsOnGrid(int startIndex, int maxItems, int totalItems)
 	{
 		var slots = new CommandCardItem?[12];
@@ -454,6 +500,7 @@ public partial class CommandPanel
 	private void RebuildCommandGrid()
 	{
 		ClearCommandGrid();
+		UpdateItemHotkeys();
 		int totalItems = _activeItems.Count;
 
 		if (totalItems <= 12)
@@ -502,25 +549,32 @@ public partial class CommandPanel
 	private bool TryInvokeHotkey(Key keycode, KeyModifierMask modifiers, bool ignoreQueueModifier)
 	{
 		GetHotkeyCheckRange(out int startIndex, out int itemsToCheck);
+		int pageEnd = Math.Min(_activeItems.Count, startIndex + itemsToCheck);
 
-		for (int i = 0; i < itemsToCheck; i++)
+		for (int i = startIndex; i < pageEnd; i++)
 		{
-			int itemIndex = startIndex + i;
-			if (itemIndex >= _activeItems.Count) break;
+			if (TryInvokeItemHotkey(_activeItems[i], keycode, modifiers, ignoreQueueModifier)) return true;
+		}
 
-			var item = _activeItems[itemIndex];
-			bool hotkeyMatches = ignoreQueueModifier
-				? item.Hotkey.MatchesIgnoringQueueModifier(keycode, modifiers)
-				: item.Hotkey.Matches(keycode, modifiers);
-
-			if (hotkeyMatches && !(item.IsDisabled?.Invoke() ?? false))
-			{
-				item.Callback?.Invoke();
-				return true;
-			}
+		for (int i = 0; i < _activeItems.Count; i++)
+		{
+			if (i >= startIndex && i < pageEnd) continue;
+			if (TryInvokeItemHotkey(_activeItems[i], keycode, modifiers, ignoreQueueModifier)) return true;
 		}
 
 		return false;
+	}
+
+	private static bool TryInvokeItemHotkey(CommandCardItem item, Key keycode, KeyModifierMask modifiers, bool ignoreQueueModifier)
+	{
+		bool hotkeyMatches = ignoreQueueModifier
+			? item.Hotkey.MatchesIgnoringQueueModifier(keycode, modifiers)
+			: item.Hotkey.Matches(keycode, modifiers);
+
+		if (!hotkeyMatches || (item.IsDisabled?.Invoke() ?? false)) return false;
+
+		item.Callback?.Invoke();
+		return true;
 	}
 
 	private void GetHotkeyCheckRange(out int startIndex, out int itemsToCheck)

@@ -15,6 +15,7 @@ using Realm.Ecs.Common;
 using Realm.Ecs.Components.Resources;
 using Realm.Ecs.Components.Terrain;
 using Realm.Ecs.Services;
+using Realm.Shared.Metadata;
 using Vector3 = Godot.Vector3;
 using static Godot.Control;
 using static Godot.CanvasItem;
@@ -564,7 +565,19 @@ public partial class InGameHUD : Control
 		_unitVitalsBars.Hide();
 	}
 
-	private Entity ResolveSelectedResourceNodeEntity()
+	/// <summary>
+	///     Names the resource node the local player is reading, whether it was picked out of the shared multimesh every
+	///     mine and tree is drawn by or clicked as a placed prop of its own. Its capacity is what its health bar states, so
+	///     the bottom console reads a node the same way it reads a unit.
+	/// </summary>
+    private static bool IsPublicShopUnit(Unit3D? unit)
+    {
+        if (unit == null) return false;
+        return GameHost.TryGetUnitOrBuildingMetadata(unit.UnitId, out UnitMetadata? meta) && meta.PublicShop;
+    }
+
+	/// <returns>The selected node's entity, or <see cref="Entity.Null" /> when nothing selected is a node.</returns>
+    private Entity ResolveSelectedResourceNodeEntity()
 	{
 		if (GameContext.World is not { } world) return Entity.Null;
 
@@ -585,10 +598,10 @@ public partial class InGameHUD : Control
 	{
 		InvalidateCadence(tactical: true, macro: false);
 
-		if (selectedUnits != null)
-		{
-			bool hasPlayerSelection = Enumerable.Any(selectedUnits, u => GameContext.PerspectiveFilter.CanControl(u.Player));
-			bool isSpectator = GameContext.PerspectiveFilter.IsSpectating;
+		        if (selectedUnits != null)
+        {
+            bool hasPlayerSelection = Enumerable.Any(selectedUnits, u => GameContext.PerspectiveFilter.CanControl(u.Player) || IsPublicShopUnit(u));
+            bool isSpectator = GameContext.PerspectiveFilter.IsSpectating;
 			bool commandCardAllowed = IsHudElementVisible(HudElement.CommandCard, true);
 			_commandFrame.Visible = !isSpectator && hasPlayerSelection && commandCardAllowed;
 		}

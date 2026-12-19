@@ -2163,6 +2163,7 @@
   "What each player can see of the board.": "हर खिलाड़ी मैदान का कितना हिस्सा देखता है।",
   "When checked, templates that already have valid asset assignments will not be changed. When unchecked, existing assignments are re-rolled.": "चेक किए जाने पर, जिन टेम्पलेट्स में पहले से ही मान्य एसेट असाइनमेंट हैं, उन्हें बदला नहीं जाएगा। अनचेक किए जाने पर, मौजूदा असाइनमेंट फिर से निर्धारित किए जाएंगे।",
   "Wind Response Multiplier:": "हवा प्रतिक्रिया गुणक:",
+  "Render Scale": "रेंडर स्केल",
   "Window Mode": "विंडो मोड",
   "Windowed": "विंडोड",
   "Winner": "विजेता",

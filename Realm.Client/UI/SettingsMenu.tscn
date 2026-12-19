@@ -213,6 +213,20 @@ custom_minimum_size = Vector2(160, 36)
 layout_mode = 2
 focus_mode = 0
 
+[node name="RenderScaleRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox" unique_id=1245873311]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="RenderScaleLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/RenderScaleRow" unique_id=1120045891]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Render Scale"
+
+[node name="RenderScaleOpt" type="OptionButton" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/RenderScaleRow" unique_id=1783350021]
+custom_minimum_size = Vector2(160, 36)
+layout_mode = 2
+focus_mode = 0
+
 [node name="ShadowsChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox" unique_id=1354707601]
 layout_mode = 2
 focus_mode = 0

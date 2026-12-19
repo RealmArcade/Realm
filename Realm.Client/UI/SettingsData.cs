@@ -6,6 +6,7 @@ public class SettingsData
 	public int WindowedResolutionWidth { get; set; } = 0;
 	public int WindowedResolutionHeight { get; set; } = 0;
 	public GraphicsQuality QualityIdx { get; set; } = GraphicsQuality.High;
+	public float RenderScale { get; set; } = 1.0f;
 	public WindowMode WindowModeIdx { get; set; } = WindowMode.Fullscreen;
 	public bool Vsync { get; set; } = true;
 	public float MasterVolume { get; set; } = 80f;

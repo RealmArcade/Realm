@@ -1887,6 +1887,7 @@
   "Removes manifest.json entries for asset files that no longer exist and for assets that are not referenced by any template in metadata.json.": "Removes manifest.json entries for asset files that no longer exist and for assets that are not referenced by any template in metadata.json.",
   "Removing non-existent and unreferenced assets...": "Removing non-existent and unreferenced assets...",
   "Render Mode": "Render Mode",
+  "Render Scale": "Render Scale",
   "Repaint by slope": "Repaint by slope",
   "Repaint each terrain plane with its most common texture within this radius; 0 leaves textures alone": "Repaint each terrain plane with its most common texture within this radius; 0 leaves textures alone",
   "Repair Asset Index": "Repair Asset Index",

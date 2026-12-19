@@ -86,6 +86,7 @@ public partial class MultiplayerSimulationHarness : Node
 			{
 				"host" => await RunHostAsync(),
 				"testmap" => await RunTestMapAsync(),
+				"mapreview" => await RunMapReviewAsync(),
 				"uxsmoke" => await RunUxSmokeAsync(),
 				"probe" => await RunProbeAsync(),
 				"editorreturn" => await RunEditorReturnLauncherAsync(),

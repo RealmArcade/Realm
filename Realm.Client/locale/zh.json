@@ -2163,6 +2163,7 @@
   "What each player can see of the board.": "每位玩家能看到战场的范围。",
   "When checked, templates that already have valid asset assignments will not be changed. When unchecked, existing assignments are re-rolled.": "勾选时，已分配有效资源的模板将保持不变。未勾选时，现有分配将被重新随机生成。",
   "Wind Response Multiplier:": "风力响应乘数：",
+  "Render Scale": "渲染缩放",
   "Window Mode": "窗口模式",
   "Windowed": "窗口化",
   "Winner": "胜利方",

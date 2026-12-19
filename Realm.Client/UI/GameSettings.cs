@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -31,6 +31,9 @@ public static class GameSettings
 	public static int WindowedResolutionHeight { get; set; } = 0;
 	public static List<Vector2I> Resolutions { get; private set; } = null!;
 	public static GraphicsQuality QualityIdx { get; set; } = GraphicsQuality.High;
+	public const float DefaultRenderScale = 1.0f;
+	public static readonly float[] RenderScaleOptions = { 1.0f, 0.75f, 0.5f };
+	public static float RenderScale { get; set; } = DefaultRenderScale;
 	public static float LodDistanceScale => GetLodDistanceScale(QualityIdx);
 	public static WindowMode WindowModeIdx { get; set; } = WindowMode.Fullscreen;
 	public static bool Vsync { get; set; } = true;
@@ -117,6 +120,7 @@ public static class GameSettings
 		}
 
 		QualityIdx = AutoDetectQuality();
+		RenderScale = DefaultRenderScale;
 		WindowModeIdx = WindowMode.Fullscreen;
 		Vsync = true;
 		DisableShadows = false;
@@ -247,6 +251,7 @@ public static class GameSettings
 		WindowedResolutionWidth = data.WindowedResolutionWidth;
 		WindowedResolutionHeight = data.WindowedResolutionHeight;
 		QualityIdx = data.QualityIdx;
+		RenderScale = NormalizeRenderScale(data.RenderScale);
 		WindowModeIdx = data.WindowModeIdx;
 		Vsync = data.Vsync;
 		MasterVolume = data.MasterVolume;
@@ -304,6 +309,7 @@ public static class GameSettings
 			WindowedResolutionWidth = WindowedResolutionWidth,
 			WindowedResolutionHeight = WindowedResolutionHeight,
 			QualityIdx = QualityIdx,
+			RenderScale = RenderScale,
 			WindowModeIdx = WindowModeIdx,
 			Vsync = Vsync,
 			MasterVolume = MasterVolume,
@@ -366,6 +372,28 @@ public static class GameSettings
 		return fpsLimit == 0 || (fpsLimit >= MinFpsLimit && fpsLimit <= MaxFpsLimit);
 	}
 
+	/// <summary>Keeps the 3D render scale on one of the offered steps. A missing or invalid value falls back to 100%.</summary>
+	public static float NormalizeRenderScale(float renderScale)
+	{
+		if (renderScale <= 0f || float.IsNaN(renderScale)) return DefaultRenderScale;
+
+		float clamped = Math.Clamp(renderScale, RenderScaleOptions[^1], RenderScaleOptions[0]);
+		float best = DefaultRenderScale;
+		float bestDistance = float.MaxValue;
+		foreach (float option in RenderScaleOptions)
+		{
+			float distance = Math.Abs(option - clamped);
+			if (distance < bestDistance)
+			{
+				bestDistance = distance;
+				best = option;
+			}
+		}
+
+		return best;
+	}
+
+	/// <summary>Snaps a free slider value onto a limit the engine will accept: zero stays unlimited, anything else clamps.</summary>
 	public static int NormalizeFpsLimit(int fpsLimit)
 	{
 		if (fpsLimit <= 0) return 0;
@@ -445,7 +473,7 @@ public static class GameSettings
 				break;
 		}
 
-		viewport.Scaling3DScale = 1.0f;
+		viewport.Scaling3DScale = RenderScale;
 		viewport.Msaa3D = Viewport.Msaa.Disabled;
 		viewport.Scaling3DMode = Viewport.Scaling3DModeEnum.Bilinear;
 	}

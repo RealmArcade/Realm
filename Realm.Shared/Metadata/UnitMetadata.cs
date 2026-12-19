@@ -231,9 +231,15 @@ public class UnitMetadata : PlaceableMetadata
 
 	public const float DefaultConstructionRange = 4f;
 
-	[SchemaDescription("How close a worker has to stand to a site before it may start or continue building there.")]
-	[SchemaUnit("m")]
-	public float ConstructionRange { get; set; } = DefaultConstructionRange;
+	    [SchemaDescription("How close a worker has to stand to a site before it may start or continue building there.")]
+    [SchemaUnit("m")]
+    public float ConstructionRange { get; set; } = DefaultConstructionRange;
+
+    [SchemaDescription("Whether the command card hides the standard Stop, Hold Position, Attack and Patrol commands and keeps Move on the S slot.")]
+    public bool HideStandardCommands { get; set; }
+
+    [SchemaDescription("Whether any player may select this neutral building and buy its Upgrades from its command card.")]
+    public bool PublicShop { get; set; }
 
 	public bool TryGetObjectAttachment(HumanoidBone hand, string attachmentId, [NotNullWhen(true)] out HandAttachmentOrientation? orientation)
 	{

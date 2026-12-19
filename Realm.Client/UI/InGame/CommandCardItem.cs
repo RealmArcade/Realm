@@ -18,6 +18,7 @@ public class CommandCardItem
 	public HotkeySpec Hotkey { get; set; }
 
 	public bool HotkeyFromGrid { get; set; }
+	public bool HotkeyFromSlot { get; set; }
 	public Func<bool> IsDisabled { get; set; } = null!;
 	public Func<string> GetButtonText { get; set; } = null!;
 	public string AbilityId { get; set; } = null!;

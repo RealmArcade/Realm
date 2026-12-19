@@ -2163,6 +2163,7 @@
   "What each player can see of the board.": "Что каждый игрок видит на поле.",
   "When checked, templates that already have valid asset assignments will not be changed. When unchecked, existing assignments are re-rolled.": "Если флажок установлен, шаблоны с уже назначенными ресурсами изменяться не будут. Если снят — существующие назначения генерируются заново.",
   "Wind Response Multiplier:": "Множитель реакции на ветер:",
+  "Render Scale": "Масштаб рендеринга",
   "Window Mode": "Оконный режим",
   "Windowed": "В окне",
   "Winner": "Победитель",

@@ -24,7 +24,7 @@ public record ResidentAuthorityLaunchRequest(ServerLaunchTarget Target, string L
 
 	public int ShutdownTimeoutMilliseconds { get; init; } = 5000;
 
-	public int CommandTimeoutMilliseconds { get; init; } = 120000;
+	public int CommandTimeoutMilliseconds { get; init; } = 240000;
 }
 
 public readonly record struct ResidentAuthorityLaunchAttempt(ResidentAuthority? Authority, string Failure)

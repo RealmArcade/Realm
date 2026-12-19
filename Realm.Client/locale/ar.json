@@ -2163,6 +2163,7 @@
   "What each player can see of the board.": "ما يراه كل لاعب من الساحة.",
   "When checked, templates that already have valid asset assignments will not be changed. When unchecked, existing assignments are re-rolled.": "عند التحديد، لن يتم تغيير القوالب التي تحتوي بالفعل على تعيينات أصول صالحة. عند إلغاء التحديد، تتم إعادة تعيين الأصول الحالية عشوائيًا.",
   "Wind Response Multiplier:": "مُضاعِف الاستجابة للرياح:",
+  "Render Scale": "مقياس التصيير",
   "Window Mode": "وضع النافذة",
   "Windowed": "داخل نافذة",
   "Winner": "الفائز",

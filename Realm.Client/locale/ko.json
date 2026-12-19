@@ -2398,6 +2398,7 @@
   "What each player can see of the board.": "각 플레이어가 보드에서 보는 범위.",
   "When checked, templates that already have valid asset assignments will not be changed. When unchecked, existing assignments are re-rolled.": "선택하면 이미 유효한 에셋이 지정된 템플릿은 변경되지 않습니다. 선택을 해제하면 기존 지정을 다시 무작위로 뽑습니다.",
   "Wind Response Multiplier:": "바람 반응 배율:",
+  "Render Scale": "렌더링 스케일",
   "Window Mode": "창 모드",
   "Windowed": "창 모드",
   "Winner": "승자",

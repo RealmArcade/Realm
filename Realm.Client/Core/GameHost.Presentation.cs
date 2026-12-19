@@ -109,29 +109,85 @@ public partial class GameHost
 		}).CallDeferred();
 	}
 
+	private const float MaximumShakeIntensity = 1.5f;
+	private const float MinimumShakeSeconds = 0.15f;
+	private const float MaximumShakeSeconds = 0.30f;
+
+	private float _shakeIntensity;
+	private float _shakeSeconds;
+	private float _shakeElapsed;
+	private bool _shakeActive;
+
+	/// <summary>
+	///     Starts one shake, or strengthens the one already running. A second shake that arrives while another is being
+	///     drawn is folded into it rather than started beside it: several casts a second used to each build their own chain
+	///     of tweens on the camera's position, and those chains fought each other and the camera's own controller. The
+	///     offset is applied and removed here, per frame, so the camera's own reading is never overwritten.
+	/// </summary>
+	/// <param name="intensity">How hard the view should move, clamped to a readable maximum.</param>
+	/// <param name="duration">How long the shake should last, clamped to a readable window.</param>
 	public void ShakeCameraInternal(float intensity, float duration)
 	{
-		Callable.From(() =>
+		float clampedIntensity = Mathf.Clamp(intensity, 0f, MaximumShakeIntensity);
+		if (clampedIntensity <= 0.0001f) return;
+
+		float clampedSeconds = Mathf.Clamp(duration, MinimumShakeSeconds, MaximumShakeSeconds);
+
+		if (clampedIntensity <= _shakeIntensity && _shakeElapsed < _shakeSeconds) return;
+
+		_shakeIntensity = clampedIntensity;
+		_shakeSeconds = clampedSeconds;
+		_shakeElapsed = 0f;
+	}
+
+	/// <summary>
+	///     Runs down the one shake the screen is drawing, taking last frame's offset back off the camera before anything
+	///     else reads or writes its position. The offset decays quadratically, so the view settles instead of stopping.
+	/// </summary>
+	/// <param name="deltaSeconds">The seconds this frame covers.</param>
+	public void AdvanceCameraShake(float deltaSeconds)
+	{
+		CameraControl? camera = MainCamera;
+		if (camera != null && GodotObject.IsInstanceValid(camera) && _shakeActive)
 		{
-			var camera = MainCamera ?? GetTree().Root.GetNodeOrNull<CameraControl>("Main/Camera3D");
-			if (camera == null) return;
+			camera.HOffset = 0f;
+			camera.VOffset = 0f;
+			_shakeActive = false;
+		}
 
-			var startPos = camera.Position;
-			var tween = CreateTween();
-			if (tween == null) return;
-			float stepDuration = duration / 20f;
-			for (int i = 0; i < 20; i++)
-			{
-				var offset = new Vector3(
-					(float)(GD.RandRange(-1.0, 1.0) * intensity * 0.1),
-					(float)(GD.RandRange(-1.0, 1.0) * intensity * 0.1),
-					(float)(GD.RandRange(-1.0, 1.0) * intensity * 0.1)
-				);
-				tween.TweenProperty(camera, "position", startPos + offset, stepDuration);
-			}
+		if (_shakeSeconds <= 0f) return;
 
-			tween.TweenProperty(camera, "position", startPos, stepDuration);
-		}).CallDeferred();
+		_shakeElapsed += Mathf.Max(0f, deltaSeconds);
+		if (_shakeElapsed >= _shakeSeconds)
+		{
+			_shakeSeconds = 0f;
+			_shakeIntensity = 0f;
+			return;
+		}
+
+		if (camera == null || !GodotObject.IsInstanceValid(camera)) return;
+
+		float remaining = 1f - (_shakeElapsed / _shakeSeconds);
+		float amplitude = _shakeIntensity * remaining * remaining * 0.012f;
+		camera.HOffset = (float)GD.RandRange(-amplitude, amplitude);
+		camera.VOffset = (float)GD.RandRange(-amplitude, amplitude);
+		_shakeActive = true;
+	}
+
+	/// <summary>Clears the shake, taking its last offset off the camera.</summary>
+	public void CancelCameraShake()
+	{
+		CameraControl? camera = MainCamera;
+		if (camera != null && GodotObject.IsInstanceValid(camera) && _shakeActive)
+		{
+			camera.HOffset = 0f;
+			camera.VOffset = 0f;
+		}
+
+		_shakeActive = false;
+		_shakeIntensity = 0f;
+		_shakeSeconds = 0f;
+		_shakeElapsed = 0f;
 	}
 
 	private bool _defaultCameraBoundsCaptured = false;

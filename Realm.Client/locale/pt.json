@@ -2163,6 +2163,7 @@
   "What each player can see of the board.": "O que cada jogador vê do tabuleiro.",
   "When checked, templates that already have valid asset assignments will not be changed. When unchecked, existing assignments are re-rolled.": "Quando marcado, os modelos que já possuem atribuições válidas de recursos não serão alterados. Quando desmarcado, as atribuições existentes serão sorteadas novamente.",
   "Wind Response Multiplier:": "Multiplicador de Resposta ao Vento:",
+  "Render Scale": "Escala de renderização",
   "Window Mode": "Modo de Janela",
   "Windowed": "Janela",
   "Winner": "Vencedor",

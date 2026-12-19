@@ -72,6 +72,7 @@ public partial class GameHost
 	{
 		EndJoinedMatch();
 		ResetWorldAndState();
+		Realm.Shared.Diagnostics.LagProbe.WriteReport();
 	}
 
 	private void ApplyChatLine(ChatLine line)

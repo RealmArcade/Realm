@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using Realm.Ecs.AI.Policy;
 using Realm.Ecs.AI.Training;
+using Realm.Shared.Diagnostics;
 using Realm.Tools.MatchRunner;
 
 Console.OutputEncoding = Encoding.UTF8;
@@ -25,6 +26,12 @@ if (options.ShowHelp)
 	Console.WriteLine(MatchRunOptions.Usage);
 	return 0;
 }
+
+// A probe is written by whichever process played the matches, and several seeds play in children, so each child states
+// its own role and writes its own report instead of the parent writing an empty one.
+LagProbe.TryEnableFromEnvironment(string.Equals(Environment.GetEnvironmentVariable("REALM_MATCH_RUNNER_CHILD"), "1", StringComparison.Ordinal)
+	? $"authority-{Environment.ProcessId}"
+	: "authority");
 
 if (!string.IsNullOrWhiteSpace(options.BalanceInputPath))
 {
@@ -91,6 +98,7 @@ if (isChild)
 {
 	var childFailures = new List<string>();
 	PlaySeeds([options.SeedStart], options, string.Empty, outputPath, childFailures);
+	WriteLagProbe();
 	return childFailures.Count > 0 ? 1 : 0;
 }
 
@@ -117,6 +125,8 @@ string summary = MatchBatchSummary.Build(outcomeLines, options, wallClockSeconds
 string summaryPath = outputPath + ".summary.json";
 File.WriteAllText(summaryPath, summary, new UTF8Encoding(false));
 
+WriteLagProbe();
+
 string balancePath = options.BalanceReportPath ?? outputPath + ".balance.md";
 string balanceDigest = options.Balance ? BalanceReport.Write(outcomeLines, options, balancePath) : string.Empty;
 
@@ -135,6 +145,11 @@ if (!isChild)
 
 Directory.Delete(partsDirectory, recursive: true);
 return failureSeeds.Count > 0 ? 1 : 0;
+
+static void WriteLagProbe()
+{
+	if (LagProbe.WriteReport()) Console.WriteLine($"lag probe: {Environment.GetEnvironmentVariable(LagProbe.OutputDirectoryVariable)} ({LagProbe.Role})");
+}
 
 static void PlaySeeds(IReadOnlyList<int> seeds, MatchRunOptions options, string partsDirectory, string directOutputPath, List<string> failureSeeds)
 {
@@ -206,6 +221,12 @@ static void PlayInChildProcesses(MatchRunOptions options, string partsDirectory,
 				{
 					start.ArgumentList.Add("--seat-policy");
 					start.ArgumentList.Add($"{seatPolicy.Key}={seatPolicy.Value}");
+				}
+
+				foreach (MatchRunOptions.ChatLine chat in options.Chats)
+				{
+					start.ArgumentList.Add("--chat");
+					start.ArgumentList.Add($"{chat.AtSeconds.ToString("0.###", CultureInfo.InvariantCulture)}:{chat.Slot}:{chat.Message}");
 				}
 
 				start.ArgumentList.Add("--output");

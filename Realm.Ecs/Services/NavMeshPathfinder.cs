@@ -13,7 +13,7 @@ namespace Realm.Ecs.Services
 	///     start and its goal onto the mesh, falling back to a wider search when a point sits off it, so a unit at the edge of
 	///     the walkable ground still receives a route.
 	/// </summary>
-	public class NavMeshPathfinder
+	public partial class NavMeshPathfinder
 	{
 		private readonly long[] _pathCorridorBuffer = new long[512];
 		private readonly DtStraightPath[] _straightPathBuffer = new DtStraightPath[512];
@@ -26,6 +26,7 @@ namespace Realm.Ecs.Services
 		private static readonly RcVec3f GroundTargetExtents = new RcVec3f(50f, 2.5f, 50f);
 
 		private readonly DtQueryDefaultFilter _filter = new DtQueryDefaultFilter();
+		private readonly DtQueryDefaultFilter _standingStartFilter = new DtQueryDefaultFilter();
 
 		/// <summary>The query filter the pathfinder owns, so a caller can inspect the flags the last search ran with.</summary>
 		public DtQueryDefaultFilter Filter => _filter;
@@ -52,6 +53,11 @@ namespace Realm.Ecs.Services
 		/// <param name="pf">The follow state that receives the waypoints.</param>
 		/// <param name="startRecovery">Receives how the start point was snapped onto the mesh.</param>
 		public void ComputePath(DtNavMeshQuery query, Vector3 start, Vector3 end, ushort includeFlags, ref PathFollow pf, out NavMeshStartRecovery startRecovery)
+		{
+			ComputePath(query, start, end, includeFlags, ref pf, out startRecovery, ReadOnlySpan<RouteObstacle>.Empty);
+		}
+
+		public void ComputePath(DtNavMeshQuery query, Vector3 start, Vector3 end, ushort includeFlags, ref PathFollow pf, out NavMeshStartRecovery startRecovery, ReadOnlySpan<RouteObstacle> obstacles)
 		{
 			pf.Target = end;
 
@@ -84,11 +90,25 @@ namespace Realm.Ecs.Services
 			}
 
 			PopulateWaypoints(query, startPt, endPt, corridorCount, ref pf);
+
+			if (!pf.HasValidCorridor || obstacles.IsEmpty) return;
+
+			if (TryPlanRoute(query, includeFlags, obstacles, RouteObstacleClearance, ref pf)) return;
+
+			pf.WaypointCount = 0;
+			pf.CurrentWaypointIndex = 0;
+			pf.HasValidCorridor = false;
 		}
 
 		private bool TryFindStartPoly(DtNavMeshQuery query, RcVec3f startPos, out long startRef, out RcVec3f startPt, out NavMeshStartRecovery startRecovery)
 		{
 			query.FindNearestPoly(startPos, PathfindingExtents, _filter, out startRef, out startPt, out _);
+			if (startRef == 0 && TryFindStandingStartPoly(query, startPos, out startRef, out startPt))
+			{
+				startRecovery = default;
+				return true;
+			}
+
 			if (startRef == 0)
 			{
 				query.FindNearestPoly(startPos, WideStartExtents, _filter, out startRef, out startPt, out _);
@@ -99,6 +119,14 @@ namespace Realm.Ecs.Services
 				startRecovery = default;
 			}
 
+			return startRef != 0;
+		}
+
+		private bool TryFindStandingStartPoly(DtNavMeshQuery query, RcVec3f startPos, out long startRef, out RcVec3f startPt)
+		{
+			_standingStartFilter.SetIncludeFlags(ushort.MaxValue);
+			_standingStartFilter.SetExcludeFlags(0);
+			query.FindNearestPoly(startPos, PathfindingExtents, _standingStartFilter, out startRef, out startPt, out _);
 			return startRef != 0;
 		}
 
@@ -155,7 +183,15 @@ namespace Realm.Ecs.Services
 		private void PopulateWaypoints(DtNavMeshQuery query, RcVec3f startPt, RcVec3f endPt, int corridorCount, ref PathFollow pf)
 		{
 			query.FindStraightPath(startPt, endPt, _pathCorridorBuffer, corridorCount, _straightPathBuffer, out int straightPathCount, _straightPathBuffer.Length, 0);
-			pf.WaypointCount = Math.Min(straightPathCount, WaypointBuffer.Length);
+			if (straightPathCount > WaypointBuffer.Length)
+			{
+				pf.WaypointCount = 0;
+				pf.CurrentWaypointIndex = 0;
+				pf.HasValidCorridor = false;
+				return;
+			}
+
+			pf.WaypointCount = straightPathCount;
 			pf.CurrentWaypointIndex = 0;
 			for (int i = 0; i < pf.WaypointCount; i++)
 			{

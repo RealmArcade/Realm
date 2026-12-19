@@ -26,6 +26,11 @@ public static class Program
 			return MapGenerationCommands.ExecuteFromArguments(originalArgs);
 		}
 
+		if (MapTerrainCommands.IsMapTerrainInvocation(originalArgs))
+		{
+			return MapTerrainCommands.ExecuteFromArguments(originalArgs);
+		}
+
 		string[] sanitizedArgs = CommandLineArgsHelper.SanitizeArgs(
 			originalArgs,
 			typeof(MeshConvertOptions),

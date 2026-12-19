@@ -40,6 +40,7 @@ public partial class SettingsMenu : Control
 
 	private OptionButton _resolutionOpt = null!;
 	private OptionButton _qualityOpt = null!;
+	private OptionButton _renderScaleOpt = null!;
 	private CheckBox _shadowsChk = null!;
 	private CheckBox _dayNightLightingChk = null!;
 	private CheckBox _weatherEffectsChk = null!;
@@ -116,6 +117,7 @@ public partial class SettingsMenu : Control
 
 		_resolutionOpt = GetNode<OptionButton>("CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/ResRow/ResolutionOpt");
 		_qualityOpt = GetNode<OptionButton>("CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/QualRow/QualityOpt");
+		_renderScaleOpt = GetNode<OptionButton>("CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/RenderScaleRow/RenderScaleOpt");
 		_windowModeOpt = GetNode<OptionButton>("CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/ModeRow/WindowModeOpt");
 		_vsyncOpt = GetNode<OptionButton>("CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/VsyncRow/VsyncOpt");
 		_healthBarsOpt = GetNode<OptionButton>("CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/HealthBarsRow/HealthBarsOpt");
@@ -175,12 +177,13 @@ public partial class SettingsMenu : Control
 	{
 		PopulateResolutionDropdown();
 		PopulateQualityDropdown();
+		PopulateRenderScaleDropdown();
 		PopulateWindowModeDropdown();
 		PopulateVsyncDropdown();
 		PopulateHealthBarsDropdown();
 		PopulateLanguageDropdown();
 
-		var dropdowns = new[] { _resolutionOpt, _qualityOpt, _windowModeOpt, _vsyncOpt, _healthBarsOpt, _languageOpt };
+		var dropdowns = new[] { _resolutionOpt, _qualityOpt, _renderScaleOpt, _windowModeOpt, _vsyncOpt, _healthBarsOpt, _languageOpt };
 		ApplyDropdownStyles(dropdowns);
 
 		SetupWindowModeEvent();
@@ -213,6 +216,27 @@ public partial class SettingsMenu : Control
 		_qualityOpt.AddItem(TranslationServer.Translate("Medium"), 1);
 		_qualityOpt.AddItem(TranslationServer.Translate("High"), 2);
 		_qualityOpt.AddItem(TranslationServer.Translate("Ultra"), 3);
+	}
+
+	private void PopulateRenderScaleDropdown()
+	{
+		_renderScaleOpt.Clear();
+		for (int i = 0; i < GameSettings.RenderScaleOptions.Length; i++)
+		{
+			int percent = Mathf.RoundToInt(GameSettings.RenderScaleOptions[i] * 100f);
+			_renderScaleOpt.AddItem($"{percent}%", i);
+		}
+	}
+
+	private int GetRenderScaleIndex(float renderScale)
+	{
+		float normalized = GameSettings.NormalizeRenderScale(renderScale);
+		for (int i = 0; i < GameSettings.RenderScaleOptions.Length; i++)
+		{
+			if (Mathf.IsEqualApprox(GameSettings.RenderScaleOptions[i], normalized)) return i;
+		}
+
+		return 0;
 	}
 
 	private void PopulateWindowModeDropdown()
@@ -487,6 +511,7 @@ public partial class SettingsMenu : Control
 		}
 
 		_qualityOpt.Select((int)GameSettings.QualityIdx);
+		_renderScaleOpt.Select(GetRenderScaleIndex(GameSettings.RenderScale));
 		_windowModeOpt.Select((int)GameSettings.WindowModeIdx);
 		_vsyncOpt.Select(GameSettings.Vsync ? 0 : 1);
 
@@ -607,6 +632,7 @@ public partial class SettingsMenu : Control
 		}
 
 		GameSettings.QualityIdx = (GraphicsQuality)_qualityOpt.Selected;
+		GameSettings.RenderScale = GameSettings.RenderScaleOptions[Math.Clamp(_renderScaleOpt.Selected, 0, GameSettings.RenderScaleOptions.Length - 1)];
 		GameSettings.Vsync = vsyncEnabled;
 		GameSettings.ShadowsEnabled = _shadowsChk.ButtonPressed;
 		GameSettings.DayNightLightingEnabled = _dayNightLightingChk.ButtonPressed;

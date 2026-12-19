@@ -211,6 +211,15 @@
             Gets the default AI bot profile configuration.
             </summary>
         </member>
+        <member name="T:Realm.MapAPI.CastTelegraphShape">
+            <summary>States the area a cast will land on, so a player can see where it is about to land before it does.</summary>
+        </member>
+        <member name="F:Realm.MapAPI.CastTelegraphShape.Line">
+            <summary>A band that starts at the caster and runs to the aim point: a skillshot, a dash or a line of fire.</summary>
+        </member>
+        <member name="F:Realm.MapAPI.CastTelegraphShape.Circle">
+            <summary>A circle centred on the aim point: a blast, a field or a rain of something.</summary>
+        </member>
         <member name="T:Realm.MapAPI.Coordinate">
             <summary>
             Represents a 3D bounding region defined by a minimum and maximum coordinate.
@@ -1627,6 +1636,30 @@
             <param name="unit">The unit to command.</param>
             <param name="destination">The destination in world coordinates.</param>
         </member>
+        <member name="M:Realm.MapAPI.IGameAPI.TryIssueMoveOrder(Realm.Ecs.UnitId,System.Numerics.Vector3)">
+            <summary>
+            Orders a unit to walk to a destination that is checked before the order is given, and reports whether the order was
+            taken. The destination has to be walkable ground for the unit and outside every rectangle stood by
+            <see cref="M:Realm.MapAPI.IGameAPI.AddRouteObstacle(System.Single,System.Single,System.Single,System.Single,System.Single,Realm.MapAPI.PathingFlags)"/>, and a route around those rectangles is planned then and there; the order is only
+            given when that route reaches the destination. A refused order leaves the order the unit already held untouched.
+            </summary>
+            <param name="unit">The unit to command.</param>
+            <param name="destination">The destination in world coordinates.</param>
+            <returns>
+            A <see cref="T:Realm.MapAPI.MoveOrderResult"/> value: <see cref="F:Realm.MapAPI.MoveOrderResult.Issued"/> when the unit took the order;
+            otherwise the reason it was refused, which is <see cref="F:Realm.MapAPI.MoveOrderResult.DestinationBlocked"/> when the
+            destination lies inside a stood rectangle, <see cref="F:Realm.MapAPI.MoveOrderResult.DestinationOffGround"/> when no walkable
+            ground for the unit lies under it, <see cref="F:Realm.MapAPI.MoveOrderResult.Unreachable"/> when no route reaches it, and
+            <see cref="F:Realm.MapAPI.MoveOrderResult.UnitUnavailable"/> when the unit cannot take orders.
+            </returns>
+            <remarks>
+            An accepted order ends once, through <see cref="E:Realm.MapAPI.IGameAPI.OnMoveOrderSettled"/>: as <see cref="F:Realm.MapAPI.MoveOrderResult.Arrived"/> when
+            the unit stopped within two world units of the destination, and as <see cref="F:Realm.MapAPI.MoveOrderResult.StoppedShort"/> when
+            it stopped anywhere else, including when its route could not be replanned after a rectangle was stood across it.
+            The destination is never replaced by a nearby one, so "arrived" always means the unit reached the point it was sent
+            to, or the settlement says it did not.
+            </remarks>
+        </member>
         <member name="M:Realm.MapAPI.IGameAPI.SetUnitSpellImmune(Realm.Ecs.UnitId,System.Boolean)">
             <summary>
             Adds or removes a spell-immunity buff from the specified unit.
@@ -1799,6 +1832,17 @@
             <param name="duration">Total lifespan in seconds before fading out.</param>
             <param name="color">Optional RGB color tint for the shockwave.</param>
         </member>
+        <member name="M:Realm.MapAPI.IGameAPI.SpawnDirectionalGroundWave(System.Numerics.Vector3,System.Numerics.Vector3,System.Single,System.Single,System.Single,System.Numerics.Vector3)">
+            <summary>
+            Spawns a moving planar ground shockwave along a directional vector, in a fixed colour.
+            </summary>
+            <param name="position">The starting center position in 3D world space.</param>
+            <param name="direction">The direction vector along which the shockwave advances.</param>
+            <param name="maxRadius">The maximum forward travel distance / radius.</param>
+            <param name="speed">The speed of propagation in units per second.</param>
+            <param name="duration">Total lifespan in seconds before fading out.</param>
+            <param name="color">RGB color tint for the shockwave.</param>
+        </member>
         <member name="M:Realm.MapAPI.IGameAPI.SpawnExpandingGroundRing(System.Numerics.Vector3,System.Single,System.Single,System.Single,System.Nullable{System.Numerics.Vector3})">
             <summary>
             Spawns an expanding ground ring / crack visual effect that conforms to terrain contours.
@@ -1849,6 +1893,47 @@
             <param name="target">The ending 3D coordinates.</param>
             <param name="speed">The speed of the projectile in units per second.</param>
         </member>
+        <member name="M:Realm.MapAPI.IGameAPI.DrawCastTelegraph(Realm.MapAPI.CastTelegraphShape,System.Numerics.Vector3,System.Numerics.Vector3,System.Single,System.Single,System.Numerics.Vector3)">
+            <summary>
+            Shows the area a cast is about to land on, before it lands. A player who can see the band of a skillshot can step
+            out of it, which is the difference between a hit they can dodge and one that simply happened to them.
+            </summary>
+            <param name="shape">The area to show: a band from the caster, or a circle on the aim point.</param>
+            <param name="origin">Where the cast comes from, in world space.</param>
+            <param name="target">The point aimed at, in world space. For a circle it is the centre.</param>
+            <param name="width">The band's width in metres, or the circle's radius.</param>
+            <param name="duration">How long the area is shown, in seconds. It fades away over the last quarter second.</param>
+            <param name="color">The colour the area is drawn in.</param>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.SpawnWorldVfx(System.String,System.Numerics.Vector3,System.Numerics.Vector3,System.Single,System.Single)">
+            <summary>
+            Places an effect that stays in the world for a while, such as a wall raised on the ground, and hands back a handle
+            to take it down with. The effect is drawn from the state the authority holds, so a screen that joins late still sees
+            it standing where it was raised.
+            </summary>
+            <param name="vfxId">The effect to place, named by the map.</param>
+            <param name="position">The centre of the effect, in world space.</param>
+            <param name="size">The effect's extents in metres, before the rotation: X is the thickness, Y the height and Z the length.</param>
+            <param name="rotationDegrees">How far the effect is turned around the vertical axis.</param>
+            <param name="duration">How long it stays in the world, in seconds.</param>
+            <returns>A handle that takes the effect down, or zero when it could not be placed.</returns>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.DestroyWorldVfx(System.Int32)">
+            <summary>
+            Takes down an effect placed with <see cref="M:Realm.MapAPI.IGameAPI.SpawnWorldVfx(System.String,System.Numerics.Vector3,System.Numerics.Vector3,System.Single,System.Single)"/>. A handle that is no longer standing does nothing.
+            </summary>
+            <param name="handle">The handle the effect was placed with.</param>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.PushUnit(Realm.Ecs.UnitId,System.Numerics.Vector3,System.Single,System.Single,Realm.MapAPI.PushPathMode)">
+            <summary>
+            Pushes or pulls a unit over a moment instead of placing it at the end of the movement in one tick. A knockback is
+            seen to travel and stop, which is what gives the hit that caused it weight; the unit lands where its distance says.
+            </summary>
+            <param name="unit">The unit to move.</param>
+            <param name="from">The point the push comes from. The unit is moved away from it, or towards it when the distance is negative.</param>
+            <param name="distance">How far to move the unit in metres, or how far to pull it when negative.</param>
+            <param name="duration">How long the movement takes, in seconds.</param>
+            <param name="pathMode">Whether ground the unit could not walk over stops the push.</param>
         <member name="M:Realm.MapAPI.IGameAPI.SpawnProjectileFromUnit(System.String,Realm.Ecs.UnitId,System.Numerics.Vector3,System.Single)">
             <summary>
             Spawns a visual projectile that leaves the shooter unit at its weapon socket. The socket is the unit template's
@@ -1926,6 +2011,28 @@
             Destroys a static world label.
             </summary>
             <param name="handle">The handle returned by <see cref="M:Realm.MapAPI.IGameAPI.CreateStaticText(System.String,System.Numerics.Vector3,System.Numerics.Vector3,System.Int32)"/>.</param>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.PlaySoundAt(System.String,System.Numerics.Vector3)">
+            <summary>
+            Plays a sound at a point in the world, so a hit is heard where it landed instead of at the same volume everywhere.
+            The engine mixes it with the sounds it already plays and drops the quietest voice when too many are playing, so a
+            map that plays a sound on every tick cannot silence the match.
+            </summary>
+            <param name="soundId">The sound to play, named by the map, such as "fireball_blast_roar.raud".</param>
+            <param name="position">Where the sound comes from, in world space.</param>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.SpawnGroundDecal(System.String,System.Numerics.Vector3,System.Numerics.Vector3,System.Single,System.Single)">
+            <summary>
+            Places a short-lived mark on the ground, such as the scorch a hit leaves. The mark is drawn by each screen from the
+            effect the map registered under that id and is never kept as world state, so a trail cannot use up the effects the
+            authority keeps for walls and other things that block movement. A screen holds a limited number of marks and drops
+            the oldest one first.
+            </summary>
+            <param name="vfxId">The effect to draw, named by the map.</param>
+            <param name="position">The centre of the mark, in world space.</param>
+            <param name="size">The mark's extents in metres, before the rotation: X is the thickness, Y the height and Z the length.</param>
+            <param name="rotationDegrees">How far the mark is turned around the vertical axis.</param>
+            <param name="duration">How long the mark stays on the ground, in seconds.</param>
         </member>
         <member name="M:Realm.MapAPI.IGameAPI.StartCountdownTimer(System.Single,System.String)">
             <summary>
@@ -2047,6 +2154,18 @@
             <remarks>
             The arguments are the caster, the ability whose projectile landed, the point the ability was cast at, and the
             player that owned the caster when it was cast. The caster may have moved or died during the flight.
+            </remarks>
+        </member>
+        <member name="E:Realm.MapAPI.IGameAPI.OnMoveOrderSettled">
+            <summary>
+            Triggered once for a move order that has ended, with the unit, the destination's world X, the destination's world
+            Z, and the outcome as a <see cref="T:Realm.MapAPI.MoveOrderResult"/>: <see cref="F:Realm.MapAPI.MoveOrderResult.Arrived"/> when the unit stopped
+            within two world units of the destination, and <see cref="F:Realm.MapAPI.MoveOrderResult.StoppedShort"/> when it stopped anywhere
+            else, including when no route to that destination could be planned.
+            </summary>
+            <remarks>
+            An order that <see cref="M:Realm.MapAPI.IGameAPI.TryIssueMoveOrder(Realm.Ecs.UnitId,System.Numerics.Vector3)"/> refused raises nothing, because it never replaced the order the unit
+            already held. The Y coordinate is left out because a ground order is judged on the ground plane.
             </remarks>
         </member>
         <member name="E:Realm.MapAPI.IGameAPI.OnPlayerChatMessage">
@@ -2466,6 +2585,101 @@
             <param name="pathingFlags">The movement-type pathing flags to allow or block (e.g. Ground, Flying, ShallowWater).</param>
             <param name="blocked">True to block/remove the specified pathing flags; false to allow/restore them.</param>
         </member>
+        <member name="M:Realm.MapAPI.IGameAPI.SetOrientedRegionPathing(System.Single,System.Single,System.Single,System.Single,System.Single,Realm.MapAPI.PathingFlags,System.Boolean)">
+            <summary>
+            Dynamically alters the movement-type pathing flags for a region that is turned away from the grid, such as a wall
+            raised across the ground at an angle. The region is a rectangle of the given half extents, centred on the given
+            point and rotated about the vertical axis, and it is resolved at the resolution of the terrain grid: a cell changes
+            when its centre falls inside the turned rectangle. A map that wants a region aligned to the axes keeps using
+            <see cref="M:Realm.MapAPI.IGameAPI.SetRegionPathing(System.Single,System.Single,System.Single,System.Single,Realm.MapAPI.PathingFlags,System.Boolean)"/>, which covers the whole of every cell
+            the rectangle touches.
+            </summary>
+            <param name="centreX">The X coordinate of the region's centre, in world space.</param>
+            <param name="centreZ">The Z coordinate of the region's centre, in world space.</param>
+            <param name="halfLength">Half of the region's length, measured along the direction it is turned to.</param>
+            <param name="halfWidth">Half of the region's width, measured across that direction.</param>
+            <param name="yawDegrees">How far the region is turned about the vertical axis, in degrees, measured the way a unit's facing is.</param>
+            <param name="pathingFlags">The movement-type pathing flags to allow or block (e.g. Ground, Flying, ShallowWater).</param>
+            <param name="blocked">True to block/remove the specified pathing flags; false to allow/restore them.</param>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.AddOrientedObstacle(System.Single,System.Single,System.Single,System.Single,System.Single,Realm.MapAPI.PathingFlags)">
+            <summary>
+            Stands a rectangle on the ground at an angle, which keeps bodies off the ground it covers, and returns the handle
+            that takes it away again. It is held against the navigation mesh polygon by polygon: every polygon that overlaps
+            the rectangle at all is closed to the given flags, so a path is never drawn through the rectangle and a body is
+            never routed across it. A polygon is the smallest unit the mesh can close, so the ground that stops a body is the
+            rectangle plus the parts of the polygons that cross its edge, and how far that reaches depends on how large the
+            polygons the mesh was baked with are, which follows the terrain and its resolution rather than a fixed margin. The
+            block is conservative: it is never smaller than the rectangle and is wider wherever a large polygon crosses it.
+            Two rectangles that overlap keep every polygon they share closed until the last of them is removed.
+            </summary>
+            <param name="centreX">The X coordinate of the rectangle's centre, in world space.</param>
+            <param name="centreZ">The Z coordinate of the rectangle's centre, in world space.</param>
+            <param name="halfLength">Half of the rectangle's length, measured along the direction it is turned to.</param>
+            <param name="halfWidth">Half of the rectangle's width, measured across that direction.</param>
+            <param name="yawDegrees">How far the rectangle is turned about the vertical axis, in degrees, measured the way a unit's facing is.</param>
+            <param name="pathingFlags">The movement-type pathing flags the rectangle blocks (e.g. Ground, Flying, ShallowWater).</param>
+            <returns>A handle for <see cref="M:Realm.MapAPI.IGameAPI.RemoveOrientedObstacle(System.Int32)"/>, or 0 when there is no navigation mesh to carve or the extents are not positive.</returns>
+            <remarks>
+            Standing the rectangle invalidates the paths of units close to it. The test is a horizontal radius of
+            <c>max(halfLength, halfWidth) + 2 * quadSize</c> measured from the rectangle's centre at
+            (<paramref name="centreX"/>, <paramref name="centreZ"/>), where <c>quadSize</c> is the size of a terrain grid cell;
+            a unit is replanned when its position, or a waypoint of the corridor it has not reached yet, falls inside that
+            radius. A replanned unit keeps the order it holds and rebuilds its corridor from where it stands toward that
+            order's target, so the map does not have to reissue the order. A unit whose position and remaining waypoints all
+            lie outside the radius is left alone and keeps the corridor it already had, so it can keep walking a detour around
+            a rectangle that is removed later until it receives another order.
+            </remarks>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.RemoveOrientedObstacle(System.Int32)">
+            <summary>
+            Takes a rectangle stood by <see cref="M:Realm.MapAPI.IGameAPI.AddOrientedObstacle(System.Single,System.Single,System.Single,System.Single,System.Single,Realm.MapAPI.PathingFlags)"/> away again,
+            reopening the polygons no other standing rectangle still overlaps. A handle that was already removed, or that this
+            match never stood, is ignored.
+            </summary>
+            <remarks>
+            Removal invalidates paths with the same rule as standing the rectangle: <c>max(halfLength, halfWidth) + 2 * quadSize</c>
+            from the rectangle's centre, reached by the unit's position or by a waypoint it has not reached yet, replans a unit
+            from where it stands toward the order it already holds. A unit outside that radius keeps its corridor, so it can
+            keep walking the detour it took around the ground that was just reopened until it receives another order.
+            </remarks>
+            <param name="obstacleId">The handle returned when the rectangle was stood.</param>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.AddRouteObstacle(System.Single,System.Single,System.Single,System.Single,System.Single,Realm.MapAPI.PathingFlags)">
+            <summary>
+            Stands a rectangle on the ground that the route planner sends units around, without touching the navigation mesh,
+            and returns the handle that takes it away again. A unit ordered while the rectangle stands keeps a fixed clearance
+            from its edge, and the route it walks is planned around the rectangle and every other one standing near it. The
+            ground a body stays off is the rectangle plus that clearance, not the navigation polygons the rectangle overlaps,
+            which is what makes this the right call for a wall raised during a match.
+            </summary>
+            <param name="centreX">The X coordinate of the rectangle's centre, in world space.</param>
+            <param name="centreZ">The Z coordinate of the rectangle's centre, in world space.</param>
+            <param name="halfLength">Half of the rectangle's length, measured along the direction it is turned to.</param>
+            <param name="halfWidth">Half of the rectangle's width, measured across that direction.</param>
+            <param name="yawDegrees">How far the rectangle is turned about the vertical axis, in degrees, measured the way a unit's facing is.</param>
+            <param name="pathingFlags">The movement-type pathing flags the rectangle blocks (e.g. Ground, Flying, ShallowWater).</param>
+            <returns>A handle for <see cref="M:Realm.MapAPI.IGameAPI.RemoveRouteObstacle(System.Int32)"/>, or 0 when there is no navigation mesh to plan over or the extents are not positive.</returns>
+            <remarks>
+            A route is planned when an order is given, so a rectangle stood afterwards changes an accepted corridor only when a
+            segment the unit has not walked yet would cross the ground the rectangle keeps a body off - the rectangle plus the
+            clearance the route keeps from it, which is the same margin the planner uses: that unit replans from where it
+            stands toward the order it already holds. A route that cannot reach its destination around the standing rectangles
+            is reported as
+            <see cref="F:Realm.MapAPI.MoveOrderResult.Unreachable"/> by <see cref="M:Realm.MapAPI.IGameAPI.TryIssueMoveOrder(Realm.Ecs.UnitId,System.Numerics.Vector3)"/>, and
+            as <see cref="F:Realm.MapAPI.MoveOrderResult.StoppedShort"/> when the unit was already walking; a route is never cut through a
+            rectangle to make one fit.
+            </remarks>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.RemoveRouteObstacle(System.Int32)">
+            <summary>
+            Takes a rectangle stood by <see cref="M:Realm.MapAPI.IGameAPI.AddRouteObstacle(System.Single,System.Single,System.Single,System.Single,System.Single,Realm.MapAPI.PathingFlags)"/> away again.
+            A unit already walking a detour around it keeps that corridor until it is ordered again, because reopening ground
+            is not a reason to interrupt a route that is still valid.
+            </summary>
+            <param name="obstacleId">The handle returned when the rectangle was stood.</param>
+            <returns>True when the handle belonged to a rectangle this match stood; otherwise, false.</returns>
+        </member>
         <member name="M:Realm.MapAPI.IGameAPI.SetRegionPathing(System.String,Realm.MapAPI.PathingFlags,System.Boolean)">
             <summary>
             Dynamically alters the movement-type pathing flags for a named coordinate region.
@@ -2568,6 +2782,25 @@
             <param name="worldZ">The world Z coordinate.</param>
             <param name="pathingFlags">The movement-type pathing flags to test (defaults to Ground).</param>
             <returns>True if the point is passable for the specified flags; otherwise, false.</returns>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.IsPointNavigable(System.Single,System.Single,Realm.MapAPI.PathingFlags)">
+            <summary>
+            Checks whether the navigation mesh the pathfinder walks holds walkable ground at a single world point (X, Z) for
+            the specified movement flags, including ground a standing rectangle from
+            <see cref="M:Realm.MapAPI.IGameAPI.AddOrientedObstacle(System.Single,System.Single,System.Single,System.Single,System.Single,Realm.MapAPI.PathingFlags)"/> has closed.
+            </summary>
+            <remarks>
+            This samples the bake, not the pathing grid <see cref="M:Realm.MapAPI.IGameAPI.IsPointPassable(System.Single,System.Single,Realm.MapAPI.PathingFlags)"/> reads: the
+            point is walkable when the navigation polygon under it carries the requested flags, and a stood rectangle closes
+            the whole of every polygon it overlaps. A map that has to show the ground a rectangle took can sample this over
+            the area around it and draw what it finds, which is the rectangle plus the parts of the polygons that cross its
+            edges rather than the rectangle alone. The sample is taken within a quarter of a world unit of the point, so the
+            edge it reports sits within that distance of the polygon edge it is reading.
+            </remarks>
+            <param name="worldX">The world X coordinate of the point.</param>
+            <param name="worldZ">The world Z coordinate of the point.</param>
+            <param name="pathingFlags">The movement-type pathing flags to test, for example <see cref="F:Realm.MapAPI.PathingFlags.Ground"/>.</param>
+            <returns>True when the ground under the point is walkable for every specified flag; otherwise, false.</returns>
         </member>
         <member name="P:Realm.MapAPI.IGameAPI.PlayerCount">
             <summary>
@@ -3998,6 +4231,33 @@
             <param name="buildingTypeId">The template of the building the site is being raised as.</param>
             <param name="totalConstructionSeconds">How much work the revealed site needs in total, which has to be greater than zero.</param>
             <returns>True when the site now stands as that building, or false when it or the template is unknown to this map.</returns>
+        </member>
+        <member name="T:Realm.MapAPI.MoveOrderResult">
+            <summary>
+            What happened to a move order: the value <see cref="M:Realm.MapAPI.IGameAPI.TryIssueMoveOrder(Realm.Ecs.UnitId,System.Numerics.Vector3)"/> returns for the order it was given,
+            and the value <see cref="E:Realm.MapAPI.IGameAPI.OnMoveOrderSettled"/> reports for the order that ended.
+            </summary>
+        </member>
+        <member name="F:Realm.MapAPI.MoveOrderResult.Issued">
+            <summary>The unit took the order and started walking it.</summary>
+        </member>
+        <member name="F:Realm.MapAPI.MoveOrderResult.Arrived">
+            <summary>The unit stopped within two world units of the destination.</summary>
+        </member>
+        <member name="F:Realm.MapAPI.MoveOrderResult.StoppedShort">
+            <summary>The unit stopped anywhere else, including when no route could be planned.</summary>
+        </member>
+        <member name="F:Realm.MapAPI.MoveOrderResult.DestinationBlocked">
+            <summary>The destination lies inside the ground a rectangle stood by <see cref="M:Realm.MapAPI.IGameAPI.AddRouteObstacle(System.Single,System.Single,System.Single,System.Single,System.Single,Realm.MapAPI.PathingFlags)"/> keeps a body off.</summary>
+        </member>
+        <member name="F:Realm.MapAPI.MoveOrderResult.DestinationOffGround">
+            <summary>No walkable ground for this unit lies under the destination.</summary>
+        </member>
+        <member name="F:Realm.MapAPI.MoveOrderResult.Unreachable">
+            <summary>No route reaches the destination around the rectangles that stand.</summary>
+        </member>
+        <member name="F:Realm.MapAPI.MoveOrderResult.UnitUnavailable">
+            <summary>The unit does not exist, is dead, or cannot take orders.</summary>
         </member>
         <member name="T:Realm.MapAPI.ILobbyAPI">
             <summary>
@@ -5693,6 +5953,24 @@
             Sets the total number of enemy unit kills credited to this player.
             </summary>
             <param name="kills">The new kill count.</param>
+        </member>
+        <member name="T:Realm.MapAPI.PushPathMode">
+            <summary>
+                States whether a push is allowed to carry a unit across ground it could not walk over. A push that ignores
+                pathing lands exactly where its distance says, which is what lets a knockback throw a unit over the arena's edge;
+                a push that stops at an obstacle is held on the last ground it could stand on.
+            </summary>
+        </member>
+        <member name="F:Realm.MapAPI.PushPathMode.IgnorePathing">
+            <summary>
+                The push lands on the point its distance names, whatever it crosses. This is the behaviour every existing push
+                already had, and the one a map wants when the arena's edge is the point.
+            </summary>
+        </member>
+        <member name="F:Realm.MapAPI.PushPathMode.StopAtObstacle">
+            <summary>
+                The push stops on the last ground short of the point its distance names, so a wall or a cliff stops it.
+            </summary>
         </member>
         <member name="T:Realm.MapAPI.QueryResultBuffer">
             <summary>

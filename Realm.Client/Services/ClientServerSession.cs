@@ -613,8 +613,12 @@ public class ClientServerSession : IDisposable
 
 	private void UpdateDebugHold()
 	{
+		// The hold waits on an answer the authority already owes this screen. Before the hello is sent the authority
+		// owes nothing: it is waiting for this screen, so a long map load that kept the screen from pumping would
+		// otherwise hold the session forever with the challenge still in the queue and the hello never sent.
 		bool held = IsDebugSession
 		            && _started
+		            && _helloSent
 		            && System.Environment.TickCount64 - _lastAuthorityFrameMilliseconds >= DebugHoldStartMilliseconds;
 
 		if (held && !IsAuthorityHeldForDebug) GameContext.SnapshotTimeline.NoteDebuggerHold();

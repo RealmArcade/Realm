@@ -47,6 +47,7 @@ public partial class TerrainNavMeshService
 		AddUnwalkableVolumes(in state, geom, width, depth, quadSize);
 
 		BuildNavMesh(ref state, geom, width, depth, quadSize);
+		ApplyOrientedBlockers(ref state);
 		HasBakedMesh = true;
 	}
 

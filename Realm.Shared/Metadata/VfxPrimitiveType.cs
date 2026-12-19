@@ -42,5 +42,8 @@ public enum VfxPrimitiveType
 	ProjectedVolumeCube,
 
 	[SchemaDescription("A real particle system rather than wrapped geometry, used for effects fired from an emitter.")]
-	ParticleSystem
+	ParticleSystem,
+
+	[SchemaDescription("A fence of stone blocks standing on the ground, used for a wall that blocks movement.")]
+	Wall
 }

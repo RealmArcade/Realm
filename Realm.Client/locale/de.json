@@ -2163,6 +2163,7 @@
   "What each player can see of the board.": "Was jeder Spieler vom Schlachtfeld sieht.",
   "When checked, templates that already have valid asset assignments will not be changed. When unchecked, existing assignments are re-rolled.": "Wenn aktiviert, werden Vorlagen, die bereits über gültige Asset-Zuweisungen verfügen, nicht geändert. Wenn deaktiviert, werden vorhandene Zuweisungen neu ausgewürfelt.",
   "Wind Response Multiplier:": "Windreaktions-Multiplikator:",
+  "Render Scale": "Render-Skalierung",
   "Window Mode": "Fenstermodus",
   "Windowed": "Fenster",
   "Winner": "Sieger",

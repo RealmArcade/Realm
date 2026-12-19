@@ -118,6 +118,8 @@ public partial class GameHost
 				using (GameContext.PerformanceTrackingService.SampleFunction(ProfileFunctionId.UpdateVisualNodesFromEcs))
 				{
 					AdvancePresentationForRenderFrame(fDelta);
+					AdvanceCameraShake(fDelta);
+					AdvanceAimPreview();
 					UpdateRenderFrameTransforms(fDelta);
 					UpdateSelectedAndImpulseUnitVisuals(fDelta);
 					UpdateSpellTargetHighlight();
