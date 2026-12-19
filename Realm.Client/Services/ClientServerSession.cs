@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -614,8 +614,8 @@ public class ClientServerSession : IDisposable
 	private void UpdateDebugHold()
 	{
 		bool held = IsDebugSession
-		            && _started
-		            && System.Environment.TickCount64 - _lastAuthorityFrameMilliseconds >= DebugHoldStartMilliseconds;
+					&& _started
+					&& System.Environment.TickCount64 - _lastAuthorityFrameMilliseconds >= DebugHoldStartMilliseconds;
 
 		if (held && !IsAuthorityHeldForDebug) GameContext.SnapshotTimeline.NoteDebuggerHold();
 		IsAuthorityHeldForDebug = held;

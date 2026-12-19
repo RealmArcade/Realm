@@ -2642,6 +2642,7 @@
   "This folder has no metadata.json yet.": "Dieser Ordner hat noch keine metadata.json.",
   "This map already matches a version in the history, so nothing new was saved.": "Diese Karte entspricht bereits einer Version in der Historie, es wurde also nichts Neues gespeichert.",
   "This map folder cannot be written to. Copy it to a folder you can write to and open that folder instead.": "In diesen Kartenordner kann nicht geschrieben werden. Kopiere ihn in einen Ordner, in den du schreiben kannst, und öffne stattdessen diesen Ordner.",
+  "This map has no player start yet. Add one before exporting it.": "Diese Karte hat noch keinen Spielerstart. Füge einen hinzu, bevor du sie exportierst.",
   "This map has no versions yet.": "Diese Karte hat noch keine Versionen.",
   "This map has not described itself yet.": "Diese Karte hat sich noch nicht beschrieben.",
   "This map's version history could not be opened.": "Die Versionshistorie dieser Karte konnte nicht geöffnet werden.",

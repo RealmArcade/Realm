@@ -2642,6 +2642,7 @@
   "This folder has no metadata.json yet.": "इस फ़ोल्डर में अभी metadata.json नहीं है।",
   "This map already matches a version in the history, so nothing new was saved.": "यह मैप पहले से इतिहास के किसी संस्करण से मेल खाता है, इसलिए कुछ नया सहेजा नहीं गया।",
   "This map folder cannot be written to. Copy it to a folder you can write to and open that folder instead.": "इस मैप फ़ोल्डर में नहीं लिखा जा सकता। इसे ऐसे फ़ोल्डर में कॉपी करें जिसमें आप लिख सकें और उसी फ़ोल्डर को खोलें।",
+  "This map has no player start yet. Add one before exporting it.": "इस मैप में अभी तक खिलाड़ी के लिए कोई शुरुआती स्थान नहीं है। निर्यात करने से पहले एक जोड़ें।",
   "This map has no versions yet.": "इस मैप के अभी कोई संस्करण नहीं हैं।",
   "This map has not described itself yet.": "इस मैप ने अभी अपना विवरण नहीं दिया है।",
   "This map's version history could not be opened.": "इस मैप का संस्करण इतिहास खोला नहीं जा सका।",

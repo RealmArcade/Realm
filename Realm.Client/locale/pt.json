@@ -2642,6 +2642,7 @@
   "This folder has no metadata.json yet.": "Esta pasta ainda não tem um metadata.json.",
   "This map already matches a version in the history, so nothing new was saved.": "Este mapa já corresponde a uma versão do histórico, então nada novo foi salvo.",
   "This map folder cannot be written to. Copy it to a folder you can write to and open that folder instead.": "Não é possível gravar nesta pasta de mapa. Copie-a para uma pasta em que você possa gravar e abra essa pasta.",
+  "This map has no player start yet. Add one before exporting it.": "Este mapa ainda não tem um ponto de início de jogador. Adicione um antes de exportá-lo.",
   "This map has no versions yet.": "Este mapa ainda não tem versões.",
   "This map has not described itself yet.": "Este mapa ainda não se descreveu.",
   "This map's version history could not be opened.": "Não foi possível abrir o histórico de versões deste mapa.",

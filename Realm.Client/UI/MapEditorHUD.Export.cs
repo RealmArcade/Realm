@@ -16,6 +16,7 @@ using Realm.Client.Services.MapHistory;
 using Realm.Client.UI.MapEditor;
 using Realm.Ecs.Services;
 using Realm.Shared.Distribution;
+using Realm.Shared.Services;
 using Environment = System.Environment;
 using Key = NSec.Cryptography.Key;
 using static Godot.Control;
@@ -60,11 +61,23 @@ namespace Realm.Client.UI
 			}
 
 			var (assetsValid, missingAssets) = GameContext.MapStorageService.ValidateWorkspaceAssetsForExportDomain(wsPath);
-			if (assetsValid) return true;
+			if (!assetsValid)
+			{
+				ShowFeedback(string.Format(TranslationServer.Translate("Export failed: Map is missing required asset files:\n{0}"), string.Join(", ", Enumerable.Take(missingAssets, 4)) + (missingAssets.Count > 4 ? "..." : "")));
+				AppendWasmConsoleLog($"[ERROR] Export failed. Missing required asset files:\n  {string.Join("\n  ", missingAssets)}");
+				return false;
+			}
 
-			ShowFeedback(string.Format(TranslationServer.Translate("Export failed: Map is missing required asset files:\n{0}"), string.Join(", ", Enumerable.Take(missingAssets, 4)) + (missingAssets.Count > 4 ? "..." : "")));
-			AppendWasmConsoleLog($"[ERROR] Export failed. Missing required asset files:\n  {string.Join("\n  ", missingAssets)}");
-			return false;
+			int playerStartCount = MapFileService.LoadTerrain(wsPath).SpawnAnchors?.Count ?? 0;
+			if (playerStartCount == 0)
+			{
+				string message = TranslationServer.Translate("This map has no player start yet. Add one before exporting it.");
+				ShowFeedback(message);
+				AppendWasmConsoleLog($"[ERROR] Export aborted. {message}");
+				return false;
+			}
+
+			return true;
 		}
 
 		private void ShowExportFileDialog(string initialDir, string defaultFileName)

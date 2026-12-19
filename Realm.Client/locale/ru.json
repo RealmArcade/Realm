@@ -2642,6 +2642,7 @@
   "This folder has no metadata.json yet.": "В этой папке ещё нет metadata.json.",
   "This map already matches a version in the history, so nothing new was saved.": "Эта карта уже соответствует версии в истории, поэтому нового ничего не сохранено.",
   "This map folder cannot be written to. Copy it to a folder you can write to and open that folder instead.": "В эту папку карты нельзя записать. Скопируйте её в папку, в которую можно писать, и откройте вместо неё эту папку.",
+  "This map has no player start yet. Add one before exporting it.": "На этой карте ещё нет точки старта игрока. Добавьте её перед экспортом.",
   "This map has no versions yet.": "У этой карты пока нет версий.",
   "This map has not described itself yet.": "Эта карта ещё не описала себя.",
   "This map's version history could not be opened.": "Не удалось открыть историю версий этой карты.",

@@ -2230,6 +2230,7 @@
   "This map contains content imported from:": "이 맵에는 다음에서 가져온 콘텐츠가 포함되어 있습니다:",
   "This map folder cannot be written to. Copy it to a folder you can write to and open that folder instead.": "이 맵 폴더에 쓸 수 없습니다. 쓸 수 있는 폴더로 복사한 뒤 그 폴더를 여세요.",
   "This map format needs to be upgraded before it can be opened. Would you like to upgrade now?": "이 맵 형식은 열기 전에 업그레이드해야 합니다. 지금 업그레이드할까요?",
+  "This map has no player start yet. Add one before exporting it.": "이 맵에는 아직 플레이어 시작 위치가 없습니다. 내보내기 전에 하나 추가하세요.",
   "This map has no versions yet.": "이 맵에는 아직 버전이 없습니다.",
   "This map has not described itself yet.": "이 맵에는 아직 설명이 없습니다.",
   "This map is the only map carrying that asset, so it needs no priority.": "이 맵은 해당 에셋을 보유한 유일한 맵이므로 우선순위가 필요 없습니다.",

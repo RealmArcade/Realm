@@ -2508,6 +2508,7 @@
   "This map format needs to be upgraded before it can be opened. Would you like to upgrade now?": "This map format needs to be upgraded before it can be opened. Would you like to upgrade now?",
   "This map has a problem that has to be fixed first: {0}": "This map has a problem that has to be fixed first: {0}",
   "This map has no name yet. Give it a title before publishing it.": "This map has no name yet. Give it a title before publishing it.",
+  "This map has no player start yet. Add one before exporting it.": "This map has no player start yet. Add one before exporting it.",
   "This map has no player start yet. Add one before publishing it.": "This map has no player start yet. Add one before publishing it.",
   "This map has no terrain yet. Sculpt something before publishing it.": "This map has no terrain yet. Sculpt something before publishing it.",
   "This map has no versions yet.": "This map has no versions yet.",

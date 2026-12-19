@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -17,14 +18,21 @@ public static class PlaytestVoteCode
 {
 	private const int CodeBytes = 4;
 
+	private const uint PayloadMask = 0x01FFFFFFu;
+
 	public static string Create(ulong steamId, string mapKey, PlaytestVote vote)
 	{
+		byte[] mapHash = MapKeyHash(mapKey);
+		byte mapByte = mapHash[0];
+		ushort testerId = TesterId(steamId, mapHash);
+
+		uint payload = mapByte
+			| ((uint)testerId << 8)
+			| ((uint)vote << 24);
+		uint checksum = Mix(payload) & 0x7Fu;
+
 		byte[] bytes = new byte[CodeBytes];
-		bytes[0] = MapKeyByte(mapKey);
-		ushort testerId = TesterId(steamId);
-		bytes[1] = (byte)(testerId >> 8);
-		bytes[2] = (byte)testerId;
-		bytes[3] = (byte)vote;
+		BinaryPrimitives.WriteUInt32BigEndian(bytes, Mix(payload | (checksum << 25)));
 		return Convert.ToBase64String(bytes).TrimEnd('=');
 	}
 
@@ -48,7 +56,7 @@ public static class PlaytestVoteCode
 			return false;
 		}
 
-		if (mapByte != MapKeyByte(mapKey))
+		if (mapByte != MapKeyHash(mapKey)[0])
 		{
 			failure = "That code is for a different map.";
 			record = default;
@@ -59,14 +67,43 @@ public static class PlaytestVoteCode
 		return true;
 	}
 
-	private static byte MapKeyByte(string mapKey)
+	private static byte[] MapKeyHash(string mapKey)
 	{
-		return SHA256.HashData(Encoding.UTF8.GetBytes(mapKey))[0];
+		return SHA256.HashData(Encoding.UTF8.GetBytes(mapKey));
 	}
 
-	private static ushort TesterId(ulong steamId)
+	private static ushort TesterId(ulong steamId, byte[] mapHash)
 	{
-		return (ushort)(steamId % 65536UL);
+		ulong mapValue = BinaryPrimitives.ReadUInt64LittleEndian(mapHash);
+		return (ushort)((steamId ^ mapValue) % 65536UL);
+	}
+
+	// A small reversible mixer hides the fields and spreads any change across all characters.
+	private static uint Mix(uint value)
+	{
+		unchecked
+		{
+			value ^= value >> 16;
+			value *= 0x7FEB352Du;
+			value ^= value >> 15;
+			value *= 0x846CA68Bu;
+			value ^= value >> 16;
+			return value;
+		}
+	}
+
+	private static uint Unmix(uint value)
+	{
+		unchecked
+		{
+			value ^= value >> 16;
+			value *= 0x43021123u;
+			value ^= value >> 15;
+			value ^= value >> 30;
+			value *= 0x1D69E2A5u;
+			value ^= value >> 16;
+			return value;
+		}
 	}
 
 	private static bool TryDecode(string? code, out byte mapByte, out ushort testerId, out PlaytestVote vote, out string failure)
@@ -82,10 +119,11 @@ public static class PlaytestVoteCode
 			return false;
 		}
 
+		string trimmed = code.Trim();
 		byte[] bytes;
 		try
 		{
-			bytes = FromBase64(code.Trim());
+			bytes = FromBase64(trimmed);
 		}
 		catch (FormatException)
 		{
@@ -93,21 +131,24 @@ public static class PlaytestVoteCode
 			return false;
 		}
 
-		if (bytes.Length != CodeBytes)
+		if (bytes.Length != CodeBytes || !string.Equals(trimmed, Convert.ToBase64String(bytes).TrimEnd('='), StringComparison.Ordinal))
 		{
 			failure = "That is not a vote code.";
 			return false;
 		}
 
-		mapByte = bytes[0];
-		testerId = (ushort)((bytes[1] << 8) | bytes[2]);
-		if (bytes[3] != (byte)PlaytestVote.Playtested && bytes[3] != (byte)PlaytestVote.NotReady)
+		uint packed = Unmix(BinaryPrimitives.ReadUInt32BigEndian(bytes));
+		uint payload = packed & PayloadMask;
+		uint checksum = packed >> 25;
+		if (checksum != (Mix(payload) & 0x7Fu))
 		{
 			failure = "That is not a vote code.";
 			return false;
 		}
 
-		vote = (PlaytestVote)bytes[3];
+		mapByte = (byte)(payload & 0xFF);
+		testerId = (ushort)((payload >> 8) & 0xFFFF);
+		vote = (PlaytestVote)((payload >> 24) & 1);
 		return true;
 	}
 

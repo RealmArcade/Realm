@@ -2642,6 +2642,7 @@
   "This folder has no metadata.json yet.": "このフォルダーにはまだ metadata.json がありません。",
   "This map already matches a version in the history, so nothing new was saved.": "このマップはすでに履歴内のバージョンと一致しているため、新しい内容は保存されませんでした。",
   "This map folder cannot be written to. Copy it to a folder you can write to and open that folder instead.": "このマップフォルダーには書き込めません。書き込み可能なフォルダーにコピーして、そのフォルダーを開いてください。",
+  "This map has no player start yet. Add one before exporting it.": "このマップにはまだプレイヤーの開始位置がありません。エクスポートする前に追加してください。",
   "This map has no versions yet.": "このマップにはまだバージョンがありません。",
   "This map has not described itself yet.": "このマップはまだ説明が登録されていません。",
   "This map's version history could not be opened.": "このマップのバージョン履歴を開けませんでした。",

@@ -2642,6 +2642,7 @@
   "This folder has no metadata.json yet.": "此文件夹还没有 metadata.json。",
   "This map already matches a version in the history, so nothing new was saved.": "此地图已与历史中的某个版本一致，因此没有保存新内容。",
   "This map folder cannot be written to. Copy it to a folder you can write to and open that folder instead.": "无法写入此地图文件夹。请将其复制到可写入的文件夹，然后打开该文件夹。",
+  "This map has no player start yet. Add one before exporting it.": "这张地图还没有玩家起始位置。请在导出前添加一个。",
   "This map has no versions yet.": "此地图还没有版本。",
   "This map has not described itself yet.": "此地图尚未进行自我描述。",
   "This map's version history could not be opened.": "无法打开此地图的版本历史。",

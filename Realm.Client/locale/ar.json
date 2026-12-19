@@ -2642,6 +2642,7 @@
   "This folder has no metadata.json yet.": "هذا المجلد لا يحتوي على metadata.json بعد.",
   "This map already matches a version in the history, so nothing new was saved.": "هذه الخريطة تطابق إصدارًا في السجل بالفعل، لذا لم يُحفظ أي شيء جديد.",
   "This map folder cannot be written to. Copy it to a folder you can write to and open that folder instead.": "لا يمكن الكتابة في مجلد الخريطة هذا. انسخه إلى مجلد يمكنك الكتابة فيه وافتح ذلك المجلد بدلًا منه.",
+  "This map has no player start yet. Add one before exporting it.": "لا تحتوي هذه الخريطة على موضع بداية لاعب بعد. أضف موضعًا قبل تصديرها.",
   "This map has no versions yet.": "هذه الخريطة ليس لها إصدارات بعد.",
   "This map has not described itself yet.": "هذه الخريطة لم تصف نفسها بعد.",
   "This map's version history could not be opened.": "تعذّر فتح سجل الإصدارات لهذه الخريطة.",
