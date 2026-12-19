@@ -2857,4 +2857,7 @@
   "VERSION: {0}": "バージョン: {0}",
   "Construction complete!": "建設完了！",
   "Unit is already at full health!": "ユニットの体力はすでに満タンです！"
+,
+  "NO MAP FILES": "マップファイルがありません",
+  "You have no map files. Please join an existing multi-player lobby, or download a map from the 'Map Discovery' page, Steam Workshop, or an exported Realm .rmap from an online archive.": "マップファイルがありません。既存のマルチプレイヤーロビーに参加するか、'MAP DISCOVERY' ページ、Steam Workshop、またはオンラインアーカイブからエクスポートされた Realm の .rmap ファイルからマップをダウンロードしてください。"
 }

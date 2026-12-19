@@ -2857,4 +2857,7 @@
   "VERSION: {0}": "VERSION: {0}",
   "Construction complete!": "Bau abgeschlossen!",
   "Unit is already at full health!": "Die Einheit hat bereits volle Gesundheit!"
+,
+  "NO MAP FILES": "KEINE KARTENDATEIEN",
+  "You have no map files. Please join an existing multi-player lobby, or download a map from the 'Map Discovery' page, Steam Workshop, or an exported Realm .rmap from an online archive.": "Du hast keine Kartendateien. Bitte tritt einer bestehenden Mehrspieler-Lobby bei oder lade eine Karte von der Seite 'MAP DISCOVERY', aus dem Steam Workshop oder als exportiertes Realm-.rmap aus einem Online-Archiv herunter."
 }

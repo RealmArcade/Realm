@@ -2857,4 +2857,7 @@
   "VERSION: {0}": "版本：{0}",
   "Construction complete!": "建造完成！",
   "Unit is already at full health!": "单位生命值已满！"
+,
+  "NO MAP FILES": "没有地图文件",
+  "You have no map files. Please join an existing multi-player lobby, or download a map from the 'Map Discovery' page, Steam Workshop, or an exported Realm .rmap from an online archive.": "您没有地图文件。请加入现有的多人游戏大厅，或从“MAP DISCOVERY”页面、Steam Workshop 或在线档案中导出的 Realm .rmap 文件下载地图。"
 }

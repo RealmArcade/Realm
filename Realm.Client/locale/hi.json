@@ -2857,4 +2857,7 @@
   "VERSION: {0}": "संस्करण: {0}",
   "Construction complete!": "निर्माण पूर्ण!",
   "Unit is already at full health!": "यूनिट का स्वास्थ्य पहले से पूर्ण है!"
+,
+  "NO MAP FILES": "कोई मैप फ़ाइल नहीं",
+  "You have no map files. Please join an existing multi-player lobby, or download a map from the 'Map Discovery' page, Steam Workshop, or an exported Realm .rmap from an online archive.": "आपके पास कोई मैप फ़ाइल नहीं है। कृपया किसी मौजूदा मल्टी-प्लेयर लॉबी में शामिल हों, या 'MAP DISCOVERY' पृष्ठ, Steam Workshop, या किसी ऑनलाइन संग्रह से निर्यात की गई Realm .rmap फ़ाइल से मैप डाउनलोड करें।"
 }

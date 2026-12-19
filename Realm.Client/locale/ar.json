@@ -2857,4 +2857,7 @@
   "VERSION: {0}": "الإصدار: {0}",
   "Construction complete!": "اكتمل البناء!",
   "Unit is already at full health!": "الوحدة بكامل صحتها بالفعل!"
+,
+  "NO MAP FILES": "لا توجد ملفات خرائط",
+  "You have no map files. Please join an existing multi-player lobby, or download a map from the 'Map Discovery' page, Steam Workshop, or an exported Realm .rmap from an online archive.": "ليس لديك ملفات خرائط. يرجى الانضمام إلى ردهة متعددة اللاعبين موجودة، أو تنزيل خريطة من صفحة 'MAP DISCOVERY' أو Steam Workshop أو ملف Realm .rmap مُصدَّر من أرشيف على الإنترنت."
 }

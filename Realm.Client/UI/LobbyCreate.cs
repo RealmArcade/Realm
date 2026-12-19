@@ -663,6 +663,7 @@ public partial class LobbyCreate : Control
 		{
 			_selectedMapIndex = -1;
 			_selectedMapNameLabel.Text = TranslationServer.Translate("No maps installed");
+			GameContext.UserInterface?.ShowPopupMessage(Tr("NO MAP FILES"), Tr("You have no map files. Please join an existing multi-player lobby, or download a map from the 'Map Discovery' page, Steam Workshop, or an exported Realm .rmap from an online archive."), () => GameContext.UserInterface?.TransitionTo(GameScreen.MapDiscovery));
 			_selectedMapNameLabel.TooltipText = string.Empty;
 			_briefingText.Text = string.Empty;
 			_mapThumbnail.Texture = UIStyle.EmptyBlackTexture;

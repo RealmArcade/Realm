@@ -2857,4 +2857,7 @@
   "VERSION: {0}": "버전: {0}",
   "Construction complete!": "건설 완료!",
   "Unit is already at full health!": "유닛의 체력이 이미 최대입니다!"
+,
+  "NO MAP FILES": "맵 파일 없음",
+  "You have no map files. Please join an existing multi-player lobby, or download a map from the 'Map Discovery' page, Steam Workshop, or an exported Realm .rmap from an online archive.": "맵 파일이 없습니다. 기존 멀티플레이어 로비에 참여하거나 'MAP DISCOVERY' 페이지, Steam Workshop 또는 온라인 저장소에서 내보낸 Realm .rmap 파일에서 맵을 다운로드하세요."
 }
