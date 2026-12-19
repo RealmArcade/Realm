@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 using Realm.Client.Services;
+using Realm.Client.Services.Steam;
 using Realm.Client.Utils;
 using Realm.Shared.Distribution;
 using Environment = System.Environment;
@@ -98,13 +99,19 @@ public static partial class MapAssetManager
 			string? versionPath = FindManifestWithVersion(variations, targetVersion);
 			if (versionPath != null) return versionPath;
 
-			return SearchArchivesForManifestWithVersion(variations, targetVersion);
+			string? archiveVersionPath = SearchArchivesForManifestWithVersion(variations, targetVersion);
+			if (archiveVersionPath != null) return archiveVersionPath;
+
+			return FindWorkshopManifestPath(variations, targetVersion);
 		}
 
 		string? noVersionPath = FindManifestWithoutVersion(variations);
 		if (noVersionPath != null) return noVersionPath;
 
-		return SearchArchivesForManifestWithoutVersion(variations);
+		string? archiveNoVersionPath = SearchArchivesForManifestWithoutVersion(variations);
+		if (archiveNoVersionPath != null) return archiveNoVersionPath;
+
+		return FindWorkshopManifestPath(variations, null);
 	}
 
 	private static void ParseMapNameAndVersion(string mapName, string? version, out string targetMapName, out string? targetVersion)
@@ -162,6 +169,17 @@ public static partial class MapAssetManager
 					if (File.Exists(subMf)) return subMf;
 				}
 			}
+		}
+
+		return null;
+	}
+
+	private static string? FindWorkshopManifestPath(List<string> variations, string? version)
+	{
+		foreach (string variation in variations)
+		{
+			string? manifestPath = SteamWorkshopService.FindInstalledManifestPath(variation, version);
+			if (!string.IsNullOrEmpty(manifestPath) && File.Exists(manifestPath)) return manifestPath;
 		}
 
 		return null;

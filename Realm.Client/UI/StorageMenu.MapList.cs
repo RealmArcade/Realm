@@ -131,9 +131,10 @@ public partial class StorageMenu
 			? TranslationServer.Translate("1 Version")
 			: string.Format(TranslationServer.Translate("{0} Versions"), map.Versions.Count);
 		bool anyHacked = map.Versions.Any(v => v.IsHackedMap);
-		subLbl.Text = anyHacked
-			? $"{map.Author} • {versionsText} • {map.FormattedTotalSize} • ⚠️ {TranslationServer.Translate("HACKED MAP")}"
-			: $"{map.Author} • {versionsText} • {map.FormattedTotalSize}";
+		string subText = $"{map.Author} • {versionsText} • {map.FormattedTotalSize}";
+		if (map.IsWorkshopMap) subText += $" • {TranslationServer.Translate("Steam Workshop")}";
+		if (anyHacked) subText += $" • ⚠️ {TranslationServer.Translate("HACKED MAP")}";
+		subLbl.Text = subText;
 		subLbl.AddThemeColorOverride("font_color", anyHacked ? new Color(0.95f, 0.35f, 0.35f) : UIStyle.ColorGoldDull);
 		subLbl.AddThemeFontSizeOverride("font_size", 11);
 		subLbl.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
@@ -210,6 +211,7 @@ public partial class StorageMenu
 
 	private PanelContainer CreateVersionRow(DownloadedMapInfo map, DownloadedMapVersionInfo version)
 	{
+		bool isWorkshop = version.WorkshopPublishedFileId != 0;
 		var panel = new PanelContainer();
 		panel.Name = "Panel_PanelContainer";
 		panel.AddThemeStyleboxOverride("panel", CreateVersionRowStyle());
@@ -261,6 +263,17 @@ public partial class StorageMenu
 			infoVBox.AddChild(hackedLabel);
 		}
 
+		if (isWorkshop)
+		{
+			var workshopLabel = new Label();
+			workshopLabel.Name = "WorkshopLabel_Label";
+			workshopLabel.Text = TranslationServer.Translate("Steam Workshop");
+			workshopLabel.AddThemeColorOverride("font_color", UIStyle.ColorCyanGlow);
+			workshopLabel.AddThemeFontSizeOverride("font_size", 11);
+			workshopLabel.MouseFilter = MouseFilterEnum.Ignore;
+			infoVBox.AddChild(workshopLabel);
+		}
+
 		var openInEditorBtn = new Button();
 		openInEditorBtn.Name = "OpenInEditorBtn_Button";
 		openInEditorBtn.AddThemeConstantOverride("icon_max_width", 20);
@@ -275,7 +288,7 @@ public partial class StorageMenu
 		openInEditorBtn.Pressed += () =>
 		{
 			GameContext.UserInterface?.PlayClickSound();
-			OnOpenInEditorPressed(map.Title, version.DirectoryPath);
+			OnOpenInEditorPressed(map.Title, version);
 		};
 		hbox.AddChild(openInEditorBtn);
 
@@ -298,16 +311,25 @@ public partial class StorageMenu
 		hbox.AddChild(exportBtn);
 
 		var deleteBtn = new Button();
-		deleteBtn.Name = "DeleteBtn_Button";
+		deleteBtn.Name = isWorkshop ? "UninstallBtn_Button" : "DeleteBtn_Button";
 		deleteBtn.AddThemeConstantOverride("icon_max_width", 24);
-		deleteBtn.CustomMinimumSize = new Vector2(36, 36);
+		deleteBtn.CustomMinimumSize = isWorkshop ? new Vector2(140, 36) : new Vector2(36, 36);
 		deleteBtn.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-		deleteBtn.Text = "✕";
-		deleteBtn.AddThemeColorOverride("font_color", new Color(1.0f, 0.4f, 0.4f));
-		deleteBtn.AddThemeStyleboxOverride("normal", CreateDeleteButtonStyle(false));
-		deleteBtn.AddThemeStyleboxOverride("hover", CreateDeleteButtonStyle(true));
-		deleteBtn.AddThemeStyleboxOverride("pressed", CreateDeleteButtonStyle(false));
-		deleteBtn.TooltipText = TranslationServer.Translate("Delete version from CAS");
+		if (isWorkshop)
+		{
+			UIStyle.ApplyButtonText(deleteBtn, "UNINSTALL", 12);
+			ApplyWorkshopUninstallStyle(deleteBtn);
+			deleteBtn.TooltipText = TranslationServer.Translate("Unsubscribe from this map on Steam and delete its local files");
+		}
+		else
+		{
+			deleteBtn.Text = "✕";
+			deleteBtn.AddThemeColorOverride("font_color", new Color(1.0f, 0.4f, 0.4f));
+			deleteBtn.AddThemeStyleboxOverride("normal", CreateDeleteButtonStyle(false));
+			deleteBtn.AddThemeStyleboxOverride("hover", CreateDeleteButtonStyle(true));
+			deleteBtn.AddThemeStyleboxOverride("pressed", CreateDeleteButtonStyle(false));
+			deleteBtn.TooltipText = TranslationServer.Translate("Delete version from CAS");
+		}
 		deleteBtn.FocusMode = FocusModeEnum.None;
 		deleteBtn.MouseFilter = MouseFilterEnum.Stop;
 		deleteBtn.MouseEntered += () => GameContext.UserInterface?.PlayHoverSound();
@@ -315,6 +337,12 @@ public partial class StorageMenu
 		deleteBtn.Pressed += () =>
 		{
 			GameContext.UserInterface?.PlayClickSound();
+			if (isWorkshop)
+			{
+				RequestUninstallWorkshopMap(map, version, deleteBtn);
+				return;
+			}
+
 			string confirmMsg = string.Format(
 				TranslationServer.Translate("Are you sure you want to delete version {0} of {1} from storage?"),
 				version.Version,

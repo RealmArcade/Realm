@@ -131,7 +131,7 @@ public class MapStorageService
 
 	public IReadOnlyList<DownloadedMapInfo> GetDownloadedMaps()
 	{
-		return DownloadedMapDiscovery.Collect(includeBundledMaps: false);
+		return DownloadedMapDiscovery.Collect(includeBundledMaps: false, includeWorkshopMaps: true);
 	}
 
 	public IReadOnlyList<DownloadedMapInfo> GetMapsAvailableForImport()

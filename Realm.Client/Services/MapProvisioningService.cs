@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,6 +16,7 @@ public static class MapProvisioningService
 {
 	public static bool IsInstalled(string mapName)
 	{
+		if (SteamWorkshopService.FindInstalledMapFolder(mapName) != null) return true;
 		if (!string.IsNullOrEmpty(GetInstalledVersion(mapName))) return true;
 
 		string normalizedMapName = NormalizeMapName(mapName);
@@ -67,10 +69,22 @@ public static class MapProvisioningService
 
 		string version = !string.IsNullOrWhiteSpace(map.Version) ? map.Version.Trim() : "1.0.0";
 
+		if (IsInstalledWorkshopCopy(map, version)) return true;
 		if (HasLocalManifestFile(map, version)) return true;
 		if (IsDownloadedViaAssetManager(map, version)) return true;
 
 		return false;
+	}
+
+	private static bool IsInstalledWorkshopCopy(MapData map, string version)
+	{
+		if (map.WorkshopId != 0 && SteamWorkshopService.IsInstalled(map.WorkshopId))
+		{
+			string? folder = SteamWorkshopService.GetInstalledFolder(map.WorkshopId);
+			if (!string.IsNullOrWhiteSpace(folder) && File.Exists(Path.Combine(folder, "manifest.json"))) return true;
+		}
+
+		return !string.IsNullOrWhiteSpace(map.Title) && SteamWorkshopService.FindInstalledMapFolder(map.Title, version) != null;
 	}
 
 	private static bool HasLocalManifestFile(MapData map, string version)

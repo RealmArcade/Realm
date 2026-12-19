@@ -78,22 +78,8 @@ public partial class LobbyBrowser
 			GameVersion = SteamLobbyDirectory.GetData(lobbyId, SteamLobbyDirectory.GameBuildKey),
 			RequiresCode = SteamLobbyDirectory.GetData(lobbyId, SteamLobbyDirectory.RequiresCodeKey) == "1",
 			IsCompatible = compatible,
-			IncompatibleReason = reason,
-			Trust = ReadTrust(lobbyId)
+			IncompatibleReason = reason
 		};
-	}
-
-	private static MapTrustState ReadTrust(ulong lobbyId)
-	{
-		bool trusted = SteamLobbyDirectory.GetData(lobbyId, SteamLobbyDirectory.MapTrustKey) == "1";
-		if (trusted) return MapTrustState.Trusted;
-
-		string reasonText = SteamLobbyDirectory.GetData(lobbyId, SteamLobbyDirectory.MapTrustReasonKey);
-		MapTrustReason reason = int.TryParse(reasonText, out int parsed) && Enum.IsDefined(typeof(MapTrustReason), parsed)
-			? (MapTrustReason)parsed
-			: MapTrustReason.NotPublished;
-
-		return MapTrustState.Untrusted(reason);
 	}
 
 	private static int ParseSeatCount(string seats)
@@ -146,11 +132,9 @@ public partial class LobbyBrowser
 
 	private string GetMapDisplayName(LobbyData data)
 	{
-		string badge = MapTrustPolicy.DescribeBadge(data.Trust);
-		string mapName = badge.Length > 0 ? $"{data.Map} [{badge}]" : data.Map;
-		if (string.IsNullOrEmpty(data.HostName)) return mapName;
+		if (string.IsNullOrEmpty(data.HostName)) return data.Map;
 
-		return $"{mapName} - {data.HostName}";
+		return $"{data.Map} - {data.HostName}";
 	}
 
 	private void ApplyFilters()
@@ -168,11 +152,6 @@ public partial class LobbyBrowser
 		if (activeModes.Count > 0)
 		{
 			_filteredLobbies = _filteredLobbies.Where(x => activeModes.Contains(x.Mode.ToLower())).ToList();
-		}
-
-		if (_trustedOnlyCheck.ButtonPressed)
-		{
-			_filteredLobbies = _filteredLobbies.Where(x => x.Trust.IsTrusted).ToList();
 		}
 
 		_filteredLobbies.Sort((left, right) => string.Compare(left.Map, right.Map, StringComparison.OrdinalIgnoreCase));
@@ -355,7 +334,7 @@ public partial class LobbyBrowser
 					return;
 				}
 
-				if (!data.Trust.IsTrusted)
+				if (data.MapWorkshopId == 0)
 				{
 					GameContext.UserInterface?.PlayWarningSound();
 					AddChild(new UntrustedMapConfirmDialog(() => ShowMapDownloadConfirmDialog(panel, data)));

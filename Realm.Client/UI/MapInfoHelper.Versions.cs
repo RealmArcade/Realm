@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using Godot;
 using Realm.Client.Network;
+using Realm.Client.Services.Steam;
 using Realm.Shared;
 using Realm.Shared.Distribution;
 using Realm.Shared.Services;
@@ -226,6 +227,50 @@ public static partial class MapInfoHelper
 		}
 	}
 
+	private static void AppendWorkshopVersions(HashSet<string> variations, List<string> versions, HashSet<string> seen)
+	{
+		if (!SteamWorkshopService.IsAvailable) return;
+
+		foreach (ulong itemId in SteamWorkshopService.GetSubscribedItemIds())
+		{
+			string? folder = SteamWorkshopService.GetInstalledFolder(itemId);
+			if (string.IsNullOrWhiteSpace(folder)) continue;
+
+			string manifestPath = Path.Combine(folder, "manifest.json");
+			if (!File.Exists(manifestPath)) continue;
+
+			try
+			{
+				MapManifest manifest = MapFileService.LoadManifest(manifestPath);
+				string mapName = !string.IsNullOrWhiteSpace(manifest.MapName) ? manifest.MapName.Trim() : itemId.ToString();
+				if (!MatchesVariation(mapName, variations)) continue;
+
+				MapMetadata metadata = MapFileService.LoadMetadata(folder);
+				string version = GetMapVersion(manifest, metadata);
+				string manifestHash = string.Empty;
+				try
+				{
+					manifestHash = RealmMetadataHelper.ComputeBlake3(File.ReadAllBytes(manifestPath), ".json");
+				}
+				catch
+				{
+				}
+
+				TryAddVersion(version, manifestHash, versions, seen);
+			}
+			catch
+			{
+			}
+		}
+	}
+
+	private static bool MatchesVariation(string mapName, HashSet<string> variations)
+	{
+		if (variations.Contains(mapName)) return true;
+		if (variations.Contains(mapName.Replace(' ', '_'))) return true;
+		return variations.Contains(mapName.Replace('_', ' '));
+	}
+
 	public static List<string> GetDownloadedVersionsForMap(string mapPathName, string? mapDisplayName = null)
 	{
 		var versions = new List<string>();
@@ -236,6 +281,7 @@ public static partial class MapInfoHelper
 		AddVariation(mapDisplayName, variations);
 
 		SearchRoots(variations, versions, seen);
+		AppendWorkshopVersions(variations, versions, seen);
 
 		if (versions.Count == 0) versions.Add(FormatVersionDisplay("1.0.0", null));
 

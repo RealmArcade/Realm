@@ -15,6 +15,7 @@ public class DownloadedMapInfo
 	public string LatestVersion => Versions.Count > 0 ? Versions[0].Version : "1.0.0";
 	public long TotalSizeBytes => Versions.Sum(v => v.TotalSizeBytes);
 	public string FormattedTotalSize => MapStorageService.FormatBytes(TotalSizeBytes);
+	public bool IsWorkshopMap => Versions.Any(version => version.WorkshopPublishedFileId != 0);
 	public bool HasServerUpdate { get; set; }
 	public string? ServerNewerVersion { get; set; }
 	public string? ServerMapId { get; set; }

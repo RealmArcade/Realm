@@ -2663,7 +2663,6 @@
   "System": "Система",
   "✂️ Copy": "КОПИРОВАТЬ",
   "Matches played": "Сыграно матчей",
-  "A Realm map, published from the map editor. Version {0}.": "Карта Realm, опубликованная из редактора карт. Версия {0}.",
   "A join code is for a community event. Leave it empty and anyone who can see the lobby can join.": "Код входа нужен для событий сообщества. Оставьте его пустым — и присоединиться сможет любой, кто видит лобби.",
   "App build": "Сборка приложения",
   "Assets you imported from another creator may not be exported into a standalone product without that creator's written permission. A map built from another map's references carries that map's content, so it counts as imported too.": "Ресурсы, импортированные от другого автора, нельзя экспортировать в самостоятельный продукт без его письменного разрешения. Карта, построенная на ссылках другой карты, несёт её содержимое, поэтому тоже считается импортированной.",

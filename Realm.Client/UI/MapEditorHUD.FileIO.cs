@@ -98,9 +98,9 @@ namespace Realm.Client.UI
 			GameContext.MapHistoryService.CreateVersion(editingDirectory, kind, label, coalesce: coalesce, sourceFolder: sourceFolder);
 		}
 
-		public static void RequestOpenFromCas(string casSourceDirectory, string? defaultSaveFolder)
+		public static void RequestOpenFromCas(string casSourceDirectory, string? defaultSaveFolder, bool promptForSaveOnSave = false)
 		{
-			GameContext.EditorService.RequestOpenFromCasDomain(casSourceDirectory, defaultSaveFolder);
+			GameContext.EditorService.RequestOpenFromCasDomain(casSourceDirectory, defaultSaveFolder, promptForSaveOnSave);
 		}
 
 		public void UpdateLastMetadataSyncTime(string? path = null)
@@ -263,7 +263,7 @@ namespace Realm.Client.UI
 				var consumed = GameContext.EditorService.ConsumePendingCasSourceDomain();
 				if (consumed.casDir != null)
 				{
-					_ = OpenFromCasAsync(consumed.casDir, consumed.defaultSave);
+					_ = OpenFromCasAsync(consumed.casDir, consumed.defaultSave, consumed.promptForSave);
 				}
 			}
 		}
@@ -337,16 +337,77 @@ namespace Realm.Client.UI
 			);
 		}
 
-		private async Task OpenFromCasAsync(string casSourceDirectory, string? defaultSaveFolder)
+		private const string WorkshopMapEditFolderName = "workshop_map_edit";
+
+		private async Task OpenFromCasAsync(string casSourceDirectory, string? defaultSaveFolder, bool promptForSaveOnSave)
 		{
-			bool loaded = await LoadMapFolderAsync(casSourceDirectory);
-			if (loaded && !string.IsNullOrEmpty(defaultSaveFolder))
+			if (promptForSaveOnSave)
+			{
+				string? previouslyOpenedFolder = GameSettings.LastOpenedFolder;
+				string workshopWorkspace = ProjectSettings.GlobalizePath($"user://{WorkshopMapEditFolderName}");
+				bool copied = await Task.Run(() => CopyWorkshopFolderToWorkspace(casSourceDirectory, workshopWorkspace));
+				if (!copied)
+				{
+					ShowFeedback(TranslationServer.Translate("The Workshop map could not be copied to the editor workspace."));
+					return;
+				}
+
+				bool loaded = await LoadMapFolderAsync(workshopWorkspace);
+				if (!loaded) return;
+
+				GameSettings.LastOpenedFolder = previouslyOpenedFolder ?? string.Empty;
+				GameSettings.Save();
+				GameContext.EditorService.LastUsedFolder = null;
+				GameContext.EditorService.SetCurrentSourceFolder(string.Empty);
+				defaultSaveFolder = GetDocumentsDirectory();
+				mapSaveFolder = null;
+				return;
+			}
+
+			bool mapLoaded = await LoadMapFolderAsync(casSourceDirectory);
+			if (mapLoaded && !string.IsNullOrEmpty(defaultSaveFolder))
 			{
 				MapWorkspaceService.OpenFromCasDomain(defaultSaveFolder, IsRestrictedSaveDirectory, (folder) =>
 				{
 					GameSettings.LastOpenedFolder = folder;
 					GameSettings.Save();
 				});
+			}
+		}
+
+		private static bool CopyWorkshopFolderToWorkspace(string workshopFolder, string workspaceFolder)
+		{
+			try
+			{
+				if (!Directory.Exists(workshopFolder)) return false;
+
+				string fullWorkspace = Path.GetFullPath(workspaceFolder);
+				if (Directory.Exists(fullWorkspace))
+				{
+					MapWorkspaceScaffolding.ClearFolderBestEffort(fullWorkspace);
+					try
+					{
+						Directory.Delete(fullWorkspace, true);
+					}
+					catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+					{
+						GameLog.LogError($"[MapEditorHUD] Some old files in '{fullWorkspace}' could not be removed: {exception.Message}");
+					}
+				}
+
+				Directory.CreateDirectory(fullWorkspace);
+				foreach (string sourceFile in Directory.GetFiles(workshopFolder, "*", SearchOption.AllDirectories))
+				{
+					string relativePath = Path.GetRelativePath(workshopFolder, sourceFile);
+					PathUtils.CopyFileClearingReadOnly(sourceFile, Path.Combine(fullWorkspace, relativePath));
+				}
+
+				return true;
+			}
+			catch (Exception exception)
+			{
+				GameLog.LogError($"[MapEditorHUD] Copying the Workshop map '{workshopFolder}' failed: {exception.Message}");
+				return false;
 			}
 		}
 

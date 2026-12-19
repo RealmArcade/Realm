@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Godot;
 using Realm.Client.Network;
+using Realm.Client.Services.Steam;
 using Realm.Shared;
 using Realm.Shared.Distribution;
 using Realm.Shared.Services;
@@ -20,10 +21,59 @@ public static partial class MapInfoHelper
 		var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
 		ScanDir("user://maps", maps, seen);
+		AppendWorkshopMaps(maps, seen);
 		AppendBundledPlayableMaps(maps, seen);
 
 		maps.Sort((a, b) => string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase));
 		return maps;
+	}
+
+	private static void AppendWorkshopMaps(List<MapBriefingDetails> maps, HashSet<string> seen)
+	{
+		if (!SteamWorkshopService.IsAvailable) return;
+
+		foreach (ulong itemId in SteamWorkshopService.GetSubscribedItemIds())
+		{
+			string? folder = SteamWorkshopService.GetInstalledFolder(itemId);
+			if (string.IsNullOrWhiteSpace(folder)) continue;
+			if (!TryLoadMapFromWorkshopFolder(itemId, folder, out MapBriefingDetails details)) continue;
+			ProcessMapDetails(details, maps, seen);
+		}
+	}
+
+	private static bool TryLoadMapFromWorkshopFolder(ulong itemId, string folder, out MapBriefingDetails details)
+	{
+		details = default;
+		string manifestPath = Path.Combine(folder, "manifest.json");
+		string metadataPath = Path.Combine(folder, "metadata.json");
+		string jsonPath = File.Exists(manifestPath) ? manifestPath : metadataPath;
+		if (!File.Exists(jsonPath)) return false;
+
+		string mapName = ResolveWorkshopMapName(itemId, folder, manifestPath, metadataPath);
+		return TryParseMapJson(mapName, folder, jsonPath, out details);
+	}
+
+	private static string ResolveWorkshopMapName(ulong itemId, string folder, string manifestPath, string metadataPath)
+	{
+		try
+		{
+			if (File.Exists(manifestPath))
+			{
+				MapManifest manifest = MapFileService.LoadManifest(manifestPath);
+				if (!string.IsNullOrWhiteSpace(manifest.MapName)) return manifest.MapName.Trim();
+			}
+
+			if (File.Exists(metadataPath))
+			{
+				MapMetadata metadata = MapFileService.LoadMetadata(folder);
+				if (metadata.MapProperties != null && !string.IsNullOrWhiteSpace(metadata.MapProperties.MapName)) return metadata.MapProperties.MapName.Trim();
+			}
+		}
+		catch
+		{
+		}
+
+		return itemId.ToString();
 	}
 
 	private static void AppendBundledPlayableMaps(List<MapBriefingDetails> maps, HashSet<string> seen)
@@ -627,6 +677,13 @@ public static partial class MapInfoHelper
 
 			string archiveMapDirFound = TryArchiveMapDirSearch(globalArchive, mapFolderOrName);
 			if (!string.IsNullOrEmpty(archiveMapDirFound)) return archiveMapDirFound;
+		}
+
+		string? workshopFolder = SteamWorkshopService.FindInstalledMapFolder(mapFolderOrName, version);
+		if (!string.IsNullOrWhiteSpace(workshopFolder))
+		{
+			string workshopThumb = ResolveThumbnailPath(workshopFolder);
+			if (!string.IsNullOrEmpty(workshopThumb)) return workshopThumb;
 		}
 
 		string projectSettingsFound = CheckProjectSettingsPaths(mapFolderOrName);

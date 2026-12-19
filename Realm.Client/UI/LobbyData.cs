@@ -1,5 +1,3 @@
-﻿using Realm.Client.Services;
-
 namespace Realm.Client.UI;
 
 public struct LobbyData
@@ -28,8 +26,6 @@ public struct LobbyData
 
 	public bool IsCompatible;
 
-	public string IncompatibleReason;
-
-	public MapTrustState Trust;
+		public string IncompatibleReason;
 }
 

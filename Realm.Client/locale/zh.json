@@ -2663,7 +2663,6 @@
   "System": "系统",
   "✂️ Copy": "复制",
   "Matches played": "比赛场次",
-  "A Realm map, published from the map editor. Version {0}.": "一张 Realm 地图，从地图编辑器发布。版本 {0}。",
   "A join code is for a community event. Leave it empty and anyone who can see the lobby can join.": "加入码用于社区活动。留空则任何能看到大厅的人都可以加入。",
   "App build": "应用构建",
   "Assets you imported from another creator may not be exported into a standalone product without that creator's written permission. A map built from another map's references carries that map's content, so it counts as imported too.": "从其他创作者处导入的资源，未经其书面许可不得导出到独立产品中。基于其他地图的引用构建的地图会携带该地图的内容，因此同样算作导入。",

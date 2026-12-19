@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 using Realm.Client.Services;
+using Realm.Client.Services.Steam;
 using Realm.Client.Utils;
 using Realm.Shared.Distribution;
 using Environment = System.Environment;
@@ -50,11 +51,16 @@ public static partial class MapAssetManager
 			if (manifest.Files == null || manifest.Files.Count == 0)
 				return true;
 
+			string mapDir = Path.GetDirectoryName(manifestPath) ?? string.Empty;
+			if (IsInstalledWorkshopDirectory(mapDir))
+			{
+				return !HasMissingDiskFile(manifest, mapDir);
+			}
+
 			var missingHashes = GetMissingHashes(manifest.Files.Values);
 			if (missingHashes.Count > 0)
 				return false;
 
-			string mapDir = Path.GetDirectoryName(manifestPath) ?? string.Empty;
 			if (HasMissingDiskFile(manifest, mapDir))
 			{
 				bool isP2P = manifestPath.Contains("p2p_cache", StringComparison.OrdinalIgnoreCase);
@@ -73,6 +79,23 @@ public static partial class MapAssetManager
 	{
 		string manifestJson = File.ReadAllText(manifestPath);
 		return MapManifest.LoadFromJson(manifestJson) ?? JsonSerializer.Deserialize<MapManifest>(manifestJson);
+	}
+
+	private static bool IsInstalledWorkshopDirectory(string mapDirectory)
+	{
+		if (!SteamWorkshopService.IsAvailable || string.IsNullOrWhiteSpace(mapDirectory)) return false;
+
+		string normalized = Path.GetFullPath(mapDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+		foreach (ulong itemId in SteamWorkshopService.GetSubscribedItemIds())
+		{
+			string? folder = SteamWorkshopService.GetInstalledFolder(itemId);
+			if (string.IsNullOrWhiteSpace(folder)) continue;
+
+			string installed = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+			if (string.Equals(installed, normalized, StringComparison.OrdinalIgnoreCase)) return true;
+		}
+
+		return false;
 	}
 
 	private static bool HasMissingDiskFile(MapManifest manifest, string mapDir)

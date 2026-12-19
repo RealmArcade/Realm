@@ -12,6 +12,7 @@ using Steamworks;
 using Realm.Ecs;
 using Realm.Client.Core;
 using Realm.Client.Services;
+using Realm.Client.Services.Steam;
 using Realm.Client.UI;
 using Realm.Client.Utils;
 using Realm.Shared;
@@ -133,8 +134,6 @@ public partial class LobbyManager : BaseMapTransferNode
 	private string _publishedAdvertisementMap = string.Empty;
 
 	private int _publishedAdvertisementSeats = -1;
-
-	private MapTrustState _publishedMapTrust = MapTrustState.Trusted;
 
 	private ulong _publishedMapWorkshopId;
 
@@ -290,6 +289,7 @@ public partial class LobbyManager : BaseMapTransferNode
 		}
 
 		GameContext.Steam.Start();
+		SteamWorkshopService.RequestSubscribedItemDownloads();
 
 		GameContext.LocalAuthority.Configure(target, Path.Combine(OS.GetUserDataDir(), "logs"), OS.GetUserDataDir());
 		_ = GameContext.LocalAuthority.EnsureStartedAsync();

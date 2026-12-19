@@ -12,4 +12,5 @@ public class DownloadedMapVersionInfo
 	public string FormattedSize { get; set; } = "0 B";
 	public DateTime LastModified { get; set; }
 	public bool IsHackedMap { get; set; }
+	public ulong WorkshopPublishedFileId { get; set; }
 }

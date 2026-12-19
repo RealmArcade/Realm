@@ -2663,7 +2663,6 @@
   "System": "System",
   "✂️ Copy": "KOPIEREN",
   "Matches played": "Gespielte Spiele",
-  "A Realm map, published from the map editor. Version {0}.": "Eine Realm-Karte, veröffentlicht mit dem Karten-Editor. Version {0}.",
   "A join code is for a community event. Leave it empty and anyone who can see the lobby can join.": "Ein Beitrittscode ist für ein Community-Event gedacht. Lass ihn leer, dann kann jeder beitreten, der die Lobby sieht.",
   "App build": "App-Build",
   "Assets you imported from another creator may not be exported into a standalone product without that creator's written permission. A map built from another map's references carries that map's content, so it counts as imported too.": "Assets, die du von einem anderen Ersteller importiert hast, dürfen ohne dessen schriftliche Erlaubnis nicht in ein eigenständiges Produkt exportiert werden. Eine Karte, die auf den Referenzen einer anderen Karte aufbaut, trägt deren Inhalte mit und gilt damit ebenfalls als importiert.",

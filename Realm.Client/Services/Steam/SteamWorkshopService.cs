@@ -2,9 +2,13 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
+using Realm.Shared.Distribution;
+using Realm.Shared.Metadata;
+using Realm.Shared.Services;
 using Realm.Shared.Steam;
 using Steamworks;
 
@@ -24,7 +28,12 @@ public readonly record struct WorkshopMapEntry(
 	bool IsBanned,
 	string PreviewUrl,
 	ERemoteStoragePublishedFileVisibility Visibility,
-	bool AcceptedForUse);
+	float Score,
+	string[] Tags,
+	bool AcceptedForUse)
+{
+	public bool IsVisible => !IsBanned;
+}
 
 public readonly record struct WorkshopPublishProgress(float Fraction, string Stage);
 
@@ -35,10 +44,6 @@ public static class SteamWorkshopService
 	public const string MapNameTagKey = "mapName";
 
 	public const string GameBuildTagKey = "build";
-
-	public const string MapTag = "map";
-
-	public const string AssetPackTag = "asset-pack";
 
 	public const string GreenlitTagKey = "greenlit";
 
@@ -55,6 +60,8 @@ public static class SteamWorkshopService
 	private const uint MaximumMetadataBytes = 8192;
 
 	private const uint MaximumPreviewUrlBytes = 2048;
+
+	private const int MaximumDescriptionBytes = 8000;
 
 	public static bool IsAvailable => GameContext.Steam.IsAvailable;
 
@@ -75,6 +82,7 @@ public static class SteamWorkshopService
 	{
 		if (!IsAvailable) return Failed(GameContext.Steam.UnavailableExplanation);
 		if (!Directory.Exists(contentFolder)) return Failed($"The folder to publish does not exist: {contentFolder}");
+		if (Encoding.UTF8.GetByteCount(description) > MaximumDescriptionBytes) return Failed($"The map description is too long for Steam: it may use at most {MaximumDescriptionBytes} bytes.");
 
 		ulong publishedFileId = existingPublishedFileId;
 		bool needsLegalAgreement = false;
@@ -109,7 +117,7 @@ public static class SteamWorkshopService
 			SteamUGC.SetItemPreview(updateHandle, previewImagePath);
 		}
 
-		var tags = new List<string> { identity.IsAssetPack ? AssetPackTag : MapTag };
+		List<string> tags = CollectWorkshopTags(contentFolder);
 		SteamUGC.SetItemTags(updateHandle, tags, false);
 		SteamUGC.AddItemKeyValueTag(updateHandle, MapNameTagKey, identity.MapName);
 		if (!string.IsNullOrEmpty(identity.GameBuildNumber)) SteamUGC.AddItemKeyValueTag(updateHandle, GameBuildTagKey, identity.GameBuildNumber);
@@ -163,12 +171,12 @@ public static class SteamWorkshopService
 			if (!string.IsNullOrWhiteSpace(searchText)) SteamUGC.SetSearchText(handle, searchText);
 
 			var pageEntries = await RunQueryAsync(handle, cancellationToken);
-			entries.AddRange(pageEntries);
+			entries.AddRange(pageEntries.Where(entry => entry.IsVisible));
 
 			if (pageEntries.Count < ResultsPerPage) break;
 		}
 
-		return entries;
+		return OrderByScore(entries);
 	}
 
 	public static async Task<IReadOnlyList<WorkshopMapEntry>> BrowseByAuthorAsync(ulong creatorSteamId, uint maximumCount, CancellationToken cancellationToken)
@@ -188,8 +196,7 @@ public static class SteamWorkshopService
 
 		SteamUGC.SetReturnTotalOnly(handle, false);
 		IReadOnlyList<WorkshopMapEntry> entries = await RunQueryAsync(handle, cancellationToken);
-		return entries
-			.Where(entry => !entry.IsBanned)
+		return OrderByScore(entries.Where(entry => entry.IsVisible))
 			.Take((int)Math.Max(1, maximumCount))
 			.ToList();
 	}
@@ -216,12 +223,12 @@ public static class SteamWorkshopService
 			if (handle == UGCQueryHandle_t.Invalid) break;
 
 			var pageEntries = await RunQueryAsync(handle, cancellationToken);
-			entries.AddRange(pageEntries.Where(entry => !entry.IsBanned));
+			entries.AddRange(pageEntries.Where(entry => entry.IsVisible));
 
 			if (pageEntries.Count < ResultsPerPage) break;
 		}
 
-		return entries;
+		return OrderByScore(entries);
 	}
 
 	public static async Task<WorkshopMapEntry?> FindByMapNameAsync(string mapName, CancellationToken cancellationToken)
@@ -232,7 +239,6 @@ public static class SteamWorkshopService
 		var entries = await BrowseAsync(mapName, BrowsePageCount, cancellationToken);
 
 		WorkshopMapEntry match = entries
-			.Where(entry => !entry.IsBanned)
 			.Where(entry => MatchesMapName(entry, normalizedName))
 			.OrderByDescending(entry => entry.TimeUpdated)
 			.FirstOrDefault();
@@ -310,38 +316,52 @@ public static class SteamWorkshopService
 		var id = new PublishedFileId_t(publishedFileId);
 		if (!IsInstalled(publishedFileId))
 		{
-			await SubscribeAsync(id, cancellationToken);
-
-			if ((SteamUGC.GetItemState(id) & (uint)EItemState.k_EItemStateSubscribed) == 0)
+			bool subscribed = GetSubscribedItemIds().Contains(publishedFileId);
+			if (!subscribed) subscribed = await SubscribeAsync(id, cancellationToken);
+			if (!subscribed)
 			{
-				GameLog.LogError($"[SteamWorkshop] Steam did not keep the subscription to item {publishedFileId}.");
+				GameLog.LogError($"[SteamWorkshop] Steam did not accept the subscription to item {publishedFileId}.");
 				return false;
 			}
+
+			var downloadResult = new TaskCompletionSource<EResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+			using Callback<DownloadItemResult_t> downloadCallback = Callback<DownloadItemResult_t>.Create(result =>
+			{
+				if (result.m_nPublishedFileId.m_PublishedFileId != publishedFileId) return;
+				if (result.m_unAppID.m_AppId != GameContext.Steam.AppId) return;
+				downloadResult.TrySetResult(result.m_eResult);
+			});
 
 			if (!SteamUGC.DownloadItem(id, true))
 			{
 				GameLog.LogError($"[SteamWorkshop] Steam refused to download item {publishedFileId}.");
 				return false;
 			}
-		}
 
-		long deadline = System.Environment.TickCount64 + (long)DownloadTimeout.TotalMilliseconds;
-		while (!IsInstalled(publishedFileId))
-		{
-			cancellationToken.ThrowIfCancellationRequested();
-
-			if (System.Environment.TickCount64 > deadline)
+			long downloadDeadline = System.Environment.TickCount64 + (long)DownloadTimeout.TotalMilliseconds;
+			while (!IsInstalled(publishedFileId))
 			{
-				GameLog.LogError($"[SteamWorkshop] Item {publishedFileId} did not finish downloading.");
-				return false;
-			}
+				cancellationToken.ThrowIfCancellationRequested();
 
-			if (progressCallback != null && SteamUGC.GetItemDownloadInfo(id, out ulong downloaded, out ulong total) && total > 0)
-			{
-				progressCallback((float)downloaded / total);
-			}
+				if (downloadResult.Task.IsCompleted && downloadResult.Task.Result != EResult.k_EResultOK)
+				{
+					GameLog.LogError($"[SteamWorkshop] Steam could not download item {publishedFileId}: {DescribeResult(downloadResult.Task.Result)}");
+					return false;
+				}
 
-			await Task.Delay(200, cancellationToken);
+				if (System.Environment.TickCount64 > downloadDeadline)
+				{
+					GameLog.LogError($"[SteamWorkshop] Item {publishedFileId} did not finish downloading.");
+					return false;
+				}
+
+				if (progressCallback != null && SteamUGC.GetItemDownloadInfo(id, out ulong downloaded, out ulong total) && total > 0)
+				{
+					progressCallback((float)downloaded / total);
+				}
+
+				await Task.Delay(200, cancellationToken);
+			}
 		}
 
 		progressCallback?.Invoke(1f);
@@ -355,15 +375,96 @@ public static class SteamWorkshopService
 		uint state = SteamUGC.GetItemState(new PublishedFileId_t(publishedFileId));
 		bool installed = (state & (uint)EItemState.k_EItemStateInstalled) != 0;
 		bool needsUpdate = (state & (uint)EItemState.k_EItemStateNeedsUpdate) != 0;
-		return installed && !needsUpdate;
+		if (installed && !needsUpdate) return true;
+
+		return GetWorkshopContentFolder(publishedFileId) != null;
 	}
 
 	public static string? GetInstalledFolder(ulong publishedFileId)
 	{
 		if (!IsAvailable || publishedFileId == 0) return null;
 
-		if (!SteamUGC.GetItemInstallInfo(new PublishedFileId_t(publishedFileId), out _, out string folder, 1024, out _)) return null;
-		return string.IsNullOrWhiteSpace(folder) ? null : folder;
+		if (SteamUGC.GetItemInstallInfo(new PublishedFileId_t(publishedFileId), out _, out string folder, 1024, out _) && !string.IsNullOrWhiteSpace(folder)) return folder;
+		return GetWorkshopContentFolder(publishedFileId);
+	}
+
+	private static string? GetWorkshopContentFolder(ulong publishedFileId)
+	{
+		string? folder = GetWorkshopContentDirectory(publishedFileId);
+		return folder != null && File.Exists(Path.Combine(folder, "manifest.json")) ? folder : null;
+	}
+
+	private static string? GetWorkshopContentDirectory(ulong publishedFileId)
+	{
+		if (!IsAvailable || publishedFileId == 0) return null;
+		if (SteamApps.GetAppInstallDir(ConsumerAppId, out string appFolder, 1024) == 0 || string.IsNullOrWhiteSpace(appFolder)) return null;
+
+		string trimmedAppFolder = appFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+		DirectoryInfo? steamAppsDir = Directory.GetParent(trimmedAppFolder)?.Parent;
+		if (steamAppsDir == null) return null;
+
+		string folder = Path.Combine(steamAppsDir.FullName, "workshop", "content", GameContext.Steam.AppId.ToString(), publishedFileId.ToString());
+		return Directory.Exists(folder) ? folder : null;
+	}
+
+	public static string? FindInstalledMapFolder(string mapName, string? version = null)
+	{
+		if (!IsAvailable || string.IsNullOrWhiteSpace(mapName)) return null;
+
+		string normalizedName = NormalizeMapName(mapName);
+		string normalizedVersion = NormalizeVersion(version);
+		foreach (ulong itemId in GetSubscribedItemIds())
+		{
+			string? folder = GetInstalledFolder(itemId);
+			if (string.IsNullOrWhiteSpace(folder)) continue;
+
+			string manifestPath = Path.Combine(folder, "manifest.json");
+			if (!File.Exists(manifestPath)) continue;
+
+			try
+			{
+				MapManifest manifest = MapManifest.LoadFromFile(manifestPath);
+				string candidateName = !string.IsNullOrWhiteSpace(manifest.MapName) ? manifest.MapName : itemId.ToString();
+				if (NormalizeMapName(candidateName) != normalizedName) continue;
+				if (normalizedVersion.Length > 0 && !string.Equals(NormalizeVersion(manifest.Version), normalizedVersion, StringComparison.OrdinalIgnoreCase)) continue;
+				return folder;
+			}
+			catch
+			{
+			}
+		}
+
+		return null;
+	}
+
+	public static string? FindInstalledManifestPath(string mapName, string? version = null)
+	{
+		string? folder = FindInstalledMapFolder(mapName, version);
+		return string.IsNullOrWhiteSpace(folder) ? null : Path.Combine(folder, "manifest.json");
+	}
+
+	public static int RequestSubscribedItemDownloads()
+	{
+		if (!IsAvailable) return 0;
+
+		int requested = 0;
+		foreach (ulong itemId in GetSubscribedItemIds())
+		{
+			if (IsInstalled(itemId)) continue;
+
+			var id = new PublishedFileId_t(itemId);
+			if (SteamUGC.DownloadItem(id, true))
+			{
+				requested++;
+				GameLog.LogToConsole($"[SteamWorkshop] Steam started the download for subscribed item {itemId}.");
+			}
+			else
+			{
+				GameLog.LogError($"[SteamWorkshop] Steam refused to download subscribed item {itemId}. State=0x{(uint)SteamUGC.GetItemState(id):X}.");
+			}
+		}
+
+		return requested;
 	}
 
 	public static ulong[] GetSubscribedItemIds()
@@ -394,6 +495,35 @@ public static class SteamWorkshopService
 		if (!call.Track(apiCall)) return false;
 
 		return await WithTimeout(pending.Task, CallTimeout).ConfigureAwait(true);
+	}
+
+	public static async Task<bool> UninstallAsync(ulong publishedFileId)
+	{
+		if (!IsAvailable || publishedFileId == 0) return false;
+
+		string? folder = GetInstalledFolder(publishedFileId) ?? GetWorkshopContentDirectory(publishedFileId);
+		bool unsubscribed = await UnsubscribeAsync(publishedFileId);
+		if (!unsubscribed)
+		{
+			GameLog.LogError($"[SteamWorkshop] Steam did not unsubscribe from item {publishedFileId}.");
+			return false;
+		}
+
+		if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+		{
+			GameLog.LogToConsole($"[SteamWorkshop] Unsubscribed from item {publishedFileId}.");
+			return true;
+		}
+
+		if (!DirectoryDeletion.TryDelete(folder, out string deletionError))
+		{
+			GameLog.LogError($"[SteamWorkshop] Unsubscribed from item {publishedFileId}, but could not remove its folder: {deletionError}");
+			return false;
+		}
+
+		MapFirstUsePinStore.RemoveForDirectory(OS.GetUserDataDir(), folder);
+		GameLog.LogToConsole($"[SteamWorkshop] Removed Workshop item {publishedFileId} from disk.");
+		return true;
 	}
 
 	private static bool Failed(string reason, ulong publishedFileId = 0)
@@ -532,6 +662,8 @@ public static class SteamWorkshopService
 					details.m_bBanned,
 					SteamUGC.GetQueryUGCPreviewURL(handle, index, out string previewUrl, MaximumPreviewUrlBytes) ? previewUrl : string.Empty,
 					details.m_eVisibility,
+					details.m_flScore,
+					ParseWorkshopTags(details.m_rgchTags),
 					details.m_bAcceptedForUse));
 			}
 
@@ -564,6 +696,56 @@ public static class SteamWorkshopService
 		}
 	}
 
+	private static List<WorkshopMapEntry> OrderByScore(IEnumerable<WorkshopMapEntry> entries)
+	{
+		return entries
+			.OrderByDescending(entry => entry.Score)
+			.ThenBy(entry => entry.Title, StringComparer.OrdinalIgnoreCase)
+			.ToList();
+	}
+
+	private static string[] ParseWorkshopTags(string? rawTags)
+	{
+		if (string.IsNullOrWhiteSpace(rawTags)) return Array.Empty<string>();
+		return rawTags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+	}
+
+	private static List<string> CollectWorkshopTags(string contentFolder)
+	{
+		var tags = new List<string>();
+		try
+		{
+			MapMetadata metadata = MapFileService.LoadMetadata(contentFolder);
+			MapInfoMetadata? properties = metadata.MapProperties;
+			if (properties == null) return tags;
+
+			AddWorkshopTag(tags, properties.MapType);
+			if (properties.Tags == null) return tags;
+
+			foreach (string? tag in properties.Tags)
+			{
+				AddWorkshopTag(tags, tag);
+			}
+		}
+		catch (Exception exception)
+		{
+			GameLog.LogError($"[SteamWorkshop] The map's tags could not be read from '{contentFolder}': {exception.Message}");
+		}
+
+		return tags;
+	}
+
+	private static void AddWorkshopTag(List<string> tags, string? tag)
+	{
+		if (string.IsNullOrWhiteSpace(tag)) return;
+
+		string trimmed = tag.Replace(',', ' ').Trim();
+		if (trimmed.Length == 0) return;
+		if (tags.Any(existing => string.Equals(existing, trimmed, StringComparison.OrdinalIgnoreCase))) return;
+
+		tags.Add(trimmed);
+	}
+
 	private static bool MatchesMapName(WorkshopMapEntry entry, string normalizedMapName)
 	{
 		if (NormalizeMapName(entry.Identity.MapName) == normalizedMapName) return true;
@@ -573,6 +755,16 @@ public static class SteamWorkshopService
 	private static string NormalizeMapName(string name)
 	{
 		return string.Concat(name.Where(character => !char.IsWhiteSpace(character) && character != '_')).ToLowerInvariant();
+	}
+
+	private static string NormalizeVersion(string? version)
+	{
+		if (string.IsNullOrWhiteSpace(version)) return string.Empty;
+
+		string cleaned = version.Trim();
+		int parenIndex = cleaned.IndexOf('(');
+		if (parenIndex >= 0) cleaned = cleaned.Substring(0, parenIndex).Trim();
+		return cleaned.TrimStart('v', 'V').Trim();
 	}
 
 	private static string DescribeUpdateStatus(EItemUpdateStatus status)
@@ -599,7 +791,7 @@ public static class SteamWorkshopService
 			EResult.k_EResultFileNotFound => "Steam could not read the files being published.",
 			EResult.k_EResultLimitExceeded => "The item is too large for Steam Workshop.",
 			EResult.k_EResultAccessDenied => "This account is not allowed to publish this item.",
-			EResult.k_EResultInvalidParam => "Steam rejected part of the item's description.",
+			EResult.k_EResultInvalidParam => "Steam rejected the Workshop item settings. Check that Workshop and ISteamUGC for file transfer are enabled and published for this App ID, the item belongs to this App ID, and the preview image is valid.",
 			_ => $"Steam answered {result}."
 		};
 	}

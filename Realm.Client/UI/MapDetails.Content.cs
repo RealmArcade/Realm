@@ -26,45 +26,39 @@ public partial class MapDetails
 
 		if (_mapData == null) return;
 
-		CreateFeatureRow(TranslationServer.Translate("Steam Workshop"), _mapData.WorkshopId != 0);
-		CreateFeatureRow(TranslationServer.Translate("Community rated"), _mapData.VotesUp + _mapData.VotesDown > 0);
-		CreateFeatureRow(TranslationServer.Translate("Local map"), _mapData.IsLocalMap);
+		if (_mapData.Tags.Count == 0)
+		{
+			AddFeatureTagRow(TranslationServer.Translate("No tags listed"), false);
+			return;
+		}
+
+		foreach (string tag in _mapData.Tags)
+		{
+			AddFeatureTagRow(MapTagCatalog.GetDisplayName(tag), true);
+		}
 	}
 
-	private void CreateFeatureRow(string feat, bool isActive)
+	private void AddFeatureTagRow(string tag, bool isListed)
 	{
 		var rowPanel = new PanelContainer();
-		rowPanel.Name = "RowPanel_PanelContainer";
+		rowPanel.Name = "TagRow_PanelContainer";
 		rowPanel.AddThemeStyleboxOverride("panel", UIStyle.CreateCardPlate(
-			isActive ? new Color(0.03f, 0.05f, 0.08f, 0.65f) : new Color(0.02f, 0.03f, 0.04f, 0.35f),
-			isActive ? new Color(0.15f, 0.65f, 1.0f, 0.5f) : new Color(0.35f, 0.3f, 0.22f, 0.25f),
+			isListed ? new Color(0.03f, 0.05f, 0.08f, 0.65f) : new Color(0.02f, 0.03f, 0.04f, 0.35f),
+			isListed ? new Color(0.15f, 0.65f, 1.0f, 0.5f) : new Color(0.35f, 0.3f, 0.22f, 0.25f),
 			1, 6, 12, 12, 8, 8));
-
-		var hBox = new HBoxContainer();
-		hBox.Name = "HBox_HBoxContainer";
-		hBox.AddThemeConstantOverride("separation", 10);
-		rowPanel.AddChild(hBox);
-
-		var iconRect = new TextureRect();
-		iconRect.Name = "IconRect_TextureRect";
-		iconRect.CustomMinimumSize = new Vector2(22, 22);
-		iconRect.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
-		iconRect.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
-		iconRect.Texture = LoadTextureSafe(isActive ? "res://Assets/UI/checked_box.webp" : "res://Assets/UI/unchecked_box.webp");
-		hBox.AddChild(iconRect);
 
 		var label = new Label();
 		label.Name = "Label_Label";
-		label.Text = feat;
+		label.Text = tag;
 		label.VerticalAlignment = VerticalAlignment.Center;
-		label.AddThemeColorOverride("font_color", isActive ? new Color(0.92f, 0.95f, 1.0f) : new Color(0.55f, 0.58f, 0.65f));
+		label.AddThemeColorOverride("font_color", isListed ? new Color(0.92f, 0.95f, 1.0f) : new Color(0.55f, 0.58f, 0.65f));
 		label.AddThemeFontSizeOverride("font_size", 13);
 		label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-		hBox.AddChild(label);
+		rowPanel.AddChild(label);
 
 		AttachHoverAnimation(rowPanel, 1.03f,
-			isActive ? UIStyle.ColorCyanGlow : UIStyle.ColorGold,
-			isActive ? new Color(0.15f, 0.65f, 1.0f, 0.5f) : new Color(0.35f, 0.3f, 0.22f, 0.25f));
+			isListed ? UIStyle.ColorCyanGlow : UIStyle.ColorGold,
+			isListed ? new Color(0.15f, 0.65f, 1.0f, 0.5f) : new Color(0.35f, 0.3f, 0.22f, 0.25f));
 
 		_featuresList.AddChild(rowPanel);
 	}
@@ -75,20 +69,14 @@ public partial class MapDetails
 
 		_votesRow1.Text = totalVotes > 0
 			? string.Format(TranslationServer.Translate("{0}% positive — {1} votes"), _mapData.PositivePercent, totalVotes)
-			: TranslationServer.Translate("No Steam Workshop votes yet");
+			: TranslationServer.Translate("No Votes");
 		_votesRow1.AddThemeColorOverride("font_color", new Color(0.85f, 0.85f, 0.9f));
 		_votesRow1.AddThemeFontSizeOverride("font_size", 12);
 
+		_votesRow2.Visible = totalVotes > 0;
 		_votesRow2.Text = string.Format(TranslationServer.Translate("{0} up, {1} down"), _mapData.VotesUp, _mapData.VotesDown);
 		_votesRow2.AddThemeColorOverride("font_color", new Color(0.85f, 0.85f, 0.9f));
 		_votesRow2.AddThemeFontSizeOverride("font_size", 12);
-
-		string badge = MapTrustPolicy.DescribeBadge(_mapData.Trust);
-		_votesRow3.Text = badge.Length > 0
-			? $"{badge}: {MapTrustPolicy.DescribeTooltip(_mapData.Trust)}"
-			: TranslationServer.Translate("Trusted by the Steam Workshop");
-		_votesRow3.AddThemeColorOverride("font_color", _mapData.Trust.IsTrusted ? UIStyle.ColorGold : UIStyle.ColorGoldDull);
-		_votesRow3.AddThemeFontSizeOverride("font_size", 12);
 	}
 
 	private void PopulateGameplayStats()
@@ -100,7 +88,9 @@ public partial class MapDetails
 
 		if (_mapData == null) return;
 
-		AddStatRow(_gameplayStatsContainer, "res://Assets/UI/gold_g.webp", "POSITIVE: {0}%", _mapData.PositivePercent);
+		long totalVotes = _mapData.VotesUp + _mapData.VotesDown;
+		if (totalVotes > 0) AddStatRow(_gameplayStatsContainer, "res://Assets/UI/gold_g.webp", "POSITIVE: {0}%", _mapData.PositivePercent);
+		else AddStatRow(_gameplayStatsContainer, "res://Assets/UI/gold_g.webp", "POSITIVE: {0}", TranslationServer.Translate("No Votes"));
 		AddStatRow(_gameplayStatsContainer, "res://Assets/UI/alliance_flag.webp", "VOTES: {0}", _mapData.VotesUp + _mapData.VotesDown);
 		AddStatRow(_gameplayStatsContainer, "res://Assets/UI/clock.webp", "LAST UPDATED: {0}",
 			_mapData.UpdatedOn?.ToString("yyyy-MM-dd") ?? TranslationServer.Translate("unknown"));

@@ -340,20 +340,28 @@ public partial class LobbyCreate
 
 	private void RefreshVersionsForSelectedMap(MapBriefingDetails selectedMap, string? targetVersion = null)
 	{
-		_availableVersions = MapInfoHelper.GetDownloadedVersionsForMap(selectedMap.PathName, selectedMap.DisplayName);
+		List<string> downloadedVersions = MapInfoHelper.GetDownloadedVersionsForMap(selectedMap.PathName, selectedMap.DisplayName);
+		_availableVersions.Clear();
 		_versionSelectButton.Clear();
 		int selectedVersionIdx = 0;
 
-		for (int i = 0; i < _availableVersions.Count; i++)
+		for (int i = 0; i < downloadedVersions.Count; i++)
 		{
-			string ver = _availableVersions[i];
-			string label = !string.IsNullOrWhiteSpace(ver) ? $"v{ver.TrimStart('v', 'V')}" : "v1.0.0";
+			string displayVersion = downloadedVersions[i];
+			string rawVersion = displayVersion.Trim();
+			if (rawVersion.StartsWith("v", StringComparison.OrdinalIgnoreCase)) rawVersion = rawVersion.Substring(1).Trim();
+			int parenIndex = rawVersion.IndexOf('(');
+			if (parenIndex >= 0) rawVersion = rawVersion.Substring(0, parenIndex).Trim();
+			if (rawVersion.Length == 0) rawVersion = "1.0.0";
+
+			_availableVersions.Add(rawVersion);
+			string label = displayVersion.StartsWith("v", StringComparison.OrdinalIgnoreCase) ? displayVersion : "v" + displayVersion;
 			_versionSelectButton.AddItem(label, i);
 
 			if (!string.IsNullOrEmpty(targetVersion))
 			{
 				string cleanTarget = targetVersion.TrimStart('v', 'V');
-				if (ver.Contains(cleanTarget, StringComparison.OrdinalIgnoreCase) || label.Contains(cleanTarget, StringComparison.OrdinalIgnoreCase))
+				if (rawVersion.Equals(cleanTarget, StringComparison.OrdinalIgnoreCase) || label.Contains(cleanTarget, StringComparison.OrdinalIgnoreCase))
 				{
 					selectedVersionIdx = i;
 				}

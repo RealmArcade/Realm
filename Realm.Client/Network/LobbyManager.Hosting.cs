@@ -331,8 +331,6 @@ public partial class LobbyManager
 		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.ModeKey, "Melee");
 		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.SeatsKey, MaxPlayers.ToString(CultureInfo.InvariantCulture));
 		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.RequiresCodeKey, requiresCode ? "1" : "0");
-		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.MapTrustKey, _publishedMapTrust.IsTrusted ? "1" : "0");
-		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.MapTrustReasonKey, ((int)_publishedMapTrust.Reason).ToString(CultureInfo.InvariantCulture));
 	}
 
 	private string AdvertisedMapHash()
@@ -364,24 +362,21 @@ public partial class LobbyManager
 		return _publishedMapWorkshopId;
 	}
 
-	private async Task<MapTrustState> ResolveHostedMapTrustAsync()
+	private async Task ResolveHostedMapWorkshopIdAsync()
 	{
-		if (!SteamWorkshopService.IsAvailable) return MapTrustPolicy.EvaluateUnpublished();
+		if (!SteamWorkshopService.IsAvailable) return;
 
 		try
 		{
 			WorkshopMapEntry? item = await SteamWorkshopService.FindOwnedByMapNameAsync(ActiveMapName, GameContext.Steam.SteamId, CancellationToken.None)
 				?? await MapProvisioningService.FindLatestPublishedAsync(ActiveMapName);
-			if (item == null) return MapTrustPolicy.EvaluateUnpublished();
+			if (item == null || !item.Value.IsVisible) return;
 
-			WorkshopMapEntry published = item.Value;
-			_publishedMapWorkshopId = published.PublishedFileId;
-			return MapTrustPolicy.Evaluate(published.PublishedFileId, published.AcceptedForUse, published.VotesUp, published.VotesDown, published.TimeUpdated);
+			_publishedMapWorkshopId = item.Value.PublishedFileId;
 		}
 		catch (Exception exception)
 		{
-			GameLog.LogToConsole($"[LobbyManager] the Workshop could not vouch for '{ActiveMapName}', so the lobby states it as untrusted: {exception.Message}");
-			return MapTrustPolicy.EvaluateUnpublished();
+			GameLog.LogToConsole($"[LobbyManager] the Workshop item for '{ActiveMapName}' could not be resolved: {exception.Message}");
 		}
 	}
 
@@ -420,7 +415,7 @@ public partial class LobbyManager
 		SteamLobbyDirectory.SetVisibility(steamLobbyId, HostedVisibility);
 
 		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.HostSteamIdKey, GameContext.Steam.SteamId.ToString(CultureInfo.InvariantCulture));
-		_publishedMapTrust = await ResolveHostedMapTrustAsync();
+		await ResolveHostedMapWorkshopIdAsync();
 		PublishHostedLobbyMetadata(requiresCode);
 
 		LobbyPort = prepared.Port;

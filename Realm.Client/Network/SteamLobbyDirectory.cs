@@ -29,10 +29,6 @@ public static class SteamLobbyDirectory
 
 	public const string HostSteamIdKey = "hostSteamId";
 
-	public const string MapTrustKey = "mapTrust";
-
-	public const string MapTrustReasonKey = "mapTrustReason";
-
 	public const string RequiresCodeKey = "requiresCode";
 
 	public const int MaximumSteamLobbyMembers = 250;

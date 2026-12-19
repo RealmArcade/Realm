@@ -38,9 +38,11 @@ public class MapData
 
 	public int PositivePercent { get; set; }
 
-	public DateTimeOffset? UpdatedOn { get; set; }
+	public float Score { get; set; }
 
-	public MapTrustState Trust { get; set; } = MapTrustState.Trusted;
+	public List<string> Tags { get; set; } = new();
+
+	public DateTimeOffset? UpdatedOn { get; set; }
 
 	public bool IsLocalMap { get; set; }
 
@@ -76,8 +78,9 @@ public class MapData
 			VotesUp = entry.VotesUp,
 			VotesDown = entry.VotesDown,
 			PositivePercent = totalVotes > 0 ? (int)(entry.VotesUp * 100 / totalVotes) : 0,
+			Score = entry.Score,
+			Tags = entry.Tags != null ? new List<string>(entry.Tags) : new List<string>(),
 			UpdatedOn = entry.TimeUpdated > 0 ? DateTimeOffset.FromUnixTimeSeconds(entry.TimeUpdated) : null,
-			Trust = MapTrustPolicy.Evaluate(entry.PublishedFileId, entry.AcceptedForUse, entry.VotesUp, entry.VotesDown, entry.TimeUpdated),
 			IsLocalMap = false,
 			FileSize = $"{entry.FileSizeBytes / (1024.0 * 1024.0):F1} MB",
 			EngineVersion = entry.Identity.GameBuildNumber,
@@ -104,7 +107,6 @@ public class MapData
 			ThumbnailPath = string.Empty,
 			Description = string.Empty,
 			PreviewImages = Array.Empty<string>(),
-			Trust = MapTrustPolicy.EvaluateUnpublished(),
 			IsLocalMap = true,
 			FileSize = string.Empty,
 			EngineVersion = RealmVersion.GameBuildNumber,

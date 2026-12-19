@@ -42,7 +42,6 @@ public partial class LobbyBrowser : Control
 	private Button _hostButton = null!;
 	private LineEdit _searchBar = null!;
 	private readonly List<(string Tag, CheckBox CheckBox)> _tagFilters = new();
-	private CheckBox _trustedOnlyCheck = null!;
 	private VBoxContainer _lobbyListContainer = null!;
 
 	private Label _browserTitle = null!;
@@ -68,7 +67,6 @@ public partial class LobbyBrowser : Control
 		_hostButton = GetNode<Button>("HostButton");
 
 		_searchBar = GetNode<LineEdit>("SearchBar");
-		_trustedOnlyCheck = GetNode<CheckBox>("FilterPanel/VBoxContainer/TrustedOnlyCheck");
 		_lobbyListContainer = GetNode<VBoxContainer>("LobbyPanel/VBoxContainer/ScrollContainer/LobbyListContainer");
 
 
@@ -237,11 +235,6 @@ public partial class LobbyBrowser : Control
 			tagFilterColumn.AddChild(checkBox);
 			_tagFilters.Add((tag, checkBox));
 		}
-
-		_trustedOnlyCheck.Text = TranslationServer.Translate("Trusted maps only");
-		_trustedOnlyCheck.TooltipText = TranslationServer.Translate("Hide lobbies whose map Steam does not vouch for yet. Off by default: every lobby is listed.");
-		_trustedOnlyCheck.ButtonPressed = false;
-		SetupFilterCheckbox(_trustedOnlyCheck);
 
 	}
 

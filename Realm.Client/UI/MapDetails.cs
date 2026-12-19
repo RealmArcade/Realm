@@ -40,6 +40,9 @@ public partial class MapDetails : Control
 	private Button _discordButton = null!;
 	private Button _otherMapsButton = null!;
 	private TextureRect _creatorAvatar = null!;
+	private HBoxContainer _headerIdentityRow = null!;
+	private VBoxContainer _headerIdentityText = null!;
+	private HFlowContainer _headerLinks = null!;
 	private HBoxContainer _otherMapsStrip = null!;
 	private AttributionPopover _attributionPopover = null!;
 
@@ -69,7 +72,6 @@ public partial class MapDetails : Control
 	private HBoxContainer _starsRow1 = null!;
 	private Label _votesRow1 = null!;
 	private Label _votesRow2 = null!;
-	private Label _votesRow3 = null!;
 
 	private Label _gameplayTitle = null!;
 	private VBoxContainer _gameplayStatsContainer = null!;
@@ -108,6 +110,7 @@ public partial class MapDetails : Control
 		_headerPanel = GetNode<PanelContainer>("HeaderPanel");
 		_titleLabel = GetNode<Label>("HeaderPanel/VBoxContainer/TitleLabel");
 		_creatorLabel = GetNode<Label>("HeaderPanel/VBoxContainer/CreatorLabel");
+		SetupHeaderLayout();
 		SetupAttributionButton();
 		SetupSteamLinks();
 
@@ -139,7 +142,6 @@ public partial class MapDetails : Control
 		_ratingTitle = GetNode<Label>("StatsPanel/VBoxContainer/ScrollContainer/ContentVBox/RatingTitle");
 		_votesRow1 = GetNode<Label>("StatsPanel/VBoxContainer/ScrollContainer/ContentVBox/RatingGrid/Row1Votes");
 		_votesRow2 = GetNode<Label>("StatsPanel/VBoxContainer/ScrollContainer/ContentVBox/RatingGrid/Row2Votes");
-		_votesRow3 = GetNode<Label>("StatsPanel/VBoxContainer/ScrollContainer/ContentVBox/RatingGrid/Row3Votes");
 
 		_gameplayTitle = GetNode<Label>("StatsPanel/VBoxContainer/ScrollContainer/ContentVBox/GameplayTitle");
 		_gameplayStatsContainer = GetNode<VBoxContainer>("StatsPanel/VBoxContainer/ScrollContainer/ContentVBox/GameplayStatsContainer");
@@ -250,6 +252,30 @@ public partial class MapDetails : Control
 		UpdateVersionDisplay();
 	}
 
+	private void SetupHeaderLayout()
+	{
+		var headerVBox = _headerPanel.GetNode<VBoxContainer>("VBoxContainer");
+
+		_headerIdentityRow = new HBoxContainer { Name = "IdentityRow_HBoxContainer", Alignment = BoxContainer.AlignmentMode.Center };
+		_headerIdentityRow.AddThemeConstantOverride("separation", 10);
+
+		_headerIdentityText = new VBoxContainer { Name = "IdentityText_VBoxContainer", Alignment = BoxContainer.AlignmentMode.Center };
+		_headerIdentityText.AddThemeConstantOverride("separation", 0);
+
+		headerVBox.RemoveChild(_titleLabel);
+		headerVBox.RemoveChild(_creatorLabel);
+		_headerIdentityText.AddChild(_titleLabel);
+		_headerIdentityText.AddChild(_creatorLabel);
+		_headerIdentityRow.AddChild(_headerIdentityText);
+		headerVBox.AddChild(_headerIdentityRow);
+		headerVBox.MoveChild(_headerIdentityRow, 0);
+
+		_headerLinks = new HFlowContainer { Name = "HeaderLinks_HFlowContainer", Alignment = FlowContainer.AlignmentMode.Center };
+		_headerLinks.AddThemeConstantOverride("h_separation", 8);
+		_headerLinks.AddThemeConstantOverride("v_separation", 2);
+		headerVBox.AddChild(_headerLinks);
+	}
+
 	private void SetupSteamLinks()
 	{
 		_creatorAvatar = new TextureRect();
@@ -258,8 +284,8 @@ public partial class MapDetails : Control
 		_creatorAvatar.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
 		_creatorAvatar.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
 		_creatorAvatar.Visible = false;
-		_headerPanel.GetNode<VBoxContainer>("VBoxContainer").AddChild(_creatorAvatar);
-		_headerPanel.GetNode<VBoxContainer>("VBoxContainer").MoveChild(_creatorAvatar, _creatorLabel.GetIndex());
+		_headerIdentityRow.AddChild(_creatorAvatar);
+		_headerIdentityRow.MoveChild(_creatorAvatar, 0);
 
 		_otherMapsStrip = new HBoxContainer();
 		_otherMapsStrip.Name = "OtherMapsStrip_HBoxContainer";
@@ -325,7 +351,10 @@ public partial class MapDetails : Control
 				var itemButton = new Button();
 				itemButton.Name = $"OtherMap_{entry.PublishedFileId}_Button";
 				itemButton.Text = entry.Title;
-				itemButton.TooltipText = string.Format(TranslationServer.Translate("{0} at {1}% positive"), entry.Title, entry.VotesUp + entry.VotesDown > 0 ? (int)(entry.VotesUp * 100 / (entry.VotesUp + entry.VotesDown)) : 0);
+				long totalVotes = entry.VotesUp + entry.VotesDown;
+				itemButton.TooltipText = totalVotes > 0
+					? string.Format(TranslationServer.Translate("{0} at {1}% positive"), entry.Title, (int)(entry.VotesUp * 100 / totalVotes))
+					: $"{entry.Title}: {TranslationServer.Translate("No Votes")}";
 				itemButton.Set("icon_max_width", 0);
 				itemButton.FocusMode = FocusModeEnum.None;
 				itemButton.CustomMinimumSize = new Vector2(150, 24);
@@ -358,7 +387,7 @@ public partial class MapDetails : Control
 		button.FocusMode = FocusModeEnum.None;
 		button.AddThemeFontSizeOverride("font_size", 11);
 		UIStyle.ApplyButtonStyleBoxesClearingFocus(button);
-		_headerPanel.GetNode<VBoxContainer>("VBoxContainer").AddChild(button);
+		_headerLinks.AddChild(button);
 		button.Visible = false;
 		return button;
 	}
@@ -376,7 +405,7 @@ public partial class MapDetails : Control
 		_attributionButton.AddThemeFontSizeOverride("font_size", 11);
 		UIStyle.ApplyButtonStyleBoxesClearingFocus(_attributionButton);
 		_attributionButton.Pressed += OnAttributionPressed;
-		_headerPanel.GetNode<VBoxContainer>("VBoxContainer").AddChild(_attributionButton);
+		_headerLinks.AddChild(_attributionButton);
 	}
 
 	private void OnAttributionPressed()
@@ -475,6 +504,12 @@ public partial class MapDetails : Control
 			_carouselSlider.Value = 0;
 			UpdateCarousel();
 		}
+		else
+		{
+			_carouselSlider.MaxValue = 0;
+			_carouselSlider.Value = 0;
+			_texCenter.Texture = UIStyle.EmptyBlackTexture;
+		}
 
 		PopulateRatings();
 		PopulateGameplayStats();
@@ -518,11 +553,27 @@ public partial class MapDetails : Control
 
 	private void UpdateCenterTexture()
 	{
-		Texture2D? centerTex = LoadTextureSafe(_mapData.PreviewImages[_carouselIndex]);
+		string source = _mapData.PreviewImages[_carouselIndex];
+		Texture2D? centerTex = LoadTextureSafe(source);
 		if (centerTex != null)
 		{
 			_texCenter.Texture = centerTex;
+			return;
 		}
+
+		_texCenter.Texture = UIStyle.EmptyBlackTexture;
+		if (RemoteTextureLoader.IsRemote(source))
+		{
+			LoadRemoteTextureAsync(_texCenter, source, _mapData, _carouselIndex);
+		}
+	}
+
+	private async void LoadRemoteTextureAsync(TextureRect target, string source, MapData map, int index)
+	{
+		Texture2D? texture = await RemoteTextureLoader.LoadAsync(source);
+		if (texture == null || !GodotObject.IsInstanceValid(target)) return;
+		if (!ReferenceEquals(_mapData, map) || _carouselIndex != index) return;
+		target.Texture = texture;
 	}
 
 	private bool CheckForMapFrame()
@@ -548,6 +599,8 @@ public partial class MapDetails : Control
 
 	private Texture2D? LoadTextureSafe(string resPath)
 	{
+		if (string.IsNullOrWhiteSpace(resPath)) return null;
+		if (RemoteTextureLoader.IsRemote(resPath)) return RemoteTextureLoader.GetCached(resPath);
 		return TrimmedTextureLoader.LoadTrimmedTexture(resPath);
 	}
 

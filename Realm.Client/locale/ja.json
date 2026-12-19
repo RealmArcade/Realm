@@ -2663,7 +2663,6 @@
   "System": "システム",
   "✂️ Copy": "コピー",
   "Matches played": "試合数",
-  "A Realm map, published from the map editor. Version {0}.": "マップエディタから公開された Realm のマップです。バージョン {0}。",
   "A join code is for a community event. Leave it empty and anyone who can see the lobby can join.": "参加コードはコミュニティイベント用です。空にすると、ロビーが見える人なら誰でも参加できます。",
   "App build": "アプリのビルド",
   "Assets you imported from another creator may not be exported into a standalone product without that creator's written permission. A map built from another map's references carries that map's content, so it counts as imported too.": "他のクリエイターからインポートしたアセットは、そのクリエイターの書面による許可なく単体製品としてエクスポートできません。他のマップの参照から作られたマップはその内容を引き継ぐため、同様にインポートとみなされます。",

@@ -17,7 +17,7 @@ public static class MapCatalogFilter
 
 		if (selectedCategory == FeaturedCategory)
 		{
-			return maps.Where(m => m.Trust.Level == MapTrustLevel.Verified || m.VotesUp + m.VotesDown >= FeaturedMinimumVotes);
+			return maps.Where(m => m.VotesUp + m.VotesDown >= FeaturedMinimumVotes);
 		}
 
 		return maps.Where(m => m.Genre.Contains(selectedCategory) || m.MapId.Contains(selectedCategory));

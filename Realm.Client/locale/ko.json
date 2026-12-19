@@ -2663,7 +2663,6 @@
   "System": "시스템",
   "✂️ Copy": "복사",
   "Matches played": "플레이한 경기",
-  "A Realm map, published from the map editor. Version {0}.": "맵 편집기에서 게시한 Realm 맵입니다. 버전 {0}.",
   "A join code is for a community event. Leave it empty and anyone who can see the lobby can join.": "참가 코드는 커뮤니티 이벤트용입니다. 비워 두면 로비를 볼 수 있는 사람은 누구나 참가할 수 있습니다.",
   "App build": "앱 빌드",
   "Assets you imported from another creator may not be exported into a standalone product without that creator's written permission. A map built from another map's references carries that map's content, so it counts as imported too.": "다른 제작자에게서 가져온 에셋은 그 제작자의 서면 허가 없이 독립 제품으로 내보낼 수 없습니다. 다른 맵의 참조로 만든 맵은 그 내용을 함께 담으므로 역시 가져온 것으로 간주됩니다.",

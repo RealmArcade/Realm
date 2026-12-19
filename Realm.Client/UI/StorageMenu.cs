@@ -55,10 +55,18 @@ public partial class StorageMenu : Control
 		RefreshDownloadedMaps();
 	}
 
-	private void OnOpenInEditorPressed(string mapTitle, string casVersionDirectory)
+	private void OnOpenInEditorPressed(string mapTitle, DownloadedMapVersionInfo version)
 	{
+		string casVersionDirectory = version.DirectoryPath;
 		if (string.IsNullOrEmpty(casVersionDirectory) || !Directory.Exists(casVersionDirectory))
 		{
+			return;
+		}
+
+		if (version.WorkshopPublishedFileId != 0)
+		{
+			MapEditorHUD.RequestOpenFromCas(casVersionDirectory, null, promptForSaveOnSave: true);
+			GameContext.UserInterface?.TransitionTo(GameScreen.MapEditorHUD);
 			return;
 		}
 

@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using Godot;
 using Realm.Client.Core;
 using Realm.Client.Services;
@@ -23,7 +24,7 @@ public partial class MapSettingsDialog : FloatingDialogBase
 	private Label _discordInviteStatus = null!;
 	private OptionButton _optMapType = null!;
 	private GridContainer _tagsGrid = null!;
-	private readonly List<CheckBox> _activeTagCheckboxes = new();
+	private readonly List<string> _selectedTags = new();
 	private OptionButton _optSkybox = null!;
 	private SpinBox _spinGrassRange = null!;
 	private readonly List<string> _skyboxFiles = new();
@@ -533,6 +534,7 @@ public partial class MapSettingsDialog : FloatingDialogBase
 		UpdateMapNameProperty(metadata, manifest);
 		UpdateMapVersionProperty(metadata, manifest);
 		UpdateDiscordInviteProperty(metadata);
+		LoadTagSelection(metadata);
 		UpdateMapTypeProperty(metadata);
 	}
 
@@ -648,7 +650,11 @@ public partial class MapSettingsDialog : FloatingDialogBase
 			}
 
 			meta.MapProperties.Version = cleanVersion;
-			meta.MapProperties.MapType = _optMapType != null && _optMapType.Selected == 1 ? MapTagCatalog.AssetPackTag : null;
+			bool assetPackSelected = _optMapType != null && _optMapType.Selected == 1;
+			bool wasAssetPack = string.Equals(meta.MapProperties.MapType?.Trim(), MapTagCatalog.AssetPackTag, StringComparison.OrdinalIgnoreCase);
+			if (assetPackSelected) meta.MapProperties.MapType = MapTagCatalog.AssetPackTag;
+			else if (wasAssetPack) meta.MapProperties.MapType = null;
+			meta.MapProperties.Tags = _selectedTags.Count > 0 ? new List<string>(_selectedTags) : null;
 
 			DiscordInvite.TryNormalize(_txtDiscordInvite?.Text, out string normalizedInvite);
 			string? statedInvite = string.IsNullOrWhiteSpace(_txtDiscordInvite?.Text) ? null : normalizedInvite;
@@ -706,8 +712,6 @@ public partial class MapSettingsDialog : FloatingDialogBase
 			}
 		}
 
-		_activeTagCheckboxes.Clear();
-
 		string[] tags = _optMapType != null && _optMapType.Selected == 1
 			? MapTagCatalog.AssetPackCategories
 			: MapTagCatalog.MapFilters;
@@ -719,11 +723,43 @@ public partial class MapSettingsDialog : FloatingDialogBase
 			chk.Set("icon_max_width", 0);
 			chk.Text = MapTagCatalog.GetDisplayName(tag);
 			chk.FocusMode = FocusModeEnum.None;
+			chk.ButtonPressed = HasSelectedTag(tag);
 			chk.AddThemeFontSizeOverride("font_size", 11);
-			chk.Toggled += (_) => SaveMapProperties();
+			string selectedTag = tag;
+			chk.Toggled += pressed =>
+			{
+				if (pressed) AddSelectedTag(selectedTag);
+				else _selectedTags.RemoveAll(existing => string.Equals(existing, selectedTag, StringComparison.OrdinalIgnoreCase));
+				SaveMapProperties();
+			};
 			_tagsGrid.AddChild(chk);
-			_activeTagCheckboxes.Add(chk);
 		}
+	}
+
+	private void LoadTagSelection(MapMetadata metadata)
+	{
+		_selectedTags.Clear();
+		if (metadata.MapProperties?.Tags == null) return;
+
+		foreach (string? tag in metadata.MapProperties.Tags)
+		{
+			AddSelectedTag(tag);
+		}
+	}
+
+	private bool HasSelectedTag(string tag)
+	{
+		return _selectedTags.Any(existing => string.Equals(existing, tag, StringComparison.OrdinalIgnoreCase));
+	}
+
+	private void AddSelectedTag(string? tag)
+	{
+		if (string.IsNullOrWhiteSpace(tag)) return;
+
+		string trimmed = tag.Trim();
+		if (HasSelectedTag(trimmed)) return;
+
+		_selectedTags.Add(trimmed);
 	}
 
 	public void UpdateCameraBoundsUI()

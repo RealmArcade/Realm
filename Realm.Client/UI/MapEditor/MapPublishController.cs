@@ -298,7 +298,7 @@ public sealed class MapPublishController
 				stagingFolder,
 				thumbnailPath,
 				mapTitle,
-				string.Format(TranslationServer.Translate("A Realm map, published from the map editor. Version {0}."), mapVersion),
+				context.Description,
 				identity,
 				publishDialog.GetSteamVisibility(),
 				context.ItemId,
@@ -470,16 +470,8 @@ public sealed class MapPublishController
 			WorkshopMapEntry? sameNameItem = await SteamWorkshopService.FindByMapNameAsync(mapTitle, CancellationToken.None);
 			if (sameNameItem is { } foreignItem && foreignItem.AuthorSteamId != ownerSteamId)
 			{
-				MapTrustState trust = MapTrustPolicy.Evaluate(foreignItem.PublishedFileId, foreignItem.AcceptedForUse, foreignItem.VotesUp, foreignItem.VotesDown, foreignItem.TimeUpdated);
-				if (trust.IsTrusted)
-				{
-					nameError = TranslationServer.Translate("Another Steam Workshop item already uses this map name. Choose a different map name before publishing.");
-					GameLog.LogToConsole($"[Publish] '{mapTitle}' is not published: Workshop item {foreignItem.PublishedFileId} belongs to {foreignItem.AuthorSteamId} and states the same map name.");
-				}
-				else
-				{
-					GameLog.LogToConsole($"[Publish] '{mapTitle}' uses a name held by Workshop item {foreignItem.PublishedFileId} from {foreignItem.AuthorSteamId} that is not trusted yet, so this upload is allowed.");
-				}
+				nameError = TranslationServer.Translate("Another Steam Workshop item already uses this map name. Choose a different map name before publishing.");
+				GameLog.LogToConsole($"[Publish] '{mapTitle}' is not published: Workshop item {foreignItem.PublishedFileId} belongs to {foreignItem.AuthorSteamId} and states the same map name.");
 			}
 		}
 
@@ -530,14 +522,16 @@ public sealed class MapPublishController
 		_hooks.AppendLog($"[ERROR] {reason}");
 	}
 
-	private static (bool Accepted, string Message) AddTesterCode(PublishContext context, string code)
+	private static (bool Accepted, string Message, PublishAccessModel? Updated) AddTesterCode(PublishContext context, string code)
 	{
 		bool added = GameContext.Playtest.TryAppendCode(context.MapKey, context.CodeMapKey, code, replaceExistingAnswer: false, out string failure);
-		if (failure.Length > 0) return (false, failure);
-		if (!added) return (false, TranslationServer.Translate("That tester is already counted for this map."));
+		if (failure.Length > 0) return (false, failure, null);
+		if (!added) return (false, TranslationServer.Translate("That tester is already counted for this map."), null);
 
 		PlaytestLedgerSummary summary = GameContext.Playtest.Read(context.MapKey);
-		return (true, string.Format(TranslationServer.Translate("Added. {0} of {1} testers have played this."), summary.Testers, context.Threshold));
+		bool greenlit = GameContext.Playtest.IsGreenlit(context.MapKey, context.OwnerSteamId, context.Threshold);
+		var updated = new PublishAccessModel(summary.Testers, context.Threshold, summary.NotReady, greenlit, context.ItemId == 0, context.DefaultDestination, context.PublishError, next => AddTesterCode(context, next));
+		return (true, string.Format(TranslationServer.Translate("Added. {0} of {1} testers have played this."), summary.Testers, context.Threshold), updated);
 	}
 
 	private static string BuildChangeNote(string mapVersion, string packageHash, PublishContext context)

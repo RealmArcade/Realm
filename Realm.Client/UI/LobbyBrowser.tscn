@@ -118,11 +118,6 @@ layout_mode = 2
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="TrustedOnlyCheck" type="CheckBox" parent="FilterPanel/VBoxContainer" unique_id=23139086]
-layout_mode = 2
-focus_mode = 0
-text = "Trusted maps only"
-
 [node name="LobbyPanel" type="PanelContainer" parent="." unique_id=1818851077]
 layout_mode = 0
 offset_left = 400.0

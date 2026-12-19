@@ -5,13 +5,14 @@ using System.Linq;
 using System.Text;
 using Godot;
 using Realm.Client.Network;
+using Realm.Client.Services.Steam;
 using Realm.Shared.Distribution;
 
 namespace Realm.Client.Services;
 
 public static class DownloadedMapDiscovery
 {
-	public static IReadOnlyList<DownloadedMapInfo> Collect(bool includeBundledMaps)
+	public static IReadOnlyList<DownloadedMapInfo> Collect(bool includeBundledMaps, bool includeWorkshopMaps = false)
 	{
 		var mapDictionary = new Dictionary<string, DownloadedMapInfo>(StringComparer.OrdinalIgnoreCase);
 		var searchRoots = new List<string>();
@@ -45,6 +46,8 @@ public static class DownloadedMapDiscovery
 			ProcessMapFolders(root, mapDictionary);
 		}
 
+		if (includeWorkshopMaps) ProcessInstalledWorkshopMaps(mapDictionary);
+
 		var result = mapDictionary.Values.Where(m => m.Versions.Count > 0).ToList();
 		foreach (var map in result)
 		{
@@ -54,6 +57,22 @@ public static class DownloadedMapDiscovery
 		result.Sort((a, b) => string.Compare(a.Title, b.Title, StringComparison.OrdinalIgnoreCase));
 		MapAssetManager.Log($"[MapStorageService] Discovered {result.Count} downloaded map(s).");
 		return result;
+	}
+
+	private static void ProcessInstalledWorkshopMaps(Dictionary<string, DownloadedMapInfo> mapDictionary)
+	{
+		if (!SteamWorkshopService.IsAvailable) return;
+
+		foreach (ulong itemId in SteamWorkshopService.GetSubscribedItemIds())
+		{
+			string? folder = SteamWorkshopService.GetInstalledFolder(itemId);
+			if (string.IsNullOrWhiteSpace(folder)) continue;
+
+			string manifestPath = Path.Combine(folder, "manifest.json");
+			if (!File.Exists(manifestPath)) continue;
+
+			TryProcessManifestFile(manifestPath, folder, mapDictionary, itemId);
+		}
 	}
 
 	private static void ProcessTopLevelFiles(string root, Dictionary<string, DownloadedMapInfo> mapDictionary)
@@ -148,7 +167,7 @@ public static class DownloadedMapDiscovery
 		}
 	}
 
-	private static void TryProcessManifestFile(string filePath, string fallbackFolder, Dictionary<string, DownloadedMapInfo> mapDictionary)
+	private static void TryProcessManifestFile(string filePath, string fallbackFolder, Dictionary<string, DownloadedMapInfo> mapDictionary, ulong workshopPublishedFileId = 0)
 	{
 		try
 		{
@@ -160,7 +179,7 @@ public static class DownloadedMapDiscovery
 			string mapFolderName = Path.GetFileName(fallbackFolder);
 
 			var manifest = MapManifest.LoadFromJson(jsonText);
-			if (IsManifestValid(manifest) && !ValidateManifestFilesExist(manifest!, versionDir))
+			if (workshopPublishedFileId == 0 && IsManifestValid(manifest) && !ValidateManifestFilesExist(manifest!, versionDir))
 			{
 				return;
 			}
@@ -177,7 +196,8 @@ public static class DownloadedMapDiscovery
 				TotalSizeBytes = versionSize,
 				FormattedSize = MapStorageService.FormatBytes(versionSize),
 				LastModified = File.GetLastWriteTime(filePath),
-				IsHackedMap = MapPackageVerifier.IsHackedMap(versionDir)
+				IsHackedMap = MapPackageVerifier.IsHackedMap(versionDir),
+				WorkshopPublishedFileId = workshopPublishedFileId
 			};
 
 			UpdateMapDictionary(mapDictionary, versionDir, mapName, author, description, tags, manifestHash, version, versionInfo);
@@ -292,7 +312,8 @@ public static class DownloadedMapDiscovery
 			mapInfo.ThumbnailPath = FindThumbnailPath(versionDir);
 		}
 
-		if (!mapInfo.Versions.Any(v => string.Equals(v.Version, version, StringComparison.OrdinalIgnoreCase) &&
+		if (!mapInfo.Versions.Any(v => v.WorkshopPublishedFileId == versionInfo.WorkshopPublishedFileId &&
+		                               string.Equals(v.Version, version, StringComparison.OrdinalIgnoreCase) &&
 		                               (string.IsNullOrEmpty(manifestHash) || string.IsNullOrEmpty(v.ManifestHash) || string.Equals(v.ManifestHash, manifestHash, StringComparison.OrdinalIgnoreCase))))
 		{
 			mapInfo.Versions.Add(versionInfo);

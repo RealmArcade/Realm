@@ -215,9 +215,6 @@ size_flags_horizontal = 3
 [node name="Row2Votes" type="Label" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox/RatingGrid" unique_id=1815414938]
 layout_mode = 2
 
-[node name="Row3Votes" type="Label" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox/RatingGrid" unique_id=300423126]
-layout_mode = 2
-
 [node name="HSeparator1" type="HSeparator" parent="StatsPanel/VBoxContainer/ScrollContainer/ContentVBox" unique_id=824296139]
 layout_mode = 2
 

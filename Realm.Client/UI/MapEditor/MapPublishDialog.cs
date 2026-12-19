@@ -13,7 +13,7 @@ public sealed record PublishAccessModel(
 	bool FirstPublish,
 	MapPublishDialog.PublishDestination DefaultDestination,
 	string PublishError,
-	Func<string, (bool Accepted, string Message)> AddTesterCode);
+	Func<string, (bool Accepted, string Message, PublishAccessModel? Updated)> AddTesterCode);
 
 public partial class MapPublishDialog : Control
 {
@@ -34,8 +34,9 @@ public partial class MapPublishDialog : Control
 	public Label TesterCodeMessageLabel { get; private set; } = null!;
 	public LineEdit TesterCodeInput { get; private set; } = null!;
 
-	private PublishAccessModel _access = new(0, 0, 0, false, true, PublishDestination.Public, string.Empty, _ => (false, string.Empty));
+	private PublishAccessModel _access = new(0, 0, 0, false, true, PublishDestination.Public, string.Empty, _ => (false, string.Empty, null));
 	private VBoxContainer _choiceSection = null!;
+	private HBoxContainer _destinationRow = null!;
 
 	public event Action? PublishRequested;
 
@@ -148,6 +149,7 @@ public partial class MapPublishDialog : Control
 	private void BuildDestinationSection(VBoxContainer body)
 	{
 		var row = new HBoxContainer { Name = "DestinationRow", Visible = _access.Greenlit };
+		_destinationRow = row;
 		row.AddThemeConstantOverride("separation", 12);
 		row.Alignment = BoxContainer.AlignmentMode.Center;
 		body.AddChild(row);
@@ -267,12 +269,28 @@ public partial class MapPublishDialog : Control
 		string code = (TesterCodeInput.Text ?? string.Empty).Trim();
 		if (code.Length == 0) return;
 
-		(bool accepted, string message) = _access.AddTesterCode(code);
+		(bool accepted, string message, PublishAccessModel? updated) = _access.AddTesterCode(code);
 		TesterCodeMessageLabel.Text = message;
 		TesterCodeMessageLabel.AddThemeColorOverride("font_color", accepted ? UIStyle.ColorCyanGlow : UIStyle.ColorGoldDull);
-		if (accepted) TesterCodeInput.Text = string.Empty;
+		if (accepted)
+		{
+			TesterCodeInput.Text = string.Empty;
+			if (updated != null)
+			{
+				_access = updated;
+				RefreshAccessState();
+			}
+		}
 
 		GameContext.UserInterface?.PlayClickSound();
+	}
+
+	private void RefreshAccessState()
+	{
+		_destinationRow.Visible = _access.Greenlit;
+		GreenlightProgressLabel.AddThemeColorOverride("font_color", _access.Greenlit ? UIStyle.ColorCyanGlow : UIStyle.ColorGold);
+		PublishButton.Disabled = !_access.Greenlit || _access.PublishError.Length > 0;
+		LocalizedText.RefreshAll();
 	}
 
 	private static void BuildCreatorGuidance(VBoxContainer body)
@@ -325,7 +343,6 @@ public partial class MapPublishDialog : Control
 		statusLabel.CustomMinimumSize = new Vector2(560, 0);
 		statusLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		body.AddChild(statusLabel);
-		LocalizedText.Set(statusLabel, "Checking publish eligibility...");
 		return (progressBar, statusLabel);
 	}
 

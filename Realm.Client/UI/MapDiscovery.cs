@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Godot;
 using Realm.Client.Network;
 
@@ -31,7 +32,6 @@ public partial class MapDiscovery : Control
 	private Button _backButton = null!;
 	private Label _discoveryTitle = null!;
 	private LineEdit _searchBar = null!;
-	private CheckBox _trustedOnlyCheck = null!;
 	private GridContainer _mapGrid = null!;
 
 	private Button _btnAll = null!;
@@ -41,7 +41,6 @@ public partial class MapDiscovery : Control
 	private Button _btnCampaign = null!;
 	private Button _btnCreators = null!;
 	private CheckBox _followedOnlyCheck = null!;
-	private Label _creatorStatusLabel = null!;
 
 	private const string CreatorsCategory = "Creators";
 
@@ -90,7 +89,6 @@ public partial class MapDiscovery : Control
 		_discoveryTitle = GetNode<Label>("DiscoveryTitle");
 
 		_searchBar = GetNode<LineEdit>("FilterPanel/VBoxContainer/SearchBar");
-		_trustedOnlyCheck = CreateTrustedOnlyToggle();
 		_mapGrid = GetNode<GridContainer>("MapListPanel/VBoxContainer/ScrollContainer/MapGrid");
 
 		_btnAll = GetNode<Button>("FilterPanel/VBoxContainer/CatAll");
@@ -116,7 +114,7 @@ public partial class MapDiscovery : Control
 			IReadOnlyList<WorkshopMapEntry> items = await SteamWorkshopService.BrowseAsync(null, SteamWorkshopService.BrowsePageCount, CancellationToken.None);
 			if (items.Count > 0)
 			{
-				_allMaps = GroupByMap(items.Where(entry => !entry.IsBanned).Select(MapData.FromWorkshop));
+				_allMaps = GroupByMap(items.Select(MapData.FromWorkshop));
 				RenderMapGrid();
 				return;
 			}
@@ -145,6 +143,8 @@ public partial class MapDiscovery : Control
 
 				return primary;
 			})
+			.OrderByDescending(map => map.Score)
+			.ThenBy(map => map.Title, StringComparer.OrdinalIgnoreCase)
 			.ToArray();
 	}
 
@@ -153,14 +153,10 @@ public partial class MapDiscovery : Control
 		if (_followedMapsLoading) return;
 		_followedMapsLoading = true;
 
-		LocalizedText.Set(_creatorStatusLabel, "Reading the creators you follow...");
-		_creatorStatusLabel.Visible = true;
-
 		try
 		{
 			if (!SteamWorkshopService.IsAvailable)
 			{
-				LocalizedText.Set(_creatorStatusLabel, "Following creators needs Steam.");
 				_followedOnlyCheck.SetPressedNoSignal(false);
 				return;
 			}
@@ -168,11 +164,8 @@ public partial class MapDiscovery : Control
 			IReadOnlyList<WorkshopMapEntry> items = await SteamWorkshopService.BrowseFollowedCreatorsAsync(SteamWorkshopService.BrowsePageCount, CancellationToken.None);
 			if (!GodotObject.IsInstanceValid(this)) return;
 
-			_followedMaps = GroupByMap(items.Where(entry => !entry.IsBanned).Select(MapData.FromWorkshop));
+			_followedMaps = GroupByMap(items.Select(MapData.FromWorkshop));
 			_followedMapsLoaded = true;
-
-			if (_followedMaps.Length == 0) LocalizedText.Set(_creatorStatusLabel, "None of the creators you follow have a map here yet.");
-			else _creatorStatusLabel.Visible = false;
 		}
 		catch (Exception exception)
 		{
@@ -211,19 +204,6 @@ public partial class MapDiscovery : Control
 		_followedOnlyCheck.AddThemeFontSizeOverride("font_size", 12);
 		container.AddChild(_followedOnlyCheck);
 		container.MoveChild(_followedOnlyCheck, _btnCreators.GetIndex() + 1);
-
-		_creatorStatusLabel = new Label
-		{
-			Name = "CreatorStatus_Label",
-			Visible = false,
-			AutowrapMode = TextServer.AutowrapMode.WordSmart,
-			CustomMinimumSize = new Vector2(340, 0),
-			SizeFlagsHorizontal = SizeFlags.ExpandFill
-		};
-		_creatorStatusLabel.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
-		_creatorStatusLabel.AddThemeFontSizeOverride("font_size", 12);
-		container.AddChild(_creatorStatusLabel);
-		container.MoveChild(_creatorStatusLabel, _followedOnlyCheck.GetIndex() + 1);
 	}
 
 	private void ApplyStyles()
@@ -394,8 +374,6 @@ public partial class MapDiscovery : Control
 			RenderMapGrid();
 		};
 
-		_trustedOnlyCheck.Toggled += _ => RenderMapGrid();
-
 		_followedOnlyCheck.Toggled += pressed =>
 		{
 			GameContext.UserInterface?.PlayClickSound();
@@ -426,11 +404,6 @@ public partial class MapDiscovery : Control
 		filtered = MapCatalogFilter.ByCategory(filtered, _selectedCategory);
 		filtered = MapCatalogFilter.BySearchQuery(filtered, _searchQuery);
 
-		if (_trustedOnlyCheck.ButtonPressed)
-		{
-			filtered = filtered.Where(map => map.Trust.IsTrusted);
-		}
-
 		var list = filtered.ToList();
 
 		if (list.Count == 0)
@@ -449,20 +422,6 @@ public partial class MapDiscovery : Control
 			var card = CreateMapCard(map);
 			_mapGrid.AddChild(card);
 		}
-	}
-
-	private CheckBox CreateTrustedOnlyToggle()
-	{
-		var toggle = new CheckBox { Name = "TrustedOnlyCheck" };
-		toggle.Text = TranslationServer.Translate("Trusted maps only");
-		toggle.TooltipText = TranslationServer.Translate("Hide maps Steam does not vouch for yet. Off by default: every map is listed with its trust mark.");
-		toggle.ButtonPressed = false;
-		toggle.FocusMode = FocusModeEnum.None;
-		toggle.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
-		toggle.AddThemeFontSizeOverride("font_size", 12);
-
-		_filterPanel.GetNode<VBoxContainer>("VBoxContainer").AddChild(toggle);
-		return toggle;
 	}
 
 	private Control CreateMapCard(MapData map)
@@ -500,6 +459,10 @@ public partial class MapDiscovery : Control
 		thumbnail.TextureFilter = TextureFilterEnum.LinearWithMipmaps;
 		var loadedTex = LoadTextureSafe(map.ThumbnailPath);
 		thumbnail.Texture = loadedTex ?? UIStyle.EmptyBlackTexture;
+		if (loadedTex == null && RemoteTextureLoader.IsRemote(map.ThumbnailPath))
+		{
+			LoadRemoteThumbnailAsync(thumbnail, map.ThumbnailPath);
+		}
 		imgContainer.AddChild(thumbnail);
 
 		var frameOverlay = new TextureRect();
@@ -536,23 +499,11 @@ public partial class MapDiscovery : Control
 		title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		headerBox.AddChild(title);
 
-		string trustBadge = MapTrustPolicy.DescribeBadge(map.Trust);
-		if (trustBadge.Length > 0)
-		{
-			var trustLabel = new Label { Name = "TrustLabel_Label" };
-			trustLabel.Text = trustBadge;
-			trustLabel.TooltipText = MapTrustPolicy.DescribeTooltip(map.Trust);
-
-			trustLabel.AddThemeColorOverride("font_color", map.Trust.Level == MapTrustLevel.Verified ? UIStyle.ColorCyanGlow : UIStyle.ColorGoldDull);
-			trustLabel.AddThemeFontSizeOverride("font_size", 12);
-			headerBox.AddChild(trustLabel);
-		}
-
 		var ratingLabel = new Label();
 		ratingLabel.Name = "RatingLabel_Label";
 		ratingLabel.Text = map.VotesUp + map.VotesDown > 0
 			? string.Format(TranslationServer.Translate("{0}% positive"), map.PositivePercent)
-			: TranslationServer.Translate("No votes yet");
+			: TranslationServer.Translate("No Votes");
 		if (_fontNorseBold != null) ratingLabel.AddThemeFontOverride("font", _fontNorseBold);
 		ratingLabel.AddThemeColorOverride("font_color", UIStyle.ColorGold);
 		ratingLabel.AddThemeFontSizeOverride("font_size", 17);
@@ -614,21 +565,16 @@ public partial class MapDiscovery : Control
 		IEnumerable<MapData> source = _followedOnlyCheck.ButtonPressed ? _followedMaps : _allMaps;
 		IEnumerable<MapData> filtered = MapCatalogFilter.BySearchQuery(source, _searchQuery);
 
-		if (_trustedOnlyCheck.ButtonPressed)
-		{
-			filtered = filtered.Where(map => map.Trust.IsTrusted);
-		}
-
 		List<CreatorGroup> creators = filtered
 			.GroupBy(map => map.CreatorSteamId)
 			.Select(group => new CreatorGroup(
 				group.Key,
 				DescribeCreator(group.Key, group),
-				group.OrderByDescending(map => map.VotesUp + map.VotesDown)
+				group.OrderByDescending(map => map.Score)
 					.ThenByDescending(map => map.VotesUp)
 					.ThenBy(map => map.Title, StringComparer.OrdinalIgnoreCase)
 					.ToList()))
-			.OrderByDescending(creator => creator.Maps[0].VotesUp + creator.Maps[0].VotesDown)
+			.OrderByDescending(creator => creator.Maps[0].Score)
 			.ThenByDescending(creator => creator.Maps.Count)
 			.ThenBy(creator => creator.Name, StringComparer.OrdinalIgnoreCase)
 			.ToList();
@@ -800,8 +746,8 @@ public partial class MapDiscovery : Control
 		votesLabel.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
 		votesLabel.AddThemeFontSizeOverride("font_size", 12);
 		uint totalVotes = map.VotesUp + map.VotesDown;
-		if (totalVotes > 0) LocalizedText.Set(votesLabel, "{0} votes", totalVotes);
-		else LocalizedText.Set(votesLabel, "No votes yet");
+		if (totalVotes > 0) LocalizedText.Set(votesLabel, "{0}% positive", map.PositivePercent);
+		else LocalizedText.Set(votesLabel, "No Votes");
 		hBox.AddChild(votesLabel);
 
 		if (map.WorkshopId != 0)
@@ -833,8 +779,17 @@ public partial class MapDiscovery : Control
 		return row;
 	}
 
+	private static async void LoadRemoteThumbnailAsync(TextureRect target, string source)
+	{
+		Texture2D? texture = await RemoteTextureLoader.LoadAsync(source);
+		if (texture == null || !GodotObject.IsInstanceValid(target)) return;
+		target.Texture = texture;
+	}
+
 	private static Texture2D? LoadTextureSafe(string resPath)
 	{
+		if (string.IsNullOrWhiteSpace(resPath)) return null;
+		if (RemoteTextureLoader.IsRemote(resPath)) return RemoteTextureLoader.GetCached(resPath);
 		return TrimmedTextureLoader.LoadTrimmedTexture(resPath);
 	}
 }

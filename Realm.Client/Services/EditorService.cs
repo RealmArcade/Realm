@@ -439,6 +439,7 @@ public partial class EditorService : IEditorAPI
 	public string? CurrentSourceFolder { get; set; } = null;
 	public string? PendingCasSourceDirectory { get; set; } = null;
 	public string? PendingDefaultSaveFolder { get; set; } = null;
+	public bool PendingCasPromptForSave { get; set; } = false;
 
 	public void SetCurrentSourceFolder(string? folder)
 	{
@@ -726,10 +727,11 @@ public partial class EditorService : IEditorAPI
 		return GameContext.Host.SelectSpawnAnchorExternal(player);
 	}
 
-	public void RequestOpenFromCasDomain(string casSourceDirectory, string? defaultSaveFolder)
+	public void RequestOpenFromCasDomain(string casSourceDirectory, string? defaultSaveFolder, bool promptForSaveOnSave = false)
 	{
 		this.PendingCasSourceDirectory = casSourceDirectory;
 		this.PendingDefaultSaveFolder = defaultSaveFolder;
+		this.PendingCasPromptForSave = promptForSaveOnSave;
 	}
 
 	public void UpdateLastMetadataSyncTimeDomain(long writeTimeTicks)
@@ -745,13 +747,15 @@ public partial class EditorService : IEditorAPI
 		EditorWorkspaceWatcher.Start(this._editingDirectory);
 	}
 
-	public (string? casDir, string? defaultSave) ConsumePendingCasSourceDomain()
+	public (string? casDir, string? defaultSave, bool promptForSave) ConsumePendingCasSourceDomain()
 	{
 		string? casDir = this.PendingCasSourceDirectory;
 		string? defaultSave = this.PendingDefaultSaveFolder;
+		bool promptForSave = this.PendingCasPromptForSave;
 		this.PendingCasSourceDirectory = null;
 		this.PendingDefaultSaveFolder = null;
-		return (casDir, defaultSave);
+		this.PendingCasPromptForSave = false;
+		return (casDir, defaultSave, promptForSave);
 	}
 
 
