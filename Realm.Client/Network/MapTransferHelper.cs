@@ -27,16 +27,22 @@ public static class MapTransferHelper
 		string? manifestPath = MapAssetManager.FindManifestPath(targetMap);
 		if (manifestPath != null && File.Exists(manifestPath))
 		{
-			string json = Encoding.UTF8.GetString(File.ReadAllBytes(manifestPath));
-			string signature = MapFileService.ReadManifestSignature(manifestPath) ?? string.Empty;
-			var manifest = MapManifest.LoadFromJson(json.TrimStart('\uFEFF'));
-			string version = string.IsNullOrWhiteSpace(manifest.Version) ? "1.0.0" : manifest.Version;
-			Callable.From(() => rpcNode.RpcId(senderId, receiveRpcMethodName, targetMap, version, json, signature)).CallDeferred();
+			try
+			{
+				string json = Encoding.UTF8.GetString(File.ReadAllBytes(manifestPath));
+				string signature = MapFileService.ReadManifestSignature(manifestPath) ?? string.Empty;
+				MapManifest manifest = MapManifest.LoadFromJson(json.TrimStart('\uFEFF'));
+				string version = string.IsNullOrWhiteSpace(manifest.Version) ? "1.0.0" : manifest.Version;
+				Callable.From(() => rpcNode.RpcId(senderId, receiveRpcMethodName, targetMap, version, json, signature)).CallDeferred();
+				return;
+			}
+			catch (Exception exception)
+			{
+				GameLog.LogError($"[MapTransfer] The manifest at '{manifestPath}' could not be sent: {exception.Message}");
+			}
 		}
-		else
-		{
-			Callable.From(() => rpcNode.RpcId(senderId, receiveRpcMethodName, targetMap, "", "", "")).CallDeferred();
-		}
+
+		Callable.From(() => rpcNode.RpcId(senderId, receiveRpcMethodName, targetMap, "", "", "")).CallDeferred();
 	}
 
 	public static void HandleBeginMapTransfer(ClientTransferSession? currentTransfer, string transferId, string mapName, string mapVersion, long totalBytes, int totalChunks, Action<string> acknowledgeCompleteAction)

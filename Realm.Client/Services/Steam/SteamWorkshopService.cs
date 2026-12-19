@@ -383,6 +383,7 @@ public static class SteamWorkshopService
 
 		uint state = SteamUGC.GetItemState(new PublishedFileId_t(publishedFileId));
 		if ((state & (uint)EItemState.k_EItemStateDownloading) != 0) return false;
+		if ((state & (uint)EItemState.k_EItemStateNeedsUpdate) != 0) return false;
 
 		return File.Exists(Path.Combine(folder, "manifest.json"));
 	}

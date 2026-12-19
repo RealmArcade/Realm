@@ -362,7 +362,7 @@ namespace Realm.Client.UI
 				GameSettings.Save();
 				GameContext.EditorService.LastUsedFolder = null;
 				GameContext.EditorService.SetCurrentSourceFolder(string.Empty);
-				defaultSaveFolder = GetDocumentsDirectory();
+				MapEditorHUD.defaultSaveFolder = GetDocumentsDirectory();
 				mapSaveFolder = null;
 				return;
 			}

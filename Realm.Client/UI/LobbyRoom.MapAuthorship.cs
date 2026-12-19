@@ -23,6 +23,7 @@ public partial class LobbyRoom
 {
 	private async void VerifyMapAuthorship(string mapName)
 	{
+		_authorshipWarningLabel.Text = "⚠️ " + Tr("Unable to verify map authorship");
 		_authorshipWarningLabel.Visible = false;
 		_primaryAuthorLabel.Visible = false;
 		_primaryAuthorLabel.Text = Tr("Author: Unknown");
@@ -260,6 +261,7 @@ public partial class LobbyRoom
 		if (_playtestVoteCheck == null) return;
 
 		bool eligible = Lobby.IsHost && HostCanAskForPublishVote();
+		if (!eligible && Lobby.IsHost && Lobby.PlaytestVoteRequested) Lobby.UpdatePlaytestVoteRequest(false);
 		_playtestVoteCheck.Visible = eligible;
 		if (_playtestVoteCheck.ButtonPressed != Lobby.PlaytestVoteRequested) _playtestVoteCheck.SetPressedNoSignal(Lobby.PlaytestVoteRequested);
 	}
