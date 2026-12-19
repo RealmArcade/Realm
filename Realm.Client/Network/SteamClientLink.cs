@@ -298,8 +298,9 @@ public class SteamClientLink : IDisposable
 			foreach (int sample in _recentRoundTrips) variance += (sample - mean) * (sample - mean);
 			variance /= _recentRoundTrips.Count;
 
-			float qualityPercent = Math.Clamp((1f - status.m_flConnectionQualityRemote) * 100f, 0f, 100f);
-			statistics = new PeerLinkStatistics(roundTrip, (int)Math.Round(Math.Sqrt(variance)), qualityPercent);
+			if (!PeerLinkStatistics.TryReadSteamPacketLossPercent(status.m_flConnectionQualityLocal, status.m_flConnectionQualityRemote, out float packetLossPercent)) return false;
+
+			statistics = new PeerLinkStatistics(roundTrip, (int)Math.Round(Math.Sqrt(variance)), packetLossPercent);
 			return true;
 		}
 		catch (Exception exception)

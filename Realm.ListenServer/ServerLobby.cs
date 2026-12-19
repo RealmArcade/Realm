@@ -54,7 +54,12 @@ public partial class ServerLobby : ILobbySeatTable
 
 	private const double LinkStatisticsIntervalSeconds = 1.0;
 
+	private const float PacketLossSmoothingFactor = 0.35f;
+
 	private double _linkStatisticsTimer;
+
+	private readonly float[] _smoothedPacketLoss = new float[EcsSharedMemory.MAX_PLAYERS];
+	private readonly bool[] _hasSmoothedPacketLoss = new bool[EcsSharedMemory.MAX_PLAYERS];
 
 
 	private int _adminPeerId;

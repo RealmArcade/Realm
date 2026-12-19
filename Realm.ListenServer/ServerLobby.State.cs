@@ -150,12 +150,14 @@ public partial class ServerLobby
 			PeerLinkStatistics? statistics = _readPeerLink(seat.PeerId);
 			if (statistics == null) continue;
 
+			float packetLossPercent = SmoothPacketLoss(seat.Slot, statistics.Value.PacketLossPercent);
+
 			measuredPeers++;
 			totalRoundTrip += statistics.Value.RoundTripMilliseconds;
 			totalJitter += statistics.Value.JitterMilliseconds;
-			totalLoss += statistics.Value.PacketLossPercent;
+			totalLoss += packetLossPercent;
 
-			changed |= PublishSeatLink(seat, statistics.Value.RoundTripMilliseconds, statistics.Value.JitterMilliseconds, statistics.Value.PacketLossPercent);
+			changed |= PublishSeatLink(seat, statistics.Value.RoundTripMilliseconds, statistics.Value.JitterMilliseconds, packetLossPercent);
 		}
 
 		foreach (var pair in _seats)
@@ -177,6 +179,29 @@ public partial class ServerLobby
 		}
 
 		return changed;
+	}
+
+	private float SmoothPacketLoss(int slot, float packetLossPercent)
+	{
+		if (slot < 0 || slot >= _smoothedPacketLoss.Length) return packetLossPercent;
+
+		if (!_hasSmoothedPacketLoss[slot])
+		{
+			_smoothedPacketLoss[slot] = packetLossPercent;
+			_hasSmoothedPacketLoss[slot] = true;
+			return packetLossPercent;
+		}
+
+		_smoothedPacketLoss[slot] += (packetLossPercent - _smoothedPacketLoss[slot]) * PacketLossSmoothingFactor;
+		return _smoothedPacketLoss[slot];
+	}
+
+	private void ResetSmoothedPacketLoss(int slot)
+	{
+		if (slot < 0 || slot >= _smoothedPacketLoss.Length) return;
+
+		_smoothedPacketLoss[slot] = 0f;
+		_hasSmoothedPacketLoss[slot] = false;
 	}
 
 	private bool PublishSeatLink(LobbySeat seat, int roundTripMilliseconds, int jitterMilliseconds, float packetLossPercent)

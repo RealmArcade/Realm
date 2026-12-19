@@ -407,18 +407,21 @@ public class SteamServerTransport : IServerTransport
 	public bool TryReadPeerLink(int peerId, out PeerLinkStatistics statistics)
 	{
 		statistics = default;
-		if (!_connectionByPeer.TryGetValue(peerId, out HSteamNetConnection connection)) return false;			try
-			{
-				var status = new SteamNetConnectionRealTimeStatus_t();
-				var lanes = new SteamNetConnectionRealTimeLaneStatus_t();
-				EResult result = SteamNetworkingSockets.GetConnectionRealTimeStatus(connection, ref status, 0, ref lanes);
-				if (result != EResult.k_EResultOK) return false;
+		if (!_connectionByPeer.TryGetValue(peerId, out HSteamNetConnection connection)) return false;
+
+		try
+		{
+			var status = new SteamNetConnectionRealTimeStatus_t();
+			var lanes = new SteamNetConnectionRealTimeLaneStatus_t();
+			EResult result = SteamNetworkingSockets.GetConnectionRealTimeStatus(connection, ref status, 0, ref lanes);
+			if (result != EResult.k_EResultOK) return false;
+
+			if (!PeerLinkStatistics.TryReadSteamPacketLossPercent(status.m_flConnectionQualityLocal, status.m_flConnectionQualityRemote, out float packetLossPercent)) return false;
 
 			int roundTrip = Math.Clamp(status.m_nPing, 0, int.MaxValue);
 			int jitter = RecordAndDeriveJitter(peerId, roundTrip);
-			float qualityPercent = Math.Clamp((1f - status.m_flConnectionQualityRemote) * 100f, 0f, 100f);
 
-			statistics = new PeerLinkStatistics(roundTrip, jitter, qualityPercent);
+			statistics = new PeerLinkStatistics(roundTrip, jitter, packetLossPercent);
 			return true;
 		}
 		catch (Exception exception)

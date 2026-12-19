@@ -92,6 +92,7 @@ public partial class ServerLobby
 		if (string.IsNullOrEmpty(seat.Name)) seat.Name = DefaultName(name, seat.Slot, seat.IsHost);
 		seat.Name = MakeNameDistinct(seat.Name, seat.Slot);
 
+		ResetSmoothedPacketLoss(seat.Slot);
 		_seats[seat.Slot] = seat;
 		_slotByPeer[peerId] = seat.Slot;
 

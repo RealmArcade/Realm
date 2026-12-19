@@ -79,8 +79,10 @@ public partial class MapDetails
 
 		GameContext.SessionState.IsMapEditorMode = false;
 		GameContext.SessionState.IsTestMode = false;
-		GameContext.SessionState.IsSinglePlayerLobbyMode = true;
-		if (GameContext.Lobby != null) GameContext.Lobby.IsSinglePlayer = true;
+
+		bool canHostCustomMatch = GameContext.Steam.IsAvailable;
+		GameContext.SessionState.IsSinglePlayerLobbyMode = !canHostCustomMatch;
+		if (GameContext.Lobby != null) GameContext.Lobby.IsSinglePlayer = !canHostCustomMatch;
 
 		GameContext.UserInterface?.TransitionToLobbyCreate(_mapData.Title, _mapData.Version);
 	}
