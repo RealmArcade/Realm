@@ -30,8 +30,12 @@ public class BotProfile
 	public float ActionTemperature { get; set; } = 0.0f;
 	/// <summary>Chance from zero to one that the bot takes a worse candidate on purpose, to look less than perfect.</summary>
 	public float MistakeChance { get; set; } = 0.0f;
+	public string FeatureSchemaHash { get; set; } = string.Empty;
+	public string FeatureSchemaVersion { get; set; } = string.Empty;
 	/// <summary>Weight of each candidate feature, in the order the genre provider names them.</summary>
 	public float[] Weights { get; set; } = Array.Empty<float>();
+	public Dictionary<string, float> NamedWeights { get; set; } = new();
+	public float[] EngineWeights { get; set; } = Array.Empty<float>();
 	/// <summary>Weight of each feature used to rank places on the board before a unit is picked.</summary>
 	public float[] MapCandidateWeights { get; set; } = Array.Empty<float>();
 	/// <summary>Score the trainer recorded for this profile, so a better run can replace a worse one.</summary>

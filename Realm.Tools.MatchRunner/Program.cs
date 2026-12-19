@@ -57,6 +57,11 @@ static List<string> ReadCorpusDirectory(string directory)
 	return lines;
 }
 
+if (options.DecisionArms)
+{
+	return DecisionBalance.Run(options, Path.GetFullPath(options.OutputPath));
+}
+
 if (options.Train)
 {
 	if (options.TrainPublish)
@@ -77,7 +82,9 @@ if (options.Train)
 	Console.WriteLine($"trained profile: {profilePath}");
 	Console.WriteLine($"run manifest:    {manifestPath}");
 	Console.WriteLine($"win rate against the factory profile {profile.FitnessScore:F3} on {Math.Max(options.TrainEvaluations, SelfPlayTrainer.MinimumValidationCandidates)} held-out seeds after {profile.TrainedEpochs} generation(s)");
-	Console.WriteLine($"evaluation matches: {result.PlayedEvaluations} played, {result.FailedEvaluations} failed");
+	Console.WriteLine($"evaluation matches: {result.PlayedEvaluations} played, {result.FailedEvaluations} failed in {result.WallClockSeconds:F1}s");
+	Console.WriteLine($"reward: {result.RewardShaping}{(result.Curriculum.Length > 0 ? " · " + result.Curriculum : string.Empty)}{(result.TeacherPayload != null ? " · teacher " + result.TeacherPayload : string.Empty)}");
+	if (result.SmokeTestOnly) Console.WriteLine($"this run is a smoke test: {options.TrainEvaluations} evaluation(s) per candidate, recommendation {MatchRunOptions.RecommendedEvaluationsPerCandidate}");
 
 	return 0;
 }
@@ -176,6 +183,8 @@ static void PlayInChildProcesses(MatchRunOptions options, string partsDirectory,
 				var start = new ProcessStartInfo(processPath)
 				{
 					UseShellExecute = false,
+					RedirectStandardOutput = true,
+					RedirectStandardError = true,
 					Environment = { ["REALM_MATCH_RUNNER_CHILD"] = "1" }
 				};
 
@@ -208,13 +217,34 @@ static void PlayInChildProcesses(MatchRunOptions options, string partsDirectory,
 					start.ArgumentList.Add($"{seatPolicy.Key}={seatPolicy.Value}");
 				}
 
+				if (!options.EngineDefaults) start.ArgumentList.Add("--no-engine-defaults");
+				foreach (string family in options.DisabledDecisionFamilies)
+				{
+					start.ArgumentList.Add("--disable-decision-family");
+					start.ArgumentList.Add(family);
+				}
+
+				foreach (KeyValuePair<int, List<string>> seatFamilies in options.SeatDisabledDecisionFamilies)
+				{
+					foreach (string family in seatFamilies.Value)
+					{
+						start.ArgumentList.Add("--seat-disable-family");
+						start.ArgumentList.Add($"{seatFamilies.Key}={family}");
+					}
+				}
+
 				start.ArgumentList.Add("--output");
 				start.ArgumentList.Add(Path.Combine(partsDirectory, $"{capturedSeed}.jsonl"));
 
 				using Process process = Process.Start(start) ?? throw new InvalidOperationException($"could not start the runner for seed {capturedSeed}");
+				Task<string> childOutput = process.StandardOutput.ReadToEndAsync();
+				Task<string> childError = process.StandardError.ReadToEndAsync();
 				process.WaitForExit();
+				string errorText = childError.GetAwaiter().GetResult();
+				childOutput.GetAwaiter().GetResult();
 				if (process.ExitCode != 0)
 				{
+					if (errorText.Length > 0) Console.Error.WriteLine($"seed {capturedSeed}: {errorText.Trim()}");
 					lock (failureSeeds) failureSeeds.Add(capturedSeed.ToString(CultureInfo.InvariantCulture));
 				}
 			}

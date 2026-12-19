@@ -119,7 +119,8 @@ public class SelfPlayTrainer
 		string gameBuildNumber = "",
 		float[]? initialWeights = null,
 		Action<int, float>? generationReported = null,
-		int maxParallelEvaluations = 1)
+		int maxParallelEvaluations = 1,
+		Action<int>? generationStarting = null)
 	{
 		int baseSeed = RandomStreams.CreateBaseSeed(seed);
 		GenerationBestFitness.Clear();
@@ -133,6 +134,7 @@ public class SelfPlayTrainer
 
 		for (int generation = 0; generation < generations; generation++)
 		{
+			generationStarting?.Invoke(generation);
 			var fitnessScores = new float[population.Count];
 			int[] evaluationSeeds = DeriveEvaluationSeeds(baseSeed, generation, matchesPerEvaluation);
 			foreach (int evaluationSeed in evaluationSeeds) _playedSeeds.Add(evaluationSeed);

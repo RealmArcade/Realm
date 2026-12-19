@@ -28,6 +28,16 @@ public class ServerBots
 	private readonly Dictionary<int, float> _mistakeChanceByPlayer = new();
 	private readonly Dictionary<int, int> _mapCandidateFeatureCountByPlayer = new();
 	private readonly HashSet<(int Player, int ProfileWeights, int Registered)> _reportedMapCandidateMismatch = new();
+	private readonly HashSet<int> _reportedEmptyCandidates = new();
+	private bool _engineDefaultsEnabled = true;
+	private readonly List<string> _disabledDecisionFamilies = new();
+	private readonly Dictionary<int, string[]> _seatDisabledDecisionFamilies = new();
+
+	/// <summary>
+	/// Asks the authority to run a command the engine cannot perform from ECS state alone, such as a cast the map
+	/// script owns. Returns false when nothing accepted it.
+	/// </summary>
+	public AiScriptCommandExecutor? ScriptCommandRequested { get; set; }
 
 	public ServerBots(SimulationContext context, string mapName, string dataDirectory, ServerLog log)
 	{
@@ -38,6 +48,45 @@ public class ServerBots
 	}
 
 	public Action<int, string, string, Vector3, string>? CustomActionExecuted { get; set; }
+
+	public void SetEngineDefaultsEnabled(bool enabled)
+	{
+		_engineDefaultsEnabled = enabled;
+		foreach (BotController bot in _controllers.Values) bot.EngineDefaultsEnabled = enabled;
+	}
+
+	public void SetDisabledDecisionFamilies(IEnumerable<string>? groupingKeyPrefixes)
+	{
+		_disabledDecisionFamilies.Clear();
+		if (groupingKeyPrefixes != null)
+		{
+			foreach (string prefix in groupingKeyPrefixes)
+			{
+				if (!string.IsNullOrWhiteSpace(prefix)) _disabledDecisionFamilies.Add(prefix);
+			}
+		}
+
+		foreach (KeyValuePair<int, BotController> controller in _controllers) ApplyControllerOptions(controller.Key, controller.Value);
+	}
+
+	/// <summary>
+	/// Drops, for one seat only, the candidates whose grouping key starts with these prefixes. The decision A/B uses it
+	/// to seat the measured family against itself: the same match is then a controlled comparison instead of two
+	/// symmetric seats.
+	/// </summary>
+	public void SetSeatDisabledDecisionFamilies(int playerIndex, IEnumerable<string>? groupingKeyPrefixes)
+	{
+		if (groupingKeyPrefixes == null)
+		{
+			_seatDisabledDecisionFamilies.Remove(playerIndex);
+		}
+		else
+		{
+			_seatDisabledDecisionFamilies[playerIndex] = groupingKeyPrefixes.Where(prefix => !string.IsNullOrWhiteSpace(prefix)).ToArray();
+		}
+
+		foreach (KeyValuePair<int, BotController> controller in _controllers) ApplyControllerOptions(controller.Key, controller.Value);
+	}
 
 	public void Step(float deltaSeconds)
 	{
@@ -53,6 +102,7 @@ public class ServerBots
 
 			ReportMapCandidateWeightsMismatch(playerIndex, bot);
 			bot.Tick(_context.World, playerIndex, deltaSeconds);
+			ReportEmptyCandidates(playerIndex, bot);
 		}
 	}
 
@@ -81,10 +131,11 @@ public class ServerBots
 			return;
 		}
 
-		int expectedWeights = AiGenreRegistry.Get(profile.Genre).FeatureCount;
-		if (profile.Weights == null || profile.Weights.Length != expectedWeights)
+		FeatureSchema schema = BotProfileSchema.Resolve(AiGenreRegistry.Get(profile.Genre));
+		ProfileSchemaValidation validation = BotProfileSchema.Validate(profile, schema);
+		if (!validation.Usable)
 		{
-			_log.Write($"player {playerIndex} handed a profile with {profile.Weights?.Length ?? 0} weights, but the '{profile.Genre}' genre scores {expectedWeights}; the profile was rejected");
+			_log.Write($"player {playerIndex} handed a profile this build refuses: {validation.Reason}");
 			return;
 		}
 
@@ -108,6 +159,23 @@ public class ServerBots
 		bot.DecisionPolicy = policy;
 		_injectedPolicyPlayers.Add(playerIndex);
 		_log.Write($"player {playerIndex} now decides through an injected policy");
+	}
+
+	/// <summary>
+	/// The per-decision counters of one seat, keyed by the stable grouping id, which is what a balance run reads.
+	/// </summary>
+	public IReadOnlyList<DecisionCount> DecisionSnapshot(int playerIndex)
+	{
+		return _controllers.TryGetValue(playerIndex, out BotController? bot) ? bot.Telemetry.Snapshot() : Array.Empty<DecisionCount>();
+	}
+
+	/// <summary>
+	/// What this seat's decisions cost: candidates per decision, the decision itself and the engine enumeration's scan,
+	/// so the match outcome states the cost of the command enumeration that Phase 2 added.
+	/// </summary>
+	public DecisionCostSnapshot DecisionCosts(int playerIndex)
+	{
+		return _controllers.TryGetValue(playerIndex, out BotController? bot) ? bot.DecisionCosts() : default;
 	}
 
 	public string GetProfile(int playerIndex)
@@ -142,17 +210,20 @@ public class ServerBots
 			ApplyGenreDefaultPolicy(playerIndex, genreName, bot);
 			LoadSavedProfile(playerIndex, bot);
 			AttachMapCandidates(playerIndex, bot);
+			ApplyControllerOptions(playerIndex, bot);
 			_log.Write($"player {playerIndex} now plays the '{genreName}' genre");
 			return;
 		}
 
-		var created = new BotController(playerIndex, genre.CreateDefaultProfile(_mapName), genre);
-		created.CustomActionCallback = AnnounceCustomAction;
-		ApplyGenreDefaultPolicy(playerIndex, genreName, created);
-		LoadSavedProfile(playerIndex, created);
-		ApplyHandicap(playerIndex, created);
-		AttachMapCandidates(playerIndex, created);
-		_controllers[playerIndex] = created;
+					var created = new BotController(playerIndex, genre.CreateDefaultProfile(_mapName), genre, _context.MapRules);
+			created.CustomActionCallback = AnnounceCustomAction;
+			created.ScriptCommandExecutor = ExecuteScriptCommand;
+			ApplyGenreDefaultPolicy(playerIndex, genreName, created);
+			LoadSavedProfile(playerIndex, created);
+			ApplyHandicap(playerIndex, created);
+			AttachMapCandidates(playerIndex, created);
+			ApplyControllerOptions(playerIndex, created);
+			_controllers[playerIndex] = created;
 		_log.Write($"player {playerIndex} seated with the '{genreName}' genre");
 	}
 
@@ -183,8 +254,22 @@ public class ServerBots
 			return;
 		}
 
-		decisions.Add(new GenericAffordance(Entity.Null, commandIntent, Entity.Null, position, actionId, payload, featureVector));
-		_mapCandidateFeatureCountByPlayer[playerIndex] = featureVector?.Length ?? 0;
+		if (featureVector == null || featureVector.Length == 0)
+		{
+			_log.Write($"player {playerIndex} registered the bot decision '{actionId}' with no feature vector; it was dropped");
+			return;
+		}
+
+		if (string.IsNullOrWhiteSpace(actionId))
+		{
+			_log.Write($"player {playerIndex} registered a bot decision without an action id; it was dropped");
+			return;
+		}
+
+		decisions.Add(new GenericAffordance(Entity.Null, commandIntent, Entity.Null, position, actionId, payload, featureVector)
+			.WithOrigin(AiCandidateOrigin.MapExtra));
+		_mapCandidateFeatureCountByPlayer[playerIndex] = featureVector.Length;
+		_reportedEmptyCandidates.Remove(playerIndex);
 		ReportMapCandidateWeightsMismatch(playerIndex);
 	}
 
@@ -203,14 +288,59 @@ public class ServerBots
 		_controllers.Remove(playerIndex);
 		_customDecisionsPerPlayer.Remove(playerIndex);
 		_mapCandidateFeatureCountByPlayer.Remove(playerIndex);
+		_reportedEmptyCandidates.Remove(playerIndex);
 		_reportedMapCandidateMismatch.RemoveWhere(reported => reported.Player == playerIndex);
 	}
 
 	private void ReportProfileWeightsRejection(int playerIndex, BotController bot)
 	{
-		if (!bot.ProfileWeightsRejected) return;
+		if (bot.ProfileSchemaStatus != ProfileSchemaStatus.Legacy) return;
 
-		_log.Write($"player {playerIndex} carries a profile that does not cover the '{bot.GenreProvider.GenreName}' genre's {bot.GenreProvider.FeatureCount} features, so it plays the genre's default weights");
+		_log.Write($"player {playerIndex} {bot.ProfileSchemaReason}");
+	}
+
+	private void ReportEmptyCandidates(int playerIndex, BotController bot)
+	{
+		if (bot.ConsecutiveEmptyScans < 5) return;
+		if (!_reportedEmptyCandidates.Add(playerIndex)) return;
+
+		_log.Write($"player {playerIndex} has had no candidate action for {bot.ConsecutiveEmptyScans} consecutive decisions; the engine enumeration and the '{bot.GenreProvider.GenreName}' genre both came back empty");
+	}
+
+	private void ApplyControllerOptions(int playerIndex, BotController bot)
+	{
+		bot.EngineDefaultsEnabled = _engineDefaultsEnabled;
+		string[] disabled = DisabledPrefixesFor(playerIndex);
+		bot.CandidateFilter = disabled.Length == 0 ? null : candidate => !MatchesDisabledFamily(candidate, disabled);
+	}
+
+	private string[] DisabledPrefixesFor(int playerIndex)
+	{
+		if (!_seatDisabledDecisionFamilies.TryGetValue(playerIndex, out string[]? seatPrefixes) || seatPrefixes.Length == 0)
+		{
+			return _disabledDecisionFamilies.Count == 0 ? Array.Empty<string>() : _disabledDecisionFamilies.ToArray();
+		}
+
+		var combined = new List<string>(_disabledDecisionFamilies.Count + seatPrefixes.Length);
+		combined.AddRange(_disabledDecisionFamilies);
+		combined.AddRange(seatPrefixes);
+		return combined.ToArray();
+	}
+
+	private static bool MatchesDisabledFamily(GenericAffordance candidate, string[] disabledPrefixes)
+	{
+		string key = DecisionTelemetry.KeyOf(candidate);
+		for (int index = 0; index < disabledPrefixes.Length; index++)
+		{
+			if (key.StartsWith(disabledPrefixes[index], StringComparison.OrdinalIgnoreCase)) return true;
+		}
+
+		return false;
+	}
+
+	private bool ExecuteScriptCommand(int playerIndex, Entity source, string actionId, string templateId, Vector3 position, CommandIntent intent)
+	{
+		return ScriptCommandRequested != null && ScriptCommandRequested(playerIndex, source, actionId, templateId, position, intent);
 	}
 
 	private void ReportMapCandidateWeightsMismatch(int playerIndex, BotController? bot = null)
@@ -240,10 +370,11 @@ public class ServerBots
 		try
 		{
 			BotProfile profile = BotProfile.FromJson(File.ReadAllText(path));
-			int expectedWeights = AiGenreRegistry.Get(profile.Genre).FeatureCount;
-			if (profile.Weights == null || profile.Weights.Length != expectedWeights)
+			FeatureSchema schema = BotProfileSchema.Resolve(AiGenreRegistry.Get(profile.Genre));
+			ProfileSchemaValidation validation = BotProfileSchema.Validate(profile, schema);
+			if (!validation.Usable)
 			{
-				_log.Write($"the saved profile '{path}' carries {profile.Weights?.Length ?? 0} weights, but the '{profile.Genre}' genre scores {expectedWeights}; the profile was rejected");
+				_log.Write($"the saved profile '{path}' was rejected: {validation.Reason}. The seat falls back to the genre defaults");
 				return false;
 			}
 
@@ -263,11 +394,13 @@ public class ServerBots
 
 	private BotController CreateDefaultController(int playerIndex)
 	{
-		var bot = new BotController(playerIndex);
+		var bot = new BotController(playerIndex, null, null, _context.MapRules);
 		bot.CustomActionCallback = AnnounceCustomAction;
+		bot.ScriptCommandExecutor = ExecuteScriptCommand;
 		LoadSavedProfile(playerIndex, bot);
 		ApplyHandicap(playerIndex, bot);
 		AttachMapCandidates(playerIndex, bot);
+		ApplyControllerOptions(playerIndex, bot);
 		return bot;
 	}
 
@@ -275,11 +408,13 @@ public class ServerBots
 	{
 		if (_controllers.TryGetValue(playerIndex, out BotController? existing)) return existing;
 
-		var created = new BotController(playerIndex, profile);
+		var created = new BotController(playerIndex, profile, null, _context.MapRules);
 		created.CustomActionCallback = AnnounceCustomAction;
+		created.ScriptCommandExecutor = ExecuteScriptCommand;
 		_controllers[playerIndex] = created;
 		ApplyHandicap(playerIndex, created);
 		AttachMapCandidates(playerIndex, created);
+		ApplyControllerOptions(playerIndex, created);
 		return created;
 	}
 

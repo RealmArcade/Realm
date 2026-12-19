@@ -3,6 +3,7 @@ using System.Buffers;
 using System.Collections.Generic;
 using System.Text;
 using System.Text.Json;
+using Realm.Ecs.AI.Affordances;
 
 namespace Realm.Ecs.AI.Simulation;
 
@@ -42,6 +43,16 @@ public class MatchSeatOutcome
 
 	/// <summary>Every hero the seat picked, in the order it picked them.</summary>
 	public List<string> HeroPickIds { get; set; } = new();
+	public List<DecisionCount> Decisions { get; set; } = new();
+	public int DecisionScans { get; set; }
+	public float MeanCandidates { get; set; }
+	public float MeanDecisionMicroseconds { get; set; }
+	public int MaxDecisionMicroseconds { get; set; }
+	public int EngineScans { get; set; }
+	public float EngineMeanScanMilliseconds { get; set; }
+	public float EngineMaxScanMilliseconds { get; set; }
+	public float EngineMeanCandidates { get; set; }
+	public int EnginePrunedCandidates { get; set; }
 
 	/// <summary>
 	/// The map-defined candidates this seat's bot chose, as the map named them. A map that drafts through
@@ -117,6 +128,26 @@ public class MatchOutcome
 				for (int pickIndex = 0; pickIndex < seat.HeroPickIds.Count; pickIndex++)
 					writer.WriteStringValue(seat.HeroPickIds[pickIndex]);
 				writer.WriteEndArray();
+				writer.WriteStartArray("decisions");
+				for (int decisionIndex = 0; decisionIndex < seat.Decisions.Count; decisionIndex++)
+				{
+					DecisionCount decision = seat.Decisions[decisionIndex];
+					writer.WriteStartObject();
+					writer.WriteString("key", decision.GroupingKey);
+					writer.WriteNumber("opportunities", decision.Opportunities);
+					writer.WriteNumber("chosen", decision.Chosen);
+					writer.WriteEndObject();
+				}
+				writer.WriteEndArray();
+				writer.WriteNumber("decisionScans", seat.DecisionScans);
+				writer.WriteNumber("meanCandidates", Sanitize(seat.MeanCandidates));
+				writer.WriteNumber("meanDecisionMicroseconds", Sanitize(seat.MeanDecisionMicroseconds));
+				writer.WriteNumber("maxDecisionMicroseconds", seat.MaxDecisionMicroseconds);
+				writer.WriteNumber("engineScans", seat.EngineScans);
+				writer.WriteNumber("engineMeanScanMilliseconds", Sanitize(seat.EngineMeanScanMilliseconds));
+				writer.WriteNumber("engineMaxScanMilliseconds", Sanitize(seat.EngineMaxScanMilliseconds));
+				writer.WriteNumber("engineMeanCandidates", Sanitize(seat.EngineMeanCandidates));
+				writer.WriteNumber("enginePrunedCandidates", seat.EnginePrunedCandidates);
 				writer.WriteStartArray("mapChoices");
 				for (int choiceIndex = 0; choiceIndex < seat.MapChoices.Count; choiceIndex++)
 					writer.WriteStringValue(seat.MapChoices[choiceIndex]);
