@@ -159,7 +159,9 @@ public static class MapAssetSync
 			foreach (var itemKvp in categoryKvp.Value)
 			{
 				string fileName = itemKvp.Key;
-				string relPath = Path.Combine("Assets", subFolder, fileName).Replace('\\', '/');
+				string relPath = string.Equals(category, "Other", StringComparison.OrdinalIgnoreCase)
+					? fileName.Replace('\\', '/').TrimStart('/')
+					: Path.Combine("Assets", subFolder, fileName).Replace('\\', '/');
 				assetsToSync.Add((relPath, category, fileName));
 			}
 		}

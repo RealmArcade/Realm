@@ -311,11 +311,6 @@ public partial class LobbyRoom : Control
 		if (!_joinCodeButton.Visible && _joinCodePanel is not null) _joinCodePanel.Visible = false;
 
 		UpdateUnlistedLobbyCheck();
-
-		if (invitesPlayers && GameContext.Steam.IsAvailable && !GameContext.Steam.IsOverlayEnabled)
-		{
-			ShowInviteFeedback(Tr("The Steam overlay is off, so invitations and your friends list open in the Steam client itself."));
-		}
 	}
 
 	private void UpdateUnlistedLobbyCheck()
@@ -346,18 +341,9 @@ public partial class LobbyRoom : Control
 	{
 		if (Lobby.SteamLobbyId == 0) return;
 
-		if (!SteamLobbyDirectory.OpenInviteDialog(Lobby.SteamLobbyId))
-		{
-			GameContext.UserInterface?.PlayWarningSound();
-			ShowInviteFeedback(Tr("Steam's invitation window could not be opened."));
-		}
-	}
+		if (GameContext.Steam.IsOverlayEnabled && SteamLobbyDirectory.OpenInviteDialog(Lobby.SteamLobbyId)) return;
 
-	private void OnFriendInvitesSent(int sentCount)
-	{
-		ShowInviteFeedback(sentCount == 1
-			? Tr("Invited 1 friend.")
-			: string.Format(Tr("Invited {0} friends."), sentCount));
+		OpenFriendInviteDialog();
 	}
 
 	private void ShowInviteFeedback(string text)

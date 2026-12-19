@@ -61,7 +61,7 @@ public partial class LobbyCreate : Control
 	private LineEdit? _mapPickerSearch;
 	private GridContainer? _mapPickerGrid;
 	private Label? _mapPickerEmptyLabel;
-	private readonly Dictionary<string, CheckBox> _mapPickerTagChecks = new Dictionary<string, CheckBox>();
+	private MapTagMenu? _mapPickerTagMenu;
 
 	public override void _Ready()
 	{

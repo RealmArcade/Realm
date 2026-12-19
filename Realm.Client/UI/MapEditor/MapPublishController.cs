@@ -166,6 +166,10 @@ public sealed class MapPublishController
 			MapPublishDialog.PublishDestination? destination = await decision.Task;
 			if (destination == null) return;
 
+			PlaytestLedgerSummary latestSummary = GameContext.Playtest.Read(context.MapKey);
+			bool latestGreenlit = GameContext.Playtest.IsGreenlit(context.MapKey, context.OwnerSteamId, context.Threshold);
+			context = context with { Summary = latestSummary, Greenlit = latestGreenlit };
+
 			if (!context.Greenlit)
 			{
 				string notPlaytested = string.Format(TranslationServer.Translate("This map cannot be published yet: {0} of {1} different testers have played it. Host a match with testers, or send them the .rmap, and publish once they have played."), context.Summary.Testers, context.Threshold);
@@ -271,7 +275,7 @@ public sealed class MapPublishController
 			string stagingFolder = Path.Combine(stagingRoot, SanitizeFolderName(mapTitle));
 			MapArchiveHelper.StageCanonicalCopy(workspace, stagingFolder);
 
-			bool isAssetPack = string.Equals(MapFileService.LoadMetadata(stagingFolder).MapProperties?.MapType?.Trim(), MapTagCatalog.AssetPackTag, StringComparison.OrdinalIgnoreCase);
+			bool isAssetPack = MapTagCatalog.IsAssetPackTag(MapFileService.LoadMetadata(stagingFolder).MapProperties?.MapType);
 
 			var identity = new WorkshopMapMetadata
 			{
@@ -410,7 +414,7 @@ public sealed class MapPublishController
 		}
 	}
 
-	private sealed record PublishContext(string MapKey, string CodeMapKey, int Threshold, bool Greenlit, ulong ItemId, ulong OwnerSteamId, int ObjectCount, int PlayerCount, string Description, MapPublishDialog.PublishDestination DefaultDestination, PlaytestLedgerSummary Summary, string PublishError);
+	private sealed record PublishContext(string MapKey, string CodeMapKey, int Threshold, bool Greenlit, ulong ItemId, ulong OwnerSteamId, int ObjectCount, int PlayerStartCount, string Description, MapPublishDialog.PublishDestination DefaultDestination, PlaytestLedgerSummary Summary, string PublishError);
 
 	private async Task<PublishContext?> ResolvePublishContextAsync(string workspace, string mapTitle, string mapVersion)
 	{
@@ -447,8 +451,8 @@ public sealed class MapPublishController
 			return null;
 		}
 
-		int playerCount = metadata.MapProperties.PlayerSlots?.Count ?? 0;
-		if (playerCount == 0)
+		int playerStartCount = MapFileService.LoadTerrain(workspace).SpawnAnchors?.Count ?? 0;
+		if (playerStartCount == 0)
 		{
 			RefusePublish(TranslationServer.Translate("This map has no player start yet. Add one before publishing it."));
 			return null;
@@ -509,7 +513,7 @@ public sealed class MapPublishController
 			itemId,
 			ownerSteamId,
 			objectCount,
-			playerCount,
+			playerStartCount,
 			GameContext.MetadataService.GetMapDescription(metadata) ?? string.Empty,
 			defaultDestination,
 			summary,
@@ -537,7 +541,7 @@ public sealed class MapPublishController
 	private static string BuildChangeNote(string mapVersion, string packageHash, PublishContext context)
 	{
 		string hashPrefix = packageHash.Length > 8 ? packageHash[..8] : packageHash;
-		return $"{RealmVersion.GameBuildNumber} · v{mapVersion} · {context.ObjectCount} objects · {context.PlayerCount} player(s) · package {hashPrefix}";
+		return $"{RealmVersion.GameBuildNumber} · v{mapVersion} · {context.ObjectCount} objects · {context.PlayerStartCount} player start(s) · package {hashPrefix}";
 	}
 
 	private static string SanitizeFolderName(string title)

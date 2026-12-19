@@ -13,8 +13,6 @@ namespace Realm.Client.UI;
 
 public static partial class MapInfoHelper
 {
-	private const string AssetPackMapType = "AssetPack";
-
 	public static List<MapBriefingDetails> GetAvailableMaps()
 	{
 		var maps = new List<MapBriefingDetails>();
@@ -91,7 +89,7 @@ public static partial class MapInfoHelper
 
 	private static bool IsEditorOnlyMapType(string? mapType)
 	{
-		return !string.IsNullOrWhiteSpace(mapType) && string.Equals(mapType.Trim(), AssetPackMapType, StringComparison.OrdinalIgnoreCase);
+		return MapTagCatalog.IsAssetPackTag(mapType);
 	}
 
 	private static bool IsValidDirName(string name) =>
@@ -448,7 +446,7 @@ public static partial class MapInfoHelper
 		AppendDistinctTags(tags, seenTags, metadata.MapProperties?.Tags);
 		AppendDistinctTags(tags, seenTags, manifest.Tags);
 
-		return tags;
+		return MapTagCatalog.SortTags(tags);
 	}
 
 	private static void AppendDistinctTags(List<string> tags, HashSet<string> seenTags, List<string>? sourceTags)

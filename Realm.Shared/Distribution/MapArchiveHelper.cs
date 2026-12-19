@@ -21,7 +21,12 @@ public static class MapArchiveHelper
 
 		DistributionReferences? references = BuildDistributionReferences(sourceDirectory);
 		var filesToArchive = GetFilesToArchive(sourceDirectory);
-		IndexArchivedFilesInManifest(sourceDirectory, filesToArchive, references);
+		if (IndexArchivedFilesInManifest(sourceDirectory, filesToArchive, references))
+		{
+			string signaturePath = Path.GetFullPath(MapFileService.GetManifestSignaturePath(sourceDirectory));
+			filesToArchive.RemoveAll(file => string.Equals(Path.GetFullPath(file), signaturePath, StringComparison.OrdinalIgnoreCase));
+		}
+
 		SortFilesForArchive(filesToArchive, sourceDirectory);
 
 		WriteFilesToZipArchive(filesToArchive, sourceDirectory, destinationRmapPath, progressCallback, references);
@@ -94,9 +99,9 @@ public static void SyncManifestReferences(string sourceDirectory)
 		IndexArchivedFilesInManifest(sourceDirectory, GetFilesToArchive(sourceDirectory), references, requireArchiveMembership: false);
 	}
 
-	private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOnlyList<string> filesToArchive, DistributionReferences? references, bool requireArchiveMembership = true)
+	private static bool IndexArchivedFilesInManifest(string sourceDirectory, IReadOnlyList<string> filesToArchive, DistributionReferences? references, bool requireArchiveMembership = true)
 	{
-		if (references == null) return;
+		if (references == null) return false;
 
 		bool carriesReferences = !requireArchiveMembership && File.Exists(Path.Combine(sourceDirectory, references.RelativePath));
 		if (requireArchiveMembership)
@@ -112,10 +117,10 @@ public static void SyncManifestReferences(string sourceDirectory)
 			}
 		}
 
-		if (!carriesReferences) return;
+		if (!carriesReferences) return false;
 
 		string manifestPath = Path.Combine(sourceDirectory, "manifest.json");
-		if (!File.Exists(manifestPath)) return;
+		if (!File.Exists(manifestPath)) return false;
 
 		MapManifest manifest;
 		try
@@ -124,22 +129,25 @@ public static void SyncManifestReferences(string sourceDirectory)
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
 		{
-			return;
+			return false;
 		}
 
-		if (manifest == null) return;
+		if (manifest == null) return false;
 
 		Dictionary<string, string> listedFiles = manifest.Files;
-		if (listedFiles.TryGetValue(references.RelativePath, out string? existingHash) && string.Equals(existingHash, references.AssetKey, StringComparison.OrdinalIgnoreCase))
+		string normalizedAssetKey = ContentAddressableStorage.NormalizeBlake3Hash(references.AssetKey);
+		if (listedFiles.TryGetValue(references.RelativePath, out string? existingHash) &&
+		    string.Equals(ContentAddressableStorage.NormalizeBlake3Hash(existingHash), normalizedAssetKey, StringComparison.OrdinalIgnoreCase))
 		{
-			return;
+			return false;
 		}
 
-		listedFiles[references.RelativePath] = references.AssetKey;
+		listedFiles[references.RelativePath] = normalizedAssetKey;
 		manifest.FileSizes![references.RelativePath] = references.Bytes.Length;
 		manifest.AuthorKey = null;
 		MapFileService.WriteAllTextAtomically(manifestPath, manifest.ToJson());
 		MapFileService.DeleteManifestSignature(manifestPath);
+		return true;
 	}
 
 	private static bool IsIgnoredPath(string relPath)

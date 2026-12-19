@@ -72,6 +72,7 @@ public partial class LobbyBrowser
 			MapHash = mapHash,
 			MapWorkshopId = mapWorkshopId,
 			Mode = SteamLobbyDirectory.GetData(lobbyId, SteamLobbyDirectory.ModeKey),
+			Tags = SteamLobbyDirectory.GetData(lobbyId, SteamLobbyDirectory.TagsKey),
 			HostName = DescribeHost(owner),
 			HostSteamId = SteamLobbyDirectory.GetData(lobbyId, SteamLobbyDirectory.HostSteamIdKey),
 			Players = $"{members}/{seats}",
@@ -148,10 +149,10 @@ public partial class LobbyBrowser
 			_filteredLobbies = _filteredLobbies.Where(x => x.Map.ToLower().Contains(query)).ToList();
 		}
 
-		var activeModes = GetActiveModes();
-		if (activeModes.Count > 0)
+		var activeTags = GetActiveTags();
+		if (activeTags.Count > 0)
 		{
-			_filteredLobbies = _filteredLobbies.Where(x => activeModes.Contains(x.Mode.ToLower())).ToList();
+			_filteredLobbies = _filteredLobbies.Where(x => MapTagCatalog.MatchesAnyTag(GetLobbyTags(x), activeTags)).ToList();
 		}
 
 		_filteredLobbies.Sort((left, right) => string.Compare(left.Map, right.Map, StringComparison.OrdinalIgnoreCase));
@@ -159,15 +160,16 @@ public partial class LobbyBrowser
 		RefreshLobbyDisplay();
 	}
 
-	private HashSet<string> GetActiveModes()
+	private List<string> GetActiveTags()
 	{
-		var modes = new HashSet<string>();
-		foreach (var (tag, checkBox) in _tagFilters)
-		{
-			if (checkBox.ButtonPressed) modes.Add(tag.ToLowerInvariant());
-		}
+		if (_tagFilterMenu == null || !GodotObject.IsInstanceValid(_tagFilterMenu)) return new List<string>();
+		return _tagFilterMenu.SelectedTags.ToList();
+	}
 
-		return modes;
+	private static List<string> GetLobbyTags(LobbyData data)
+	{
+		string source = !string.IsNullOrWhiteSpace(data.Tags) ? data.Tags : data.Mode;
+		return source.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
 	}
 
 	private void RefreshLobbyDisplay()
@@ -267,7 +269,12 @@ public partial class LobbyBrowser
 
 		var lblMode = new Label();
 		lblMode.Name = "LblMode_Label";
-		lblMode.Text = string.IsNullOrEmpty(data.Mode) ? "Melee" : data.Mode;
+		List<string> lobbyTags = MapTagCatalog.SortTags(GetLobbyTags(data));
+		string lobbyTagsCsv = lobbyTags.Count > 0 ? string.Join(", ", lobbyTags.Select(MapTagCatalog.GetDisplayName)) : TranslationServer.Translate("Melee RTS");
+		lblMode.Text = lobbyTagsCsv;
+		lblMode.TooltipText = lobbyTagsCsv;
+		lblMode.ClipText = true;
+		lblMode.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 		lblMode.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		lblMode.AddThemeColorOverride("font_color", new Color(0.75f, 0.75f, 0.8f));
 		lblMode.AddThemeFontSizeOverride("font_size", 15);

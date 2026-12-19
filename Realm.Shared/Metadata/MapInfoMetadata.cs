@@ -115,12 +115,6 @@ public class MapInfoMetadata
 	[SchemaDescription("The changes the map has been through, newest first, shown in the map's details.")]
 	public List<MapChangelogEntry>? Changelog { get; set; }
 
-	[SchemaDescription("The slots the map offers, each with its own colour, faction and controller.")]
-	public List<MapPlayerSlotConfig>? PlayerSlots { get; set; }
-
-	[SchemaDescription("The teams the slots are grouped into for a match on this map.")]
-	public List<MapTeamConfig>? Teams { get; set; }
-
 	[SchemaDescription("The labels the lobby filters maps by, such as melee, co-op or tower defence.")]
 	[SchemaControl(RealmSchemaControl.Tags)]
 	public List<string>? Tags { get; set; }

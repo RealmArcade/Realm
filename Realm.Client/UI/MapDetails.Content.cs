@@ -32,7 +32,7 @@ public partial class MapDetails
 			return;
 		}
 
-		foreach (string tag in _mapData.Tags)
+		foreach (string tag in MapTagCatalog.SortTags(_mapData.Tags))
 		{
 			AddFeatureTagRow(MapTagCatalog.GetDisplayName(tag), true);
 		}

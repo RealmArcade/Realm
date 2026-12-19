@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Realm.Client.Network;
@@ -65,29 +66,26 @@ public partial class LobbyCreate
 		filterRow.AddThemeConstantOverride("v_separation", 6);
 		vbox.AddChild(filterRow);
 
-		_mapPickerTagChecks.Clear();
-		foreach (string tag in MapTagCatalog.MapFilters)
+		_mapPickerTagMenu = null;
+		var tagLabel = new Label();
+		tagLabel.Name = "MapPickerTagLabel_Label";
+		tagLabel.Text = TranslationServer.Translate("Tags:");
+		tagLabel.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
+		tagLabel.AddThemeFontSizeOverride("font_size", 12);
+		tagLabel.VerticalAlignment = VerticalAlignment.Center;
+		filterRow.AddChild(tagLabel);
+
+		var tagMenu = new MapTagMenu();
+		tagMenu.Name = "MapPickerTagFilter_MenuButton";
+		tagMenu.CustomMinimumSize = new Vector2(300, 38);
+		tagMenu.AddThemeFontSizeOverride("font_size", 12);
+		tagMenu.Configure(MapTagCatalog.MapFilters, Array.Empty<string>(), () =>
 		{
-			var tagCheckBox = new CheckBox();
-			tagCheckBox.Name = "MapPickerTag_" + tag.Replace(" ", string.Empty);
-			tagCheckBox.Text = MapTagCatalog.GetDisplayName(tag);
-			tagCheckBox.FocusMode = FocusModeEnum.None;
-			tagCheckBox.Pressed += () =>
-			{
-				GameContext.UserInterface?.PlayClickSound();
-				RefreshMapPickerGrid();
-			};
-			tagCheckBox.MouseEntered += () => GameContext.UserInterface?.PlayHoverSound();
-
-			if (string.Equals(tag, MapTagCatalog.AssetPackTag, StringComparison.Ordinal))
-			{
-				tagCheckBox.TooltipText = TranslationServer.Translate("Also list asset packs, which carry shared assets and cannot be hosted on their own");
-			}
-
-			UIStyle.ApplyCheckboxStyle(tagCheckBox);
-			filterRow.AddChild(tagCheckBox);
-			_mapPickerTagChecks[tag] = tagCheckBox;
-		}
+			GameContext.UserInterface?.PlayClickSound();
+			RefreshMapPickerGrid();
+		}, lobbyStyle: true);
+		filterRow.AddChild(tagMenu);
+		_mapPickerTagMenu = tagMenu;
 
 		var scroll = new ScrollContainer();
 		scroll.Name = "MapPickerScroll_ScrollContainer";
@@ -168,7 +166,7 @@ public partial class LobbyCreate
 		_mapPickerSearch = null;
 		_mapPickerGrid = null;
 		_mapPickerEmptyLabel = null;
-		_mapPickerTagChecks.Clear();
+		_mapPickerTagMenu = null;
 
 		if (_mapPickerOverlay != null && GodotObject.IsInstanceValid(_mapPickerOverlay))
 		{
@@ -189,14 +187,11 @@ public partial class LobbyCreate
 		}
 
 		string searchText = _mapPickerSearch != null && GodotObject.IsInstanceValid(_mapPickerSearch) ? _mapPickerSearch.Text.Trim() : string.Empty;
-		bool includeAssetPacks = IsMapPickerTagChecked(MapTagCatalog.AssetPackTag);
-
-		var requiredTags = new List<string>();
-		foreach (string tag in MapTagCatalog.MapFilters)
-		{
-			if (string.Equals(tag, MapTagCatalog.AssetPackTag, StringComparison.Ordinal)) continue;
-			if (IsMapPickerTagChecked(tag)) requiredTags.Add(tag);
-		}
+		List<string> selectedTags = _mapPickerTagMenu != null && GodotObject.IsInstanceValid(_mapPickerTagMenu)
+			? _mapPickerTagMenu.SelectedTags.ToList()
+			: new List<string>();
+		bool includeAssetPacks = selectedTags.Any(MapTagCatalog.IsAssetPackTag);
+		var requiredTags = selectedTags.Where(tag => !MapTagCatalog.IsAssetPackTag(tag)).ToList();
 
 		int shownMaps = 0;
 		for (int i = 0; i < _availableMaps.Count; i++)
@@ -205,7 +200,7 @@ public partial class LobbyCreate
 
 			if (!includeAssetPacks && MapSelectionService.IsAssetPackMap(map)) continue;
 			if (searchText.Length > 0 && !MatchesSearchText(map, searchText)) continue;
-			if (requiredTags.Count > 0 && !HasAnyTag(map, requiredTags)) continue;
+			if (requiredTags.Count > 0 && !MapTagCatalog.MatchesAnyTag(map.Tags, requiredTags)) continue;
 
 			_mapPickerGrid.AddChild(CreateMapPickerTile(map, i));
 			shownMaps++;
@@ -217,13 +212,6 @@ public partial class LobbyCreate
 		}
 	}
 
-	private bool IsMapPickerTagChecked(string tag)
-	{
-		return _mapPickerTagChecks.TryGetValue(tag, out var tagCheckBox) &&
-		       GodotObject.IsInstanceValid(tagCheckBox) &&
-		       tagCheckBox.ButtonPressed;
-	}
-
 	private static bool MatchesSearchText(MapBriefingDetails map, string searchText)
 	{
 		if (map.DisplayName.Contains(searchText, StringComparison.OrdinalIgnoreCase)) return true;
@@ -233,23 +221,6 @@ public partial class LobbyCreate
 		foreach (string mapTag in map.Tags)
 		{
 			if (!string.IsNullOrWhiteSpace(mapTag) && mapTag.Contains(searchText, StringComparison.OrdinalIgnoreCase)) return true;
-		}
-
-		return false;
-	}
-
-	private static bool HasAnyTag(MapBriefingDetails map, List<string> requiredTags)
-	{
-		if (map.Tags == null) return false;
-
-		foreach (string mapTag in map.Tags)
-		{
-			if (string.IsNullOrWhiteSpace(mapTag)) continue;
-
-			foreach (string requiredTag in requiredTags)
-			{
-				if (string.Equals(mapTag.Trim(), requiredTag, StringComparison.OrdinalIgnoreCase)) return true;
-			}
 		}
 
 		return false;
@@ -287,16 +258,8 @@ public partial class LobbyCreate
 		string version = MapInfoHelper.FormatVersionDisplay(map.Version, map.ManifestHash);
 		string description = $"{map.DisplayName}\n{string.Format(TranslationServer.Translate("Version: {0}"), version)}";
 
-		if (map.Tags != null)
-		{
-			var shownTags = new List<string>();
-			foreach (string mapTag in map.Tags)
-			{
-				if (!string.IsNullOrWhiteSpace(mapTag)) shownTags.Add(mapTag.Trim());
-			}
-
-			if (shownTags.Count > 0) description += $"\n{string.Join(", ", shownTags)}";
-		}
+		string tagsCsv = MapTagCatalog.FormatCsv(map.Tags);
+		if (tagsCsv.Length > 0) description += $"\n{tagsCsv}";
 
 		return description;
 	}

@@ -160,8 +160,11 @@ public partial class StorageMenu
 
 		_selectedTitleLabel.Text = map.Title;
 		LocalizedText.Bind(_selectedAuthorLabel, () => $"{TranslationServer.Translate("Author:")} {map.Author}");
+		string tagsCsv = MapTagCatalog.FormatCsv(map.Tags);
+		_selectedGenreLabel.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+		_selectedGenreLabel.TooltipText = tagsCsv;
 		LocalizedText.Bind(_selectedGenreLabel, () => map.Tags.Count > 0
-			? $"{TranslationServer.Translate("Genre:")} {map.Genre}  •  {TranslationServer.Translate("Tags:")} {string.Join(", ", map.Tags)}"
+			? $"{TranslationServer.Translate("Genre:")} {map.Genre}  •  {TranslationServer.Translate("Tags:")} {tagsCsv}"
 			: $"{TranslationServer.Translate("Genre:")} {map.Genre}");
 		LocalizedText.Bind(_selectedTotalSizeLabel, () => $"{TranslationServer.Translate("Total Storage:")} {map.FormattedTotalSize}");
 		LocalizedText.Bind(_selectedDescriptionLabel, () => !string.IsNullOrWhiteSpace(map.Description) ? map.Description : TranslationServer.Translate("No description provided."));

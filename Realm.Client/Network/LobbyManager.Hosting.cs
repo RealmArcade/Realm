@@ -328,7 +328,8 @@ public partial class LobbyManager
 		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.MapHashKey, AdvertisedMapHash());
 		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.EngineGenerationKey, RealmVersion.EngineGeneration.ToString(CultureInfo.InvariantCulture));
 		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.GameBuildKey, RealmVersion.GameBuildNumber);
-		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.ModeKey, "Melee");
+		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.ModeKey, "Melee RTS");
+		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.TagsKey, string.Join(", ", AdvertisedMapTags()));
 		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.SeatsKey, MaxPlayers.ToString(CultureInfo.InvariantCulture));
 		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.RequiresCodeKey, requiresCode ? "1" : "0");
 	}
@@ -337,6 +338,26 @@ public partial class LobbyManager
 	{
 		string? mapDirectory = GameHost.ResolveMapDirectory(ActiveMapName, ActiveMapVersion);
 		return string.IsNullOrEmpty(mapDirectory) ? string.Empty : MapSessionCopyService.ReadStatedPackageHash(mapDirectory);
+	}
+
+	private List<string> AdvertisedMapTags()
+	{
+		string? mapDirectory = GameHost.ResolveMapDirectory(ActiveMapName, ActiveMapVersion);
+		if (string.IsNullOrEmpty(mapDirectory)) return new List<string>();
+
+		var tags = new List<string>();
+		try
+		{
+			MapMetadata metadata = MapFileService.LoadMetadata(mapDirectory);
+			if (metadata.MapProperties?.Tags != null) tags.AddRange(metadata.MapProperties.Tags);
+			MapManifest manifest = MapFileService.LoadManifest(mapDirectory);
+			if (manifest.Tags != null) tags.AddRange(manifest.Tags);
+		}
+		catch
+		{
+		}
+
+		return MapTagCatalog.SortTags(tags);
 	}
 
 	private ulong DeliverableMapWorkshopId()

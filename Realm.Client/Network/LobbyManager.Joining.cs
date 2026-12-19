@@ -399,12 +399,14 @@ public partial class LobbyManager
 		for (int index = 0; index < published.Length; index++)
 		{
 			LobbyMatchSettingMessage message = published[index];
+			bool hasSettingControl = message.Control is >= byte.MinValue and <= byte.MaxValue
+				&& Enum.IsDefined(typeof(LobbySettingControl), (byte)message.Control);
 			var setting = new LobbyMatchSetting
 			{
 				SettingId = message.SettingId,
 				Label = message.Label ?? string.Empty,
 				Tooltip = message.Tooltip ?? string.Empty,
-				Control = Enum.IsDefined(typeof(LobbySettingControl), message.Control) ? (LobbySettingControl)message.Control : LobbySettingControl.Toggle,
+				Control = hasSettingControl ? (LobbySettingControl)(byte)message.Control : LobbySettingControl.Toggle,
 				Value = message.Value,
 				Minimum = message.Minimum,
 				Maximum = message.Maximum,

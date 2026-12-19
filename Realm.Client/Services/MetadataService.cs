@@ -184,7 +184,6 @@ public class MetadataService
 		ValidateEntityList(metadata.Templates?.Resources, r => r.TemplateID, r => r.Scale, "Resources", result, entityIds);
 		ValidateEntityList(metadata.Templates?.Props, p => p.TemplateID, p => p.Scale, "Props", result, entityIds);
 
-		ValidatePlayerSlots(metadata.MapProperties?.PlayerSlots, result);
 		ValidatePlayablePlayerSlots(metadata.MapProperties, result);
 
 		string? mapName = metadata.MapProperties?.MapName;
@@ -228,31 +227,6 @@ public class MetadataService
 		if (declaredSlots < MapInfoMetadata.MinPlayablePlayerSlots || declaredSlots > MapInfoMetadata.MaxPlayablePlayerSlots)
 		{
 			result.Errors.Add($"PlayablePlayerSlots must be between {MapInfoMetadata.MinPlayablePlayerSlots} and {MapInfoMetadata.MaxPlayablePlayerSlots}; found {declaredSlots}.");
-			return;
-		}
-
-		var declaredPlayerSlots = mapProperties.PlayerSlots;
-		if (declaredPlayerSlots != null && declaredPlayerSlots.Count > declaredSlots)
-		{
-			result.Errors.Add($"PlayerSlots declares {declaredPlayerSlots.Count} slots but PlayablePlayerSlots is {declaredSlots}.");
-		}
-	}
-
-	private static void ValidatePlayerSlots(List<MapPlayerSlotConfig>? playerSlots, MapValidationResult result)
-	{
-		if (playerSlots == null) return;
-
-		var slotIds = new HashSet<int>();
-		foreach (var slot in playerSlots)
-		{
-			if (slot.SlotId < 0)
-			{
-				result.Errors.Add($"Player slot has invalid negative SlotId {slot.SlotId}.");
-			}
-			else if (!slotIds.Add(slot.SlotId))
-			{
-				result.Warnings.Add($"Duplicate player SlotId {slot.SlotId}.");
-			}
 		}
 	}
 

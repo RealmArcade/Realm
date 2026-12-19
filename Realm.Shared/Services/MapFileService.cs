@@ -390,7 +390,7 @@ public static class MapFileService
 		}
 
 		string json = File.ReadAllText(targetPath);
-		return DeserializeOrExplain<MapMetadata>(json, MetadataJsonOptions, targetPath) ?? new MapMetadata();
+		return DeserializeOrExplain<MapMetadata>(StripRetiredMetadataProperties(json), MetadataJsonOptions, targetPath) ?? new MapMetadata();
 	}
 
 	public static MapMetadata LoadMetadataFromJson(string json)
@@ -400,7 +400,43 @@ public static class MapFileService
 			return new MapMetadata();
 		}
 
-		return JsonSerializer.Deserialize<MapMetadata>(json, MetadataJsonOptions) ?? new MapMetadata();
+		return JsonSerializer.Deserialize<MapMetadata>(StripRetiredMetadataProperties(json), MetadataJsonOptions) ?? new MapMetadata();
+	}
+
+	private static readonly string[] RetiredMapInfoProperties = { "PlayerSlots", "Teams" };
+
+	private static string StripRetiredMetadataProperties(string json)
+	{
+		if (!json.Contains("PlayerSlots", StringComparison.OrdinalIgnoreCase) && !json.Contains("Teams", StringComparison.OrdinalIgnoreCase)) return json;
+
+		try
+		{
+			var documentOptions = new JsonDocumentOptions
+			{
+				AllowTrailingCommas = true,
+				CommentHandling = JsonCommentHandling.Skip
+			};
+
+			if (JsonNode.Parse(json.TrimStart('\uFEFF'), null, documentOptions) is not JsonObject root || root["MapProperties"] is not JsonObject mapProperties) return json;
+
+			var keysToRemove = new List<string>();
+			foreach (var pair in mapProperties)
+			{
+				foreach (string propertyName in RetiredMapInfoProperties)
+				{
+					if (string.Equals(pair.Key, propertyName, StringComparison.OrdinalIgnoreCase)) keysToRemove.Add(pair.Key);
+				}
+			}
+
+			bool removed = false;
+			foreach (string key in keysToRemove) removed |= mapProperties.Remove(key);
+
+			return removed ? root.ToJsonString() : json;
+		}
+		catch (JsonException)
+		{
+			return json;
+		}
 	}
 
 	public static void SaveMetadata(string pathOrDirectory, MapMetadata metadata)

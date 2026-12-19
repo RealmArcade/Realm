@@ -25,6 +25,8 @@ public static class SteamLobbyDirectory
 
 	public const string ModeKey = "mode";
 
+	public const string TagsKey = "tags";
+
 	public const string SeatsKey = "seats";
 
 	public const string HostSteamIdKey = "hostSteamId";
@@ -401,6 +403,23 @@ public static class SteamLobbyDirectory
 		catch (Exception exception)
 		{
 			GameLog.LogError($"[SteamLobby] Steam's invite dialog could not be opened: {exception.Message}");
+			return false;
+		}
+	}
+
+	public static bool InviteUserToLobby(ulong lobbyId, ulong friendSteamId)
+	{
+		if (!IsAvailable || lobbyId == 0 || friendSteamId == 0) return false;
+
+		try
+		{
+			bool invited = SteamMatchmaking.InviteUserToLobby(new CSteamID(lobbyId), new CSteamID(friendSteamId));
+			if (!invited) GameLog.LogError($"[SteamLobby] Steam did not accept the invite for {friendSteamId} to lobby {lobbyId}");
+			return invited;
+		}
+		catch (Exception exception)
+		{
+			GameLog.LogError($"[SteamLobby] the invite for {friendSteamId} to lobby {lobbyId} could not be sent: {exception.Message}");
 			return false;
 		}
 	}
