@@ -314,16 +314,16 @@ public static class SteamWorkshopService
 		if (!IsAvailable || publishedFileId == 0) return false;
 
 		var id = new PublishedFileId_t(publishedFileId);
+		bool subscribed = GetSubscribedItemIds().Contains(publishedFileId);
+		if (!subscribed) subscribed = await SubscribeAsync(id, cancellationToken);
+		if (!subscribed)
+		{
+			GameLog.LogError($"[SteamWorkshop] Steam did not accept the subscription to item {publishedFileId}.");
+			return false;
+		}
+
 		if (!IsInstalled(publishedFileId))
 		{
-			bool subscribed = GetSubscribedItemIds().Contains(publishedFileId);
-			if (!subscribed) subscribed = await SubscribeAsync(id, cancellationToken);
-			if (!subscribed)
-			{
-				GameLog.LogError($"[SteamWorkshop] Steam did not accept the subscription to item {publishedFileId}.");
-				return false;
-			}
-
 			var downloadResult = new TaskCompletionSource<EResult>(TaskCreationOptions.RunContinuationsAsynchronously);
 			using Callback<DownloadItemResult_t> downloadCallback = Callback<DownloadItemResult_t>.Create(result =>
 			{
@@ -368,23 +368,30 @@ public static class SteamWorkshopService
 		return true;
 	}
 
+	public static bool IsSubscribed(ulong publishedFileId)
+	{
+		if (!IsAvailable || publishedFileId == 0) return false;
+		return GetSubscribedItemIds().Contains(publishedFileId);
+	}
+
 	public static bool IsInstalled(ulong publishedFileId)
 	{
 		if (!IsAvailable || publishedFileId == 0) return false;
 
-		uint state = SteamUGC.GetItemState(new PublishedFileId_t(publishedFileId));
-		bool installed = (state & (uint)EItemState.k_EItemStateInstalled) != 0;
-		bool needsUpdate = (state & (uint)EItemState.k_EItemStateNeedsUpdate) != 0;
-		if (installed && !needsUpdate) return true;
+		string? folder = GetInstalledFolder(publishedFileId);
+		if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return false;
 
-		return GetWorkshopContentFolder(publishedFileId) != null;
+		uint state = SteamUGC.GetItemState(new PublishedFileId_t(publishedFileId));
+		if ((state & (uint)EItemState.k_EItemStateDownloading) != 0) return false;
+
+		return File.Exists(Path.Combine(folder, "manifest.json"));
 	}
 
 	public static string? GetInstalledFolder(ulong publishedFileId)
 	{
 		if (!IsAvailable || publishedFileId == 0) return null;
 
-		if (SteamUGC.GetItemInstallInfo(new PublishedFileId_t(publishedFileId), out _, out string folder, 1024, out _) && !string.IsNullOrWhiteSpace(folder)) return folder;
+		if (SteamUGC.GetItemInstallInfo(new PublishedFileId_t(publishedFileId), out _, out string folder, 1024, out _) && !string.IsNullOrWhiteSpace(folder) && Directory.Exists(folder)) return folder;
 		return GetWorkshopContentFolder(publishedFileId);
 	}
 
@@ -509,21 +516,47 @@ public static class SteamWorkshopService
 			return false;
 		}
 
-		if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+		await WaitForSubscriptionRemovalAsync(publishedFileId);
+
+		if (!string.IsNullOrWhiteSpace(folder))
 		{
-			GameLog.LogToConsole($"[SteamWorkshop] Unsubscribed from item {publishedFileId}.");
-			return true;
+			await DeleteWorkshopFolderAsync(folder);
+			MapFirstUsePinStore.RemoveForDirectory(OS.GetUserDataDir(), folder);
 		}
 
-		if (!DirectoryDeletion.TryDelete(folder, out string deletionError))
-		{
-			GameLog.LogError($"[SteamWorkshop] Unsubscribed from item {publishedFileId}, but could not remove its folder: {deletionError}");
-			return false;
-		}
-
-		MapFirstUsePinStore.RemoveForDirectory(OS.GetUserDataDir(), folder);
-		GameLog.LogToConsole($"[SteamWorkshop] Removed Workshop item {publishedFileId} from disk.");
+		GameLog.LogToConsole($"[SteamWorkshop] Unsubscribed from item {publishedFileId}.");
 		return true;
+	}
+
+	private static async Task WaitForSubscriptionRemovalAsync(ulong publishedFileId)
+	{
+		for (int attempt = 0; attempt < 10; attempt++)
+		{
+			if (!GetSubscribedItemIds().Contains(publishedFileId)) return;
+			await Task.Delay(200).ConfigureAwait(true);
+		}
+	}
+
+	private static async Task DeleteWorkshopFolderAsync(string folder)
+	{
+		for (int attempt = 0; attempt < 5; attempt++)
+		{
+			if (!Directory.Exists(folder)) return;
+
+			if (DirectoryDeletion.TryDelete(folder, out string deletionError))
+			{
+				GameLog.LogToConsole($"[SteamWorkshop] Removed Workshop folder '{folder}' from disk.");
+				return;
+			}
+
+			if (attempt == 4)
+			{
+				GameLog.LogError($"[SteamWorkshop] Could not remove Workshop folder '{folder}'; Steam will remove it later: {deletionError}");
+				return;
+			}
+
+			await Task.Delay(200).ConfigureAwait(true);
+		}
 	}
 
 	private static bool Failed(string reason, ulong publishedFileId = 0)

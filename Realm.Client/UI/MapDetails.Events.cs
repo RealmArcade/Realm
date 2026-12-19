@@ -60,19 +60,29 @@ public partial class MapDetails
 			OnVersionSelected((int)index);
 		};
 
+		_playMapButton.Pressed += () =>
+		{
+			GameContext.UserInterface?.PlayClickSound();
+			OnPlayMapPressed();
+		};
+
 		_downloadButton.Pressed += () =>
 		{
 			GameContext.UserInterface?.PlayClickSound();
-			if (MapProvisioningService.IsLocalCopyPresent(_mapData))
-			{
-				GameLog.LogToConsole("Playing map: " + _mapData?.Title);
-				GameContext.UserInterface?.TransitionTo(GameScreen.MainMenu);
-			}
-			else
-			{
-				StartMapDownloadAsync();
-			}
+			StartMapDownloadAsync();
 		};
+	}
+
+	private void OnPlayMapPressed()
+	{
+		if (_mapData == null) return;
+
+		GameContext.SessionState.IsMapEditorMode = false;
+		GameContext.SessionState.IsTestMode = false;
+		GameContext.SessionState.IsSinglePlayerLobbyMode = true;
+		if (GameContext.Lobby != null) GameContext.Lobby.IsSinglePlayer = true;
+
+		GameContext.UserInterface?.TransitionToLobbyCreate(_mapData.Title, _mapData.Version);
 	}
 
 	private void RegisterAllScrollEvents()

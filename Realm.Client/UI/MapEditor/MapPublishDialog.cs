@@ -325,7 +325,7 @@ public partial class MapPublishDialog : Control
 		button.FocusMode = FocusModeEnum.None;
 		button.AddThemeFontSizeOverride("font_size", 11);
 		UIStyle.ApplyButtonStyleBoxesClearingFocus(button);
-		button.Pressed += () => OS.ShellOpen(url);
+		button.Pressed += () => GameContext.Steam.OpenSteamPage(url);
 		return button;
 	}
 

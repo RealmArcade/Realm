@@ -79,6 +79,7 @@ public partial class MapDetails : Control
 	private Label _techTitle = null!;
 	private VBoxContainer _techInfoContainer = null!;
 
+	private Button _playMapButton = null!;
 	private Button _downloadButton = null!;
 	private Label _downloadSubtitle = null!;
 	private OptionButton _versionDropdown = null!;
@@ -184,6 +185,15 @@ public partial class MapDetails : Control
 		downloadParent.AddChild(_versionContainer);
 		downloadParent.MoveChild(_versionContainer, _downloadButton.GetIndex());
 
+		_playMapButton = new Button();
+		_playMapButton.Name = "PlayMapButton";
+		_playMapButton.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+		_playMapButton.FocusMode = FocusModeEnum.None;
+		UIStyle.ApplyButtonText(_playMapButton, TranslationServer.Translate("PLAY MAP"), 18);
+		downloadParent.AddChild(_playMapButton);
+		downloadParent.MoveChild(_playMapButton, _downloadButton.GetIndex());
+		_playMapButton.Visible = false;
+
 		ApplyStyles();
 		RegisterEvents();
 		SetProcess(false);
@@ -206,11 +216,14 @@ public partial class MapDetails : Control
 			_featuresScrollContainer.ScrollVertical = (int)Mathf.Lerp(_featuresScrollContainer.ScrollVertical, _targetFeaturesScrollVertical, (float)delta * 12.0f);
 		}
 
-		if (_downloadButton != null && !_isDownloading)
+		Button? pulseButton = _playMapButton != null && _playMapButton.Visible
+			? _playMapButton
+			: (_downloadButton != null && _downloadButton.Visible && !_isDownloading ? _downloadButton : null);
+		if (pulseButton != null)
 		{
 			_pulseTimer += (float)delta * 3.0f;
 			float pulse = (Mathf.Sin(_pulseTimer) + 1.0f) * 0.5f;
-			_downloadButton.Modulate = new Color(1.0f + pulse * 0.15f, 1.0f + pulse * 0.12f, 1.0f + pulse * 0.08f);
+			pulseButton.Modulate = new Color(1.0f + pulse * 0.15f, 1.0f + pulse * 0.12f, 1.0f + pulse * 0.08f);
 		}
 	}
 
@@ -518,15 +531,17 @@ public partial class MapDetails : Control
 		bool isDownloaded = MapProvisioningService.IsLocalCopyPresent(_mapData);
 
 		_downloadButton.Disabled = false;
+		_downloadButton.Visible = !isDownloaded;
+		_downloadButton.Modulate = Colors.White;
+		UIStyle.ApplyButtonText(_downloadButton, TranslationServer.Translate("DOWNLOAD MAP"), 18);
+		_playMapButton.Visible = isDownloaded;
 		if (isDownloaded)
 		{
-			UIStyle.ApplyButtonText(_downloadButton, TranslationServer.Translate("PLAY MAP"), 18);
 			_downloadSubtitle.Text = Tr("Ready to Play");
 			_downloadSubtitle.AddThemeColorOverride("font_color", UIStyle.ColorCyanGlow);
 		}
 		else
 		{
-			UIStyle.ApplyButtonText(_downloadButton, TranslationServer.Translate("DOWNLOAD MAP"), 18);
 			_downloadSubtitle.Text = string.Format(TranslationServer.Translate("FILE SIZE: {0}"), _mapData.FileSize);
 			_downloadSubtitle.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
 		}
@@ -657,12 +672,15 @@ public partial class MapDetails : Control
 
 		if (success || MapProvisioningService.IsLocalCopyPresent(_mapData))
 		{
-			UIStyle.ApplyButtonText(_downloadButton, TranslationServer.Translate("PLAY MAP"), 18);
+			_downloadButton.Visible = false;
+			_playMapButton.Visible = true;
 			_downloadSubtitle.Text = Tr("Ready to Play");
 			_downloadSubtitle.AddThemeColorOverride("font_color", UIStyle.ColorCyanGlow);
 		}
 		else
 		{
+			_downloadButton.Visible = true;
+			_playMapButton.Visible = false;
 			UIStyle.ApplyButtonText(_downloadButton, TranslationServer.Translate("RETRY DOWNLOAD"), 18);
 			if (!MapAssetManager.Storage.CheckFreeDiskSpaceAcceptingDownloads())
 			{

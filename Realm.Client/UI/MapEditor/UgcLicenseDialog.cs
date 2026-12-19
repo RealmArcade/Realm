@@ -123,7 +123,7 @@ public partial class UgcLicenseDialog : Control
 		button.FocusMode = FocusModeEnum.None;
 		button.AddThemeFontSizeOverride("font_size", 12);
 		UIStyle.ApplyButtonStyleBoxesClearingFocus(button);
-		button.Pressed += () => OS.ShellOpen(url);
+		button.Pressed += () => GameContext.Steam.OpenSteamPage(url);
 		return button;
 	}
 

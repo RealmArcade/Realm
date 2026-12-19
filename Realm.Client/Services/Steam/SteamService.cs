@@ -513,26 +513,63 @@ public partial class SteamService
 	{
 		if (string.IsNullOrWhiteSpace(url)) return false;
 
-		if (_initialized)
+		if (IsSteamUrl(url) && TryOpenInSteamClient(url)) return true;
+
+		return TryOpenInBrowser(url);
+	}
+
+	private static bool IsSteamUrl(string url)
+	{
+		if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)) return false;
+
+		string host = uri.Host;
+		return host.Equals("steamcommunity.com", StringComparison.OrdinalIgnoreCase)
+		       || host.EndsWith(".steamcommunity.com", StringComparison.OrdinalIgnoreCase)
+		       || host.Equals("steampowered.com", StringComparison.OrdinalIgnoreCase)
+		       || host.EndsWith(".steampowered.com", StringComparison.OrdinalIgnoreCase);
+	}
+
+	private bool TryOpenInSteamClient(string url)
+	{
+		if (!_initialized) return false;
+
+		try
 		{
-			try
+			if (SteamUtils.IsOverlayEnabled())
 			{
-				if (SteamUtils.IsOverlayEnabled())
-				{
-					SteamFriends.ActivateGameOverlayToWebPage(url, EActivateGameOverlayToWebPageMode.k_EActivateGameOverlayToWebPageMode_Default);
-					return true;
-				}
+				SteamFriends.ActivateGameOverlayToWebPage(url, EActivateGameOverlayToWebPageMode.k_EActivateGameOverlayToWebPageMode_Default);
+				return true;
 			}
-			catch (Exception exception)
-			{
-				GameLog.LogError($"[Steam] the overlay could not open {url}, so the system browser is used instead: {exception.Message}");
-			}
+		}
+		catch (Exception exception)
+		{
+			GameLog.LogError($"[Steam] the overlay could not open {url}: {exception.Message}");
 		}
 
 		try
 		{
-			OS.ShellOpen(url);
-			return true;
+			Error error = OS.ShellOpen($"steam://openurl/{url}");
+			if (error == Error.Ok) return true;
+
+			GameLog.LogError($"[Steam] the Steam client could not open {url} through the steam:// protocol: {error}");
+		}
+		catch (Exception exception)
+		{
+			GameLog.LogError($"[Steam] the Steam client could not open {url} through the steam:// protocol: {exception.Message}");
+		}
+
+		return false;
+	}
+
+	private static bool TryOpenInBrowser(string url)
+	{
+		try
+		{
+			Error error = OS.ShellOpen(url);
+			if (error == Error.Ok) return true;
+
+			GameLog.LogError($"[Steam] {url} could not be opened in the system browser: {error}");
+			return false;
 		}
 		catch (Exception exception)
 		{

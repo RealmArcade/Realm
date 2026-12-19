@@ -231,7 +231,9 @@ namespace Realm.Client.UI
 		{
 			InstallWorkspaceStringTable();
 
-			if (!GameContext.SessionState.ReturningFromTest)
+			bool hasPendingCasSource = !string.IsNullOrEmpty(GameContext.EditorService.PendingCasSourceDirectory) && Directory.Exists(GameContext.EditorService.PendingCasSourceDirectory);
+
+			if (!GameContext.SessionState.ReturningFromTest && !hasPendingCasSource)
 			{
 				EnsureEditingDirectoryReady();
 			}
@@ -258,11 +260,12 @@ namespace Realm.Client.UI
 			TryLoadMapPropertiesSafe();
 			TryReloadGroundTerrainTexturesSafe();
 
-			if (!string.IsNullOrEmpty(GameContext.EditorService.PendingCasSourceDirectory) && Directory.Exists(GameContext.EditorService.PendingCasSourceDirectory))
+			if (hasPendingCasSource)
 			{
 				var consumed = GameContext.EditorService.ConsumePendingCasSourceDomain();
 				if (consumed.casDir != null)
 				{
+					GameContext.SessionState.PendingNewMapOnEditorOpen = false;
 					_ = OpenFromCasAsync(consumed.casDir, consumed.defaultSave, consumed.promptForSave);
 				}
 			}

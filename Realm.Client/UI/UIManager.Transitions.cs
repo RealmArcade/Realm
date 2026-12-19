@@ -268,6 +268,18 @@ public partial class UIManager
 		{
 			mapDetails.SetMapData(_selectedMapData);
 		}
+		else if (_currentScreen is LobbyCreate lobbyCreate && !string.IsNullOrEmpty(_pendingLobbyCreateMapName))
+		{
+			lobbyCreate.SelectMapByName(_pendingLobbyCreateMapName, _pendingLobbyCreateMapVersion);
+			_pendingLobbyCreateMapName = null;
+			_pendingLobbyCreateMapVersion = null;
+		}
+
+		if (_targetScreen != GameScreen.LobbyCreate)
+		{
+			_pendingLobbyCreateMapName = null;
+			_pendingLobbyCreateMapVersion = null;
+		}
 	}
 
 	private PackedScene? GetSceneOrLoad(PackedScene? cachedScene, string path)

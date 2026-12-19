@@ -650,6 +650,11 @@ public partial class LobbyCreate : Control
 		GameContext.UserInterface?.ShowPopupMessage("LOBBY CREATION ERROR", errorMessage);
 	}
 
+	public void SelectMapByName(string mapName, string? mapVersion = null)
+	{
+		RefreshAvailableMaps(mapName, mapVersion);
+	}
+
 	private void RefreshAvailableMaps(string? selectMapName = null, string? selectMapVersion = null)
 	{
 		_availableMaps = MapInfoHelper.GetAvailableMaps();

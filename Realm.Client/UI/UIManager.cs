@@ -50,6 +50,8 @@ public partial class UIManager : Control
 	private bool _queuedIsVictory;
 
 	private MapData _selectedMapData = null!;
+	private string? _pendingLobbyCreateMapName;
+	private string? _pendingLobbyCreateMapVersion;
 
 	public bool HasVisibleScreen => _currentScreen != null && GodotObject.IsInstanceValid(_currentScreen);
 
@@ -59,6 +61,13 @@ public partial class UIManager : Control
 	{
 		_selectedMapData = mapData;
 		TransitionTo(GameScreen.MapDetails);
+	}
+
+	public void TransitionToLobbyCreate(string? mapName, string? mapVersion = null)
+	{
+		_pendingLobbyCreateMapName = mapName;
+		_pendingLobbyCreateMapVersion = mapVersion;
+		TransitionTo(GameScreen.LobbyCreate);
 	}
 
 	private AudioStreamPlayer _musicPlayer = null!;

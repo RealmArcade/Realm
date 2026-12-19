@@ -31,19 +31,22 @@ namespace Realm.Client.Core
 				GameContext.EditorService.SetCurrentSourceFolder(GameContext.SessionState.SavedEditorSourceFolder);
 			}
 
-			GameContext.EditorService.EnsureEditingDirectoryDomain();
-
-			string wsPath = GameContext.EditorService._editingDirectory;
-			if (!string.IsNullOrEmpty(wsPath))
+			if (string.IsNullOrEmpty(GameContext.EditorService.PendingCasSourceDirectory))
 			{
-				try
+				GameContext.EditorService.EnsureEditingDirectoryDomain();
+
+				string wsPath = GameContext.EditorService._editingDirectory;
+				if (!string.IsNullOrEmpty(wsPath))
 				{
-					Directory.CreateDirectory(wsPath);
-					MapWorkspaceService.SetupWorkspace(wsPath, "MapScript");
-				}
-				catch (Exception ex)
-				{
-					GameLog.LogError($"Failed setting up map workspace: {ex.Message}");
+					try
+					{
+						Directory.CreateDirectory(wsPath);
+						MapWorkspaceService.SetupWorkspace(wsPath, "MapScript");
+					}
+					catch (Exception ex)
+					{
+						GameLog.LogError($"Failed setting up map workspace: {ex.Message}");
+					}
 				}
 			}
 

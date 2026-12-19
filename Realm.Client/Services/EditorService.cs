@@ -437,9 +437,9 @@ public partial class EditorService : IEditorAPI
 
 	public string? LastUsedFolder { get; set; } = null;
 	public string? CurrentSourceFolder { get; set; } = null;
-	public string? PendingCasSourceDirectory { get; set; } = null;
-	public string? PendingDefaultSaveFolder { get; set; } = null;
-	public bool PendingCasPromptForSave { get; set; } = false;
+	public string? PendingCasSourceDirectory { get => GameContext.SessionState.PendingCasSourceDirectory; set => GameContext.SessionState.PendingCasSourceDirectory = value; }
+	public string? PendingDefaultSaveFolder { get => GameContext.SessionState.PendingDefaultSaveFolder; set => GameContext.SessionState.PendingDefaultSaveFolder = value; }
+	public bool PendingCasPromptForSave { get => GameContext.SessionState.PendingCasPromptForSave; set => GameContext.SessionState.PendingCasPromptForSave = value; }
 
 	public void SetCurrentSourceFolder(string? folder)
 	{

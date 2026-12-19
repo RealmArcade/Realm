@@ -26,6 +26,8 @@ public partial class MapDetails
 
 		UIStyle.ApplyBackButton(_backButton, () => GameContext.UserInterface?.TransitionTo(GameScreen.MapDiscovery));
 
+		UIStyle.ApplyButtonStyleBoxes(_playMapButton);
+		_playMapButton.AddThemeStyleboxOverride("disabled", UIStyle.CreateButtonPressed());
 		UIStyle.ApplyButtonStyleBoxes(_downloadButton);
 		_downloadButton.AddThemeStyleboxOverride("disabled", UIStyle.CreateButtonPressed());
 		_downloadSubtitle.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);

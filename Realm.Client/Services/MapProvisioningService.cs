@@ -78,7 +78,7 @@ public static class MapProvisioningService
 
 	private static bool IsInstalledWorkshopCopy(MapData map, string version)
 	{
-		if (map.WorkshopId != 0 && SteamWorkshopService.IsInstalled(map.WorkshopId))
+		if (map.WorkshopId != 0 && SteamWorkshopService.IsSubscribed(map.WorkshopId))
 		{
 			string? folder = SteamWorkshopService.GetInstalledFolder(map.WorkshopId);
 			if (!string.IsNullOrWhiteSpace(folder) && File.Exists(Path.Combine(folder, "manifest.json"))) return true;

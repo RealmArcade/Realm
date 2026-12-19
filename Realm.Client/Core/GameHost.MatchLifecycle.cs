@@ -684,7 +684,7 @@ public partial class GameHost
 			GameContext.EditorService.SetActiveMapDirectory(preservedEditorDirectory);
 			GameContext.EditorService.SetCurrentSourceFolder(preservedEditorSourceFolder);
 		}
-		else if (wasMapEditorMode)
+		else if (wasMapEditorMode && string.IsNullOrEmpty(GameContext.EditorService.PendingCasSourceDirectory))
 		{
 			GameContext.EditorService.EnsureEditingDirectoryDomain();
 		}
