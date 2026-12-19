@@ -13,14 +13,12 @@ public interface IServerTransportSink
 
 public readonly record struct PeerLinkStatistics(int RoundTripMilliseconds, int JitterMilliseconds, float PacketLossPercent)
 {
-	public const float UnknownSteamQuality = -1f;
-
 	public static bool TryReadSteamPacketLossPercent(float localQuality, float remoteQuality, out float packetLossPercent)
 	{
 		packetLossPercent = 0f;
 
 		float quality = localQuality >= 0f ? localQuality : remoteQuality;
-		if (quality < 0f) return false;
+		if (!float.IsFinite(quality) || quality < 0f) return false;
 
 		packetLossPercent = Math.Clamp((1f - Math.Clamp(quality, 0f, 1f)) * 100f, 0f, 100f);
 		return true;

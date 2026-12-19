@@ -276,6 +276,7 @@ public partial class LobbyRoom : Control
 
 	private void OnActiveMapChanged(string mapName)
 	{
+		ResetPlaytestVoteRequestWhenIneligible();
 		UpdateSelectedMapUI();
 		if (!Lobby.IsHost && _downloadProgress != null && _downloadLabel != null)
 		{

@@ -244,6 +244,7 @@ public partial class LobbyRoom
 		GetNode<VBoxContainer>("BriefingPanel/VBoxContainer").AddChild(_playtestVoteCheck);
 
 		Lobby.PlaytestVoteRequestChanged += OnPlaytestVoteRequestChanged;
+		ResetPlaytestVoteRequestWhenIneligible();
 		UpdatePlaytestVoteRequestCheck();
 	}
 
@@ -256,12 +257,18 @@ public partial class LobbyRoom
 
 	private void OnPlaytestVoteRequestChanged(bool requested) => UpdatePlaytestVoteRequestCheck();
 
+	private void ResetPlaytestVoteRequestWhenIneligible()
+	{
+		if (!Lobby.IsHost || !Lobby.PlaytestVoteRequested) return;
+		if (HostCanAskForPublishVote()) return;
+		Lobby.UpdatePlaytestVoteRequest(false);
+	}
+
 	private void UpdatePlaytestVoteRequestCheck()
 	{
 		if (_playtestVoteCheck == null) return;
 
 		bool eligible = Lobby.IsHost && HostCanAskForPublishVote();
-		if (!eligible && Lobby.IsHost && Lobby.PlaytestVoteRequested) Lobby.UpdatePlaytestVoteRequest(false);
 		_playtestVoteCheck.Visible = eligible;
 		if (_playtestVoteCheck.ButtonPressed != Lobby.PlaytestVoteRequested) _playtestVoteCheck.SetPressedNoSignal(Lobby.PlaytestVoteRequested);
 	}
