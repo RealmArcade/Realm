@@ -95,11 +95,11 @@ public class ProceduralMapGenerator
 		_depth = Math.Max(1, depth);
 		_quadSize = quadSize > 0f ? quadSize : TerrainState.DefaultQuadSize;
 		_parameters = parameters.Clamped();
-		_palette = palette;
 		_treePropIds = treePropIds ?? Array.Empty<string>();
 		_decorationPropIds = decorationPropIds ?? Array.Empty<string>();
 		_clearPlacedProps = clearPlacedProps;
 		_seed = DeterministicSeed.HashText(seedText);
+		_palette = ShiftPaletteForSeed(palette, _editorApi.GetTerrainTextureInfo(), _seed);
 		Seed = seedText ?? string.Empty;
 		_landRandom = new SeededRandom(_seed);
 		_treeRandom = new SeededRandom(unchecked(_seed ^ 0x2545f491));
@@ -216,6 +216,56 @@ public class ProceduralMapGenerator
 		while (!IsComplete && stopwatch.ElapsedMilliseconds < budgetMilliseconds);
 
 		return IsComplete;
+	}
+
+	private static TerrainMaterialPalette ShiftPaletteForSeed(TerrainMaterialPalette palette, TerrainTextureInfo[] textures, int seed)
+	{
+		var validIndices = new List<int>();
+		for (int textureIndex = 0; textureIndex < textures.Length; textureIndex++)
+		{
+			if (!string.IsNullOrWhiteSpace(textures[textureIndex].TexturePath))
+			{
+				validIndices.Add(textures[textureIndex].SwatchIndex);
+			}
+		}
+
+		if (validIndices.Count <= 1)
+		{
+			return palette;
+		}
+
+		validIndices.Sort();
+		var random = new SeededRandom(unchecked(seed ^ 0x3c6ef372));
+		int shift = random.NextInt(validIndices.Count);
+		if (shift == 0)
+		{
+			return palette;
+		}
+
+		return new TerrainMaterialPalette(
+			ShiftMaterialIndex(palette.Water, validIndices, shift),
+			ShiftMaterialIndex(palette.Ground, validIndices, shift),
+			ShiftMaterialIndex(palette.Rock, validIndices, shift),
+			ShiftMaterialIndex(palette.Cliff, validIndices, shift));
+	}
+
+	private static int ShiftMaterialIndex(int materialIndex, List<int> validIndices, int shift)
+	{
+		int position = validIndices.IndexOf(materialIndex);
+		if (position < 0)
+		{
+			position = 0;
+			for (int validPosition = 0; validPosition < validIndices.Count; validPosition++)
+			{
+				position = validPosition;
+				if (validIndices[validPosition] >= materialIndex)
+				{
+					break;
+				}
+			}
+		}
+
+		return validIndices[(position + shift) % validIndices.Count];
 	}
 
 	private void ApplyParameterDerived()
@@ -683,7 +733,7 @@ public class ProceduralMapGenerator
 
 	private bool RunUploadTerrain()
 	{
-		bool applied = _editorApi.ApplyGeneratedTerrain(_width, _depth, _flatTiers, _flatMaterials, _editorApi.GetSelectedCliffTextureIndex());
+		bool applied = _editorApi.ApplyGeneratedTerrain(_width, _depth, _flatTiers, _flatMaterials, _palette.Cliff);
 		if (!applied)
 		{
 			throw new InvalidOperationException("The generated terrain did not match the editor grid.");
