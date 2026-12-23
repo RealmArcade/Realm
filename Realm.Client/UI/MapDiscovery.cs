@@ -108,6 +108,12 @@ public partial class MapDiscovery : Control
 		try
 		{
 			IReadOnlyList<WorkshopMapEntry> items = await SteamWorkshopService.BrowseAsync(null, SteamWorkshopService.BrowsePageCount, CancellationToken.None);
+			WorkshopMapEntry? assetPack = await AssetPackService.FindLatestPublishedAsync();
+			if (assetPack is { IsVisible: true } && items.All(item => item.PublishedFileId != assetPack.Value.PublishedFileId))
+			{
+				items = items.Concat(new[] { assetPack.Value }).ToList();
+			}
+
 			if (items.Count > 0)
 			{
 				_allMaps = GroupByMap(items.Select(MapData.FromWorkshop));

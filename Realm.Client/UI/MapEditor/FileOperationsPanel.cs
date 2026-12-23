@@ -128,7 +128,7 @@ public sealed class FileOperationsPanel
 	private void BuildResetMapButton(FileOperationsHooks hooks)
 	{
 		ResetMapButton = hooks.Owner.GetNode<Button>(ContentPath + "/BoxGenOps/FileGrid2_GridContainer/BtnResetMap");
-		hooks.SetupOptionButton(ResetMapButton, $"{UnicodeIcons.TRASH} " + TranslationServer.Translate("RESET MAP"), () => hooks.ResetMap(), 13, TranslationServer.Translate("Start a new untitled map from the template"));
+		hooks.SetupOptionButton(ResetMapButton, $"{UnicodeIcons.TRASH} " + TranslationServer.Translate("NEW MAP"), () => hooks.ResetMap(), 13, TranslationServer.Translate("Start a new untitled map from the template"));
 	}
 
 	private void BuildSettingsAndVersionButtons(FileOperationsHooks hooks)
