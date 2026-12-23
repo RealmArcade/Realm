@@ -73,6 +73,7 @@ public static class PublishPackageBuilder
 
 		MapAssetManager.Storage.StoreAsset(manifestBytes, ".json", null, pubKeyBase64, manifestSigBase64, precomputedBlake3: manifestBlake3);
 
+		byte[]? referencesBytes = MapArchiveHelper.GetReferencesDistributionBytes(workspace);
 		var hashToRelativePath = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 		foreach (var pair in manifest.Files)
 		{
@@ -83,7 +84,9 @@ public static class PublishPackageBuilder
 			string? localPath = manifest.ResolveFileOnDisk(workspace, pair.Key);
 			if (!string.IsNullOrEmpty(localPath) && File.Exists(localPath))
 			{
-				byte[] fileBytes = File.ReadAllBytes(localPath);
+				string normalizedKey = pair.Key.Replace('\\', '/').TrimStart('/');
+				bool isReferences = referencesBytes != null && string.Equals(normalizedKey, MapReferences.FileName, StringComparison.OrdinalIgnoreCase);
+				byte[] fileBytes = isReferences ? referencesBytes! : File.ReadAllBytes(localPath);
 				string ext = Path.GetExtension(localPath).ToLowerInvariant();
 				MapAssetManager.Storage.StoreAsset(fileBytes, ext, null, pubKeyBase64, null, precomputedBlake3: norm);
 			}

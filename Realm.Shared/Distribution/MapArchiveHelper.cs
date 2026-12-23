@@ -39,12 +39,19 @@ public static class MapArchiveHelper
 		if (Directory.Exists(destinationDirectory)) Directory.Delete(destinationDirectory, true);
 		Directory.CreateDirectory(destinationDirectory);
 
+		DistributionReferences? references = BuildDistributionReferences(sourceDirectory);
 		var filesToCopy = GetFilesToArchive(sourceDirectory);
 		foreach (string file in filesToCopy)
 		{
 			string relativePath = Path.GetRelativePath(sourceDirectory, file).Replace('\\', '/');
 			string targetPath = Path.Combine(destinationDirectory, relativePath);
 			Directory.CreateDirectory(Path.GetDirectoryName(targetPath) ?? destinationDirectory);
+			if (references != null && string.Equals(relativePath, references.RelativePath, StringComparison.OrdinalIgnoreCase))
+			{
+				File.WriteAllBytes(targetPath, references.Bytes);
+				continue;
+			}
+
 			File.Copy(file, targetPath, overwrite: true);
 		}
 	}
@@ -247,6 +254,12 @@ public static void SyncManifestReferences(string sourceDirectory)
 			using var inputFs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.SequentialScan);
 			inputFs.CopyTo(entryStream, 81920);
 		}
+	}
+
+	public static byte[]? GetReferencesDistributionBytes(string sourceDirectory)
+	{
+		if (string.IsNullOrWhiteSpace(sourceDirectory) || !Directory.Exists(sourceDirectory)) return null;
+		return BuildDistributionReferences(sourceDirectory)?.Bytes;
 	}
 
 	private static DistributionReferences? BuildDistributionReferences(string sourceDirectory)
