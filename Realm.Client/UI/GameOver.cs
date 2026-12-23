@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Godot;
 using Realm.Client.Network;
 using Realm.Client.Services;
+using Realm.Client.Services.Steam;
 using Realm.Client.UI.InGame;
 using Realm.Shared.Distribution;
 using static Godot.Control;
@@ -64,6 +65,7 @@ public partial class GameOver : Control
 
 	private bool _isVictory = true;
 	private int _activeTab = OverviewTabIndex;
+	private WorkshopMapRatingBar? _workshopRatingBar;
 
 	private readonly List<MatchPlayerResult> _results = new();
 	private readonly List<MatchPlayerResult> _placementProbe = new();
@@ -120,6 +122,7 @@ public partial class GameOver : Control
 		SetupTabs();
 		SetupCloseButton();
 		SetupReportCopyrightButton();
+		SetupWorkshopRating();
 
 		UpdateTabDisplay();
 		_placementRefreshRemaining = PlacementRefreshSeconds;
@@ -275,6 +278,24 @@ public partial class GameOver : Control
 			}
 		};
 		_btnClose.MouseEntered += () => GameContext.UserInterface?.PlayHoverSound();
+	}
+
+	private async void SetupWorkshopRating()
+	{
+		if (!SteamWorkshopService.IsAvailable) return;
+		if (GameContext.SessionState.IsTestMode || GameContext.SessionState.IsMapEditorMode) return;
+
+		LobbyManager? lobby = GameContext.Lobby;
+		if (lobby == null || !GodotObject.IsInstanceValid(lobby)) return;
+
+		ulong workshopId = lobby.ActiveMapWorkshopId;
+		if (workshopId == 0) workshopId = await lobby.ResolveActiveMapWorkshopIdAsync();
+		if (!GodotObject.IsInstanceValid(this) || !IsInsideTree() || workshopId == 0) return;
+		if (_workshopRatingBar != null) return;
+
+		_workshopRatingBar = WorkshopMapRatingBar.Create(workshopId);
+		AddChild(_workshopRatingBar.Root);
+		_workshopRatingBar.RefreshVote();
 	}
 
 	private void SetupReportCopyrightButton()

@@ -39,6 +39,8 @@ public readonly record struct WorkshopPublishProgress(float Fraction, string Sta
 
 public readonly record struct WorkshopPublishResult(bool Success, ulong PublishedFileId, string FailureReason, bool NeedsLegalAgreement);
 
+public readonly record struct WorkshopUserVote(bool VotedUp, bool VotedDown);
+
 public static class SteamWorkshopService
 {
 	public const string MapNameTagKey = "mapName";
@@ -150,6 +152,56 @@ public static class SteamWorkshopService
 
 		var entries = await RunQueryAsync(handle, cancellationToken);
 		return entries.Count > 0 ? entries[0] : null;
+	}
+
+	public static async Task<WorkshopUserVote?> GetUserVoteAsync(ulong publishedFileId, CancellationToken cancellationToken)
+	{
+		if (!IsAvailable || publishedFileId == 0) return null;
+
+		var pending = new TaskCompletionSource<GetUserItemVoteResult_t>(TaskCreationOptions.RunContinuationsAsynchronously);
+		using var call = new WorkshopCall<GetUserItemVoteResult_t>(pending, result => pending.TrySetResult(result));
+
+		SteamAPICall_t apiCall = SteamUGC.GetUserItemVote(new PublishedFileId_t(publishedFileId));
+		if (!call.Track(apiCall)) return null;
+
+		try
+		{
+			GetUserItemVoteResult_t result = await WithTimeout(pending.Task, CallTimeout, cancellationToken).ConfigureAwait(true);
+			if (result.m_eResult != EResult.k_EResultOK) return null;
+
+			return new WorkshopUserVote(result.m_bVotedUp, result.m_bVotedDown);
+		}
+		catch (TimeoutException)
+		{
+			return null;
+		}
+	}
+
+	public static async Task<bool> SetUserVoteAsync(ulong publishedFileId, bool voteUp, CancellationToken cancellationToken)
+	{
+		if (!IsAvailable || publishedFileId == 0) return false;
+
+		var pending = new TaskCompletionSource<SetUserItemVoteResult_t>(TaskCreationOptions.RunContinuationsAsynchronously);
+		using var call = new WorkshopCall<SetUserItemVoteResult_t>(pending, result => pending.TrySetResult(result));
+
+		SteamAPICall_t apiCall = SteamUGC.SetUserItemVote(new PublishedFileId_t(publishedFileId), voteUp);
+		if (!call.Track(apiCall)) return false;
+
+		try
+		{
+			SetUserItemVoteResult_t result = await WithTimeout(pending.Task, CallTimeout, cancellationToken).ConfigureAwait(true);
+			if (result.m_eResult != EResult.k_EResultOK)
+			{
+				GameLog.LogError($"[SteamWorkshop] Steam refused the vote on item {publishedFileId}: {DescribeResult(result.m_eResult)}");
+				return false;
+			}
+
+			return true;
+		}
+		catch (TimeoutException)
+		{
+			return false;
+		}
 	}
 
 	public static async Task<IReadOnlyList<WorkshopMapEntry>> BrowseAsync(string? searchText, uint pageCount, CancellationToken cancellationToken)

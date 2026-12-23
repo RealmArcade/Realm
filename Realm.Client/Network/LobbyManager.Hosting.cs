@@ -389,16 +389,44 @@ public partial class LobbyManager
 
 		try
 		{
-			WorkshopMapEntry? item = await SteamWorkshopService.FindOwnedByMapNameAsync(ActiveMapName, GameContext.Steam.SteamId, CancellationToken.None)
-				?? await MapProvisioningService.FindLatestPublishedAsync(ActiveMapName);
-			if (item == null || !item.Value.IsVisible) return;
+			ulong workshopId = await LookupMapWorkshopIdAsync(ActiveMapName);
+			if (workshopId == 0) return;
 
-			_publishedMapWorkshopId = item.Value.PublishedFileId;
+			_publishedMapWorkshopId = workshopId;
+			ActiveMapWorkshopId = workshopId;
 		}
 		catch (Exception exception)
 		{
 			GameLog.LogToConsole($"[LobbyManager] the Workshop item for '{ActiveMapName}' could not be resolved: {exception.Message}");
 		}
+	}
+
+	public async Task<ulong> ResolveActiveMapWorkshopIdAsync()
+	{
+		if (ActiveMapWorkshopId != 0) return ActiveMapWorkshopId;
+
+		try
+		{
+			ulong workshopId = await LookupMapWorkshopIdAsync(ActiveMapName);
+			if (workshopId != 0) ActiveMapWorkshopId = workshopId;
+			return workshopId;
+		}
+		catch (Exception exception)
+		{
+			GameLog.LogToConsole($"[LobbyManager] the Workshop item for '{ActiveMapName}' could not be resolved: {exception.Message}");
+			return 0;
+		}
+	}
+
+	private static async Task<ulong> LookupMapWorkshopIdAsync(string mapName)
+	{
+		if (!SteamWorkshopService.IsAvailable || string.IsNullOrWhiteSpace(mapName)) return 0;
+
+		WorkshopMapEntry? item = await SteamWorkshopService.FindOwnedByMapNameAsync(mapName, GameContext.Steam.SteamId, CancellationToken.None)
+			?? await MapProvisioningService.FindLatestPublishedAsync(mapName);
+		if (item == null || !item.Value.IsVisible) return 0;
+
+		return item.Value.PublishedFileId;
 	}
 
 	public async Task<bool> PublishPreparedLobbyAsync()
@@ -561,6 +589,7 @@ public partial class LobbyManager
 
 		IsHost = true;
 		LobbyPort = session.Port;
+		await ResolveHostedMapWorkshopIdAsync();
 
 		PlayerListUpdated?.Invoke();
 		return true;
@@ -596,6 +625,7 @@ public partial class LobbyManager
 		ActiveMapName = mapPathName;
 		ActiveMapVersion = !string.IsNullOrWhiteSpace(explicitVersion) ? explicitVersion : "1.0.0";
 		_publishedMapWorkshopId = 0;
+		ActiveMapWorkshopId = 0;
 	}
 
 	private static int ResolvePlayablePlayerSlots(string mapPathName, string? version)

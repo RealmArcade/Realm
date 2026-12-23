@@ -61,6 +61,7 @@ public partial class LobbyManager
 		_lobbyRevision = 0;
 		_matchColorRevision = 0;
 		_downloadingMapName = null;
+		ActiveMapWorkshopId = 0;
 		PlayerList.Clear();
 		PlayerListUpdated?.Invoke();
 

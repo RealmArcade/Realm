@@ -79,10 +79,11 @@ public partial class LobbyManager
 			}
 
 			ulong.TryParse(SteamLobbyDirectory.GetData(steamLobbyId, SteamLobbyDirectory.MapWorkshopIdKey), NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong advertisedWorkshopId);
+			string advertisedHash = SteamLobbyDirectory.GetData(steamLobbyId, SteamLobbyDirectory.MapHashKey);
 			string mapFailure = await LobbyMapCompatibilityService.EvaluateAsync(
 				mapName,
 				advertisedWorkshopId,
-				SteamLobbyDirectory.GetData(steamLobbyId, SteamLobbyDirectory.MapHashKey),
+				advertisedHash,
 				SteamLobbyDirectory.GetData(steamLobbyId, SteamLobbyDirectory.EngineGenerationKey));
 			if (mapFailure.Length > 0)
 			{
@@ -91,6 +92,10 @@ public partial class LobbyManager
 				ConnectionFailed?.Invoke(mapFailure);
 				return false;
 			}
+
+			ActiveMapWorkshopId = LobbyMapCompatibilityService.AdvertisedItemCarriesLobby(advertisedWorkshopId, advertisedHash)
+				? advertisedWorkshopId
+				: 0;
 
 			var channel = GetNodeOrNull<ClientNetworkChannel>("/root/RealmNetwork");
 			if (channel == null)
@@ -150,6 +155,7 @@ public partial class LobbyManager
 		LastHostError = null;
 		_downloadingMapName = null;
 		ActiveMapSessionDirectory = string.Empty;
+		ActiveMapWorkshopId = 0;
 		PlayerList.Clear();
 	}
 
@@ -335,6 +341,7 @@ public partial class LobbyManager
 			ActiveMapName = state.MapName;
 			ActiveMapVersion = string.IsNullOrEmpty(state.MapVersion) ? "1.0.0" : state.MapVersion;
 			ActiveMapSessionDirectory = string.Empty;
+			ActiveMapWorkshopId = 0;
 			ActiveMapChanged?.Invoke(ActiveMapName);
 			if (!IsHost) _ = EnsureMapDownloadedAsync(ActiveMapName, ActiveMapVersion);
 		}
