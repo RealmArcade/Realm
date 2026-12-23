@@ -318,7 +318,7 @@ public class SteamClientLink : IDisposable
 		_connection = HSteamNetConnection.Invalid;
 		_state = ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_None;
 
-		if (connection != HSteamNetConnection.Invalid)
+		if (connection != HSteamNetConnection.Invalid && GameContext.Steam.IsAvailable)
 		{
 			try
 			{
@@ -339,6 +339,6 @@ public class SteamClientLink : IDisposable
 		_disposed = true;
 
 		Close("the connection was given up");
-		_connectionStatusCallback.Dispose();
+		if (GameContext.Steam.IsAvailable) _connectionStatusCallback.Dispose();
 	}
 }

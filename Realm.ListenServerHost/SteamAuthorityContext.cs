@@ -148,11 +148,8 @@ public sealed class SteamAuthorityContext : IDisposable
 		return $"Steam application {AppId}, hosting as {SteamId}";
 	}
 
-	public void Dispose()
+	public void Stop()
 	{
-		if (_disposed) return;
-		_disposed = true;
-
 		if (!_initialized) return;
 
 		try
@@ -165,5 +162,15 @@ public sealed class SteamAuthorityContext : IDisposable
 		}
 
 		_initialized = false;
+		AppId = 0;
+		SteamId = 0;
+	}
+
+	public void Dispose()
+	{
+		if (_disposed) return;
+		_disposed = true;
+
+		Stop();
 	}
 }

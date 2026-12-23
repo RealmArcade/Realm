@@ -53,8 +53,7 @@ public partial class ListenServerEntry : Node
 		_log = new ServerLog(_logPath);
 		_log.Write($"resident authority up pid={System.Environment.ProcessId} build={RealmVersion.GameBuildNumber}");
 
-		_steam.TryStart(_steamAppId);
-		_log.Write(_steam.Describe());
+		_log.Write("Steamworks starts only when a networked match needs it");
 
 		_channel = GetNode<ServerNetworkChannel>("/root/RealmNetwork");
 
@@ -257,6 +256,7 @@ public partial class ListenServerEntry : Node
 		_state = ServerAuthorityState.Idle;
 
 		match.Dispose();
+		_steam.Stop();
 		_log?.Write($"the match held here ended: {reason}");
 	}
 
