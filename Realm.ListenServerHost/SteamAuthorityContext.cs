@@ -1,12 +1,19 @@
 using System;
 using System.Globalization;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using Steamworks;
 
 namespace Realm.ListenServerHost;
 
 public sealed class SteamAuthorityContext : IDisposable
 {
+	private const string NativeLibraryName = "steam_api64";
+
 	private const string AppIdVariable = "SteamAppId";
+
+	private static bool _nativeLibraryResolverRegistered;
 
 	private const string GameIdVariable = "SteamGameId";
 
@@ -27,6 +34,7 @@ public sealed class SteamAuthorityContext : IDisposable
 		if (_initialized || _disposed) return _initialized;
 
 		ApplyAppId(appId);
+		RegisterNativeLibraryResolver();
 
 		try
 		{
@@ -53,6 +61,54 @@ public sealed class SteamAuthorityContext : IDisposable
 			Console.Error.WriteLine($"[authority][steam] Steamworks is not usable in this process: {exception.Message}");
 			return false;
 		}
+	}
+
+	private static void RegisterNativeLibraryResolver()
+	{
+		if (_nativeLibraryResolverRegistered) return;
+		_nativeLibraryResolverRegistered = true;
+
+		try
+		{
+			NativeLibrary.SetDllImportResolver(typeof(SteamAPI).Assembly, ResolveNativeLibrary);
+		}
+		catch (InvalidOperationException)
+		{
+		}
+	}
+
+	private static IntPtr ResolveNativeLibrary(string libraryName, Assembly assembly, DllImportSearchPath? searchPath)
+	{
+		if (libraryName != NativeLibraryName) return IntPtr.Zero;
+
+		if (NativeLibrary.TryLoad(libraryName, assembly, searchPath, out IntPtr handle)) return handle;
+
+		string fileName = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? NativeLibraryName + ".dll"
+			: RuntimeInformation.IsOSPlatform(OSPlatform.Linux) ? "libsteam_api.so"
+			: "libsteam_api.dylib";
+
+		var candidateDirs = new[]
+		{
+			AppContext.BaseDirectory,
+			!string.IsNullOrEmpty(Environment.ProcessPath) ? Path.GetDirectoryName(Environment.ProcessPath) : null,
+			!string.IsNullOrEmpty(assembly.Location) ? Path.GetDirectoryName(assembly.Location) : null
+		};
+
+		foreach (string? dir in candidateDirs)
+		{
+			if (string.IsNullOrEmpty(dir)) continue;
+
+			foreach (string candidate in new[]
+			{
+				Path.Combine(dir, fileName),
+				Path.Combine(dir, "ThirdPartyBinaries", fileName)
+			})
+			{
+				if (File.Exists(candidate) && NativeLibrary.TryLoad(candidate, out handle)) return handle;
+			}
+		}
+
+		return IntPtr.Zero;
 	}
 
 	private static void ApplyAppId(uint appId)
