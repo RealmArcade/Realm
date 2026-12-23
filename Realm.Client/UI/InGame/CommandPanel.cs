@@ -79,7 +79,8 @@ public partial class CommandPanel
 	private string _lastItemSignature = string.Empty;
 
 	private const int CommandSlotCount = 12;
-	private const int CommandIconPixels = 90;
+	private const float ReferenceConsoleHeight = 320f;
+	private const float CommandIconPixels = 90f;
 	private float _commandIconSize = CommandIconPixels;
 	private float _commandOuterSize = CommandIconPixels;
 
@@ -540,8 +541,10 @@ public partial class CommandPanel
 
 	private static float ResolveCommandIconSize(Control control)
 	{
-		float pixelScale = UIStyle.GetViewportPixelScale(control);
-		return MathF.Max(1f, CommandIconPixels / pixelScale);
+		float viewportWidth = control.GetViewportRect().Size.X;
+		if (viewportWidth <= 0f) viewportWidth = 1920f;
+		float consoleHeight = viewportWidth * (BottomConsoleLayout.BaseConsoleHeight / 1920f);
+		return MathF.Max(1f, consoleHeight * (CommandIconPixels / ReferenceConsoleHeight));
 	}
 
 	public void RefreshViewportScale()
