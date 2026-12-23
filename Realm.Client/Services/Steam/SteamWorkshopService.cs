@@ -575,6 +575,23 @@ public static class SteamWorkshopService
 		return requested;
 	}
 
+	public static IReadOnlyList<string> GetInstalledSubscribedFolders()
+	{
+		if (!IsAvailable) return Array.Empty<string>();
+
+		var folders = new List<string>();
+		foreach (ulong itemId in GetSubscribedItemIds())
+		{
+			string? folder = GetInstalledFolder(itemId);
+			if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) continue;
+			if (folders.Contains(folder, StringComparer.OrdinalIgnoreCase)) continue;
+
+			folders.Add(folder);
+		}
+
+		return folders;
+	}
+
 	public static ulong[] GetSubscribedItemIds()
 	{
 		if (!IsAvailable) return Array.Empty<ulong>();
