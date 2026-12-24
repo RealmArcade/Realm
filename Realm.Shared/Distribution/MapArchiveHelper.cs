@@ -36,7 +36,11 @@ public static class MapArchiveHelper
 
 	public static void StageCanonicalCopy(string sourceDirectory, string destinationDirectory)
 	{
-		if (Directory.Exists(destinationDirectory)) Directory.Delete(destinationDirectory, true);
+		if (Directory.Exists(destinationDirectory) && !DirectoryDeletion.TryDelete(destinationDirectory, out string deleteError))
+		{
+			throw new IOException($"The old staging folder '{destinationDirectory}' could not be removed: {deleteError}");
+		}
+
 		Directory.CreateDirectory(destinationDirectory);
 
 		DistributionReferences? references = BuildDistributionReferences(sourceDirectory);
@@ -53,6 +57,16 @@ public static class MapArchiveHelper
 			}
 
 			File.Copy(file, targetPath, overwrite: true);
+			ClearReadOnly(targetPath);
+		}
+	}
+
+	private static void ClearReadOnly(string filePath)
+	{
+		FileAttributes attributes = File.GetAttributes(filePath);
+		if ((attributes & FileAttributes.ReadOnly) != 0)
+		{
+			File.SetAttributes(filePath, attributes & ~FileAttributes.ReadOnly);
 		}
 	}
 

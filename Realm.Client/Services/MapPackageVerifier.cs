@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -26,9 +27,52 @@ public static class MapPackageVerifier
 		return TranslationServer.Translate(HackedMessageKey);
 	}
 
+	private readonly record struct HackedCheckCacheEntry(string Stamp, bool IsHacked);
+	private static readonly ConcurrentDictionary<string, HackedCheckCacheEntry> _hackedCheckCache = new(StringComparer.OrdinalIgnoreCase);
+
 	public static bool IsHackedMap(string mapDirectory)
 	{
-		return Evaluate(mapDirectory, recordFirstUse: false).IsHacked;
+		if (string.IsNullOrWhiteSpace(mapDirectory)) return Evaluate(mapDirectory, recordFirstUse: false).IsHacked;
+
+		string key;
+		try
+		{
+			key = Path.GetFullPath(mapDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+		}
+		catch
+		{
+			return Evaluate(mapDirectory, recordFirstUse: false).IsHacked;
+		}
+
+		string stamp = BuildHackedCheckStamp(key);
+		if (_hackedCheckCache.TryGetValue(key, out HackedCheckCacheEntry cached) && string.Equals(cached.Stamp, stamp, StringComparison.Ordinal))
+		{
+			return cached.IsHacked;
+		}
+
+		bool isHacked = Evaluate(mapDirectory, recordFirstUse: false).IsHacked;
+		_hackedCheckCache[key] = new HackedCheckCacheEntry(stamp, isHacked);
+		return isHacked;
+	}
+
+	private static string BuildHackedCheckStamp(string mapDirectory)
+	{
+		string manifestPath = Path.Combine(mapDirectory, "manifest.json");
+		string signaturePath = MapFileService.GetManifestSignaturePath(manifestPath);
+		return $"{FileStamp(manifestPath)}|{FileStamp(signaturePath)}";
+	}
+
+	private static string FileStamp(string path)
+	{
+		try
+		{
+			var info = new FileInfo(path);
+			return info.Exists ? $"{info.Length}:{info.LastWriteTimeUtc.Ticks}" : "missing";
+		}
+		catch
+		{
+			return "unreadable";
+		}
 	}
 
 	private static VerifyResult Evaluate(string mapDirectory, bool recordFirstUse)

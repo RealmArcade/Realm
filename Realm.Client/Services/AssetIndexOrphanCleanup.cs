@@ -19,6 +19,7 @@ public static class AssetIndexOrphanCleanup
 			string p2pArchive = AssetIndexPaths.Normalize(MapAssetManager.P2PArchiveDirectory);
 
 			RemoveForbiddenFolders(target, legacyArchive, casAssetsDirectory);
+			RemoveMissingFolders(target, casAssetsDirectory);
 
 			if (!Directory.Exists(casAssetsDirectory))
 			{
@@ -46,6 +47,21 @@ public static class AssetIndexOrphanCleanup
 		if (forbiddenFolders.Length > 0)
 		{
 			target.Folders.DeleteMany(Query.In("_id", forbiddenFolders));
+		}
+	}
+
+	private static void RemoveMissingFolders(AssetIndexTarget target, string casAssetsDirectory)
+	{
+		var missingFolders = target.Folders.FindAll()
+			.Where(f => !string.Equals(f.DirectoryPath, casAssetsDirectory, StringComparison.OrdinalIgnoreCase))
+			.Where(f => !Directory.Exists(f.DirectoryPath))
+			.Select(f => f.DirectoryPath)
+			.ToList();
+
+		foreach (string missingFolder in missingFolders)
+		{
+			target.Folders.DeleteMany(f => f.DirectoryPath == missingFolder);
+			target.Assets.DeleteMany(a => a.DirectoryPath == missingFolder);
 		}
 	}
 

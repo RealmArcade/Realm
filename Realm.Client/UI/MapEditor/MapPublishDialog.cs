@@ -1,6 +1,8 @@
 using System;
+using System.IO;
 using Godot;
 using Realm.Client.Services;
+using Realm.Client.Utils;
 using Steamworks;
 
 namespace Realm.Client.UI.MapEditor;
@@ -307,15 +309,58 @@ public partial class MapPublishDialog : Control
 		guidanceLabel.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
 		body.AddChild(guidanceLabel);
 
-		var linkRow = new HBoxContainer();
+		var linkRow = new HFlowContainer();
 		linkRow.Name = "CreatorGuidanceLinks_HBoxContainer";
-		linkRow.Alignment = BoxContainer.AlignmentMode.Center;
-		linkRow.AddThemeConstantOverride("separation", 12);
+		linkRow.Alignment = FlowContainer.AlignmentMode.Center;
+		linkRow.AddThemeConstantOverride("h_separation", 12);
+		linkRow.AddThemeConstantOverride("v_separation", 6);
 		body.AddChild(linkRow);
 
 		linkRow.AddChild(CreateExternalLink("SteamOnlineConduct_Button", TranslationServer.Translate("Steam Online Conduct"), "https://store.steampowered.com/online_conduct"));
 		linkRow.AddChild(CreateExternalLink("SteamWorkshopLegal_Button", TranslationServer.Translate("Workshop Legal Agreement"), "https://steamcommunity.com/workshop/workshoplegalagreement"));
 		linkRow.AddChild(CreateExternalLink("EditSteamProfile_Button", TranslationServer.Translate("EDIT STEAM PROFILE"), $"https://steamcommunity.com/profiles/{GameContext.Steam.SteamId}/edit"));
+		linkRow.AddChild(CreateTermsLink("RealmPlatformToS_Button", TranslationServer.Translate("Terms of Service"), "RealmPlatform_ToS.txt", "https://www.realm-game.com/RealmPlatform_ToS.txt"));
+		linkRow.AddChild(CreateTermsLink("RealmPlatformUgcLicense_Button", TranslationServer.Translate("UGC License"), "RealmPlatform_UGC_License.txt", MetadataService.UgcLicenseUrl));
+	}
+
+	private static Button CreateTermsLink(string name, string text, string fileName, string fallbackUrl)
+	{
+		var button = new Button { Name = name, Text = text };
+		button.Set("icon_max_width", 0);
+		button.FocusMode = FocusModeEnum.None;
+		button.AddThemeFontSizeOverride("font_size", 11);
+		UIStyle.ApplyButtonStyleBoxesClearingFocus(button);
+		button.Pressed += () =>
+		{
+			string path = FindTermsFile(fileName);
+			if (path.Length > 0)
+			{
+				OS.ShellOpen(path);
+				return;
+			}
+
+			GameContext.Steam.OpenSteamPage(fallbackUrl);
+		};
+		return button;
+	}
+
+	private static string FindTermsFile(string fileName)
+	{
+		string[] candidates =
+		{
+			PathUtils.FindPath($"Terms/{fileName}"),
+			Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Terms", fileName),
+			Path.Combine(OS.GetExecutablePath().GetBaseDir(), "Terms", fileName),
+			Path.GetFullPath(Path.Combine(PathUtils.GetProjectRoot(), "..", "Terms", fileName)),
+			Path.Combine(PathUtils.GetProjectRoot(), "Terms", fileName)
+		};
+
+		foreach (string candidate in candidates)
+		{
+			if (!string.IsNullOrEmpty(candidate) && File.Exists(candidate)) return candidate;
+		}
+
+		return string.Empty;
 	}
 
 	private static Button CreateExternalLink(string name, string text, string url)

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Realm.Client.Network;
 using Godot;
 using Realm.Client.Services;
 using Realm.Shared.Distribution;
@@ -16,9 +17,30 @@ namespace Realm.Client.UI;
 
 public partial class StorageMenu
 {
-	private void RefreshDownloadedMaps()
+	private bool _mapsLoaded;
+	private int _refreshGeneration;
+
+	private async void RefreshDownloadedMaps()
 	{
-		_allDownloadedMaps = GameContext.MapStorageService.GetDownloadedMaps().ToList();
+		int generation = ++_refreshGeneration;
+		string globalArchive = MapAssetManager.GlobalArchiveDirectory;
+		var workshopFolders = DownloadedMapDiscovery.GetInstalledWorkshopFolders();
+
+		IReadOnlyList<DownloadedMapInfo> discovered;
+		try
+		{
+			discovered = await Task.Run(() => DownloadedMapDiscovery.CollectFromRoots(globalArchive, null, workshopFolders));
+		}
+		catch (Exception exception)
+		{
+			GameLog.LogError($"[StorageMenu] Loading downloaded maps failed: {exception}");
+			return;
+		}
+
+		if (!GodotObject.IsInstanceValid(this) || generation != _refreshGeneration) return;
+
+		_mapsLoaded = true;
+		_allDownloadedMaps = discovered.ToList();
 		RenderMapList();
 
 		if (_selectedMap != null)
@@ -49,6 +71,23 @@ public partial class StorageMenu
 
 	private void RenderMapList()
 	{
+		if (!_mapsLoaded)
+		{
+			foreach (var child in _mapListContainer.GetChildren())
+			{
+				child.QueueFree();
+			}
+
+			var loadingLabel = new Label();
+			loadingLabel.Name = "LoadingLabel_Label";
+			loadingLabel.Text = TranslationServer.Translate("Loading maps...");
+			loadingLabel.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
+			loadingLabel.AddThemeFontSizeOverride("font_size", 13);
+			loadingLabel.MouseFilter = MouseFilterEnum.Ignore;
+			_mapListContainer.AddChild(loadingLabel);
+			return;
+		}
+
 		foreach (var child in _mapListContainer.GetChildren())
 		{
 			child.QueueFree();

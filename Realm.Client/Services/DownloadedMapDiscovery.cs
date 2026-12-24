@@ -10,43 +10,73 @@ using Realm.Shared.Distribution;
 
 namespace Realm.Client.Services;
 
+public readonly record struct WorkshopMapFolder(ulong ItemId, string Folder);
+
 public static class DownloadedMapDiscovery
 {
 	public static IReadOnlyList<DownloadedMapInfo> Collect(bool includeBundledMaps, bool includeWorkshopMaps = false)
 	{
-		var mapDictionary = new Dictionary<string, DownloadedMapInfo>(StringComparer.OrdinalIgnoreCase);
-		var searchRoots = new List<string>();
-
 		string globalArchive = MapAssetManager.GlobalArchiveDirectory;
-		if (Directory.Exists(globalArchive))
-		{
-			searchRoots.Add(globalArchive);
-		}
-
+		var extraRoots = new List<string>();
 		if (includeBundledMaps)
 		{
 			try
 			{
 				string resMaps = ProjectSettings.GlobalizePath("res://Maps");
-				if (Directory.Exists(resMaps) && !searchRoots.Contains(resMaps, StringComparer.OrdinalIgnoreCase))
-				{
-					searchRoots.Add(resMaps);
-				}
+				if (Directory.Exists(resMaps)) extraRoots.Add(resMaps);
 			}
 			catch
 			{
 			}
 		}
 
+		IReadOnlyList<WorkshopMapFolder>? workshopFolders = includeWorkshopMaps ? GetInstalledWorkshopFolders() : null;
+		return CollectFromRoots(globalArchive, extraRoots, workshopFolders);
+	}
+
+	public static IReadOnlyList<WorkshopMapFolder> GetInstalledWorkshopFolders()
+	{
+		if (!SteamWorkshopService.IsAvailable) return Array.Empty<WorkshopMapFolder>();
+
+		var folders = new List<WorkshopMapFolder>();
+		foreach (ulong itemId in SteamWorkshopService.GetSubscribedItemIds())
+		{
+			string? folder = SteamWorkshopService.GetInstalledFolder(itemId);
+			if (string.IsNullOrWhiteSpace(folder)) continue;
+			folders.Add(new WorkshopMapFolder(itemId, folder));
+		}
+
+		return folders;
+	}
+
+	public static IReadOnlyList<DownloadedMapInfo> CollectFromRoots(string globalArchive, IReadOnlyList<string>? extraRoots, IReadOnlyList<WorkshopMapFolder>? workshopFolders)
+	{
+		var mapDictionary = new Dictionary<string, DownloadedMapInfo>(StringComparer.OrdinalIgnoreCase);
+		var searchRoots = new List<string>();
+
+		if (Directory.Exists(globalArchive))
+		{
+			searchRoots.Add(globalArchive);
+		}
+
+		if (extraRoots != null)
+		{
+			foreach (string root in extraRoots)
+			{
+				if (Directory.Exists(root) && !searchRoots.Contains(root, StringComparer.OrdinalIgnoreCase))
+				{
+					searchRoots.Add(root);
+				}
+			}
+		}
+
 		foreach (string root in searchRoots)
 		{
-			if (!Directory.Exists(root)) continue;
-
 			ProcessTopLevelFiles(root, mapDictionary);
 			ProcessMapFolders(root, mapDictionary);
 		}
 
-		if (includeWorkshopMaps) ProcessInstalledWorkshopMaps(mapDictionary);
+		if (workshopFolders != null) ProcessInstalledWorkshopMaps(mapDictionary, workshopFolders);
 
 		var result = mapDictionary.Values.Where(m => m.Versions.Count > 0).ToList();
 		foreach (var map in result)
@@ -59,19 +89,15 @@ public static class DownloadedMapDiscovery
 		return result;
 	}
 
-	private static void ProcessInstalledWorkshopMaps(Dictionary<string, DownloadedMapInfo> mapDictionary)
+	private static void ProcessInstalledWorkshopMaps(Dictionary<string, DownloadedMapInfo> mapDictionary, IReadOnlyList<WorkshopMapFolder> workshopFolders)
 	{
-		if (!SteamWorkshopService.IsAvailable) return;
-
-		foreach (ulong itemId in SteamWorkshopService.GetSubscribedItemIds())
+		foreach (WorkshopMapFolder entry in workshopFolders)
 		{
-			string? folder = SteamWorkshopService.GetInstalledFolder(itemId);
-			if (string.IsNullOrWhiteSpace(folder)) continue;
-
+			string folder = entry.Folder;
 			string manifestPath = Path.Combine(folder, "manifest.json");
 			if (!File.Exists(manifestPath)) continue;
 
-			TryProcessManifestFile(manifestPath, folder, mapDictionary, itemId);
+			TryProcessManifestFile(manifestPath, folder, mapDictionary, entry.ItemId);
 		}
 	}
 

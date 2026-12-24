@@ -37,6 +37,7 @@ public partial class LobbyManager
 		IsHost = true;
 		ActiveMapName = mapPathName;
 		ActiveMapVersion = !string.IsNullOrWhiteSpace(mapVersion) ? mapVersion : "1.0.0";
+		ActiveMapSessionDirectory = string.Empty;
 		PlayerList.Clear();
 		LastLobbyWarning = null;
 
@@ -624,6 +625,7 @@ public partial class LobbyManager
 		PlayerList.Clear();
 		ActiveMapName = mapPathName;
 		ActiveMapVersion = !string.IsNullOrWhiteSpace(explicitVersion) ? explicitVersion : "1.0.0";
+		ActiveMapSessionDirectory = string.Empty;
 		_publishedMapWorkshopId = 0;
 		ActiveMapWorkshopId = 0;
 	}
