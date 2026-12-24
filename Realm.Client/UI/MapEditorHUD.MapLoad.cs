@@ -117,6 +117,7 @@ namespace Realm.Client.UI
 				MapWorkspaceService.EnsureWitFile(editingDirectory);
 				MapWorkspaceService.EnsureWasmEntryPoint(editingDirectory);
 				MapWorkspaceService.EnsureCsproj(editingDirectory, mapName);
+				MapWorkspaceService.EnsureSolutionFile(editingDirectory);
 				CopyVsCodeFolderFromMapTemplate(editingDirectory);
 			}
 			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

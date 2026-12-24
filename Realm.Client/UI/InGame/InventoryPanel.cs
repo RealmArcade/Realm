@@ -12,7 +12,8 @@ namespace Realm.Client.UI.InGame;
 public class InventoryPanel
 {
 	private const int InventorySlotCount = 6;
-	private const int SlotIconPixels = 76;
+	private const float ReferenceConsoleHeight = 320f;
+	private const float SlotIconPixels = 76f;
 
 	private struct SlotControls
 	{
@@ -38,8 +39,8 @@ public class InventoryPanel
 
 	private readonly GridContainer _inventoryGrid = null!;
 	private readonly SlotControls[] _slots = new SlotControls[InventorySlotCount];
-	private int _slotIconSize = SlotIconPixels;
-	private int _slotOuterSize = SlotIconPixels;
+	private float _slotIconSize = SlotIconPixels;
+	private float _slotOuterSize = SlotIconPixels;
 
 	private struct SlotStyles
 	{
@@ -74,29 +75,32 @@ public class InventoryPanel
 		InitializeSlots(_styles);
 	}
 
-	private static int ResolveSlotIconSize(Control control)
+	private static float ResolveSlotIconSize(Control control)
 	{
-		float pixelScale = UIStyle.GetViewportPixelScale(control);
-		return Math.Max(1, Mathf.RoundToInt(SlotIconPixels / pixelScale));
+		float viewportWidth = control.GetViewportRect().Size.X;
+		if (viewportWidth <= 0f) viewportWidth = 1920f;
+		float consoleHeight = viewportWidth * (BottomConsoleLayout.BaseConsoleHeight / 1920f);
+		return MathF.Max(1f, consoleHeight * (SlotIconPixels / ReferenceConsoleHeight));
 	}
 
 	public void RefreshViewportScale()
 	{
 		if (_inventoryGrid == null) return;
 
-		int iconSize = ResolveSlotIconSize(_inventoryGrid);
-		int outerSize = iconSize;
-		if (iconSize == _slotIconSize && outerSize == _slotOuterSize) return;
+		float iconSize = ResolveSlotIconSize(_inventoryGrid);
+		float outerSize = iconSize;
+		if (Mathf.IsEqualApprox(iconSize, _slotIconSize) && Mathf.IsEqualApprox(outerSize, _slotOuterSize)) return;
 
 		_slotIconSize = iconSize;
 		_slotOuterSize = outerSize;
+		int iconMaxWidth = Mathf.RoundToInt(iconSize);
 		for (int i = 0; i < _slots.Length; i++)
 		{
 			if (_slots[i].SlotRoot == null) continue;
 
 			_slots[i].SlotRoot.CustomMinimumSize = new Vector2(outerSize, outerSize);
 			_slots[i].ItemButton.CustomMinimumSize = new Vector2(outerSize, outerSize);
-			_slots[i].ItemButton.AddThemeConstantOverride("icon_max_width", iconSize);
+			_slots[i].ItemButton.AddThemeConstantOverride("icon_max_width", iconMaxWidth);
 		}
 	}
 
@@ -146,7 +150,7 @@ public class InventoryPanel
 		int rows = (InventorySlotCount + columns - 1) / columns;
 		int horizontalSeparation = Math.Max(0, grid.GetThemeConstant("h_separation"));
 		int verticalSeparation = Math.Max(0, grid.GetThemeConstant("v_separation"));
-		int outerSize = ResolveSlotIconSize(grid);
+		float outerSize = ResolveSlotIconSize(grid);
 		return new Vector2(
 			columns * outerSize + (columns - 1) * horizontalSeparation,
 			rows * outerSize + (rows - 1) * verticalSeparation);
@@ -184,7 +188,7 @@ public class InventoryPanel
 			btn.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
 			btn.FocusMode = Control.FocusModeEnum.None;
 			btn.ClipContents = true;
-			btn.AddThemeConstantOverride("icon_max_width", _slotIconSize);
+			btn.AddThemeConstantOverride("icon_max_width", Mathf.RoundToInt(_slotIconSize));
 
 			btn.AddThemeStyleboxOverride("normal", styles.Normal);
 			btn.AddThemeStyleboxOverride("hover", styles.Hover);

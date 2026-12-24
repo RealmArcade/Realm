@@ -58,6 +58,12 @@ public static class LobbyMapCompatibilityService
 		return PrepareForPlay(itemDirectory);
 	}
 
+	public static bool AdvertisedItemCarriesLobby(ulong advertisedWorkshopId, string advertisedHash)
+	{
+		if (advertisedWorkshopId == 0) return false;
+		return InstalledItemFolder(advertisedWorkshopId, advertisedHash) != null;
+	}
+
 	public static bool HasLocalMapCopy(string mapName, string mapVersion, ulong advertisedWorkshopId, string advertisedHash)
 	{
 		if (string.IsNullOrWhiteSpace(mapName)) return true;

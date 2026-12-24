@@ -243,7 +243,11 @@ public partial class MainMenu : Control
 
 		SetupIconButton(_settingsButton, "OPTIONS", "res://Assets/UI/gear_icon.webp", () => GameContext.UserInterface?.OpenSettingsOverlay(), new Vector2(22, 22));
 		SetupAvatarButton(_profileButton, () => OpenProfileDialog());
-		SetupButton(_quitButton, "QUIT GAME", () => GetTree().Quit());
+		SetupButton(_quitButton, "QUIT GAME", () =>
+		{
+			GameContext.Steam.Stop();
+			GetTree().Quit();
+		});
 
 		_mapDiscoveryButton.AddThemeConstantOverride("icon_max_width", 28);
 		_mapEditorButton.AddThemeConstantOverride("icon_max_width", 28);

@@ -172,7 +172,7 @@ public static class AssetIndexVerification
 		var asset = collection.FindOne(x => x.FilePath == normalizedFilePath);
 		if (asset == null) return false;
 
-		if (!RestoreCasAssetFileIfNeeded(asset))
+		if (!File.Exists(asset.FilePath) && !(RestoreCasAssetFileIfNeeded(asset) && File.Exists(asset.FilePath)))
 		{
 			collection.Delete(asset.Id);
 			return true;

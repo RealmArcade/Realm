@@ -20,10 +20,10 @@ config/icon="res://icon.png"
 
 [autoload]
 
+SteamRuntime="*res://Services/Steam/SteamRuntime.cs"
 DiagnosticsRuntime="*res://Services/DiagnosticsRuntime.cs"
 RealmNetwork="*res://Network/ClientNetworkChannel.cs"
 LobbyManager="*res://Network/LobbyManager.cs"
-SteamRuntime="*res://Services/Steam/SteamRuntime.cs"
 
 [debug]
 

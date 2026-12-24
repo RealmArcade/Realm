@@ -14,6 +14,8 @@ public struct LobbyData
 
 	public string Mode;
 
+	public string Tags;
+
 	public string HostName;
 
 	public string HostSteamId;

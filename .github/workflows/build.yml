@@ -108,6 +108,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $authority | Out-Null
           Copy-Item -Path "$PWD\publish-authority\*" -Destination $authority -Recurse -Force
           if (-not (Test-Path (Join-Path $authority "Realm.ListenServerHost.exe"))) { throw "The authority was not placed in $authority." }
+          Copy-Item -Path "$PWD\ThirdPartyBinaries\steam_api64.dll" -Destination (Join-Path $authority "steam_api64.dll") -Force
           Write-Host "The authority is packaged in $authority"
 
       - name: Keep Only the Symbols a Map Debugger Reads

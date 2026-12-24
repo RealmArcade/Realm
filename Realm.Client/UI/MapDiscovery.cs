@@ -36,10 +36,8 @@ public partial class MapDiscovery : Control
 
 	private Button _btnAll = null!;
 	private Button _btnFeatured = null!;
-	private Button _btnTD = null!;
-	private Button _btnMelee = null!;
-	private Button _btnCampaign = null!;
 	private Button _btnCreators = null!;
+	private MapTagMenu _tagFilterMenu = null!;
 	private CheckBox _followedOnlyCheck = null!;
 
 	private const string CreatorsCategory = "Creators";
@@ -93,12 +91,10 @@ public partial class MapDiscovery : Control
 
 		_btnAll = GetNode<Button>("FilterPanel/VBoxContainer/CatAll");
 		_btnFeatured = GetNode<Button>("FilterPanel/VBoxContainer/CatFeatured");
-		_btnTD = GetNode<Button>("FilterPanel/VBoxContainer/CatTD");
-		_btnMelee = GetNode<Button>("FilterPanel/VBoxContainer/CatMelee");
-		_btnCampaign = GetNode<Button>("FilterPanel/VBoxContainer/CatCampaign");
 
 		_allMaps = [];
 
+		CreateTagFilterControl();
 		CreateCreatorControls();
 		ApplyStyles();
 		RegisterEvents();
@@ -112,6 +108,12 @@ public partial class MapDiscovery : Control
 		try
 		{
 			IReadOnlyList<WorkshopMapEntry> items = await SteamWorkshopService.BrowseAsync(null, SteamWorkshopService.BrowsePageCount, CancellationToken.None);
+			WorkshopMapEntry? assetPack = await AssetPackService.FindLatestPublishedAsync();
+			if (assetPack is { IsVisible: true } && items.All(item => item.PublishedFileId != assetPack.Value.PublishedFileId))
+			{
+				items = items.Concat(new[] { assetPack.Value }).ToList();
+			}
+
 			if (items.Count > 0)
 			{
 				_allMaps = GroupByMap(items.Select(MapData.FromWorkshop));
@@ -179,6 +181,38 @@ public partial class MapDiscovery : Control
 		}
 	}
 
+	private void CreateTagFilterControl()
+	{
+		var container = _filterPanel.GetNode<VBoxContainer>("VBoxContainer");
+
+		var label = new Label
+		{
+			Name = "TagFilterLabel",
+			Text = TranslationServer.Translate("FILTER BY TAGS")
+		};
+		if (_fontNorseBold != null) label.AddThemeFontOverride("font", _fontNorseBold);
+		label.AddThemeFontSizeOverride("font_size", 16);
+		label.AddThemeColorOverride("font_color", UIStyle.ColorGold);
+		label.HorizontalAlignment = HorizontalAlignment.Center;
+		container.AddChild(label);
+		container.MoveChild(label, _btnFeatured.GetIndex() + 1);
+
+		_tagFilterMenu = new MapTagMenu
+		{
+			Name = "TagFilterMenu",
+			CustomMinimumSize = new Vector2(0, 56)
+		};
+		if (_fontNorseBold != null) _tagFilterMenu.AddThemeFontOverride("font", _fontNorseBold);
+		_tagFilterMenu.AddThemeFontSizeOverride("font_size", 15);
+		_tagFilterMenu.Configure(MapTagCatalog.MapFilters, Array.Empty<string>(), () =>
+		{
+			GameContext.UserInterface?.PlayClickSound();
+			RenderMapGrid();
+		}, lobbyStyle: true);
+		container.AddChild(_tagFilterMenu);
+		container.MoveChild(_tagFilterMenu, _btnFeatured.GetIndex() + 2);
+	}
+
 	private void CreateCreatorControls()
 	{
 		var container = _filterPanel.GetNode<VBoxContainer>("VBoxContainer");
@@ -190,7 +224,7 @@ public partial class MapDiscovery : Control
 			FocusMode = FocusModeEnum.None
 		};
 		container.AddChild(_btnCreators);
-		container.MoveChild(_btnCreators, _btnCampaign.GetIndex() + 1);
+		container.MoveChild(_btnCreators, _tagFilterMenu.GetIndex() + 1);
 
 		_followedOnlyCheck = new CheckBox
 		{
@@ -216,9 +250,6 @@ public partial class MapDiscovery : Control
 
 		SetupCategoryButton(_btnAll, TranslationServer.Translate("ALL MAPS"), "All");
 		SetupCategoryButton(_btnFeatured, TranslationServer.Translate("FEATURED"), "Featured");
-		SetupCategoryButton(_btnTD, TranslationServer.Translate("TOWER DEFENSE"), "TD");
-		SetupCategoryButton(_btnMelee, TranslationServer.Translate("MELEE"), "Melee");
-		SetupCategoryButton(_btnCampaign, TranslationServer.Translate("CAMPAIGN"), "Campaign");
 		SetupCategoryButton(_btnCreators, TranslationServer.Translate("CREATORS"), CreatorsCategory);
 
 		UpdateButtonHighlight();
@@ -330,9 +361,6 @@ public partial class MapDiscovery : Control
 	{
 		HighlightButton(_btnAll, _selectedCategory == "All");
 		HighlightButton(_btnFeatured, _selectedCategory == "Featured");
-		HighlightButton(_btnTD, _selectedCategory == "TD");
-		HighlightButton(_btnMelee, _selectedCategory == "Melee");
-		HighlightButton(_btnCampaign, _selectedCategory == "Campaign");
 		HighlightButton(_btnCreators, _selectedCategory == CreatorsCategory);
 		_followedOnlyCheck.Visible = _selectedCategory == CreatorsCategory;
 	}
@@ -402,6 +430,7 @@ public partial class MapDiscovery : Control
 
 		var filtered = _allMaps.AsEnumerable();
 		filtered = MapCatalogFilter.ByCategory(filtered, _selectedCategory);
+		filtered = MapCatalogFilter.ByTags(filtered, _tagFilterMenu.SelectedTags);
 		filtered = MapCatalogFilter.BySearchQuery(filtered, _searchQuery);
 
 		var list = filtered.ToList();
@@ -563,7 +592,8 @@ public partial class MapDiscovery : Control
 	private void RenderCreatorCards()
 	{
 		IEnumerable<MapData> source = _followedOnlyCheck.ButtonPressed ? _followedMaps : _allMaps;
-		IEnumerable<MapData> filtered = MapCatalogFilter.BySearchQuery(source, _searchQuery);
+		IEnumerable<MapData> filtered = MapCatalogFilter.ByTags(source, _tagFilterMenu.SelectedTags);
+		filtered = MapCatalogFilter.BySearchQuery(filtered, _searchQuery);
 
 		List<CreatorGroup> creators = filtered
 			.GroupBy(map => map.CreatorSteamId)

@@ -203,11 +203,27 @@ public sealed class ResourceBarButtons
 			return;
 		}
 
+		if (GameContext.Lobby is { HoldsLobby: true })
+		{
+			GameContext.UserInterface?.ShowConfirmationDialog(
+				TranslationServer.Translate("Are you sure you want to quit the current match?"),
+				QuitMatchToResults,
+				confirmText: TranslationServer.Translate("QUIT"),
+				cancelText: TranslationServer.Translate("CANCEL"));
+			return;
+		}
+
 		GameContext.UserInterface?.ShowConfirmationDialog(
 			TranslationServer.Translate("Are you sure you want to quit the current match and return to the main menu?"),
 			QuitMatchToMainMenu,
 			confirmText: TranslationServer.Translate("QUIT"),
 			cancelText: TranslationServer.Translate("CANCEL"));
+	}
+
+	private static void QuitMatchToResults()
+	{
+		GameContext.SimulationService?.TriggerDefeatDomain();
+		GameContext.UserInterface?.TransitionTo(GameScreen.GameOver, false);
 	}
 
 	private static void QuitMatchToMainMenu()

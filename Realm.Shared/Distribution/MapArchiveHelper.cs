@@ -21,7 +21,12 @@ public static class MapArchiveHelper
 
 		DistributionReferences? references = BuildDistributionReferences(sourceDirectory);
 		var filesToArchive = GetFilesToArchive(sourceDirectory);
-		IndexArchivedFilesInManifest(sourceDirectory, filesToArchive, references);
+		if (IndexArchivedFilesInManifest(sourceDirectory, filesToArchive, references))
+		{
+			string signaturePath = Path.GetFullPath(MapFileService.GetManifestSignaturePath(sourceDirectory));
+			filesToArchive.RemoveAll(file => string.Equals(Path.GetFullPath(file), signaturePath, StringComparison.OrdinalIgnoreCase));
+		}
+
 		SortFilesForArchive(filesToArchive, sourceDirectory);
 
 		WriteFilesToZipArchive(filesToArchive, sourceDirectory, destinationRmapPath, progressCallback, references);
@@ -31,16 +36,37 @@ public static class MapArchiveHelper
 
 	public static void StageCanonicalCopy(string sourceDirectory, string destinationDirectory)
 	{
-		if (Directory.Exists(destinationDirectory)) Directory.Delete(destinationDirectory, true);
+		if (Directory.Exists(destinationDirectory) && !DirectoryDeletion.TryDelete(destinationDirectory, out string deleteError))
+		{
+			throw new IOException($"The old staging folder '{destinationDirectory}' could not be removed: {deleteError}");
+		}
+
 		Directory.CreateDirectory(destinationDirectory);
 
+		DistributionReferences? references = BuildDistributionReferences(sourceDirectory);
 		var filesToCopy = GetFilesToArchive(sourceDirectory);
 		foreach (string file in filesToCopy)
 		{
 			string relativePath = Path.GetRelativePath(sourceDirectory, file).Replace('\\', '/');
 			string targetPath = Path.Combine(destinationDirectory, relativePath);
 			Directory.CreateDirectory(Path.GetDirectoryName(targetPath) ?? destinationDirectory);
+			if (references != null && string.Equals(relativePath, references.RelativePath, StringComparison.OrdinalIgnoreCase))
+			{
+				File.WriteAllBytes(targetPath, references.Bytes);
+				continue;
+			}
+
 			File.Copy(file, targetPath, overwrite: true);
+			ClearReadOnly(targetPath);
+		}
+	}
+
+	private static void ClearReadOnly(string filePath)
+	{
+		FileAttributes attributes = File.GetAttributes(filePath);
+		if ((attributes & FileAttributes.ReadOnly) != 0)
+		{
+			File.SetAttributes(filePath, attributes & ~FileAttributes.ReadOnly);
 		}
 	}
 
@@ -94,9 +120,9 @@ public static void SyncManifestReferences(string sourceDirectory)
 		IndexArchivedFilesInManifest(sourceDirectory, GetFilesToArchive(sourceDirectory), references, requireArchiveMembership: false);
 	}
 
-	private static void IndexArchivedFilesInManifest(string sourceDirectory, IReadOnlyList<string> filesToArchive, DistributionReferences? references, bool requireArchiveMembership = true)
+	private static bool IndexArchivedFilesInManifest(string sourceDirectory, IReadOnlyList<string> filesToArchive, DistributionReferences? references, bool requireArchiveMembership = true)
 	{
-		if (references == null) return;
+		if (references == null) return false;
 
 		bool carriesReferences = !requireArchiveMembership && File.Exists(Path.Combine(sourceDirectory, references.RelativePath));
 		if (requireArchiveMembership)
@@ -112,10 +138,10 @@ public static void SyncManifestReferences(string sourceDirectory)
 			}
 		}
 
-		if (!carriesReferences) return;
+		if (!carriesReferences) return false;
 
 		string manifestPath = Path.Combine(sourceDirectory, "manifest.json");
-		if (!File.Exists(manifestPath)) return;
+		if (!File.Exists(manifestPath)) return false;
 
 		MapManifest manifest;
 		try
@@ -124,22 +150,25 @@ public static void SyncManifestReferences(string sourceDirectory)
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
 		{
-			return;
+			return false;
 		}
 
-		if (manifest == null) return;
+		if (manifest == null) return false;
 
 		Dictionary<string, string> listedFiles = manifest.Files;
-		if (listedFiles.TryGetValue(references.RelativePath, out string? existingHash) && string.Equals(existingHash, references.AssetKey, StringComparison.OrdinalIgnoreCase))
+		string normalizedAssetKey = ContentAddressableStorage.NormalizeBlake3Hash(references.AssetKey);
+		if (listedFiles.TryGetValue(references.RelativePath, out string? existingHash) &&
+		    string.Equals(ContentAddressableStorage.NormalizeBlake3Hash(existingHash), normalizedAssetKey, StringComparison.OrdinalIgnoreCase))
 		{
-			return;
+			return false;
 		}
 
-		listedFiles[references.RelativePath] = references.AssetKey;
+		listedFiles[references.RelativePath] = normalizedAssetKey;
 		manifest.FileSizes![references.RelativePath] = references.Bytes.Length;
 		manifest.AuthorKey = null;
 		MapFileService.WriteAllTextAtomically(manifestPath, manifest.ToJson());
 		MapFileService.DeleteManifestSignature(manifestPath);
+		return true;
 	}
 
 	private static bool IsIgnoredPath(string relPath)
@@ -239,6 +268,12 @@ public static void SyncManifestReferences(string sourceDirectory)
 			using var inputFs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.SequentialScan);
 			inputFs.CopyTo(entryStream, 81920);
 		}
+	}
+
+	public static byte[]? GetReferencesDistributionBytes(string sourceDirectory)
+	{
+		if (string.IsNullOrWhiteSpace(sourceDirectory) || !Directory.Exists(sourceDirectory)) return null;
+		return BuildDistributionReferences(sourceDirectory)?.Bytes;
 	}
 
 	private static DistributionReferences? BuildDistributionReferences(string sourceDirectory)

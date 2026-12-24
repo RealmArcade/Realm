@@ -37,6 +37,7 @@ public partial class LobbyManager
 		IsHost = true;
 		ActiveMapName = mapPathName;
 		ActiveMapVersion = !string.IsNullOrWhiteSpace(mapVersion) ? mapVersion : "1.0.0";
+		ActiveMapSessionDirectory = string.Empty;
 		PlayerList.Clear();
 		LastLobbyWarning = null;
 
@@ -328,7 +329,8 @@ public partial class LobbyManager
 		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.MapHashKey, AdvertisedMapHash());
 		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.EngineGenerationKey, RealmVersion.EngineGeneration.ToString(CultureInfo.InvariantCulture));
 		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.GameBuildKey, RealmVersion.GameBuildNumber);
-		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.ModeKey, "Melee");
+		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.ModeKey, "Melee RTS");
+		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.TagsKey, string.Join(", ", AdvertisedMapTags()));
 		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.SeatsKey, MaxPlayers.ToString(CultureInfo.InvariantCulture));
 		SteamLobbyDirectory.SetData(steamLobbyId, SteamLobbyDirectory.RequiresCodeKey, requiresCode ? "1" : "0");
 	}
@@ -337,6 +339,26 @@ public partial class LobbyManager
 	{
 		string? mapDirectory = GameHost.ResolveMapDirectory(ActiveMapName, ActiveMapVersion);
 		return string.IsNullOrEmpty(mapDirectory) ? string.Empty : MapSessionCopyService.ReadStatedPackageHash(mapDirectory);
+	}
+
+	private List<string> AdvertisedMapTags()
+	{
+		string? mapDirectory = GameHost.ResolveMapDirectory(ActiveMapName, ActiveMapVersion);
+		if (string.IsNullOrEmpty(mapDirectory)) return new List<string>();
+
+		var tags = new List<string>();
+		try
+		{
+			MapMetadata metadata = MapFileService.LoadMetadata(mapDirectory);
+			if (metadata.MapProperties?.Tags != null) tags.AddRange(metadata.MapProperties.Tags);
+			MapManifest manifest = MapFileService.LoadManifest(mapDirectory);
+			if (manifest.Tags != null) tags.AddRange(manifest.Tags);
+		}
+		catch
+		{
+		}
+
+		return MapTagCatalog.SortTags(tags);
 	}
 
 	private ulong DeliverableMapWorkshopId()
@@ -368,16 +390,44 @@ public partial class LobbyManager
 
 		try
 		{
-			WorkshopMapEntry? item = await SteamWorkshopService.FindOwnedByMapNameAsync(ActiveMapName, GameContext.Steam.SteamId, CancellationToken.None)
-				?? await MapProvisioningService.FindLatestPublishedAsync(ActiveMapName);
-			if (item == null || !item.Value.IsVisible) return;
+			ulong workshopId = await LookupMapWorkshopIdAsync(ActiveMapName);
+			if (workshopId == 0) return;
 
-			_publishedMapWorkshopId = item.Value.PublishedFileId;
+			_publishedMapWorkshopId = workshopId;
+			ActiveMapWorkshopId = workshopId;
 		}
 		catch (Exception exception)
 		{
 			GameLog.LogToConsole($"[LobbyManager] the Workshop item for '{ActiveMapName}' could not be resolved: {exception.Message}");
 		}
+	}
+
+	public async Task<ulong> ResolveActiveMapWorkshopIdAsync()
+	{
+		if (ActiveMapWorkshopId != 0) return ActiveMapWorkshopId;
+
+		try
+		{
+			ulong workshopId = await LookupMapWorkshopIdAsync(ActiveMapName);
+			if (workshopId != 0) ActiveMapWorkshopId = workshopId;
+			return workshopId;
+		}
+		catch (Exception exception)
+		{
+			GameLog.LogToConsole($"[LobbyManager] the Workshop item for '{ActiveMapName}' could not be resolved: {exception.Message}");
+			return 0;
+		}
+	}
+
+	private static async Task<ulong> LookupMapWorkshopIdAsync(string mapName)
+	{
+		if (!SteamWorkshopService.IsAvailable || string.IsNullOrWhiteSpace(mapName)) return 0;
+
+		WorkshopMapEntry? item = await SteamWorkshopService.FindOwnedByMapNameAsync(mapName, GameContext.Steam.SteamId, CancellationToken.None)
+			?? await MapProvisioningService.FindLatestPublishedAsync(mapName);
+		if (item == null || !item.Value.IsVisible) return 0;
+
+		return item.Value.PublishedFileId;
 	}
 
 	public async Task<bool> PublishPreparedLobbyAsync()
@@ -540,6 +590,7 @@ public partial class LobbyManager
 
 		IsHost = true;
 		LobbyPort = session.Port;
+		await ResolveHostedMapWorkshopIdAsync();
 
 		PlayerListUpdated?.Invoke();
 		return true;
@@ -574,7 +625,9 @@ public partial class LobbyManager
 		PlayerList.Clear();
 		ActiveMapName = mapPathName;
 		ActiveMapVersion = !string.IsNullOrWhiteSpace(explicitVersion) ? explicitVersion : "1.0.0";
+		ActiveMapSessionDirectory = string.Empty;
 		_publishedMapWorkshopId = 0;
+		ActiveMapWorkshopId = 0;
 	}
 
 	private static int ResolvePlayablePlayerSlots(string mapPathName, string? version)

@@ -2637,20 +2637,6 @@
             Defines sight range, acquisition range, stealth detection, and target filtering intelligence for an entity.
             </summary>
         </member>
-        <member name="T:Realm.Ecs.Components.Combat.UnitDisplacement">
-            <summary>Holds a unit that is being pushed or pulled over a moment instead of being moved in one step.</summary>
-        </member>
-        <member name="F:Realm.Ecs.Components.Combat.UnitDisplacement.From">
-            <summary>Where the unit stood when the displacement began.</summary>
-        </member>
-        <member name="F:Realm.Ecs.Components.Combat.UnitDisplacement.To">
-            <summary>Where the displacement ends.</summary>
-        </member>
-        <member name="F:Realm.Ecs.Components.Combat.UnitDisplacement.Elapsed">
-            <summary>How much of the displacement has been drawn, in seconds.</summary>
-        </member>
-        <member name="F:Realm.Ecs.Components.Combat.UnitDisplacement.Duration">
-            <summary>How long the displacement lasts, in seconds.</summary>
         <member name="F:Realm.Ecs.Components.Combat.TargetIntel.SightRange">
             <summary>How far the entity sees, which decides the units it reveals in the shroud.</summary>
         </member>
@@ -2685,6 +2671,21 @@
         </member>
         <member name="P:Realm.Ecs.Components.Combat.TargetIntel.TargetAllowedTypes">
             <summary>Which target types the entity may attack, by name.</summary>
+        </member>
+        <member name="T:Realm.Ecs.Components.Combat.UnitDisplacement">
+            <summary>Holds a unit that is being pushed or pulled over a moment instead of being moved in one step.</summary>
+        </member>
+        <member name="F:Realm.Ecs.Components.Combat.UnitDisplacement.From">
+            <summary>Where the unit stood when the displacement began.</summary>
+        </member>
+        <member name="F:Realm.Ecs.Components.Combat.UnitDisplacement.To">
+            <summary>Where the displacement ends.</summary>
+        </member>
+        <member name="F:Realm.Ecs.Components.Combat.UnitDisplacement.Elapsed">
+            <summary>How much of the displacement has been drawn, in seconds.</summary>
+        </member>
+        <member name="F:Realm.Ecs.Components.Combat.UnitDisplacement.Duration">
+            <summary>How long the displacement lasts, in seconds.</summary>
         </member>
         <member name="T:Realm.Ecs.Components.Combat.Weapon">
             <summary>
@@ -11035,6 +11036,7 @@
             <param name="worldZ">The world Z coordinate of the point.</param>
             <param name="flags">The movement flags to match, as pathing flag bits.</param>
             <returns>True when a polygon within a quarter of a world unit of the point carries at least one given flag.</returns>
+        </member>
         <member name="M:Realm.Ecs.Services.TerrainNavMeshService.CarveObstacle(Realm.Ecs.Components.Terrain.TerrainState@,System.Numerics.Vector3,System.Single)">
             <summary>
                 Cuts a round obstacle out of the terrain, in one pass over the cells and navigation polygons it touches rather
@@ -11087,37 +11089,6 @@
             that is seated before the match bakes must be told nothing rather than told that the map has no blockers.
             </summary>
         </member>
-        <member name="T:Realm.Ecs.Services.OrientedBlocker">
-            <summary>
-                A rectangle stood on the ground at an angle, which keeps bodies off the ground it covers while it is alive. It is
-                held against the navigation mesh polygon by polygon: a polygon is closed when it overlaps the rectangle at all, so
-                the blocked ground is the rectangle plus the parts of those polygons that lie outside it, and that reach follows
-                the mesh rather than a grid.
-            </summary>
-        </member>
-        <member name="M:Realm.Ecs.Services.OrientedBlocker.#ctor(System.Int32,System.Single,System.Single,System.Single,System.Single,System.Single,System.Int32)">
-            <summary>
-                A rectangle stood on the ground at an angle, which keeps bodies off the ground it covers while it is alive. It is
-                held against the navigation mesh polygon by polygon: a polygon is closed when it overlaps the rectangle at all, so
-                the blocked ground is the rectangle plus the parts of those polygons that lie outside it, and that reach follows
-                the mesh rather than a grid.
-            </summary>
-        </member>
-        <member name="T:Realm.Ecs.Services.RouteObstacle">
-            <summary>
-                A rectangle stood on the ground that the route planner sends units around while it stands, leaving the navigation
-                mesh as it was baked. A route keeps a fixed clearance from its edge instead of losing whole navigation polygons,
-                so the ground a body stays off is the rectangle plus that clearance rather than the rectangle plus every polygon
-                it overlaps.
-            </summary>
-        </member>
-        <member name="M:Realm.Ecs.Services.RouteObstacle.#ctor(System.Int32,System.Single,System.Single,System.Single,System.Single,System.Single,System.Int32)">
-            <summary>
-                A rectangle stood on the ground that the route planner sends units around while it stands, leaving the navigation
-                mesh as it was baked. A route keeps a fixed clearance from its edge instead of losing whole navigation polygons,
-                so the ground a body stays off is the rectangle plus that clearance rather than the rectangle plus every polygon
-                it overlaps.
-            </summary>
         <member name="M:Realm.Ecs.Services.TerrainNavMeshService.#ctor(Realm.Ecs.Services.SimulationContext)">
             <summary>
                 Binds the service to one process's simulation and builds the callbacks its queries reuse, so a rebake allocates no
@@ -11165,6 +11136,38 @@
             <param name="maxX">The world X of the opposite corner.</param>
             <param name="maxZ">The world Z of the opposite corner.</param>
             <returns>The flags shared by every cell of the region, or the open-ground flags when the terrain holds no pathing grid.</returns>
+        </member>
+        <member name="T:Realm.Ecs.Services.OrientedBlocker">
+            <summary>
+                A rectangle stood on the ground at an angle, which keeps bodies off the ground it covers while it is alive. It is
+                held against the navigation mesh polygon by polygon: a polygon is closed when it overlaps the rectangle at all, so
+                the blocked ground is the rectangle plus the parts of those polygons that lie outside it, and that reach follows
+                the mesh rather than a grid.
+            </summary>
+        </member>
+        <member name="M:Realm.Ecs.Services.OrientedBlocker.#ctor(System.Int32,System.Single,System.Single,System.Single,System.Single,System.Single,System.Int32)">
+            <summary>
+                A rectangle stood on the ground at an angle, which keeps bodies off the ground it covers while it is alive. It is
+                held against the navigation mesh polygon by polygon: a polygon is closed when it overlaps the rectangle at all, so
+                the blocked ground is the rectangle plus the parts of those polygons that lie outside it, and that reach follows
+                the mesh rather than a grid.
+            </summary>
+        </member>
+        <member name="T:Realm.Ecs.Services.RouteObstacle">
+            <summary>
+                A rectangle stood on the ground that the route planner sends units around while it stands, leaving the navigation
+                mesh as it was baked. A route keeps a fixed clearance from its edge instead of losing whole navigation polygons,
+                so the ground a body stays off is the rectangle plus that clearance rather than the rectangle plus every polygon
+                it overlaps.
+            </summary>
+        </member>
+        <member name="M:Realm.Ecs.Services.RouteObstacle.#ctor(System.Int32,System.Single,System.Single,System.Single,System.Single,System.Single,System.Int32)">
+            <summary>
+                A rectangle stood on the ground that the route planner sends units around while it stands, leaving the navigation
+                mesh as it was baked. A route keeps a fixed clearance from its edge instead of losing whole navigation polygons,
+                so the ground a body stays off is the rectangle plus that clearance rather than the rectangle plus every polygon
+                it overlaps.
+            </summary>
         </member>
         <member name="T:Realm.Ecs.Services.UnitOrderService">
             <summary>

@@ -39,6 +39,8 @@ public readonly record struct WorkshopPublishProgress(float Fraction, string Sta
 
 public readonly record struct WorkshopPublishResult(bool Success, ulong PublishedFileId, string FailureReason, bool NeedsLegalAgreement);
 
+public readonly record struct WorkshopUserVote(bool VotedUp, bool VotedDown);
+
 public static class SteamWorkshopService
 {
 	public const string MapNameTagKey = "mapName";
@@ -66,6 +68,36 @@ public static class SteamWorkshopService
 	public static bool IsAvailable => GameContext.Steam.IsAvailable;
 
 	private static AppId_t ConsumerAppId => new(GameContext.Steam.AppId);
+
+	private static bool IsRealmWorkshopApp(uint appId)
+	{
+		if (appId == 0) return false;
+		if (appId == GameContext.Steam.AppId) return true;
+		return appId == SteamApplicationIds.DemoAppId || appId == SteamApplicationIds.FullGameAppId;
+	}
+
+	private static uint[] WorkshopCreatorAppIds()
+	{
+		uint current = GameContext.Steam.AppId;
+		var ids = new List<uint>();
+		if (current != 0) ids.Add(current);
+		if (current == SteamApplicationIds.FullGameAppId && SteamApplicationIds.DemoAppId != 0 && !ids.Contains(SteamApplicationIds.DemoAppId))
+		{
+			ids.Add(SteamApplicationIds.DemoAppId);
+		}
+
+		return ids.ToArray();
+	}
+
+	private static uint[] WorkshopContentAppIds()
+	{
+		var ids = new List<uint>();
+		uint current = GameContext.Steam.AppId;
+		if (current != 0) ids.Add(current);
+		if (SteamApplicationIds.DemoAppId != 0 && !ids.Contains(SteamApplicationIds.DemoAppId)) ids.Add(SteamApplicationIds.DemoAppId);
+		if (SteamApplicationIds.FullGameAppId != 0 && !ids.Contains(SteamApplicationIds.FullGameAppId)) ids.Add(SteamApplicationIds.FullGameAppId);
+		return ids.ToArray();
+	}
 
 	public static async Task<WorkshopPublishResult> PublishAsync(
 		string contentFolder,
@@ -152,31 +184,87 @@ public static class SteamWorkshopService
 		return entries.Count > 0 ? entries[0] : null;
 	}
 
+	public static async Task<WorkshopUserVote?> GetUserVoteAsync(ulong publishedFileId, CancellationToken cancellationToken)
+	{
+		if (!IsAvailable || publishedFileId == 0) return null;
+
+		var pending = new TaskCompletionSource<GetUserItemVoteResult_t>(TaskCreationOptions.RunContinuationsAsynchronously);
+		using var call = new WorkshopCall<GetUserItemVoteResult_t>(pending, result => pending.TrySetResult(result));
+
+		SteamAPICall_t apiCall = SteamUGC.GetUserItemVote(new PublishedFileId_t(publishedFileId));
+		if (!call.Track(apiCall)) return null;
+
+		try
+		{
+			GetUserItemVoteResult_t result = await WithTimeout(pending.Task, CallTimeout, cancellationToken).ConfigureAwait(true);
+			if (result.m_eResult != EResult.k_EResultOK) return null;
+
+			return new WorkshopUserVote(result.m_bVotedUp, result.m_bVotedDown);
+		}
+		catch (TimeoutException)
+		{
+			return null;
+		}
+	}
+
+	public static async Task<bool> SetUserVoteAsync(ulong publishedFileId, bool voteUp, CancellationToken cancellationToken)
+	{
+		if (!IsAvailable || publishedFileId == 0) return false;
+
+		var pending = new TaskCompletionSource<SetUserItemVoteResult_t>(TaskCreationOptions.RunContinuationsAsynchronously);
+		using var call = new WorkshopCall<SetUserItemVoteResult_t>(pending, result => pending.TrySetResult(result));
+
+		SteamAPICall_t apiCall = SteamUGC.SetUserItemVote(new PublishedFileId_t(publishedFileId), voteUp);
+		if (!call.Track(apiCall)) return false;
+
+		try
+		{
+			SetUserItemVoteResult_t result = await WithTimeout(pending.Task, CallTimeout, cancellationToken).ConfigureAwait(true);
+			if (result.m_eResult != EResult.k_EResultOK)
+			{
+				GameLog.LogError($"[SteamWorkshop] Steam refused the vote on item {publishedFileId}: {DescribeResult(result.m_eResult)}");
+				return false;
+			}
+
+			return true;
+		}
+		catch (TimeoutException)
+		{
+			return false;
+		}
+	}
+
 	public static async Task<IReadOnlyList<WorkshopMapEntry>> BrowseAsync(string? searchText, uint pageCount, CancellationToken cancellationToken)
 	{
 		if (!IsAvailable) return Array.Empty<WorkshopMapEntry>();
 
-		var entries = new List<WorkshopMapEntry>();
-		for (uint page = 1; page <= Math.Max(1, pageCount); page++)
+		var entriesById = new Dictionary<ulong, WorkshopMapEntry>();
+		foreach (uint creatorAppId in WorkshopCreatorAppIds())
 		{
-			UGCQueryHandle_t handle = SteamUGC.CreateQueryAllUGCRequest(
-				searchText == null ? EUGCQuery.k_EUGCQuery_RankedByPublicationDate : EUGCQuery.k_EUGCQuery_RankedByTextSearch,
-				EUGCMatchingUGCType.k_EUGCMatchingUGCType_Items,
-				ConsumerAppId,
-				ConsumerAppId,
-				page);
+			for (uint page = 1; page <= Math.Max(1, pageCount); page++)
+			{
+				UGCQueryHandle_t handle = SteamUGC.CreateQueryAllUGCRequest(
+					searchText == null ? EUGCQuery.k_EUGCQuery_RankedByPublicationDate : EUGCQuery.k_EUGCQuery_RankedByTextSearch,
+					EUGCMatchingUGCType.k_EUGCMatchingUGCType_Items,
+					new AppId_t(creatorAppId),
+					ConsumerAppId,
+					page);
 
-			if (handle == UGCQueryHandle_t.Invalid) break;
+				if (handle == UGCQueryHandle_t.Invalid) break;
 
-			if (!string.IsNullOrWhiteSpace(searchText)) SteamUGC.SetSearchText(handle, searchText);
+				if (!string.IsNullOrWhiteSpace(searchText)) SteamUGC.SetSearchText(handle, searchText);
 
-			var pageEntries = await RunQueryAsync(handle, cancellationToken);
-			entries.AddRange(pageEntries.Where(entry => entry.IsVisible));
+				var pageEntries = await RunQueryAsync(handle, cancellationToken);
+				foreach (WorkshopMapEntry entry in pageEntries.Where(entry => entry.IsVisible))
+				{
+					entriesById[entry.PublishedFileId] = entry;
+				}
 
-			if (pageEntries.Count < ResultsPerPage) break;
+				if (pageEntries.Count < ResultsPerPage) break;
+			}
 		}
 
-		return OrderByScore(entries);
+		return OrderByScore(entriesById.Values);
 	}
 
 	public static async Task<IReadOnlyList<WorkshopMapEntry>> BrowseByAuthorAsync(ulong creatorSteamId, uint maximumCount, CancellationToken cancellationToken)
@@ -208,27 +296,33 @@ public static class SteamWorkshopService
 		ulong ownSteamId = GameContext.Steam.SteamId;
 		if (ownSteamId == 0) return Array.Empty<WorkshopMapEntry>();
 
-		var entries = new List<WorkshopMapEntry>();
-		for (uint page = 1; page <= Math.Max(1, pageCount); page++)
+		var entriesById = new Dictionary<ulong, WorkshopMapEntry>();
+		foreach (uint creatorAppId in WorkshopCreatorAppIds())
 		{
-			UGCQueryHandle_t handle = SteamUGC.CreateQueryUserUGCRequest(
-				new AccountID_t((uint)(ownSteamId & 0xFFFFFFFF)),
-				EUserUGCList.k_EUserUGCList_Followed,
-				EUGCMatchingUGCType.k_EUGCMatchingUGCType_Items,
-				EUserUGCListSortOrder.k_EUserUGCListSortOrder_VoteScoreDesc,
-				ConsumerAppId,
-				ConsumerAppId,
-				page);
+			for (uint page = 1; page <= Math.Max(1, pageCount); page++)
+			{
+				UGCQueryHandle_t handle = SteamUGC.CreateQueryUserUGCRequest(
+					new AccountID_t((uint)(ownSteamId & 0xFFFFFFFF)),
+					EUserUGCList.k_EUserUGCList_Followed,
+					EUGCMatchingUGCType.k_EUGCMatchingUGCType_Items,
+					EUserUGCListSortOrder.k_EUserUGCListSortOrder_VoteScoreDesc,
+					new AppId_t(creatorAppId),
+					ConsumerAppId,
+					page);
 
-			if (handle == UGCQueryHandle_t.Invalid) break;
+				if (handle == UGCQueryHandle_t.Invalid) break;
 
-			var pageEntries = await RunQueryAsync(handle, cancellationToken);
-			entries.AddRange(pageEntries.Where(entry => entry.IsVisible));
+				var pageEntries = await RunQueryAsync(handle, cancellationToken);
+				foreach (WorkshopMapEntry entry in pageEntries.Where(entry => entry.IsVisible))
+				{
+					entriesById[entry.PublishedFileId] = entry;
+				}
 
-			if (pageEntries.Count < ResultsPerPage) break;
+				if (pageEntries.Count < ResultsPerPage) break;
+			}
 		}
 
-		return OrderByScore(entries);
+		return OrderByScore(entriesById.Values);
 	}
 
 	public static async Task<WorkshopMapEntry?> FindByMapNameAsync(string mapName, CancellationToken cancellationToken)
@@ -328,7 +422,7 @@ public static class SteamWorkshopService
 			using Callback<DownloadItemResult_t> downloadCallback = Callback<DownloadItemResult_t>.Create(result =>
 			{
 				if (result.m_nPublishedFileId.m_PublishedFileId != publishedFileId) return;
-				if (result.m_unAppID.m_AppId != GameContext.Steam.AppId) return;
+				if (!IsRealmWorkshopApp(result.m_unAppID.m_AppId)) return;
 				downloadResult.TrySetResult(result.m_eResult);
 			});
 
@@ -405,14 +499,20 @@ public static class SteamWorkshopService
 	private static string? GetWorkshopContentDirectory(ulong publishedFileId)
 	{
 		if (!IsAvailable || publishedFileId == 0) return null;
-		if (SteamApps.GetAppInstallDir(ConsumerAppId, out string appFolder, 1024) == 0 || string.IsNullOrWhiteSpace(appFolder)) return null;
 
-		string trimmedAppFolder = appFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-		DirectoryInfo? steamAppsDir = Directory.GetParent(trimmedAppFolder)?.Parent;
-		if (steamAppsDir == null) return null;
+		foreach (uint appId in WorkshopContentAppIds())
+		{
+			if (SteamApps.GetAppInstallDir(new AppId_t(appId), out string appFolder, 1024) == 0 || string.IsNullOrWhiteSpace(appFolder)) continue;
 
-		string folder = Path.Combine(steamAppsDir.FullName, "workshop", "content", GameContext.Steam.AppId.ToString(), publishedFileId.ToString());
-		return Directory.Exists(folder) ? folder : null;
+			string trimmedAppFolder = appFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+			DirectoryInfo? steamAppsDir = Directory.GetParent(trimmedAppFolder)?.Parent;
+			if (steamAppsDir == null) continue;
+
+			string folder = Path.Combine(steamAppsDir.FullName, "workshop", "content", appId.ToString(), publishedFileId.ToString());
+			if (Directory.Exists(folder)) return folder;
+		}
+
+		return null;
 	}
 
 	public static string? FindInstalledMapFolder(string mapName, string? version = null)
@@ -473,6 +573,23 @@ public static class SteamWorkshopService
 		}
 
 		return requested;
+	}
+
+	public static IReadOnlyList<string> GetInstalledSubscribedFolders()
+	{
+		if (!IsAvailable) return Array.Empty<string>();
+
+		var folders = new List<string>();
+		foreach (ulong itemId in GetSubscribedItemIds())
+		{
+			string? folder = GetInstalledFolder(itemId);
+			if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) continue;
+			if (folders.Contains(folder, StringComparer.OrdinalIgnoreCase)) continue;
+
+			folders.Add(folder);
+		}
+
+		return folders;
 	}
 
 	public static ulong[] GetSubscribedItemIds()

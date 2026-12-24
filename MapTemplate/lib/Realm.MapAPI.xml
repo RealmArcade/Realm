@@ -1934,6 +1934,7 @@
             <param name="distance">How far to move the unit in metres, or how far to pull it when negative.</param>
             <param name="duration">How long the movement takes, in seconds.</param>
             <param name="pathMode">Whether ground the unit could not walk over stops the push.</param>
+        </member>
         <member name="M:Realm.MapAPI.IGameAPI.SpawnProjectileFromUnit(System.String,Realm.Ecs.UnitId,System.Numerics.Vector3,System.Single)">
             <summary>
             Spawns a visual projectile that leaves the shooter unit at its weapon socket. The socket is the unit template's

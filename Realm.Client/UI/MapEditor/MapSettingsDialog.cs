@@ -19,11 +19,13 @@ public partial class MapSettingsDialog : FloatingDialogBase
 	public MapSettingsDialog() { }
 
 	private LineEdit _txtMapName = null!;
+	private TextEdit _txtMapDescription = null!;
 	private LineEdit _txtMapVersion = null!;
 	private LineEdit _txtDiscordInvite = null!;
 	private Label _discordInviteStatus = null!;
 	private OptionButton _optMapType = null!;
-	private GridContainer _tagsGrid = null!;
+	private MapTagMenu _tagMenu = null!;
+	private HFlowContainer _tagChips = null!;
 	private readonly List<string> _selectedTags = new();
 	private OptionButton _optSkybox = null!;
 	private SpinBox _spinGrassRange = null!;
@@ -67,6 +69,7 @@ public partial class MapSettingsDialog : FloatingDialogBase
 		var contentVBox = SetupMainContainers();
 
 		BuildNamePanel(contentVBox);
+		BuildDescriptionPanel(contentVBox);
 		BuildVersionPanel(contentVBox);
 		BuildDiscordInvitePanel(contentVBox);
 		BuildMapTypePanel(contentVBox);
@@ -126,6 +129,21 @@ public partial class MapSettingsDialog : FloatingDialogBase
 		namePanel.AddChild(_txtMapName);
 	}
 
+	private void BuildDescriptionPanel(VBoxContainer contentVBox)
+	{
+		var descriptionPanel = CreateSectionBox(contentVBox, TranslationServer.Translate("Map Description"));
+		_txtMapDescription = new TextEdit();
+		_txtMapDescription.Name = "TxtMapDescription_TextEdit";
+		_txtMapDescription.PlaceholderText = TranslationServer.Translate("Describe your map for players...");
+		_txtMapDescription.CustomMinimumSize = new Vector2(0, 90);
+		_txtMapDescription.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		_txtMapDescription.WrapMode = TextEdit.LineWrappingMode.Boundary;
+		_txtMapDescription.AddThemeFontSizeOverride("font_size", 11);
+		UIStyle.ApplyTextInput(_txtMapDescription);
+		_txtMapDescription.TextChanged += () => SaveMapProperties();
+		descriptionPanel.AddChild(_txtMapDescription);
+	}
+
 	private void BuildVersionPanel(VBoxContainer contentVBox)
 	{
 		var versionPanel = CreateSectionBox(contentVBox, "🔢 " + TranslationServer.Translate("Map Version"));
@@ -173,7 +191,7 @@ public partial class MapSettingsDialog : FloatingDialogBase
 		_optMapType = new OptionButton();
 		_optMapType.Name = "OptMapType_OptionButton";
 		_optMapType.FocusMode = FocusModeEnum.None;
-		_optMapType.AddItem(TranslationServer.Translate("Arcade Custom Map"), 0);
+		_optMapType.AddItem(TranslationServer.Translate("Custom Map"), 0);
 		_optMapType.AddItem(TranslationServer.Translate("Asset Pack"), 1);
 		_optMapType.ItemSelected += (idx) =>
 		{
@@ -186,13 +204,18 @@ public partial class MapSettingsDialog : FloatingDialogBase
 	private void BuildTagsPanel(VBoxContainer contentVBox)
 	{
 		var tagsPanel = CreateSectionBox(contentVBox, TranslationServer.Translate("Map Tags & Category"));
-		_tagsGrid = new GridContainer();
-		_tagsGrid.Name = "TagsGrid_GridContainer";
-		_tagsGrid.Columns = 2;
-		_tagsGrid.AddThemeConstantOverride("h_separation", 8);
-		_tagsGrid.AddThemeConstantOverride("v_separation", 4);
-		_tagsGrid.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-		tagsPanel.AddChild(_tagsGrid);
+
+		_tagMenu = new MapTagMenu();
+		_tagMenu.Name = "TagMenu_MenuButton";
+		_tagMenu.CustomMinimumSize = new Vector2(0, 28);
+		tagsPanel.AddChild(_tagMenu);
+
+		_tagChips = new HFlowContainer();
+		_tagChips.Name = "TagChips_HFlowContainer";
+		_tagChips.AddThemeConstantOverride("h_separation", 4);
+		_tagChips.AddThemeConstantOverride("v_separation", 4);
+		_tagChips.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		tagsPanel.AddChild(_tagChips);
 	}
 
 	private void BuildSkyboxPanel(VBoxContainer contentVBox)
@@ -532,6 +555,7 @@ public partial class MapSettingsDialog : FloatingDialogBase
 		var manifest = MapFileService.LoadManifest(wsPath);
 
 		UpdateMapNameProperty(metadata, manifest);
+		UpdateMapDescriptionProperty(metadata);
 		UpdateMapVersionProperty(metadata, manifest);
 		UpdateDiscordInviteProperty(metadata);
 		LoadTagSelection(metadata);
@@ -542,7 +566,7 @@ public partial class MapSettingsDialog : FloatingDialogBase
 	{
 		if (_optMapType == null) return;
 
-		bool isAssetPack = string.Equals(metadata.MapProperties?.MapType?.Trim(), MapTagCatalog.AssetPackTag, StringComparison.OrdinalIgnoreCase);
+		bool isAssetPack = MapTagCatalog.IsAssetPackTag(metadata.MapProperties?.MapType);
 		_optMapType.Selected = isAssetPack ? 1 : 0;
 		RebuildTagsUI();
 	}
@@ -558,6 +582,13 @@ public partial class MapSettingsDialog : FloatingDialogBase
 		if (string.IsNullOrEmpty(name)) return;
 
 		_txtMapName.Text = MapNameNormalizer.FilterAsciiMapName(name).Trim();
+	}
+
+	private void UpdateMapDescriptionProperty(MapMetadata metadata)
+	{
+		if (_txtMapDescription == null) return;
+
+		_txtMapDescription.Text = metadata.MapProperties?.MapDescription ?? string.Empty;
 	}
 
 	private void UpdateDiscordInviteProperty(MapMetadata metadata)
@@ -650,11 +681,14 @@ public partial class MapSettingsDialog : FloatingDialogBase
 			}
 
 			meta.MapProperties.Version = cleanVersion;
+			string cleanDescription = (_txtMapDescription?.Text ?? string.Empty).Trim();
+			meta.MapProperties.MapDescription = string.IsNullOrEmpty(cleanDescription) ? null : cleanDescription;
 			bool assetPackSelected = _optMapType != null && _optMapType.Selected == 1;
-			bool wasAssetPack = string.Equals(meta.MapProperties.MapType?.Trim(), MapTagCatalog.AssetPackTag, StringComparison.OrdinalIgnoreCase);
+			bool wasAssetPack = MapTagCatalog.IsAssetPackTag(meta.MapProperties.MapType);
 			if (assetPackSelected) meta.MapProperties.MapType = MapTagCatalog.AssetPackTag;
 			else if (wasAssetPack) meta.MapProperties.MapType = null;
-			meta.MapProperties.Tags = _selectedTags.Count > 0 ? new List<string>(_selectedTags) : null;
+			List<string> savedTags = MapTagCatalog.SortTags(_selectedTags);
+			meta.MapProperties.Tags = savedTags.Count > 0 ? savedTags : null;
 
 			DiscordInvite.TryNormalize(_txtDiscordInvite?.Text, out string normalizedInvite);
 			string? statedInvite = string.IsNullOrWhiteSpace(_txtDiscordInvite?.Text) ? null : normalizedInvite;
@@ -701,38 +735,52 @@ public partial class MapSettingsDialog : FloatingDialogBase
 
 	public void RebuildTagsUI()
 	{
-		if (_tagsGrid == null) return;
-
-		foreach (var child in _tagsGrid.GetChildren())
-		{
-			if (child is CheckBox chk)
-			{
-				_tagsGrid.RemoveChild(chk);
-				chk.QueueFree();
-			}
-		}
+		if (_tagMenu == null || _tagChips == null) return;
 
 		string[] tags = _optMapType != null && _optMapType.Selected == 1
 			? MapTagCatalog.AssetPackCategories
 			: MapTagCatalog.MapFilters;
 
-		foreach (var tag in tags)
+		_tagMenu.Configure(tags, _selectedTags, OnTagMenuChanged, lobbyStyle: false);
+		_tagMenu.AddThemeFontSizeOverride("font_size", 11);
+		RebuildTagChips();
+	}
+
+	private void OnTagMenuChanged()
+	{
+		_selectedTags.Clear();
+		_selectedTags.AddRange(_tagMenu.SelectedTags);
+		RebuildTagChips();
+		SaveMapProperties();
+	}
+
+	private void RebuildTagChips()
+	{
+		foreach (Node child in _tagChips.GetChildren())
 		{
-			var chk = new CheckBox();
-			chk.Name = "Chk_CheckBox";
-			chk.Set("icon_max_width", 0);
-			chk.Text = MapTagCatalog.GetDisplayName(tag);
-			chk.FocusMode = FocusModeEnum.None;
-			chk.ButtonPressed = HasSelectedTag(tag);
-			chk.AddThemeFontSizeOverride("font_size", 11);
+			_tagChips.RemoveChild(child);
+			child.QueueFree();
+		}
+
+		foreach (string tag in MapTagCatalog.SortTags(_selectedTags))
+		{
 			string selectedTag = tag;
-			chk.Toggled += pressed =>
+			var chip = new Button();
+			chip.Name = "TagChip_" + MapTagCatalog.NormalizeTag(tag).Replace(" ", string.Empty);
+			chip.Text = MapTagCatalog.GetDisplayName(tag) + "  ✕";
+			chip.TooltipText = string.Format(TranslationServer.Translate("Remove tag: {0}"), MapTagCatalog.GetDisplayName(tag));
+			chip.FocusMode = FocusModeEnum.None;
+			chip.CustomMinimumSize = new Vector2(0, 24);
+			chip.AddThemeFontSizeOverride("font_size", 10);
+			UIStyle.ApplyDropdownButton(chip);
+			chip.Pressed += () =>
 			{
-				if (pressed) AddSelectedTag(selectedTag);
-				else _selectedTags.RemoveAll(existing => string.Equals(existing, selectedTag, StringComparison.OrdinalIgnoreCase));
+				_selectedTags.RemoveAll(existing => MapTagCatalog.TagsEqual(existing, selectedTag));
+				_tagMenu.SetSelected(_selectedTags);
+				RebuildTagChips();
 				SaveMapProperties();
 			};
-			_tagsGrid.AddChild(chk);
+			_tagChips.AddChild(chip);
 		}
 	}
 
@@ -749,17 +797,16 @@ public partial class MapSettingsDialog : FloatingDialogBase
 
 	private bool HasSelectedTag(string tag)
 	{
-		return _selectedTags.Any(existing => string.Equals(existing, tag, StringComparison.OrdinalIgnoreCase));
+		return MapTagCatalog.ContainsTag(_selectedTags, tag);
 	}
 
 	private void AddSelectedTag(string? tag)
 	{
-		if (string.IsNullOrWhiteSpace(tag)) return;
+		string normalized = MapTagCatalog.NormalizeTag(tag);
+		if (normalized.Length == 0) return;
+		if (HasSelectedTag(normalized)) return;
 
-		string trimmed = tag.Trim();
-		if (HasSelectedTag(trimmed)) return;
-
-		_selectedTags.Add(trimmed);
+		_selectedTags.Add(normalized);
 	}
 
 	public void UpdateCameraBoundsUI()

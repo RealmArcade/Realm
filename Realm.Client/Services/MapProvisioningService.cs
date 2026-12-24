@@ -40,14 +40,16 @@ public static class MapProvisioningService
 		return SteamWorkshopService.FindByMapNameAsync(mapName, CancellationToken.None);
 	}
 
-	public static async Task<bool> DownloadLatestAsync(string mapName, Action<float>? progressCallback = null)
+	public static async Task<bool> DownloadLatestAsync(string mapName, Action<float>? progressCallback = null, ulong publishedFileId = 0)
 	{
 		if (!MapAssetManager.Storage.CheckFreeDiskSpaceAcceptingDownloads())
 		{
 			return false;
 		}
 
-		WorkshopMapEntry? latestPublishedMap = await FindLatestPublishedAsync(mapName);
+		WorkshopMapEntry? latestPublishedMap = publishedFileId != 0
+			? await SteamWorkshopService.GetItemAsync(publishedFileId, CancellationToken.None)
+			: await FindLatestPublishedAsync(mapName);
 		if (latestPublishedMap == null)
 		{
 			return false;

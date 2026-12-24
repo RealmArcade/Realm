@@ -81,6 +81,12 @@ public class LocalAuthority : IDisposable
 				return false;
 			}
 
+			if (_disposed)
+			{
+				attempt.Authority.Dispose();
+				return false;
+			}
+
 			LastLaunchFailure = string.Empty;
 			Volatile.Write(ref _resident, attempt.Authority);
 			return true;

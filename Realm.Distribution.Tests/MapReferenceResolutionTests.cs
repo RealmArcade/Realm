@@ -306,6 +306,15 @@ public class MapReferenceResolutionTests
 			ContentAddressableStorage.NormalizeBlake3Hash(packagedManifest.Files[MapReferences.FileName]),
 			Is.EqualTo(packagedHash),
 			"The manifest the package carries names the exact bytes it carries, or a download stores the references under a hash they do not have.");
+
+		string staged = Path.Combine(_root, "staged");
+		MapArchiveHelper.StageCanonicalCopy(_parent, staged);
+		byte[] stagedReferencesBytes = File.ReadAllBytes(Path.Combine(staged, MapReferences.FileName));
+		Assert.That(stagedReferencesBytes, Is.EqualTo(packagedReferencesBytes), "The Workshop staging folder has to carry the same canonical references bytes the manifest names.");
+		Assert.That(
+			ContentAddressableStorage.NormalizeBlake3Hash(RealmMetadataHelper.ComputeBlake3(stagedReferencesBytes, ".json")),
+			Is.EqualTo(ContentAddressableStorage.NormalizeBlake3Hash(packagedManifest.Files[MapReferences.FileName])),
+			"A staged Workshop map fails its package check if the references hash does not match the file on disk.");
 	}
 
 	private static byte[] ReadEntryBytes(ZipArchive archive, string entryName)

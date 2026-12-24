@@ -121,14 +121,14 @@ public class WasmEntryPoint
             SeededRandom.Shared.Reset(EcsSharedMemory.RandomSeed);
             _gameApi = new GameAPI_WasmModule();
             GameAPI.Current = _gameApi;
-            _gameApi.BroadcastMessage($"Guest Initialize started with deterministic random seed {SeededRandom.Shared.Seed}");
+            Console.WriteLine($"Guest Initialize started with deterministic random seed {SeededRandom.Shared.Seed}");
 
             EnsureMapScript();
 
             if (_mapScript != null)
             {
                 _mapScript.Initialize(_gameApi);
-                _gameApi.BroadcastMessage("Guest WasmModule initialized successfully");
+                Console.WriteLine("Guest WasmModule initialized successfully");
             }
             else
             {

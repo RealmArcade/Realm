@@ -41,7 +41,7 @@ public partial class LobbyBrowser : Control
 	private Button _refreshButton = null!;
 	private Button _hostButton = null!;
 	private LineEdit _searchBar = null!;
-	private readonly List<(string Tag, CheckBox CheckBox)> _tagFilters = new();
+	private MapTagMenu? _tagFilterMenu;
 	private VBoxContainer _lobbyListContainer = null!;
 
 	private Label _browserTitle = null!;
@@ -223,30 +223,25 @@ public partial class LobbyBrowser : Control
 	private void SetupCheckboxes()
 	{
 		var tagFilterColumn = GetNode<VBoxContainer>("FilterPanel/VBoxContainer/TagFilters");
-		foreach (string tag in MapTagCatalog.MapFilters)
-		{
-			var checkBox = new CheckBox
-			{
-				Name = "TagCheck_" + tag.Replace(" ", string.Empty),
-				Text = MapTagCatalog.GetDisplayName(tag),
-				FocusMode = FocusModeEnum.None
-			};
-			SetupFilterCheckbox(checkBox);
-			tagFilterColumn.AddChild(checkBox);
-			_tagFilters.Add((tag, checkBox));
-		}
 
-	}
+		var label = new Label();
+		label.Name = "TagFilterLabel_Label";
+		label.Text = TranslationServer.Translate("MAP TAGS");
+		label.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
+		label.AddThemeFontSizeOverride("font_size", 13);
+		tagFilterColumn.AddChild(label);
 
-	private void SetupFilterCheckbox(CheckBox checkBox)
-	{
-		checkBox.Pressed += () =>
+		var tagMenu = new MapTagMenu();
+		tagMenu.Name = "TagFilter_MenuButton";
+		tagMenu.CustomMinimumSize = new Vector2(0, 44);
+		tagMenu.AddThemeFontSizeOverride("font_size", 13);
+		tagMenu.Configure(MapTagCatalog.MapFilters, Array.Empty<string>(), () =>
 		{
 			GameContext.UserInterface?.PlayClickSound();
 			ApplyFilters();
-		};
-		checkBox.MouseEntered += () => GameContext.UserInterface?.PlayHoverSound();
-		UIStyle.ApplyCheckboxStyle(checkBox);
+		}, lobbyStyle: true);
+		tagFilterColumn.AddChild(tagMenu);
+		_tagFilterMenu = tagMenu;
 	}
 
 	private void SetupSearchBar()

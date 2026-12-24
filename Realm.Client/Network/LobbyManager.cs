@@ -156,6 +156,7 @@ public partial class LobbyManager : BaseMapTransferNode
 	public int MatchSeed { get; private set; }
 	public string ActiveMapName { get; set; } = null!;
 	public string ActiveMapVersion { get; set; } = "1.0.0";
+	public ulong ActiveMapWorkshopId { get; private set; }
 	public bool SpectatorDelay { get; set; } = false;
 
 	public bool TeamsTogether { get; set; } = false;

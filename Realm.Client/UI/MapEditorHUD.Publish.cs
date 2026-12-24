@@ -131,7 +131,7 @@ public partial class MapEditorHUD
 
 		var optType = new OptionButton();
 		optType.Name = "OptType_OptionButton";
-		optType.AddItem(TranslationServer.Translate("Custom Arcade Map"), 0);
+		optType.AddItem(TranslationServer.Translate("Custom Map"), 0);
 		optType.AddItem(TranslationServer.Translate("Reusable Asset Pack"), 1);
 		optType.Selected = _mapSettingsDialog?.SelectedMapTypeIndex ?? 0;
 		optType.Disabled = true;

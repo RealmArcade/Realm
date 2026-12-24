@@ -110,7 +110,7 @@ public static class MapWorkspaceScaffolding
 
 	public static void EnsureCsproj(string directory, string mapName)
 	{
-		string csprojPath = Path.Combine(directory, $"{mapName}.csproj");
+		string csprojPath = Path.Combine(directory, "MapScript.csproj");
 		var existingCsprojs = Directory.GetFiles(directory, "*.csproj", SearchOption.TopDirectoryOnly);
 		if (existingCsprojs.Length > 0)
 		{
@@ -482,28 +482,62 @@ public static class MapWorkspaceScaffolding
 		PathUtils.LinkOrCopyFile(sourcePath, targetPath, preferHardLink: true);
 	}
 
-	public static void EnsureSolutionFile(string directory, string mapName)
+	private const string CanonicalSolutionContent = "<Solution>\n  <Project Path=\"MapScript.csproj\" />\n</Solution>\n";
+
+	public static void EnsureSolutionFile(string directory)
 	{
-		string solutionName = QuoteToolArgument(mapName);
-		string projectName = QuoteToolArgument($"{mapName}.csproj");
-		string slnPath = Path.Combine(directory, $"{mapName}.slnx");
-		string dotnetExecutablePath = DotnetSdkResolver.ResolveSdkExecutablePath();
-		if (!File.Exists(slnPath) && !string.IsNullOrEmpty(dotnetExecutablePath))
+		if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory)) return;
+
+		string slnPath = Path.Combine(directory, "MapScript.slnx");
+		RemoveStaleSolutionFiles(directory);
+
+		if (File.Exists(slnPath) && SolutionNamesProject(slnPath)) return;
+
+		string templatePath = MapWorkspacePaths.TemplatePath("MapScript.slnx");
+		string content = !string.IsNullOrEmpty(templatePath) && File.Exists(templatePath)
+			? File.ReadAllText(templatePath)
+			: CanonicalSolutionContent;
+
+		if (TryRunFileOperation(() => WriteSolutionFile(slnPath, content))) return;
+
+		GameLog.LogError($"[MapWorkspaceScaffolding] Could not write MapScript.slnx in '{directory}' because another program is holding the file open. The map script editor has no solution file until the file is released.");
+	}
+
+	private static bool SolutionNamesProject(string slnPath)
+	{
+		try
 		{
-			try
-			{
-				NativeToolRunner.RunTool(dotnetExecutablePath, $"new sln -n {solutionName}", timeoutMs: 15000, workingDir: directory);
-				NativeToolRunner.RunTool(dotnetExecutablePath, $"sln add {projectName}", timeoutMs: 15000, workingDir: directory);
-			}
-			catch (Exception ex)
-			{
-				GameLog.LogError($"could not create the solution for map project {projectName}, so the workspace has no buildable solution: {ex.GetType().Name}: {ex.Message}");
-			}
+			string content = File.ReadAllText(slnPath);
+			return content.Contains("<Project", StringComparison.OrdinalIgnoreCase);
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+			return false;
 		}
 	}
 
-	private static string QuoteToolArgument(string argument)
+	private static void WriteSolutionFile(string slnPath, string content)
 	{
-		return argument.Contains(' ') ? $"\"{argument}\"" : argument;
+		if (File.Exists(slnPath))
+		{
+			FileAttributes attributes = File.GetAttributes(slnPath);
+			if ((attributes & FileAttributes.ReadOnly) != 0)
+			{
+				File.SetAttributes(slnPath, attributes & ~FileAttributes.ReadOnly);
+			}
+		}
+
+		File.WriteAllText(slnPath, content);
+	}
+
+	private static void RemoveStaleSolutionFiles(string directory)
+	{
+		foreach (string filePath in Directory.GetFiles(directory, "*.slnx", SearchOption.TopDirectoryOnly))
+		{
+			if (Path.GetFileName(filePath).Equals("MapScript.slnx", StringComparison.OrdinalIgnoreCase)) continue;
+
+			string stalePath = filePath;
+			TryRunFileOperation(() => DeleteFileClearingReadOnly(stalePath));
+		}
 	}
 }

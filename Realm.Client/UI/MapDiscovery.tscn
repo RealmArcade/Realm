@@ -71,18 +71,6 @@ focus_mode = 0
 layout_mode = 2
 focus_mode = 0
 
-[node name="CatTD" type="Button" parent="FilterPanel/VBoxContainer" unique_id=2058096680]
-layout_mode = 2
-focus_mode = 0
-
-[node name="CatMelee" type="Button" parent="FilterPanel/VBoxContainer" unique_id=252323653]
-layout_mode = 2
-focus_mode = 0
-
-[node name="CatCampaign" type="Button" parent="FilterPanel/VBoxContainer" unique_id=1017075251]
-layout_mode = 2
-focus_mode = 0
-
 [node name="MapListPanel" type="PanelContainer" parent="." unique_id=1984095233]
 layout_mode = 0
 offset_left = 510.0

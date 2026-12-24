@@ -1,6 +1,8 @@
 bin/
 obj/
 *.jit.elf
+*.pid
+*.debug.json
 realm_lldb.py
 *.pdb
 __pycache__/

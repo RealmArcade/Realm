@@ -45,16 +45,8 @@ public static class MapSelectionService
 
 	public static bool IsAssetPackMap(MapBriefingDetails map)
 	{
-		if (string.Equals((map.MapType ?? string.Empty).Trim(), MapTagCatalog.AssetPackTag, StringComparison.OrdinalIgnoreCase)) return true;
-		if (map.Tags == null) return false;
-
-		foreach (string mapTag in map.Tags)
-		{
-			if (string.IsNullOrWhiteSpace(mapTag)) continue;
-			if (string.Equals(mapTag.Trim(), MapTagCatalog.AssetPackTag, StringComparison.OrdinalIgnoreCase)) return true;
-		}
-
-		return false;
+		if (MapTagCatalog.IsAssetPackTag(map.MapType)) return true;
+		return MapTagCatalog.ContainsTag(map.Tags, MapTagCatalog.AssetPackTag);
 	}
 
 	public static bool IsEngineGenerationUnsupported(int mapEngineGeneration)

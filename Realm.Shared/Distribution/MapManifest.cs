@@ -313,6 +313,13 @@ public class MapManifest
 		string[] parts = relativePath.Split('/');
 		string subCategory = parts.Length >= 4 ? parts[2].ToLowerInvariant() : "props";
 		string category = GetCategoryFromModelSubCategory(subCategory);
+		string canonicalPath = $"Assets/{GetSubFolderForCategory(category)}/{fileName}";
+
+		if (!string.Equals(relativePath, canonicalPath, StringComparison.OrdinalIgnoreCase))
+		{
+			ProcessUnflattenOther(assets, relativePath, hash);
+			return;
+		}
 
 		var dict = GetOrCreateCategoryDict(assets, category);
 		dict[fileName] = hash;

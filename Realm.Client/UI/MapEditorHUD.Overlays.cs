@@ -383,6 +383,7 @@ namespace Realm.Client.UI
 					TranslationServer.Translate("You haven't saved yet"),
 					onConfirm: () =>
 					{
+						GameContext.Steam.Stop();
 						GetTree().Quit();
 					},
 					confirmText: TranslationServer.Translate("Quit"),
@@ -391,6 +392,7 @@ namespace Realm.Client.UI
 			}
 			else
 			{
+				GameContext.Steam.Stop();
 				GetTree().Quit();
 			}
 		}

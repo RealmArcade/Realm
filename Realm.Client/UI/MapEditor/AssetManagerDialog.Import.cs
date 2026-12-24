@@ -8,6 +8,7 @@ using Godot;
 using Realm.Client.Animation;
 using Realm.Client.Core;
 using Realm.Client.Services;
+using Realm.Client.Services.Steam;
 using Realm.EditorAPI;
 using Realm.Shared.Audio;
 using Realm.Shared.Textures;
@@ -94,6 +95,8 @@ public partial class AssetManagerDialog
 
 	private void OpenAssetBrowserForImport()
 	{
+		IndexSubscribedWorkshopItems();
+
 		string[] extensions = _selectedAssetType switch
 		{
 			"Character" or "Building" or "Prop" or "Item" => new[] { ".rmesh" },
@@ -105,6 +108,31 @@ public partial class AssetManagerDialog
 
 		string? requiredType = _selectedAssetType == "All" ? null : _selectedAssetType;
 		Hud?.OpenAssetBrowser(string.Format(TranslationServer.Translate("Import Asset ({0})"), _selectedAssetType), extensions, (IReadOnlyList<AssetBrowserSelection> selections) => OnImportFilesSelected(selections), requireRealmMetadata: true, requiredAssetType: requiredType);
+	}
+
+	private static void IndexSubscribedWorkshopItems()
+	{
+		AssetIndexService? assetIndex = GameContext.AssetIndexService;
+		if (assetIndex == null) return;
+
+		IReadOnlyList<string> workshopFolders = SteamWorkshopService.GetInstalledSubscribedFolders();
+		if (workshopFolders.Count == 0) return;
+
+		var indexedDirectories = assetIndex.GetIndexedDirectories()
+			.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+		foreach (string workshopFolder in workshopFolders)
+		{
+			string normalizedFolder = AssetIndexPaths.Normalize(workshopFolder);
+			if (indexedDirectories.Contains(normalizedFolder))
+			{
+				assetIndex.RescanDirectory(normalizedFolder);
+			}
+			else
+			{
+				assetIndex.AddDirectory(normalizedFolder);
+			}
+		}
 	}
 
 	private enum AssetImportOutcome

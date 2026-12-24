@@ -61,7 +61,7 @@ public partial class LobbyCreate : Control
 	private LineEdit? _mapPickerSearch;
 	private GridContainer? _mapPickerGrid;
 	private Label? _mapPickerEmptyLabel;
-	private readonly Dictionary<string, CheckBox> _mapPickerTagChecks = new Dictionary<string, CheckBox>();
+	private MapTagMenu? _mapPickerTagMenu;
 
 	public override void _Ready()
 	{
@@ -663,6 +663,7 @@ public partial class LobbyCreate : Control
 		{
 			_selectedMapIndex = -1;
 			_selectedMapNameLabel.Text = TranslationServer.Translate("No maps installed");
+			GameContext.UserInterface?.ShowPopupMessage(Tr("NO MAP FILES"), Tr("You have no map files. Please join an existing multi-player lobby, or download a map from the 'Map Discovery' page, Steam Workshop, or an exported Realm .rmap from an online archive."), () => GameContext.UserInterface?.TransitionTo(GameScreen.MapDiscovery));
 			_selectedMapNameLabel.TooltipText = string.Empty;
 			_briefingText.Text = string.Empty;
 			_mapThumbnail.Texture = UIStyle.EmptyBlackTexture;
