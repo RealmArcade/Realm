@@ -297,9 +297,9 @@ public static partial class MapWorkspaceService
 		MapWorkspaceScaffolding.EnsureWasmEntryPoint(directory);
 	}
 
-	public static void EnsureSolutionFile(string directory, string mapName)
+	public static void EnsureSolutionFile(string directory)
 	{
-		MapWorkspaceScaffolding.EnsureSolutionFile(directory, mapName);
+		MapWorkspaceScaffolding.EnsureSolutionFile(directory);
 	}
 
 	public static void SetupWorkspace(string directory, string mapName)
@@ -319,7 +319,7 @@ public static partial class MapWorkspaceService
 		WorkspaceMetadataBootstrapper.EnsureMetadata(directory, GetTemplatePath("metadata.json"));
 		WorkspaceMetadataBootstrapper.EnsureLicenseFile(directory);
 		MapAssetHelper.EnsureManifestJson(directory);
-		EnsureSolutionFile(directory, mapName);
+		EnsureSolutionFile(directory);
 		NormalizeMetadataTextureEntries(directory);
 		EnsureGlbAssetsOptimized(directory);
 		EnsurePngAssetsConverted(directory);
