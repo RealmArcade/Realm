@@ -60,6 +60,13 @@ public partial class ServerGameAPI
 			new Vector3(start.X, 0f, start.Y), new Vector3(end.X, 0f, end.Y), color ?? Vector3.One, 0, 0, width, 0f, duration, false);
 	}
 
+	public void DrawGroundArea(Vector2 boundsMin, Vector2 boundsMax, float innerRadius, float outerRadius, Vector3 color, float duration)
+	{
+		_presentation.Write(PresentationKind.GroundArea, AllPlayers, 0, string.Empty, string.Empty, string.Empty, string.Empty, null,
+			new Vector3(boundsMin.X, 0f, boundsMin.Y), new Vector3(boundsMax.X, 0f, boundsMax.Y), color,
+			0, 0, innerRadius, outerRadius, duration, false);
+	}
+
 	public void AttachPersistentAura(UnitId unit, string auraVfxId, float scale = 1.0f)
 	{
 		Entity entity = ResolveUnit(unit);

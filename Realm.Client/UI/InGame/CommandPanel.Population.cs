@@ -163,17 +163,25 @@ public partial class CommandPanel
 
 	private void PopulateMobileUnitItems(List<CommandCardItem> items, SelectedUnitInfo focusedUnit, bool hasMetadata, UnitMetadata? meta)
 	{
-		if (!IsCommandsFrozen(focusedUnit.Entity) && !AreStandardCommandsHidden(focusedUnit.Entity))
+		bool commandsFrozen = IsCommandsFrozen(focusedUnit.Entity);
+		bool standardCommandsHidden = AreStandardCommandsHidden(focusedUnit.Entity);
+
+		if (!commandsFrozen)
 		{
 			items.Add(new CommandCardItem
 			{
 				Id = "move",
 				IconPath = "res://Assets/UI/move_speed.webp",
-				Tooltip = "[M] Move / Right-Click Ground",
+				Tooltip = "Move / Right-Click Ground",
+				GridX = 1,
+				GridY = 1,
 				HotkeyFromGrid = true,
 				Callback = () => GameContext.Host?.EnterCommandTargeting("move")
 			});
+		}
 
+		if (!commandsFrozen && !standardCommandsHidden)
+		{
 			items.Add(CreateStopCommand());
 			items.Add(CreateHoldCommand());
 

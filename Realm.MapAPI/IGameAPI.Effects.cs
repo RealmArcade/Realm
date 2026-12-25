@@ -124,6 +124,20 @@ public partial interface IGameAPI
 	void DrawLineOnTerrain(Vector2 start, Vector2 end, Vector3? color = null, float duration = 1.0f, float width = 0.2f);
 
 	/// <summary>
+	/// Fills the ground of a rectangle between two radii around its centre with a colour, following the terrain surface.
+	/// The inner radius leaves a hole in the middle and the outer radius bounds the fill; the rectangle clips both.
+	/// The fill drapes over the terrain as it is, so slopes, steps and lower ground inside the rectangle are covered too.
+	/// A new fill for the same rectangle replaces the previous one instead of stacking on top of it.
+	/// </summary>
+	/// <param name="boundsMin">The lower corner (X, Z) of the rectangle to fill.</param>
+	/// <param name="boundsMax">The upper corner (X, Z) of the rectangle to fill.</param>
+	/// <param name="innerRadius">The radius of the unfilled hole in the middle of the rectangle, in world units.</param>
+	/// <param name="outerRadius">The outer radius of the filled area around the centre, in world units.</param>
+	/// <param name="color">RGB color of the filled ground.</param>
+	/// <param name="duration">Duration in seconds before the fill fully fades out.</param>
+	void DrawGroundArea(Vector2 boundsMin, Vector2 boundsMax, float innerRadius, float outerRadius, Vector3 color, float duration);
+
+	/// <summary>
 	/// Spawns an expanding 3D spherical / dome burst shockwave effect.
 	/// </summary>
 	/// <param name="position">The center position in 3D world space.</param>

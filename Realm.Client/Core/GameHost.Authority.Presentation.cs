@@ -140,6 +140,10 @@ public partial class GameHost
 				PresentTerrainLine(message);
 				break;
 
+			case PresentationKind.GroundArea:
+				PresentGroundArea(message);
+				break;
+
 			case PresentationKind.PersistentAura:
 				PresentPersistentAura(message);
 				break;

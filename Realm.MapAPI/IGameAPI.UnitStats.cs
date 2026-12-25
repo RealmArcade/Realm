@@ -181,8 +181,9 @@ public partial interface IGameAPI
 	/// </summary>
 	/// <remarks>
 	/// A unit with standard commands hidden keeps its movement, attack and ability controls working, so the player can
-	/// still right-click to move or cast, but clients leave the move, stop, hold, attack and patrol buttons off the
-	/// card. This lets a map show only its own abilities, such as a sub-menu page, while the unit stays controllable.
+	/// still right-click to move or cast, but clients leave the stop, hold, attack and patrol buttons off the card
+	/// while the move button stays. This lets a map show only move and its own abilities, such as a sub-menu page,
+	/// while the unit stays controllable.
 	/// It differs from <see cref="SetUnitCommandsFrozen"/>, which also stops the unit accepting orders, and from
 	/// <see cref="SetUnitPlayerOrdersLocked"/>, which disables the player's control. The state lives on the unit entity
 	/// and survives level changes and element swaps until the unit is destroyed or the flag is cleared.

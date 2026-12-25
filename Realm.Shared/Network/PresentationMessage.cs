@@ -144,7 +144,15 @@ public enum PresentationKind : byte
 	///     state: the screen draws it from its own copy of the effect and drops the oldest mark when it holds too many, so a
 	///     trail never uses up the world effects the authority keeps for things that block movement.
 	/// </summary>
-	GroundDecal
+	GroundDecal,
+
+	/// <summary>
+	///     States that a rectangle of the ground is filled between two radii around its centre, such as the ground a
+	///     closing ring burns. It carries the rectangle in Position and Secondary and the radii in Value and Radius. A new
+	///     fill for the same rectangle replaces the one being drawn, so a map that keeps the area current never stacks two
+	///     fills on the same ground.
+	/// </summary>
+	GroundArea
 }
 
 [MemoryPackable]

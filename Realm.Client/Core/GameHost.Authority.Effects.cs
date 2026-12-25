@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using Godot;
 using Realm.Client.Services;
 using Realm.Client.UI;
@@ -20,6 +21,8 @@ namespace Realm.Client.Core;
 
 public partial class GameHost
 {
+	private readonly Dictionary<(System.Numerics.Vector2 Min, System.Numerics.Vector2 Max), GroundArea3D> _groundAreas = new();
+
 	private bool TryPresentUnit(int serverUnitId, [NotNullWhen(true)] out Unit3D? unit3D)
 	{
 		unit3D = null;
@@ -213,6 +216,49 @@ public partial class GameHost
 		float width = message.Value > 0f ? message.Value : 0.2f;
 
 		Callable.From(() => TerrainLine3D.Create(this, start, end, lineColor, duration, width)).CallDeferred();
+	}
+
+	private void PresentGroundArea(PresentationMessage message)
+	{
+		var boundsMin = new System.Numerics.Vector2(message.Position.X, message.Position.Z);
+		var boundsMax = new System.Numerics.Vector2(message.Secondary.X, message.Secondary.Z);
+		float innerRadius = message.Value;
+		float outerRadius = message.Radius;
+		var fillColor = new Color(message.Color.X, message.Color.Y, message.Color.Z);
+		float duration = message.Duration > 0f ? message.Duration : 1f;
+
+		Callable.From(() => ApplyGroundArea(boundsMin, boundsMax, innerRadius, outerRadius, fillColor, duration)).CallDeferred();
+	}
+
+	/// <summary>
+	///     Draws the fill for a rectangle, taking the place of the one already drawn for the same rectangle. A map that
+	///     keeps a closing area current redraws it as it changes; replacing it keeps the two fills from stacking their
+	///     transparency on the same ground, which is what made the area pulse.
+	/// </summary>
+	private void ApplyGroundArea(
+		System.Numerics.Vector2 boundsMin,
+		System.Numerics.Vector2 boundsMax,
+		float innerRadius,
+		float outerRadius,
+		Color fillColor,
+		float duration)
+	{
+		if (!GodotObject.IsInstanceValid(this)) return;
+
+		foreach ((System.Numerics.Vector2 Min, System.Numerics.Vector2 Max) key in _groundAreas.Keys.ToArray())
+		{
+			if (GodotObject.IsInstanceValid(_groundAreas[key])) continue;
+			_groundAreas.Remove(key);
+		}
+
+		var bounds = (Min: boundsMin, Max: boundsMax);
+		if (_groundAreas.TryGetValue(bounds, out GroundArea3D? previous))
+		{
+			if (GodotObject.IsInstanceValid(previous)) previous.Dismiss();
+			_groundAreas.Remove(bounds);
+		}
+
+		_groundAreas[bounds] = GroundArea3D.Create(this, boundsMin, boundsMax, innerRadius, outerRadius, fillColor, duration);
 	}
 
 	private void PresentPersistentAura(PresentationMessage message)

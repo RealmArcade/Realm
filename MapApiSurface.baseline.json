@@ -1,7 +1,6 @@
 {
   "comment": "The map-script import surface as it shipped. Additive growth is normal; a removal or a retype is a break that only an engine generation bump may carry.",
   "generation": 3,
-
   "imports": {
     "add-buff": "func(unit-id: s32, buff-id: string, duration: f32)",
     "add-computer-player": "func(player-index: s32, name: string, team-index: s32) -\u003E bool",
@@ -43,6 +42,7 @@
     "destroy-world-vfx": "func(handle: s32)",
     "disable-shroud": "func()",
     "draw-cast-telegraph": "func(shape: s32, origin-x: f32, origin-y: f32, origin-z: f32, target-x: f32, target-y: f32, target-z: f32, width: f32, duration: f32, color-x: f32, color-y: f32, color-z: f32)",
+    "draw-ground-area": "func(bounds-min-x: f32, bounds-min-y: f32, bounds-max-x: f32, bounds-max-y: f32, inner-radius: f32, outer-radius: f32, color-x: f32, color-y: f32, color-z: f32, duration: f32)",
     "draw-line-on-terrain": "func(start-x: f32, start-y: f32, end-x: f32, end-y: f32, color-r: f32, color-g: f32, color-b: f32, color-has-color: bool, duration: f32, width: f32)",
     "enable-passive-resource-income": "func()",
     "enable-unit-auto-combat": "func(unit-id: s32, enabled: bool)",
