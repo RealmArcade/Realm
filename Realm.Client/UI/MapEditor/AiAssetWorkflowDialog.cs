@@ -1472,6 +1472,11 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 			var deleteButton = CreateDialogButton();
 			deleteButton.Name = $"ReferenceCardDelete_{version.VersionId}_Button";
 			deleteButton.Text = UnicodeIcons.TRASH;
+			var deleteButtonFont = Hud?.GetFontAwesomeFont();
+			if (deleteButtonFont != null)
+			{
+				deleteButton.AddThemeFontOverride("font", deleteButtonFont);
+			}
 			deleteButton.TooltipText = TranslationServer.Translate("Delete reference image");
 			deleteButton.CustomMinimumSize = new Vector2(170, 24);
 			deleteButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
