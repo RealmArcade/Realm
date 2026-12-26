@@ -26,7 +26,9 @@ This skill calls one sibling skill. Read and follow its skill file:
 
 ## Step 1: Run skill-realm-map-tutorial-harness and record the video
 
-Follow `skill-realm-map-tutorial-harness/SKILL.md` for the harness behavior and verification checks. Run the composite recorder script from the repository root. It performs the harness prepare, Godot movie recording, verification, random Asset_Pack music selection and conversion, and final MP4 mux in one step:
+Follow `skill-realm-map-tutorial-harness/SKILL.md` for the harness behavior and verification checks. Run the composite recorder script from the repository root. It performs the harness prepare, Godot movie recording, verification, random Asset_Pack music selection and conversion, and final MP4 mux in one step.
+
+**Run only one recording instance at a time.** Never run recordings in parallel. For multiple map folders, process them sequentially: wait for the current map's recording and MP4 encode to finish before starting the next map.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".agents/skills/skill-terrain-tutorial-video/scripts/make_terrain_tutorial_video.ps1" `
@@ -72,7 +74,7 @@ Do not claim you watched the video or listened to the music. State the recorded 
 ## Notes and limits
 
 - Recording uses Godot movie maker mode, not OS screen capture. It needs a visible Godot window (not headless) and renders every frame, so wall-clock recording time can be longer than the final video duration.
-- Video length scales with map size, `-Apm`, and `-PlaybackSpeed`, and with the number of authored tool steps. Use small maps for short videos. Large UGC maps (128-320 cells wide) have thousands of terrain steps and up to thousands of props; record them with `-Apm 400 -PlaybackSpeed 20` for fast tutorial-timelapse videos. Several recordings can run in parallel if RAM and CPU allow.
+- Video length scales with map size, `-Apm`, and `-PlaybackSpeed`, and with the number of authored tool steps. Use small maps for short videos. Large UGC maps (128-320 cells wide) have thousands of terrain steps and up to thousands of props; record them with `-Apm 400 -PlaybackSpeed 20` for fast tutorial-timelapse videos.
 - The raw AVI is much larger than the final MP4; the script deletes it after a successful encode unless `-KeepRaw` is set.
 - If music conversion fails with "Task cancelled", the CLI did not receive `Y` or no valid `.raud` file was found. Check `-AssetPack` and `-MusicFile`.
 - If Godot exits before writing the AVI, read `harness/result/tutorial_report.txt` and check `result=PASS` and `camera framed=True`.
