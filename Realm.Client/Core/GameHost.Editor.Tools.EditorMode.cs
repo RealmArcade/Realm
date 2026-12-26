@@ -22,6 +22,7 @@ namespace Realm.Client.Core
 	{
 		public void StartMapEditorMode()
 		{
+			GameContext.ScreenShaderService.Clear();
 			GameContext.ReplayPlayback.StopReplay();
 			EndJoinedMatch();
 			GameContext.SessionState.IsMapEditorMode = true;

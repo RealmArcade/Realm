@@ -37,6 +37,7 @@ public class MapPropertiesLoader
 
 			ProcessMapProperties(world, worldEntity, mapProperties);
 			ApplySkybox(mapProperties);
+			ApplyScreenShaders(metadataPath, mapProperties);
 
 			ApplyLobbyShroudOverride(worldEntity);
 
@@ -61,6 +62,18 @@ public class MapPropertiesLoader
 		if (mapProperties.SkyboxPath is not { } skyboxPath) return;
 
 		GameContext.Host?.SetSkyboxTexture(skyboxPath);
+	}
+
+	private static void ApplyScreenShaders(string metadataPath, MapInfoMetadata mapProperties)
+	{
+		if (GameContext.SessionState.IsMapEditorMode)
+		{
+			GameContext.ScreenShaderService.Clear();
+			return;
+		}
+
+		string mapDirectory = Path.GetDirectoryName(metadataPath) ?? string.Empty;
+		GameContext.ScreenShaderService.ApplyForMap(GameContext.Host, mapDirectory, mapProperties);
 	}
 
 	private static void TryUpdateCameraBounds(EcsWorld world, Entity worldEntity, MapInfoMetadata mapProperties)

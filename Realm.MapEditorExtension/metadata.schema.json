@@ -232,6 +232,38 @@
             ]
           }
         },
+        "WorldShader": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "WorldShader",
+          "description": "Path to a canvas_item shader in this map folder that is drawn over the 3D world during a match. The engine compiles the shader when the map loads. Leave it empty to draw the world without a screen shader.",
+          "x-realm-asset": {
+            "kinds": [
+              "gdshader"
+            ],
+            "folders": [
+              "Assets/shaders"
+            ]
+          }
+        },
+        "HudShader": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "HudShader",
+          "description": "Path to a canvas_item shader in this map folder that is drawn over the 2D HUD during a match. The engine compiles the shader when the map loads. Leave it empty to draw the HUD without a screen shader.",
+          "x-realm-asset": {
+            "kinds": [
+              "gdshader"
+            ],
+            "folders": [
+              "Assets/shaders"
+            ]
+          }
+        },
         "GrassVisibilityRange": {
           "type": [
             "number",

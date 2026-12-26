@@ -164,6 +164,7 @@ namespace Realm.Client.Services
 		public static CheatService CheatService => GlobalScope.Get<CheatService>();
 		public static MapHistoryService MapHistoryService => GlobalScope.Get<MapHistoryService>();
 		public static MapAutosaveService MapAutosaveService => GlobalScope.Get<MapAutosaveService>();
+		public static MapScreenShaderImportService MapScreenShaderImportService => GlobalScope.Get<MapScreenShaderImportService>();
 
 		public static FXService FXService => ScreenScope.Get<FXService>();
 		public static SaveLoadService SaveLoadService => ScreenScope.Get<SaveLoadService>();
@@ -182,6 +183,7 @@ namespace Realm.Client.Services
 		public static UnitSpawnService UnitSpawnService => ScreenScope.Get<UnitSpawnService>();
 		public static WorldInitService WorldInitService => ScreenScope.Get<WorldInitService>();
 		public static MapPropertiesLoader MapPropertiesLoader => ScreenScope.Get<MapPropertiesLoader>();
+		public static ScreenShaderService ScreenShaderService => ScreenScope.Get<ScreenShaderService>();
 		public static EnvironmentService EnvironmentService => ScreenScope.Get<EnvironmentService>();
 		public static WindService WindService => ScreenScope.Get<WindService>();
 		public static SpectatorService SpectatorService => ScreenScope.Get<SpectatorService>();

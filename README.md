@@ -50,13 +50,6 @@ Realm is a host-authoritative Steam game. Steam provides the identity, the lobby
 * **Map Distribution:** maps are Steam Workshop items. A lobby names the item it runs and players subscribe to it in Steam. A map that was never published still plays locally, and a host can send it to the players who join.
 * **Without Steam:** single player, the editor, local map play and `.rmap` import all work with no Steam client. Multiplayer, the Workshop, invites and stats are hidden with the reason, and the game is not wrapped in Steam DRM.
 
-### Platform documentation
-
-- [Steam platform](docs/steam-platform.md): the two AppIDs, the Steamworks partner-site configuration, Workshop tags, lobby limits, what a release build ships, and the two-account test a release is checked against.
-- [Map authoring](docs/map-authoring.md): the map format, the Workshop item as a map's identity, publishing, and how a map keeps playing across engine updates.
-- [Steam test plan](docs/steam-test-plan.md): the ordered checks a Steam-first build is played against, from a local session to two accounts on two networks, and the decisions a first real test is meant to settle.
-- [Steam branch readiness](docs/steam-readiness.md): what the Steam-first branch is verified against statically, what is still unproven, the order to check it in, and what is most likely to be wrong.
-
 ## 📦 Repository Structure
 
 This is the main, public, MIT-licensed repository for the entire project.

@@ -81,6 +81,14 @@ public class MapInfoMetadata
 	[SchemaAsset(new[] { "rtex", "png", "jpg", "jpeg", "webp" }, new[] { "Assets/skyboxes", "." })]
 	public string? SkyboxPath { get; set; }
 
+	[SchemaDescription("Path to a canvas_item shader in this map folder that is drawn over the 3D world during a match. The engine compiles the shader when the map loads. Leave it empty to draw the world without a screen shader.")]
+	[SchemaAsset(new[] { "gdshader" }, new[] { "Assets/shaders" })]
+	public string? WorldShader { get; set; }
+
+	[SchemaDescription("Path to a canvas_item shader in this map folder that is drawn over the 2D HUD during a match. The engine compiles the shader when the map loads. Leave it empty to draw the HUD without a screen shader.")]
+	[SchemaAsset(new[] { "gdshader" }, new[] { "Assets/shaders" })]
+	public string? HudShader { get; set; }
+
 	[SchemaDescription("How far from the camera grass is still drawn. An open meadow reads well further out than a map walled in by cliffs.")]
 	[SchemaUnit("m")]
 	[SchemaRange(0, 640)]
