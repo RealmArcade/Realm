@@ -40,4 +40,25 @@ public class MapGenerationOptions
 
 	[Option("use-thumbnails", Required = false, Default = false, HelpText = "Prefer a map folder's thumbnail.webp over a rendered minimap as benchmark input.")]
 	public bool UseThumbnails { get; set; }
+
+	[Option("pack", Required = false, HelpText = "Folder of the subscribed Asset_Pack map.")]
+	public string? PackPath { get; set; }
+
+	[Option("style", Required = false, HelpText = "Style (biome) name from the Asset_Pack, for example frozen_tundra.")]
+	public string? Style { get; set; }
+
+	[Option("layout", Required = false, Default = "symmetry", HelpText = "Terrain layout: symmetry, elevation, winding, labyrinth, grid or islands.")]
+	public string? Layout { get; set; } = "symmetry";
+
+	[Option("name", Required = false, HelpText = "Map name written into metadata.json.")]
+	public string? Name { get; set; }
+
+	[Option("players", Required = false, Default = 2, HelpText = "Number of player start areas (2 or 4).")]
+	public int Players { get; set; } = 2;
+
+	[Option("apm", Required = false, Default = 140f, HelpText = "Human actions-per-minute rate for the tutorial replay engine.")]
+	public float Apm { get; set; } = 140f;
+
+	[Value(2, MetaName = "target", Required = false, HelpText = "Second positional folder, used by tutorial-verify for the target map.")]
+	public string? TargetMap { get; set; }
 }

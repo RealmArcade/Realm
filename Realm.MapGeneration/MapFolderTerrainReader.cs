@@ -194,6 +194,7 @@ public static class MapFolderTerrainReader
 	private static void ReadWater(string folderPath, int width, int depth, MapFolderTerrain terrain)
 	{
 		terrain.WaterModes = new byte[width * depth];
+		terrain.WaterProfileIndices = new byte[width * depth];
 		terrain.WaterSurfaceHeights = new float[width * depth];
 
 		string path = MapTerrainFiles.WaterPath(folderPath);
@@ -213,6 +214,7 @@ public static class MapFolderTerrainReader
 			int source = index * 4;
 			int mode = (int)MathF.Round(pixels[source]);
 			terrain.WaterModes[index] = (byte)Math.Clamp(mode, 0, 2);
+			terrain.WaterProfileIndices[index] = (byte)Math.Clamp((int)MathF.Round(pixels[source + 1]), 0, 255);
 			terrain.WaterSurfaceHeights[index] = mode > 0 ? pixels[source + 2] : 0f;
 		}
 	}

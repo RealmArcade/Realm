@@ -9,7 +9,7 @@ namespace Realm.Tools.Cli;
 
 public static class MapGenerationCommands
 {
-	private static readonly string[] Commands = { "render", "reconstruct", "compare", "benchmark", "inspect", "correlate" };
+	private static readonly string[] Commands = { "render", "reconstruct", "compare", "benchmark", "inspect", "correlate", "generate", "styles", "tutorial-prepare", "tutorial-verify" };
 
 	public static bool IsMapGenerationInvocation(string[] arguments)
 	{
@@ -20,7 +20,7 @@ public static class MapGenerationCommands
 	{
 		if (arguments.Length < 2 || !Commands.Contains(arguments[1].ToLowerInvariant()))
 		{
-			Console.Error.WriteLine("Usage: mapgen <render|reconstruct|compare|benchmark|inspect|correlate> <input> [-o output] [-w width] [-d depth] [-r resolution] [-t template] [-s seed] [--maps a,b] [--map-directory dir] [--report file] [--use-thumbnails]");
+				Console.Error.WriteLine("Usage: mapgen <render|reconstruct|compare|benchmark|inspect|correlate|generate|styles|tutorial-prepare|tutorial-verify> <input> [-o output] [-w width] [-d depth] [-r resolution] [-t template] [-s seed] [--pack dir] [--style name] [--layout name] [--name map] [--players 2|4] [--apm rate]");
 			return 1;
 		}
 
@@ -61,6 +61,11 @@ public static class MapGenerationCommands
 			options.Input = positional[0];
 		}
 
+		if (positional.Count > 1)
+		{
+			options.TargetMap = positional[1];
+		}
+
 		return Execute(options);
 	}
 
@@ -98,6 +103,24 @@ public static class MapGenerationCommands
 			case "--report":
 				options.Report = value;
 				return true;
+			case "--pack":
+				options.PackPath = value;
+				return true;
+			case "--style":
+				options.Style = value;
+				return true;
+			case "--layout":
+				options.Layout = value;
+				return true;
+			case "--name":
+				options.Name = value;
+				return true;
+			case "--players":
+				return TryParseInteger(value, parsed => options.Players = parsed);
+			case "--apm":
+				if (!float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float apm)) return false;
+				options.Apm = apm;
+				return true;
 			default:
 				return false;
 		}
@@ -132,6 +155,14 @@ public static class MapGenerationCommands
 					return ExecuteCompare(options);
 				case "benchmark":
 					return ExecuteBenchmark(options);
+				case "generate":
+					return MapThemeGenerator.Generate(options);
+				case "styles":
+					return MapThemeGenerator.ListStyles(options);
+				case "tutorial-prepare":
+					return TerrainTutorialCommands.Prepare(options.Input, options.Output, options.Name, options.Apm);
+				case "tutorial-verify":
+					return TerrainTutorialCommands.Verify(options.Input, options.TargetMap ?? string.Empty, 0.35f, 0.97f, 0.06f, 1.25f, 6f, 0.06f);
 				default:
 					Console.Error.WriteLine($"Unknown mapgen command '{options.Command}'. Expected render, reconstruct, compare, benchmark or inspect.");
 					return 1;

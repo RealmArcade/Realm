@@ -40,6 +40,7 @@ public partial class MultiplayerSimulationHarness : Node
 	private string _hostAddress = "127.0.0.1";
 	private int _port = 8999;
 	private string _mapFolder = string.Empty;
+	private string _terrainTutorialTarget = string.Empty;
 	private string _outputDirectory = string.Empty;
 	private string _listeningFile = string.Empty;
 	private string _readyFile = string.Empty;
@@ -65,6 +66,11 @@ public partial class MultiplayerSimulationHarness : Node
 	private bool _probeOwnsProcess;
 	private bool _probesEnabled;
 	private string _waitForPeerReadyFile = string.Empty;
+	private string _importWorldShader = string.Empty;
+	private string _importHudShader = string.Empty;
+	private bool _disableScreenShaders;
+	private string _shotFileName = "pixelart_screenshot.png";
+	private float _shotDelaySeconds = 4f;
 	private int _hardeningFailureCount;
 	private int _recordedClientPeerId = -1;
 	private ClientServerSession? _session;
@@ -90,6 +96,8 @@ public partial class MultiplayerSimulationHarness : Node
 				"probe" => await RunProbeAsync(),
 				"editorreturn" => await RunEditorReturnLauncherAsync(),
 				"editorreturnwork" => await RunEditorReturnWorkAsync(),
+				"terraintutorial" => await RunTerrainTutorialAsync(),
+				"screenshot" => await RunScreenshotAsync(),
 				_ => await RunClientAsync()
 			};
 		}
@@ -127,6 +135,9 @@ public partial class MultiplayerSimulationHarness : Node
 					break;
 				case "--map":
 					_mapFolder = value;
+					break;
+				case "--target":
+					_terrainTutorialTarget = value;
 					break;
 				case "--output":
 					_outputDirectory = value;
@@ -172,6 +183,21 @@ public partial class MultiplayerSimulationHarness : Node
 					break;
 				case "--wait-for-peer-ready":
 					_waitForPeerReadyFile = value;
+					break;
+				case "--import-world-shader":
+					_importWorldShader = value;
+					break;
+				case "--import-hud-shader":
+					_importHudShader = value;
+					break;
+				case "--disable-screen-shaders":
+					_disableScreenShaders = value == "1";
+					break;
+				case "--shot-name":
+					_shotFileName = value;
+					break;
+				case "--shot-delay":
+					_shotDelaySeconds = float.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
 					break;
 				case "--drop-at":
 					_dropAtSeconds = float.Parse(value, System.Globalization.CultureInfo.InvariantCulture);

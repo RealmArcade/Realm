@@ -30,7 +30,7 @@ namespace Realm.Client.Core
 
 			if (GodotObject.IsInstanceValid(GameContext.MapEditorHud))
 			{
-				return GameContext.MapEditorHud.IsMouseOverUI(GetViewport().GetMousePosition());
+				return GameContext.MapEditorHud.IsMouseOverUI(GetEditorPointerPosition());
 			}
 
 			if (GodotObject.IsInstanceValid(GameContext.InGameHud))
