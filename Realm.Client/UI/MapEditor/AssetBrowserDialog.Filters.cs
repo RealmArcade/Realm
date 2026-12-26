@@ -5,6 +5,8 @@ using System.Linq;
 using Godot;
 using Realm.Client.Services;
 using Realm.Shared.Audio;
+using Realm.Shared.Distribution;
+using Realm.Shared.Services;
 
 namespace Realm.Client.UI.MapEditor;
 
@@ -98,6 +100,7 @@ public partial class AssetBrowserDialog
 	private int PopulateIndexedDirsFilter(ref int currentItemIndex, int selectedIndex)
 	{
 		var indexedDirs = GameContext.AssetIndexService.GetIndexedDirectories();
+		var downloadedPackages = GameContext.AssetIndexService.GetDownloadedMapPackages();
 
 		for (int i = 0; i < indexedDirs.Count; i++)
 		{
@@ -108,24 +111,88 @@ public partial class AssetBrowserDialog
 			}
 
 			int itemIdx = currentItemIndex++;
-			selectedIndex = AddIndexedDirItem(dirPath, itemIdx, selectedIndex);
-			AddIndexedDirChip(dirPath);
+			selectedIndex = AddIndexedDirItem(dirPath, itemIdx, selectedIndex, downloadedPackages);
+			AddIndexedDirChip(dirPath, downloadedPackages);
 		}
 
 		return selectedIndex;
 	}
 
-	private int AddIndexedDirItem(string dirPath, int itemIdx, int selectedIndex)
+	private static string ResolveIndexedDirectoryDisplayName(string dirPath, IReadOnlyList<IndexedMapPackage> downloadedPackages)
 	{
 		string folderName = Path.GetFileName(dirPath.TrimEnd('/', '\\'));
-		if (string.IsNullOrEmpty(folderName))
+		if (string.IsNullOrEmpty(folderName)) folderName = dirPath;
+
+		string? mapName = TryReadIndexedDirectoryMapName(dirPath, downloadedPackages);
+		return string.IsNullOrWhiteSpace(mapName) ? folderName : mapName.Trim();
+	}
+
+	private static string? TryReadIndexedDirectoryMapName(string dirPath, IReadOnlyList<IndexedMapPackage> downloadedPackages)
+	{
+		try
 		{
-			folderName = dirPath;
+			string manifestPath = Path.Combine(dirPath, "manifest.json");
+			if (File.Exists(manifestPath))
+			{
+				string mapName = MapManifest.LoadFromJson(File.ReadAllText(manifestPath)).MapName;
+				if (!string.IsNullOrWhiteSpace(mapName)) return mapName;
+			}
+
+			string metadataPath = Path.Combine(dirPath, "metadata.json");
+			if (File.Exists(metadataPath))
+			{
+				string? mapName = MapFileService.LoadMetadata(dirPath).MapProperties?.MapName;
+				if (!string.IsNullOrWhiteSpace(mapName)) return mapName;
+			}
 		}
+		catch
+		{
+		}
+
+		IndexedMapPackage? matchingPackage = downloadedPackages.FirstOrDefault(package => PathsEqual(Path.GetDirectoryName(package.ManifestPath), dirPath))
+			?? downloadedPackages.FirstOrDefault(package => IsUnderDirectory(package.ManifestPath, dirPath));
+		return matchingPackage?.MapName;
+	}
+
+	private static bool PathsEqual(string? firstPath, string? secondPath)
+	{
+		if (string.IsNullOrWhiteSpace(firstPath) || string.IsNullOrWhiteSpace(secondPath)) return false;
+
+		try
+		{
+			string normalizedFirst = Path.GetFullPath(firstPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+			string normalizedSecond = Path.GetFullPath(secondPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+			return string.Equals(normalizedFirst, normalizedSecond, StringComparison.OrdinalIgnoreCase);
+		}
+		catch
+		{
+			return false;
+		}
+	}
+
+	private static bool IsUnderDirectory(string filePath, string directoryPath)
+	{
+		if (string.IsNullOrWhiteSpace(filePath) || string.IsNullOrWhiteSpace(directoryPath)) return false;
+
+		try
+		{
+			string normalizedDirectory = Path.GetFullPath(directoryPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+			string normalizedFile = Path.GetFullPath(filePath);
+			return normalizedFile.StartsWith(normalizedDirectory, StringComparison.OrdinalIgnoreCase);
+		}
+		catch
+		{
+			return false;
+		}
+	}
+
+	private int AddIndexedDirItem(string dirPath, int itemIdx, int selectedIndex, IReadOnlyList<IndexedMapPackage> downloadedPackages)
+	{
+		string displayName = ResolveIndexedDirectoryDisplayName(dirPath, downloadedPackages);
 
 		bool isIndexing = GameContext.AssetIndexService.IsDirectoryIndexing(dirPath);
 		string metaKey = $"dir:{dirPath}";
-		_optDirectoryFilter.AddItem(isIndexing ? $"⏳ {folderName} ({TranslationServer.Translate("Indexing...")})" : folderName, itemIdx);
+		_optDirectoryFilter.AddItem(isIndexing ? $"⏳ {displayName} ({TranslationServer.Translate("Indexing...")})" : displayName, itemIdx);
 		_optDirectoryFilter.SetItemMetadata(itemIdx, metaKey);
 
 		if (string.IsNullOrEmpty(_selectedMapNameFilter) && !string.IsNullOrEmpty(_selectedDirectoryFilter) && string.Equals(dirPath, _selectedDirectoryFilter, StringComparison.OrdinalIgnoreCase))
@@ -136,13 +203,9 @@ public partial class AssetBrowserDialog
 		return selectedIndex;
 	}
 
-	private void AddIndexedDirChip(string dirPath)
+	private void AddIndexedDirChip(string dirPath, IReadOnlyList<IndexedMapPackage> downloadedPackages)
 	{
-		string folderName = Path.GetFileName(dirPath.TrimEnd('/', '\\'));
-		if (string.IsNullOrEmpty(folderName))
-		{
-			folderName = dirPath;
-		}
+		string displayName = ResolveIndexedDirectoryDisplayName(dirPath, downloadedPackages);
 
 		bool isIndexing = GameContext.AssetIndexService.IsDirectoryIndexing(dirPath);
 		var chip = new PanelContainer();
@@ -163,7 +226,7 @@ public partial class AssetBrowserDialog
 
 		var lblName = new Label();
 		lblName.Name = "LblName_Label";
-		lblName.Text = isIndexing ? $"⏳ {folderName}" : $"📁 {folderName}";
+		lblName.Text = isIndexing ? $"⏳ {displayName}" : $"📁 {displayName}";
 		lblName.AddThemeFontSizeOverride("font_size", 10);
 		lblName.AddThemeColorOverride("font_color", isIndexing ? UIStyle.ColorCyanGlow : UIStyle.ColorGold);
 		chipHBox.AddChild(lblName);
