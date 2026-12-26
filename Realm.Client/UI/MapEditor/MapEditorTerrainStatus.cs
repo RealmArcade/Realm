@@ -27,7 +27,7 @@ public sealed class MapEditorTerrainStatus
 	{
 		if (GameContext.Host is not { } host) return;
 
-		var mousePos = _owner.GetViewport().GetMousePosition();
+		var mousePos = EditorPointer.Position;
 		if (!host.TryRaycastTerrainFromMousePosition(mousePos, out Vector3 pos)) return;
 
 		float roundX = (float)Math.Round(pos.X, 1);

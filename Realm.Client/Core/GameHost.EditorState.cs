@@ -191,11 +191,6 @@ public partial class GameHost
 
 	public string ActivePlaceId { get; set; } = "";
 
-	/// <summary>When set, editor hover, preview and brush-cursor rendering use this pointer position instead of the real mouse.</summary>
-	public Vector2? EditorVirtualMousePosition { get; set; }
-
-	public Vector2 GetEditorPointerPosition() => EditorVirtualMousePosition ?? GetViewport().GetMousePosition();
-
 	public string GetTerrainStatusString(Vector3 hitPos)
 	{
 		return GameContext.EditorService.GetTerrainStatusString(hitPos, ActiveEditorTool, ActivePlaceId);

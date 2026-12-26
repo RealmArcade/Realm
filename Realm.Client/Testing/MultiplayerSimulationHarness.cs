@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -40,7 +40,6 @@ public partial class MultiplayerSimulationHarness : Node
 	private string _hostAddress = "127.0.0.1";
 	private int _port = 8999;
 	private string _mapFolder = string.Empty;
-	private string _terrainTutorialTarget = string.Empty;
 	private string _outputDirectory = string.Empty;
 	private string _listeningFile = string.Empty;
 	private string _readyFile = string.Empty;
@@ -96,7 +95,6 @@ public partial class MultiplayerSimulationHarness : Node
 				"probe" => await RunProbeAsync(),
 				"editorreturn" => await RunEditorReturnLauncherAsync(),
 				"editorreturnwork" => await RunEditorReturnWorkAsync(),
-				"terraintutorial" => await RunTerrainTutorialAsync(),
 				"screenshot" => await RunScreenshotAsync(),
 				_ => await RunClientAsync()
 			};
@@ -135,9 +133,6 @@ public partial class MultiplayerSimulationHarness : Node
 					break;
 				case "--map":
 					_mapFolder = value;
-					break;
-				case "--target":
-					_terrainTutorialTarget = value;
 					break;
 				case "--output":
 					_outputDirectory = value;

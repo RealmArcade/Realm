@@ -1,4 +1,4 @@
-﻿using CommandLine;
+using CommandLine;
 
 namespace Realm.Tools.Cli;
 
@@ -56,8 +56,8 @@ public class MapGenerationOptions
 	[Option("players", Required = false, Default = 2, HelpText = "Number of player start areas (2 or 4).")]
 	public int Players { get; set; } = 2;
 
-	[Option("apm", Required = false, Default = 140f, HelpText = "Human actions-per-minute rate for the tutorial replay engine.")]
-	public float Apm { get; set; } = 140f;
+	[Option("apm", Required = false, Default = 240, HelpText = "Human action rate for terrain tutorial replay authoring.")]
+	public int Apm { get; set; } = 240;
 
 	[Value(2, MetaName = "target", Required = false, HelpText = "Second positional folder, used by tutorial-verify for the target map.")]
 	public string? TargetMap { get; set; }

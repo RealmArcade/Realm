@@ -275,7 +275,7 @@ public partial class CameraControl : Camera3D
 	private Vector3 GetEdgePanVelocity(ref CameraState state, Vector3 forwardXZ, Vector3 rightXZ)
 	{
 		Vector3 velocity = Vector3.Zero;
-		Vector2 mousePos = GetViewport().GetMousePosition();
+		Vector2 mousePos = EditorPointer.Position;
 		Vector2 windowSize = GetViewport().GetVisibleRect().Size;
 
 		if (!IsMouseWithinWindow(mousePos, windowSize)) return velocity;

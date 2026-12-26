@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
@@ -20,7 +20,7 @@ public static class MapGenerationCommands
 	{
 		if (arguments.Length < 2 || !Commands.Contains(arguments[1].ToLowerInvariant()))
 		{
-				Console.Error.WriteLine("Usage: mapgen <render|reconstruct|compare|benchmark|inspect|correlate|generate|styles|tutorial-prepare|tutorial-verify> <input> [-o output] [-w width] [-d depth] [-r resolution] [-t template] [-s seed] [--pack dir] [--style name] [--layout name] [--name map] [--players 2|4] [--apm rate]");
+			Console.Error.WriteLine("Usage: mapgen <render|reconstruct|compare|benchmark|inspect|correlate|generate|styles|tutorial-prepare|tutorial-verify> <input> [target] [-o output] [-w width] [-d depth] [-r resolution] [-t template] [-s seed] [--pack dir] [--style name] [--layout name] [--name map] [--players 2|4] [--apm rate]");
 			return 1;
 		}
 
@@ -118,9 +118,7 @@ public static class MapGenerationCommands
 			case "--players":
 				return TryParseInteger(value, parsed => options.Players = parsed);
 			case "--apm":
-				if (!float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float apm)) return false;
-				options.Apm = apm;
-				return true;
+				return TryParseInteger(value, parsed => options.Apm = parsed);
 			default:
 				return false;
 		}
@@ -160,11 +158,11 @@ public static class MapGenerationCommands
 				case "styles":
 					return MapThemeGenerator.ListStyles(options);
 				case "tutorial-prepare":
-					return TerrainTutorialCommands.Prepare(options.Input, options.Output, options.Name, options.Apm);
+					return ExecuteTutorialPrepare(options);
 				case "tutorial-verify":
-					return TerrainTutorialCommands.Verify(options.Input, options.TargetMap ?? string.Empty, 0.35f, 0.97f, 0.06f, 1.25f, 6f, 0.06f);
+					return ExecuteTutorialVerify(options);
 				default:
-					Console.Error.WriteLine($"Unknown mapgen command '{options.Command}'. Expected render, reconstruct, compare, benchmark or inspect.");
+					Console.Error.WriteLine($"Unknown mapgen command '{options.Command}'. Expected render, reconstruct, compare, benchmark, inspect, correlate, generate, styles, tutorial-prepare or tutorial-verify.");
 					return 1;
 			}
 		}
@@ -246,6 +244,52 @@ public static class MapGenerationCommands
 		}
 
 		return 0;
+	}
+
+	private static int ExecuteTutorialPrepare(MapGenerationOptions options)
+	{
+		if (string.IsNullOrWhiteSpace(options.Input) || !Directory.Exists(options.Input))
+		{
+			Console.Error.WriteLine($"The map folder '{options.Input}' does not exist.");
+			return 1;
+		}
+
+		if (string.IsNullOrWhiteSpace(options.Output))
+		{
+			Console.Error.WriteLine("tutorial-prepare needs an output harness folder passed with -o.");
+			return 1;
+		}
+
+		TerrainTutorialPreparer.Prepare(options.Input, options.Output, options.Apm);
+		string harnessOutput = Path.GetFullPath(options.Output);
+		Console.WriteLine($"tutorial_start_map={Path.Combine(harnessOutput, "start-map")}");
+		Console.WriteLine($"tutorial_target={Path.Combine(harnessOutput, "target")}");
+		Console.WriteLine($"tutorial_replay={Path.Combine(harnessOutput, "replay.json")}");
+		Console.WriteLine($"tutorial_manifest={Path.Combine(harnessOutput, "tutorial.json")}");
+		return 0;
+	}
+
+	private static int ExecuteTutorialVerify(MapGenerationOptions options)
+	{
+		if (string.IsNullOrWhiteSpace(options.Input) || !Directory.Exists(options.Input))
+		{
+			Console.Error.WriteLine($"The start map folder '{options.Input}' does not exist.");
+			return 1;
+		}
+
+		if (string.IsNullOrWhiteSpace(options.TargetMap) || !Directory.Exists(options.TargetMap))
+		{
+			Console.Error.WriteLine($"The target map folder '{options.TargetMap}' does not exist.");
+			return 1;
+		}
+
+		TerrainTutorialVerificationResult result = TerrainTutorialVerifier.Verify(options.Input, options.TargetMap);
+		foreach (string line in result.Lines)
+		{
+			Console.WriteLine(line);
+		}
+
+		return result.Passed ? 0 : 1;
 	}
 
 	private static int ExecuteBenchmark(MapGenerationOptions options)

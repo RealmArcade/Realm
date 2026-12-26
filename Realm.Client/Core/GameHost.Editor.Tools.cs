@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using Realm.Ecs;
@@ -35,7 +35,7 @@ namespace Realm.Client.Core
 
 			GameContext.EditorService.Clump.TickCooldown(fDelta);
 
-			var mousePos = GetEditorPointerPosition();
+			var mousePos = EditorPointer.Position;
 			var terrainHit = RaycastTerrainFromMouse(mousePos);
 			Vector3 hitPos = Vector3.Zero;
 			bool hasHit = false;

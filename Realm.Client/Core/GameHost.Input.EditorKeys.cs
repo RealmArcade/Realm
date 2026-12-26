@@ -369,7 +369,7 @@ private void HandleEditorKeyInput(InputEventKey editorKeyEvent)
 			var copiedObj = GameContext.EditorService.Clipboard.GetCopiedObject();
 			if (copiedObj != null)
 			{
-				var hit = RaycastTerrainFromMouse(GetViewport().GetMousePosition());
+				var hit = RaycastTerrainFromMouse(EditorPointer.Position);
 				if (hit != null && hit.ContainsKey("position"))
 				{
 					Vector3 spawnPos = CalculatePlacementPosition(hit["position"].AsVector3());
@@ -465,7 +465,7 @@ private void HandleEditorKeyInput(InputEventKey editorKeyEvent)
 			if (ActiveEditorTool == EditorTool.SelectMove && SelectedEditorObject is Node3D selectedNode && GodotObject.IsInstanceValid(SelectedEditorObject))
 			{
 				Vector3 spawnPos;
-				var hit = RaycastTerrainFromMouse(GetViewport().GetMousePosition());
+				var hit = RaycastTerrainFromMouse(EditorPointer.Position);
 				if (hit != null && hit.ContainsKey("position"))
 				{
 					spawnPos = CalculatePlacementPosition(hit["position"].AsVector3());

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -30,12 +30,12 @@ namespace Realm.Client.Core
 
 			if (GodotObject.IsInstanceValid(GameContext.MapEditorHud))
 			{
-				return GameContext.MapEditorHud.IsMouseOverUI(GetEditorPointerPosition());
+				return GameContext.MapEditorHud.IsMouseOverUI(EditorPointer.Position);
 			}
 
 			if (GodotObject.IsInstanceValid(GameContext.InGameHud))
 			{
-				return GameContext.InGameHud.IsMouseOverUI(GetViewport().GetMousePosition());
+				return GameContext.InGameHud.IsMouseOverUI(EditorPointer.Position);
 			}
 
 			var hoveredControl = GetViewport().GuiGetHoveredControl();

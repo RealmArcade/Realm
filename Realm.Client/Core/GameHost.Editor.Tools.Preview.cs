@@ -266,7 +266,7 @@ namespace Realm.Client.Core
 		private void PositionDecalPreview(Decal previewDecal, Vector3 previewPos, float previewRot, float safePreviewScale)
 		{
 			Vector3 hitNormal = GetTerrainNormalAt(previewPos);
-			var mousePos = GetViewport().GetMousePosition();
+			var mousePos = EditorPointer.Position;
 			var terrainHit = RaycastTerrainFromMouse(mousePos);
 			if (terrainHit != null && terrainHit.ContainsKey("normal"))
 			{

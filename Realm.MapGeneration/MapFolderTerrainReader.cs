@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -214,7 +214,7 @@ public static class MapFolderTerrainReader
 			int source = index * 4;
 			int mode = (int)MathF.Round(pixels[source]);
 			terrain.WaterModes[index] = (byte)Math.Clamp(mode, 0, 2);
-			terrain.WaterProfileIndices[index] = (byte)Math.Clamp((int)MathF.Round(pixels[source + 1]), 0, 255);
+			terrain.WaterProfileIndices[index] = mode > 0 ? (byte)Math.Clamp((int)MathF.Round(pixels[source + 1]), 0, 255) : (byte)0;
 			terrain.WaterSurfaceHeights[index] = mode > 0 ? pixels[source + 2] : 0f;
 		}
 	}

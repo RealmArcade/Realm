@@ -1,0 +1,179 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using Realm.Shared.Maps;
+using Realm.Shared.Services;
+using Realm.Shared.Textures;
+
+namespace Realm.MapGeneration;
+
+public static class TerrainTutorialPreparer
+{
+	private static readonly string[] SkippedDirectories = { "bin", "obj", ".git", ".godot", ".sidecarcache", ".vs" };
+	private const int BlankPathingCode = 44;
+
+	public static void Prepare(string sourceMapFolder, string harnessFolder, int apm)
+	{
+		string sourceFullPath = Path.GetFullPath(sourceMapFolder);
+		string harnessFullPath = Path.GetFullPath(harnessFolder);
+		if (!Directory.Exists(sourceFullPath))
+		{
+			throw new DirectoryNotFoundException($"Map folder not found: {sourceFullPath}");
+		}
+
+		Directory.CreateDirectory(harnessFullPath);
+		string startMap = Path.Combine(harnessFullPath, "start-map");
+		string target = Path.Combine(harnessFullPath, "target");
+		DeleteDirectoryIfExists(startMap);
+		DeleteDirectoryIfExists(target);
+
+		MapFolderTerrain targetTerrain = MapFolderTerrainReader.Read(sourceFullPath);
+		CopyDirectory(sourceFullPath, startMap);
+		WriteBlankTerrainFiles(startMap, targetTerrain);
+		WriteBlankTerrainJson(startMap, sourceFullPath, targetTerrain.Width, targetTerrain.Depth);
+
+		Directory.CreateDirectory(target);
+		CopyFileIfExists(Path.Combine(sourceFullPath, "terrain.json"), Path.Combine(target, "terrain.json"));
+		CopyFileIfExists(Path.Combine(sourceFullPath, "metadata.json"), Path.Combine(target, "metadata.json"));
+		foreach (string fileName in MapTerrainFiles.TerrainDataFileNames)
+		{
+			CopyFileIfExists(Path.Combine(sourceFullPath, fileName), Path.Combine(target, fileName));
+		}
+
+		string mapName = Path.GetFileName(Path.TrimEndingDirectorySeparator(sourceFullPath));
+		TerrainTutorialReplay replay = BuildReplay(targetTerrain, mapName, apm);
+		TerrainTutorialReplayStore.Save(Path.Combine(harnessFullPath, "replay.json"), replay);
+		WriteHarnessManifest(harnessFullPath, apm, targetTerrain.Width, targetTerrain.Depth);
+	}
+
+	public static TerrainTutorialReplay BuildReplay(MapFolderTerrain target, string mapName, int apm)
+	{
+		return TerrainTutorialPlanner.Build(target, mapName, apm);
+	}
+
+	private static void WriteBlankTerrainFiles(string startMapFolder, MapFolderTerrain target)
+	{
+		int width = target.Width;
+		int depth = target.Depth;
+		var heights = new float[width * depth * 4];
+		ExrImageCodec.EncodeRgbaFloat(MapTerrainFiles.HeightsPath(startMapFolder), heights, width, depth);
+
+		var water = new float[width * depth * 4];
+		for (int index = 0; index < width * depth; index++)
+		{
+			water[index * 4 + 3] = 1f;
+		}
+
+		ExrImageCodec.EncodeRgbaFloat(MapTerrainFiles.WaterPath(startMapFolder), water, width, depth);
+
+		int splatWidth = width + 1;
+		int splatDepth = depth + 1;
+		int splatNodes = splatWidth * splatDepth;
+		int defaultCliff = target.Textures.Count > 1 ? 1 : 0;
+		WriteSplatFiles(startMapFolder, MapTerrainFiles.SplatPrefix, splatWidth, splatDepth, 0, splatNodes);
+		WriteSplatFiles(startMapFolder, MapTerrainFiles.CliffSplatPrefix, splatWidth, splatDepth, defaultCliff, splatNodes);
+
+		var pathing = new byte[width * depth * 4];
+		for (int index = 0; index < width * depth; index++)
+		{
+			pathing[index * 4] = BlankPathingCode;
+			pathing[index * 4 + 3] = 255;
+		}
+
+		PngImageCodec.EncodeRgba8(MapTerrainFiles.PathingPath(startMapFolder), pathing, width, depth);
+	}
+
+	private static void WriteSplatFiles(string folder, string prefix, int width, int depth, int materialIndex, int nodeCount)
+	{
+		var indices = new float[nodeCount * 4];
+		var weights = new float[nodeCount * 4];
+		for (int index = 0; index < nodeCount; index++)
+		{
+			int targetIndex = index * 4;
+			indices[targetIndex] = materialIndex;
+			indices[targetIndex + 1] = materialIndex;
+			indices[targetIndex + 2] = materialIndex;
+			indices[targetIndex + 3] = materialIndex;
+			weights[targetIndex] = 1f;
+			weights[targetIndex + 1] = 1f;
+			weights[targetIndex + 2] = 1f;
+			weights[targetIndex + 3] = 1f;
+		}
+
+		ExrImageCodec.EncodeRgbaFloat(MapTerrainFiles.SplatIndicesPath(folder, prefix), indices, width, depth);
+		ExrImageCodec.EncodeRgbaFloat(MapTerrainFiles.SplatWeightsPath(folder, prefix), weights, width, depth);
+	}
+
+	private static void WriteBlankTerrainJson(string startMapFolder, string sourceMapFolder, int width, int depth)
+	{
+		var saveData = MapFileService.LoadTerrain(sourceMapFolder);
+		saveData.Width = width;
+		saveData.Depth = depth;
+		saveData.Units = new List<Realm.Shared.Terrain.UnitSaveData>();
+		saveData.Props = new List<Realm.Shared.Terrain.PropSaveData>();
+		saveData.Decals = new List<Realm.Shared.Terrain.DecalSaveData>();
+		saveData.Items = new List<Realm.Shared.Terrain.ItemSaveData>();
+		saveData.Vfx = new List<Realm.Shared.Terrain.VfxSaveData>();
+		saveData.Coordinates = new List<Realm.Shared.Terrain.CoordinateSaveData>();
+		saveData.SpawnAnchors = new List<Realm.Shared.Terrain.SpawnAnchorSaveData>();
+		MapFileService.SaveTerrain(startMapFolder, saveData);
+	}
+
+	private static void WriteHarnessManifest(string harnessFolder, int apm, int width, int depth)
+	{
+		var manifest = new
+		{
+			apm,
+			width,
+			depth,
+			replay = Path.Combine(harnessFolder, "replay.json"),
+			startMap = Path.Combine(harnessFolder, "start-map"),
+			target = Path.Combine(harnessFolder, "target"),
+			result = Path.Combine(harnessFolder, "result")
+		};
+		File.WriteAllText(Path.Combine(harnessFolder, "tutorial.json"), JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }));
+	}
+
+	private static void CopyDirectory(string sourceFolder, string destinationFolder)
+	{
+		Directory.CreateDirectory(destinationFolder);
+		foreach (string file in Directory.EnumerateFiles(sourceFolder))
+		{
+			string fileName = Path.GetFileName(file);
+			if (string.Equals(fileName, ".realm_write_probe", StringComparison.OrdinalIgnoreCase))
+			{
+				continue;
+			}
+
+			File.Copy(file, Path.Combine(destinationFolder, fileName), true);
+		}
+
+		foreach (string directory in Directory.EnumerateDirectories(sourceFolder))
+		{
+			string name = Path.GetFileName(directory);
+			if (Array.Exists(SkippedDirectories, skipped => string.Equals(skipped, name, StringComparison.OrdinalIgnoreCase)))
+			{
+				continue;
+			}
+
+			CopyDirectory(directory, Path.Combine(destinationFolder, name));
+		}
+	}
+
+	private static void CopyFileIfExists(string source, string destination)
+	{
+		if (File.Exists(source))
+		{
+			File.Copy(source, destination, true);
+		}
+	}
+
+	private static void DeleteDirectoryIfExists(string path)
+	{
+		if (Directory.Exists(path))
+		{
+			Directory.Delete(path, true);
+		}
+	}
+}
