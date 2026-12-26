@@ -531,11 +531,168 @@ public interface IEditorAPI
 	/// Generation runs asynchronously in the workflow queue. Poll <see cref="GetAiAssetGenerationStatus"/> with the returned session id to see the generated reference image paths.
 	/// </remarks>
 	/// <param name="subject">Description of the object or character to generate.</param>
-	/// <param name="assetKind">Asset kind: Prop or Character.</param>
+	/// <param name="assetKind">Asset kind: Prop, Character, Building, Weapon or Projectile. Sets the reference prompt and mesh face target.</param>
 	/// <param name="styleValues">Style option values to include; null uses the editor's saved style selections, and an empty array selects no styles.</param>
 	/// <param name="sessionId">Existing workflow session id, or empty to reuse the latest session or start a new one.</param>
+	/// <param name="genderValues">Character gender values to include: Male, Female, both or neither for a random single gender; ignored for non-Character asset kinds.</param>
+	/// <param name="teamColorMask">True to include the neon magenta (#FF00FF) team-color accent instruction on Characters and Buildings.</param>
 	/// <returns>The launch result with the workflow session id, enhancement job id and built prompts.</returns>
-	AiAssetGenerationLaunchResult GenerateAiAssetImages(string subject, string assetKind = "Prop", string[]? styleValues = null, string sessionId = "");
+	AiAssetGenerationLaunchResult GenerateAiAssetImages(string subject, string assetKind = "Prop", string[]? styleValues = null, string sessionId = "", string[]? genderValues = null, bool teamColorMask = true);
+
+	/// <summary>
+	/// Queues a local AI asset generation job for a non-3D workflow from the shared workflow registry.
+	/// </summary>
+	/// <remarks>
+	/// Supported workflow kinds are decals, tilesheets, icons, sound_effects, music, voice_lines, spell_spritesheets, skyboxes, ribbons and vfx. Generation runs asynchronously in the workflow queue. Poll <see cref="GetAiAssetGenerationStatus"/> with the session id and workflow kind to read generated output paths.
+	/// </remarks>
+	/// <param name="workflowKind">Workflow kind to run: decals, tilesheets, icons, sound_effects, music, voice_lines, spell_spritesheets, skyboxes, ribbons or vfx.</param>
+	/// <param name="subject">Description of the asset to generate.</param>
+	/// <param name="variant">Workflow variant; vfx accepts Radial or Vertical and other workflows ignore it.</param>
+	/// <param name="sessionId">Existing workflow session id for that workflow kind, or empty to reuse the latest session or start a new one.</param>
+	/// <returns>The launch result with the workflow session id and queued job id.</returns>
+	AiAssetGenerationLaunchResult GenerateAiAsset(string workflowKind, string subject, string variant = "", string sessionId = "");
+
+	/// <summary>
+	/// Queues a local AI decal generation job (top-down ground decal, 256x256 with background removal).
+	/// </summary>
+	/// <remarks>
+	/// Generation runs asynchronously in the workflow queue. Poll <see cref="GetAiAssetGenerationStatus"/> with the returned session id and workflow kind "decals" to read generated output paths, then call <see cref="FinalizeAiAsset"/> to import the decal into the open map workspace.
+	/// </remarks>
+	/// <param name="subject">Description of the decal to generate.</param>
+	/// <param name="sessionId">Existing decals workflow session id, or empty to reuse the latest session or start a new one.</param>
+	/// <returns>The launch result with the workflow session id and queued job id.</returns>
+	AiAssetGenerationLaunchResult GenerateAiAssetDecals(string subject, string sessionId = "");
+
+	/// <summary>
+	/// Queues a local AI terrain tilesheet generation job (seamless ground terrain texture, 512x512).
+	/// </summary>
+	/// <remarks>
+	/// Generation runs asynchronously in the workflow queue. Poll <see cref="GetAiAssetGenerationStatus"/> with the returned session id and workflow kind "tilesheets" to read generated output paths, then call <see cref="FinalizeAiAsset"/> to import the texture into the open map workspace.
+	/// </remarks>
+	/// <param name="subject">Description of the ground texture to generate.</param>
+	/// <param name="sessionId">Existing tilesheets workflow session id, or empty to reuse the latest session or start a new one.</param>
+	/// <returns>The launch result with the workflow session id and queued job id.</returns>
+	AiAssetGenerationLaunchResult GenerateAiAssetTilesheets(string subject, string sessionId = "");
+
+	/// <summary>
+	/// Queues a local AI icon generation job (512x512 with background removal).
+	/// </summary>
+	/// <remarks>
+	/// Generation runs asynchronously in the workflow queue. Poll <see cref="GetAiAssetGenerationStatus"/> with the returned session id and workflow kind "icons" to read generated output paths, then call <see cref="FinalizeAiAsset"/> to import the icon into the open map workspace.
+	/// </remarks>
+	/// <param name="subject">Description of the icon subject to generate.</param>
+	/// <param name="sessionId">Existing icons workflow session id, or empty to reuse the latest session or start a new one.</param>
+	/// <returns>The launch result with the workflow session id and queued job id.</returns>
+	AiAssetGenerationLaunchResult GenerateAiAssetIcons(string subject, string sessionId = "");
+
+	/// <summary>
+	/// Queues a local AI sound effect generation job (short WAV effect, up to 3 seconds).
+	/// </summary>
+	/// <remarks>
+	/// Generation runs asynchronously in the workflow queue. Poll <see cref="GetAiAssetGenerationStatus"/> with the returned session id and workflow kind "sound_effects" to read generated output paths, then call <see cref="FinalizeAiAsset"/> to convert the WAV to .raud and import it into the open map workspace.
+	/// </remarks>
+	/// <param name="subject">Description of the sound effect to generate.</param>
+	/// <param name="sessionId">Existing sound_effects workflow session id, or empty to reuse the latest session or start a new one.</param>
+	/// <returns>The launch result with the workflow session id and queued job id.</returns>
+	AiAssetGenerationLaunchResult GenerateAiAssetSoundEffects(string subject, string sessionId = "");
+
+	/// <summary>
+	/// Queues a local AI music generation job (WAV track, up to 60 seconds).
+	/// </summary>
+	/// <remarks>
+	/// Generation runs asynchronously in the workflow queue. Poll <see cref="GetAiAssetGenerationStatus"/> with the returned session id and workflow kind "music" to read generated output paths, then call <see cref="FinalizeAiAsset"/> to convert the WAV to .raud and import it into the open map workspace.
+	/// </remarks>
+	/// <param name="subject">Description of the music track to generate.</param>
+	/// <param name="sessionId">Existing music workflow session id, or empty to reuse the latest session or start a new one.</param>
+	/// <returns>The launch result with the workflow session id and queued job id.</returns>
+	AiAssetGenerationLaunchResult GenerateAiAssetMusic(string subject, string sessionId = "");
+
+	/// <summary>
+	/// Queues a local AI voice line generation job, which asks Gemma for a voice design and three spoken lines and synthesizes one WAV per line.
+	/// </summary>
+	/// <remarks>
+	/// Generation runs asynchronously in the workflow queue. Poll <see cref="GetAiAssetGenerationStatus"/> with the returned session id and workflow kind "voice_lines" to read generated output paths, then call <see cref="FinalizeAiAsset"/> to convert a selected WAV to .raud and import it into the open map workspace.
+	/// </remarks>
+	/// <param name="subject">Description of the speaking character or voice line subject.</param>
+	/// <param name="sessionId">Existing voice_lines workflow session id, or empty to reuse the latest session or start a new one.</param>
+	/// <returns>The launch result with the workflow session id and queued job id.</returns>
+	AiAssetGenerationLaunchResult GenerateAiAssetVoiceLines(string subject, string sessionId = "");
+
+	/// <summary>
+	/// Queues a local AI spell spritesheet generation job (4x4 grid of 16 animation frames, 2048x2048).
+	/// </summary>
+	/// <remarks>
+	/// Generation runs asynchronously in the workflow queue. Poll <see cref="GetAiAssetGenerationStatus"/> with the returned session id and workflow kind "spell_spritesheets" to read generated output paths, then call <see cref="FinalizeAiAsset"/> to import the spritesheet into the open map workspace.
+	/// </remarks>
+	/// <param name="subject">Description of the spell effect to generate.</param>
+	/// <param name="sessionId">Existing spell_spritesheets workflow session id, or empty to reuse the latest session or start a new one.</param>
+	/// <returns>The launch result with the workflow session id and queued job id.</returns>
+	AiAssetGenerationLaunchResult GenerateAiAssetSpellSpritesheets(string subject, string sessionId = "");
+
+	/// <summary>
+	/// Queues a local AI skybox generation job (equirectangular 360-degree panorama, 2048x1024).
+	/// </summary>
+	/// <remarks>
+	/// Generation runs asynchronously in the workflow queue. Poll <see cref="GetAiAssetGenerationStatus"/> with the returned session id and workflow kind "skyboxes" to read generated output paths, then call <see cref="FinalizeAiAsset"/> to import the skybox into the open map workspace.
+	/// </remarks>
+	/// <param name="subject">Description of the skybox theme.</param>
+	/// <param name="sessionId">Existing skyboxes workflow session id, or empty to reuse the latest session or start a new one.</param>
+	/// <returns>The launch result with the workflow session id and queued job id.</returns>
+	AiAssetGenerationLaunchResult GenerateAiAssetSkyboxes(string subject, string sessionId = "");
+
+	/// <summary>
+	/// Queues a local AI ribbon texture generation job (horizontal particle ribbon trail, 512x512 with background removal).
+	/// </summary>
+	/// <remarks>
+	/// Generation runs asynchronously in the workflow queue. Poll <see cref="GetAiAssetGenerationStatus"/> with the returned session id and workflow kind "ribbons" to read generated output paths, then call <see cref="FinalizeAiAsset"/> to import the ribbon texture into the open map workspace.
+	/// </remarks>
+	/// <param name="subject">Description of the ribbon trail to generate.</param>
+	/// <param name="sessionId">Existing ribbons workflow session id, or empty to reuse the latest session or start a new one.</param>
+	/// <returns>The launch result with the workflow session id and queued job id.</returns>
+	AiAssetGenerationLaunchResult GenerateAiAssetRibbons(string subject, string sessionId = "");
+
+	/// <summary>
+	/// Queues a local AI VFX texture generation job with the requested orientation variant (512x512).
+	/// </summary>
+	/// <remarks>
+	/// Generation runs asynchronously in the workflow queue. Poll <see cref="GetAiAssetGenerationStatus"/> with the returned session id and workflow kind "vfx" to read generated output paths, then call <see cref="FinalizeAiAsset"/> to import the VFX texture into the open map workspace. Use <see cref="GenerateAiAssetVfxRadial"/> or <see cref="GenerateAiAssetVfxVertical"/> when the orientation is known.
+	/// </remarks>
+	/// <param name="subject">Description of the visual effect to generate.</param>
+	/// <param name="variant">Orientation variant: Radial (top-down radial mask) or Vertical (upward rising stream). Defaults to Radial.</param>
+	/// <param name="sessionId">Existing vfx workflow session id, or empty to reuse the latest session or start a new one.</param>
+	/// <returns>The launch result with the workflow session id and queued job id.</returns>
+	AiAssetGenerationLaunchResult GenerateAiAssetVfx(string subject, string variant = "Radial", string sessionId = "");
+
+	/// <summary>
+	/// Queues a local AI radial VFX texture generation job (top-down radial mask, 512x512).
+	/// </summary>
+	/// <remarks>
+	/// Generation runs asynchronously in the workflow queue. Poll <see cref="GetAiAssetGenerationStatus"/> with the returned session id and workflow kind "vfx" to read generated output paths, then call <see cref="FinalizeAiAsset"/> to import the VFX texture into the open map workspace.
+	/// </remarks>
+	/// <param name="subject">Description of the visual effect to generate.</param>
+	/// <param name="sessionId">Existing vfx workflow session id, or empty to reuse the latest session or start a new one.</param>
+	/// <returns>The launch result with the workflow session id and queued job id.</returns>
+	AiAssetGenerationLaunchResult GenerateAiAssetVfxRadial(string subject, string sessionId = "");
+
+	/// <summary>
+	/// Queues a local AI vertical VFX texture generation job (upward rising stream, 512x512).
+	/// </summary>
+	/// <remarks>
+	/// Generation runs asynchronously in the workflow queue. Poll <see cref="GetAiAssetGenerationStatus"/> with the returned session id and workflow kind "vfx" to read generated output paths, then call <see cref="FinalizeAiAsset"/> to import the VFX texture into the open map workspace.
+	/// </remarks>
+	/// <param name="subject">Description of the visual effect to generate.</param>
+	/// <param name="sessionId">Existing vfx workflow session id, or empty to reuse the latest session or start a new one.</param>
+	/// <returns>The launch result with the workflow session id and queued job id.</returns>
+	AiAssetGenerationLaunchResult GenerateAiAssetVfxVertical(string subject, string sessionId = "");
+
+	/// <summary>
+	/// Finalizes a generated non-3D workflow output into its canonical Realm asset format (.rtex or .raud) and imports it into the open map workspace with metadata and a manifest entry.
+	/// </summary>
+	/// <param name="versionId">Generated output version id; empty selects the latest generated output in the session.</param>
+	/// <param name="assetName">File and template base name for the imported asset; empty derives one from the version id.</param>
+	/// <param name="sessionId">Existing workflow session id for a non-3D workflow.</param>
+	/// <returns>Success when finalization was queued, or a refusal explaining why not.</returns>
+	EditorOperationResult FinalizeAiAsset(string versionId = "", string assetName = "", string sessionId = "");
 
 	/// <summary>
 	/// Queues the local 3D pipeline (Qwen-Image relight, Hunyuan3D mesh and UltraTex texturing) for a generated reference image.
@@ -546,9 +703,33 @@ public interface IEditorAPI
 	EditorOperationResult GenerateAiAssetMesh(string referenceVersionId = "", string sessionId = "");
 
 	/// <summary>
+	/// Finalizes a generated textured GLB model into a .rmesh asset, auto-rigs Characters and masks player color for Characters and Buildings, then imports the result into the open map workspace with metadata, tags and a manifest entry.
+	/// </summary>
+	/// <remarks>
+	/// The session GLB stays in the workflow session as the editable intermediate. Finalization runs asynchronously in the workflow queue; poll <see cref="GetAiAssetGenerationStatus"/> for the imported .rmesh path under FinalizedModels.
+	/// </remarks>
+	/// <param name="texturedVersionId">Textured model version id; empty selects the latest textured model in the session.</param>
+	/// <param name="assetName">File and template base name for the imported asset; empty derives one from the version id.</param>
+	/// <param name="assetKind">Asset kind: Prop, Character, Building, Weapon or Projectile; empty inherits the asset kind stored on the source reference image.</param>
+	/// <param name="maskColor">Player color chroma key, defaulting to the magenta accent key.</param>
+	/// <param name="autoRig">True to auto-rig humanoid Characters before player color masking; ignored for other asset kinds.</param>
+	/// <param name="applyPlayerColor">True to mask player color on Characters and Buildings; ignored for Props.</param>
+	/// <param name="sessionId">Existing workflow session id, or empty to use the latest session.</param>
+	/// <returns>Success when finalization was queued, or a refusal explaining why not.</returns>
+	EditorOperationResult FinalizeAiAssetMesh(
+		string texturedVersionId = "",
+		string assetName = "",
+		string assetKind = "",
+		string maskColor = "#FF00FF",
+		bool autoRig = true,
+		bool applyPlayerColor = true,
+		string sessionId = "");
+
+	/// <summary>
 	/// Reads the current state, jobs and generated file paths of a local AI asset generation session.
 	/// </summary>
 	/// <param name="sessionId">Workflow session id, or empty to read the latest session.</param>
+	/// <param name="workflowKind">Workflow kind to read when sessionId is empty; empty reads the latest 3D mesh workflow session.</param>
 	/// <returns>The current session status, including job states and generated output paths.</returns>
-	AiAssetGenerationStatus GetAiAssetGenerationStatus(string sessionId = "");
+	AiAssetGenerationStatus GetAiAssetGenerationStatus(string sessionId = "", string workflowKind = "");
 }

@@ -42,10 +42,18 @@ public readonly record struct AiAssetGenerationVersionInfo(string VersionId, str
 /// <param name="Jobs">Jobs belonging to the session in queue order.</param>
 /// <param name="ReferenceImages">Generated reference image versions in creation order.</param>
 /// <param name="TexturedModels">Generated textured 3D model versions in creation order.</param>
+/// <param name="FinalizedModels">Finalized .rmesh asset versions imported into map workspaces in creation order.</param>
+/// <param name="WorkflowKind">Workflow kind the session belongs to.</param>
+/// <param name="GeneratedOutputs">Generated output versions for the session's workflow in creation order.</param>
+/// <param name="FinalizedAssets">Finalized asset versions imported into map workspaces for any workflow in creation order.</param>
 public readonly record struct AiAssetGenerationStatus(
 	string SessionId,
 	string State,
 	string Error,
 	AiAssetGenerationJobInfo[] Jobs,
 	AiAssetGenerationVersionInfo[] ReferenceImages,
-	AiAssetGenerationVersionInfo[] TexturedModels);
+	AiAssetGenerationVersionInfo[] TexturedModels,
+	AiAssetGenerationVersionInfo[] FinalizedModels,
+	string WorkflowKind,
+	AiAssetGenerationVersionInfo[] GeneratedOutputs,
+	AiAssetGenerationVersionInfo[] FinalizedAssets);

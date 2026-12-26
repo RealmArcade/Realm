@@ -4,6 +4,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Threading.Tasks;
 using Godot;
 using Realm.Client.Animation;
 using Realm.Client.Core;
@@ -201,6 +202,36 @@ public partial class GlbThumbnailRenderer : Node
 		string cachedPngPath = Path.Combine(cacheDirectory, hash.Substring(0, 2), $"{hash}.png");
 
 		return File.Exists(cachedPngPath);
+	}
+
+	public static async Task<string?> RenderGlbToPngAsync(string modelPath, string outputPngPath)
+	{
+		if (string.IsNullOrWhiteSpace(modelPath) || !File.Exists(modelPath)) return null;
+		string? outputDirectory = Path.GetDirectoryName(outputPngPath);
+		if (!string.IsNullOrEmpty(outputDirectory)) Directory.CreateDirectory(outputDirectory);
+		var completion = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+		EnqueueRequest(modelPath, File.GetLastWriteTimeUtc(modelPath), null, (_, texture) =>
+		{
+			try
+			{
+				Image? image = texture?.GetImage();
+				if (image == null || image.IsEmpty())
+				{
+					completion.TrySetResult(null);
+					return;
+				}
+				if (image.GetFormat() != Image.Format.Rgba8) image.Convert(Image.Format.Rgba8);
+				Error error = image.SavePng(outputPngPath);
+				completion.TrySetResult(error == Error.Ok && File.Exists(outputPngPath) ? outputPngPath : null);
+			}
+			catch
+			{
+				completion.TrySetResult(null);
+			}
+		}, isHighPriority: true);
+		Task timeoutTask = Task.Delay(TimeSpan.FromSeconds(60));
+		Task completedTask = await Task.WhenAny(completion.Task, timeoutTask);
+		return completedTask == completion.Task ? await completion.Task : null;
 	}
 
 	public static void EnqueueRequest(string glbPath, DateTime lastModifiedUtc, string? blake3 = null, Action<string, Texture2D>? callback = null, bool isHighPriority = true)

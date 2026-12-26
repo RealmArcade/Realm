@@ -613,7 +613,7 @@ namespace Realm.Client.UI
 			_instanceManagerDialog = new InstanceManagerDialog(this);
 			_assetBrowserDialog = new AssetBrowserDialog(this);
 			_noiseTextureDialog = new NoiseTextureDialog(this);
-			_reference3DWorkflowDialog = new Reference3DWorkflowDialog(this);
+			_aiAssetWorkflowDialog = new AiAssetWorkflowDialog(this);
 			_convertGlbDialog = new ConvertGlbDialog(this);
 			_editorSettingsDialog = new EditorSettingsDialog(this);
 			_shaderEditorDialog = new ShaderEditorDialog(this);

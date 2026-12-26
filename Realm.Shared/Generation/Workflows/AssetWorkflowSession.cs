@@ -27,6 +27,8 @@ public class AssetWorkflowSession
 public static class AssetWorkflowSessionStore
 {
 	private static readonly object SyncRoot = new();
+	private static readonly Dictionary<string, AssetWorkflowSession> PendingSessions = new(StringComparer.Ordinal);
+	private static readonly HashSet<string> DeletedSessions = new(StringComparer.Ordinal);
 	private static readonly JsonSerializerOptions SerializerOptions = new() { WriteIndented = true };
 	private static readonly string DefaultAppDataRoot = Path.Combine(
 		Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -53,7 +55,7 @@ public static class AssetWorkflowSessionStore
 		return Path.Combine(stageDirectory, fileName);
 	}
 
-	public static AssetWorkflowSession Create(string workflowKind)
+	public static AssetWorkflowSession Create(string workflowKind, bool persist = true)
 	{
 		string now = DateTime.UtcNow.ToString("O");
 		var session = new AssetWorkflowSession
@@ -66,34 +68,74 @@ public static class AssetWorkflowSessionStore
 
 		lock (SyncRoot)
 		{
-			SaveUnlocked(session);
+			if (persist)
+			{
+				SaveUnlocked(session);
+			}
+			else
+			{
+				PendingSessions[session.SessionId] = session;
+			}
 		}
 
 		return session;
 	}
 
+	public static bool EnsurePersisted(string sessionId)
+	{
+		if (string.IsNullOrWhiteSpace(sessionId)) return false;
+		string trimmedSessionId = sessionId.Trim();
+		lock (SyncRoot)
+		{
+			if (DeletedSessions.Contains(trimmedSessionId)) return false;
+			if (File.Exists(SessionFilePath(trimmedSessionId)))
+			{
+				PendingSessions.Remove(trimmedSessionId);
+				return true;
+			}
+			if (!PendingSessions.TryGetValue(trimmedSessionId, out AssetWorkflowSession? pendingSession)) return false;
+			SaveUnlocked(pendingSession);
+			return true;
+		}
+	}
+
+	public static bool IsDeleted(string sessionId)
+	{
+		if (string.IsNullOrWhiteSpace(sessionId)) return false;
+		string trimmedSessionId = sessionId.Trim();
+		lock (SyncRoot)
+		{
+			return DeletedSessions.Contains(trimmedSessionId);
+		}
+	}
+
 	public static AssetWorkflowSession? Load(string sessionId)
 	{
 		if (string.IsNullOrWhiteSpace(sessionId)) return null;
+		string trimmedSessionId = sessionId.Trim();
 		lock (SyncRoot)
 		{
-			return LoadUnlocked(sessionId);
+			if (DeletedSessions.Contains(trimmedSessionId)) return null;
+			if (PendingSessions.TryGetValue(trimmedSessionId, out AssetWorkflowSession? pendingSession)) return pendingSession;
+			return LoadUnlocked(trimmedSessionId);
 		}
 	}
 
 	public static IReadOnlyList<AssetWorkflowSession> List(string? workflowKind = null)
 	{
 		var sessions = new List<AssetWorkflowSession>();
-		if (!Directory.Exists(WorkflowsRoot)) return sessions;
-
-		string[] directoryPaths;
-		try
+		var listedSessionIds = new HashSet<string>(StringComparer.Ordinal);
+		string[] directoryPaths = Array.Empty<string>();
+		if (Directory.Exists(WorkflowsRoot))
 		{
-			directoryPaths = Directory.GetDirectories(WorkflowsRoot);
-		}
-		catch
-		{
-			return sessions;
+			try
+			{
+				directoryPaths = Directory.GetDirectories(WorkflowsRoot);
+			}
+			catch
+			{
+				directoryPaths = Array.Empty<string>();
+			}
 		}
 
 		lock (SyncRoot)
@@ -106,12 +148,22 @@ public static class AssetWorkflowSessionStore
 				{
 					AssetWorkflowSession? session = JsonSerializer.Deserialize<AssetWorkflowSession>(File.ReadAllText(sessionFilePath), SerializerOptions);
 					if (session == null) continue;
+					if (DeletedSessions.Contains(session.SessionId)) continue;
 					if (!string.IsNullOrWhiteSpace(workflowKind) && !string.Equals(session.WorkflowKind, workflowKind, StringComparison.Ordinal)) continue;
+					if (!listedSessionIds.Add(session.SessionId)) continue;
 					sessions.Add(session);
 				}
 				catch
 				{
 				}
+			}
+
+			foreach (AssetWorkflowSession pendingSession in PendingSessions.Values)
+			{
+				if (DeletedSessions.Contains(pendingSession.SessionId)) continue;
+				if (!string.IsNullOrWhiteSpace(workflowKind) && !string.Equals(pendingSession.WorkflowKind, workflowKind, StringComparison.Ordinal)) continue;
+				if (!listedSessionIds.Add(pendingSession.SessionId)) continue;
+				sessions.Add(pendingSession);
 			}
 		}
 
@@ -120,7 +172,7 @@ public static class AssetWorkflowSessionStore
 
 	public static AssetWorkflowSession GetOrCreateLatest(string workflowKind)
 	{
-		return List(workflowKind).FirstOrDefault() ?? Create(workflowKind);
+		return List(workflowKind).FirstOrDefault() ?? Create(workflowKind, persist: false);
 	}
 
 	public static bool Delete(string sessionId)
@@ -137,25 +189,36 @@ public static class AssetWorkflowSessionStore
 
 		lock (SyncRoot)
 		{
+			bool removedPending = PendingSessions.Remove(trimmedSessionId);
+			DeletedSessions.Add(trimmedSessionId);
 			string directoryPath = SessionDirectory(trimmedSessionId);
-			if (!Directory.Exists(directoryPath)) return false;
-			try
+			if (!Directory.Exists(directoryPath)) return removedPending;
+			for (int attempt = 0; attempt < 5; attempt++)
 			{
-				Directory.Delete(directoryPath, true);
-				return true;
+				try
+				{
+					Directory.Delete(directoryPath, true);
+					return true;
+				}
+				catch
+				{
+					Thread.Sleep(100);
+				}
 			}
-			catch
-			{
-				return false;
-			}
+			return false;
 		}
 	}
 
 	public static bool Update(string sessionId, Func<AssetWorkflowSession, bool> update)
 	{
+		if (string.IsNullOrWhiteSpace(sessionId)) return false;
+		string trimmedSessionId = sessionId.Trim();
 		lock (SyncRoot)
 		{
-			AssetWorkflowSession? session = LoadUnlocked(sessionId);
+			if (DeletedSessions.Contains(trimmedSessionId)) return false;
+			AssetWorkflowSession? session = PendingSessions.TryGetValue(trimmedSessionId, out AssetWorkflowSession? pendingSession)
+				? pendingSession
+				: LoadUnlocked(trimmedSessionId);
 			if (session == null) return false;
 			if (!update(session)) return false;
 			session.UpdatedUtc = DateTime.UtcNow.ToString("O");
@@ -168,6 +231,7 @@ public static class AssetWorkflowSessionStore
 	{
 		lock (SyncRoot)
 		{
+			if (DeletedSessions.Contains(session.SessionId)) return;
 			session.UpdatedUtc = DateTime.UtcNow.ToString("O");
 			SaveUnlocked(session);
 		}
@@ -195,5 +259,6 @@ public static class AssetWorkflowSessionStore
 		string temporaryPath = sessionFilePath + ".tmp";
 		File.WriteAllText(temporaryPath, JsonSerializer.Serialize(session, SerializerOptions));
 		File.Move(temporaryPath, sessionFilePath, true);
+		PendingSessions.Remove(session.SessionId);
 	}
 }

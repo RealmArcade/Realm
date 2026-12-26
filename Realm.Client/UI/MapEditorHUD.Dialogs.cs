@@ -23,6 +23,7 @@ using Realm.Ecs.Components.Terrain;
 using Realm.Ecs.Services;
 using Realm.EditorAPI;
 using Realm.Shared;
+using Realm.Shared.Generation.Workflows;
 using Realm.Shared.Distribution;
 using Realm.Shared.Metadata;
 using Realm.Shared.ModelOptimization;
@@ -284,9 +285,19 @@ namespace Realm.Client.UI
 			_noiseTextureDialog?.OpenWithCallback(onSaved);
 		}
 
-		public void OpenReference3DWorkflowDialog()
+		public void OpenAiAssetWorkflowDialog()
 		{
-			_reference3DWorkflowDialog?.OpenDialog();
+			_aiAssetWorkflowDialog?.OpenDialog();
+		}
+
+		public void OpenAiAssetWorkflowDialog(string workflowKind)
+		{
+			_aiAssetWorkflowDialog?.OpenWithWorkflow(workflowKind);
+		}
+
+		public void OpenAiAssetWorkflowDialogWithContext(string workflowKind, string referenceAssetPath, Action<string>? onAssetGenerated = null)
+		{
+			_aiAssetWorkflowDialog?.OpenWithContext(workflowKind, referenceAssetPath, onAssetGenerated);
 		}
 
 		public void OpenTemplateManagerDialog()

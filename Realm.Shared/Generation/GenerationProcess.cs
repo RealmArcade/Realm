@@ -1,12 +1,75 @@
 using System.Diagnostics;
 using System.Text;
+using Realm.Shared.Generation.Workflows;
 
 namespace Realm.Shared.Generation;
 
 public static class GenerationProcess
 {
+	private static readonly object SessionProcessSyncRoot = new();
+	private static readonly Dictionary<string, List<Process>> SessionProcesses = new(StringComparer.Ordinal);
+
+	public static void RegisterSessionProcess(string? sessionId, Process process)
+	{
+		if (string.IsNullOrWhiteSpace(sessionId)) return;
+		bool shouldKill;
+		lock (SessionProcessSyncRoot)
+		{
+			if (!SessionProcesses.TryGetValue(sessionId, out List<Process>? processes))
+			{
+				processes = new List<Process>();
+				SessionProcesses[sessionId] = processes;
+			}
+			processes.Add(process);
+			shouldKill = AssetWorkflowQueue.IsSessionCancelled(sessionId);
+		}
+		if (shouldKill) KillProcess(process);
+	}
+
+	public static void UnregisterSessionProcess(string? sessionId, Process process)
+	{
+		if (string.IsNullOrWhiteSpace(sessionId)) return;
+		lock (SessionProcessSyncRoot)
+		{
+			if (!SessionProcesses.TryGetValue(sessionId, out List<Process>? processes)) return;
+			processes.Remove(process);
+			if (processes.Count == 0) SessionProcesses.Remove(sessionId);
+		}
+	}
+
+	public static void KillSessionProcesses(string sessionId)
+	{
+		if (string.IsNullOrWhiteSpace(sessionId)) return;
+		List<Process>? processes;
+		lock (SessionProcessSyncRoot)
+		{
+			if (!SessionProcesses.TryGetValue(sessionId, out List<Process>? existing)) return;
+			processes = new List<Process>(existing);
+			SessionProcesses.Remove(sessionId);
+		}
+
+		foreach (Process process in processes)
+		{
+			KillProcess(process);
+		}
+	}
+
+	private static void KillProcess(Process process)
+	{
+		try
+		{
+			if (process.HasExited) return;
+			process.Kill(entireProcessTree: true);
+			process.WaitForExit(2000);
+		}
+		catch
+		{
+		}
+	}
+
 	public static int Run(ProcessStartInfo psi, Action<string>? log = null)
 	{
+		AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
 		using var proc = new Process { StartInfo = psi };
 		proc.OutputDataReceived += (_, e) =>
 		{
@@ -26,19 +89,29 @@ public static class GenerationProcess
 			throw new InvalidOperationException($"Failed to start process: {psi.FileName}");
 		}
 
-		if (psi.RedirectStandardInput)
+		string? sessionId = AssetWorkflowQueue.CurrentSessionId;
+		RegisterSessionProcess(sessionId, proc);
+		try
 		{
-			proc.StandardInput.Close();
-		}
+			if (psi.RedirectStandardInput)
+			{
+				proc.StandardInput.Close();
+			}
 
-		proc.BeginOutputReadLine();
-		proc.BeginErrorReadLine();
-		proc.WaitForExit();
-		return proc.ExitCode;
+			proc.BeginOutputReadLine();
+			proc.BeginErrorReadLine();
+			proc.WaitForExit();
+			return proc.ExitCode;
+		}
+		finally
+		{
+			UnregisterSessionProcess(sessionId, proc);
+		}
 	}
 
 	public static (int ExitCode, string StdOut, string StdErr) Capture(ProcessStartInfo psi)
 	{
+		AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
 		using var proc = new Process { StartInfo = psi };
 		var stdout = new StringBuilder();
 		var stderr = new StringBuilder();
@@ -56,15 +129,24 @@ public static class GenerationProcess
 			throw new InvalidOperationException($"Failed to start process: {psi.FileName}");
 		}
 
-		if (psi.RedirectStandardInput)
+		string? sessionId = AssetWorkflowQueue.CurrentSessionId;
+		RegisterSessionProcess(sessionId, proc);
+		try
 		{
-			proc.StandardInput.Close();
-		}
+			if (psi.RedirectStandardInput)
+			{
+				proc.StandardInput.Close();
+			}
 
-		proc.BeginOutputReadLine();
-		proc.BeginErrorReadLine();
-		proc.WaitForExit();
-		return (proc.ExitCode, stdout.ToString(), stderr.ToString());
+			proc.BeginOutputReadLine();
+			proc.BeginErrorReadLine();
+			proc.WaitForExit();
+			return (proc.ExitCode, stdout.ToString(), stderr.ToString());
+		}
+		finally
+		{
+			UnregisterSessionProcess(sessionId, proc);
+		}
 	}
 
 	public static ProcessStartInfo CreateInfo(string fileName, string? workingDirectory = null)

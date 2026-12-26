@@ -8,7 +8,7 @@ public record MeshGenerationRequest(
 	long Seed = -1,
 	int Steps = 5,
 	double GuidanceScale = 5.5,
-	int OctreeResolution = 256,
+	int OctreeResolution = 512,
 	int TargetFaceCount = 30000);
 
 public static class Hunyuan3DMeshModel

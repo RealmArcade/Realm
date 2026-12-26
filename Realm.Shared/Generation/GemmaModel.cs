@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using Realm.Shared.Generation.Workflows;
 
 namespace Realm.Shared.Generation;
 
@@ -31,6 +32,15 @@ public static class GemmaModel
 			return new TextModelResult(false, string.Empty, "Prompt is empty.");
 		}
 
+		string? currentSessionId = AssetWorkflowQueue.CurrentSessionId;
+		CancellationToken cancellationToken = currentSessionId != null
+			? AssetWorkflowQueue.GetSessionCancellationToken(currentSessionId)
+			: CancellationToken.None;
+		if (cancellationToken.IsCancellationRequested)
+		{
+			return new TextModelResult(false, string.Empty, "The generation session was deleted.");
+		}
+
 		try
 		{
 			EnsureServerRunning(log);
@@ -55,8 +65,8 @@ public static class GemmaModel
 			}
 
 			using var content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
-			using var response = Http.PostAsync($"{OllamaUrl}/api/generate", content).GetAwaiter().GetResult();
-			string body = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+			using var response = Http.PostAsync($"{OllamaUrl}/api/generate", content, cancellationToken).GetAwaiter().GetResult();
+			string body = response.Content.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult();
 			if (!response.IsSuccessStatusCode)
 			{
 				return new TextModelResult(false, string.Empty, $"Ollama returned {(int)response.StatusCode}: {body}");
@@ -67,6 +77,10 @@ public static class GemmaModel
 				? responseProperty.GetString() ?? string.Empty
 				: string.Empty;
 			return new TextModelResult(true, text);
+		}
+		catch (OperationCanceledException)
+		{
+			return new TextModelResult(false, string.Empty, "The generation session was deleted.");
 		}
 		catch (Exception ex)
 		{

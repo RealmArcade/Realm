@@ -19,7 +19,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=42, help="Random seed.")
     parser.add_argument("--steps", type=int, default=5, help="Inference steps for the turbo model.")
     parser.add_argument("--guidance-scale", type=float, default=5.5, help="Guidance scale.")
-    parser.add_argument("--octree-resolution", type=int, default=256, help="VAE octree resolution.")
+    parser.add_argument("--octree-resolution", type=int, default=512, help="VAE octree resolution.")
     parser.add_argument("--num-chunks", type=int, default=8000, help="VAE decode chunk count.")
     parser.add_argument("--mc-level", type=float, default=0.0, help="Marching cubes level.")
     parser.add_argument("--target-face-count", type=int, default=30000, help="Decimate the mesh to at most this face count; 0 disables.")

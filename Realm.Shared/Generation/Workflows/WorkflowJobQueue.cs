@@ -11,7 +11,8 @@ public enum WorkflowJobState
 	Queued,
 	Running,
 	Succeeded,
-	Failed
+	Failed,
+	Cancelled
 }
 
 public class WorkflowJobSnapshot
@@ -54,14 +55,79 @@ public static class AssetWorkflowQueue
 		public WorkflowJobState State { get; set; }
 		public string? Error { get; set; }
 		public string? StatusText { get; set; }
+		public bool Cancelled { get; set; }
 	}
 
 	private static readonly object SyncRoot = new();
 	private static readonly List<QueueEntry> Entries = new();
+	private static readonly HashSet<string> CancelledSessions = new(StringComparer.Ordinal);
+	private static readonly Dictionary<string, CancellationTokenSource> SessionCancellationSources = new(StringComparer.Ordinal);
 	private static long _nextSequence;
 	private static long _nextFrontOrder;
 	private static Thread? _workerThread;
 	private static bool _paused;
+	[ThreadStatic]
+	private static string? _currentSessionId;
+
+	public static string? CurrentSessionId => _currentSessionId;
+
+	public static bool IsSessionCancelled(string sessionId)
+	{
+		if (string.IsNullOrWhiteSpace(sessionId)) return false;
+		lock (SyncRoot)
+		{
+			return CancelledSessions.Contains(sessionId);
+		}
+	}
+
+	public static void ThrowIfCurrentSessionCancelled()
+	{
+		string? sessionId = _currentSessionId;
+		if (sessionId != null && IsSessionCancelled(sessionId))
+		{
+			throw new OperationCanceledException("The generation session was deleted.");
+		}
+	}
+
+	public static CancellationToken GetSessionCancellationToken(string sessionId)
+	{
+		if (string.IsNullOrWhiteSpace(sessionId)) return CancellationToken.None;
+		lock (SyncRoot)
+		{
+			if (CancelledSessions.Contains(sessionId)) return new CancellationToken(canceled: true);
+			if (!SessionCancellationSources.TryGetValue(sessionId, out CancellationTokenSource? source))
+			{
+				source = new CancellationTokenSource();
+				SessionCancellationSources[sessionId] = source;
+			}
+			return source.Token;
+		}
+	}
+
+	public static void CancelSession(string sessionId)
+	{
+		if (string.IsNullOrWhiteSpace(sessionId)) return;
+		CancellationTokenSource? cancellationSource = null;
+		lock (SyncRoot)
+		{
+			CancelledSessions.Add(sessionId);
+			Entries.RemoveAll(entry => string.Equals(entry.SessionId, sessionId, StringComparison.Ordinal) && entry.State == WorkflowJobState.Queued);
+			foreach (QueueEntry entry in Entries)
+			{
+				if (string.Equals(entry.SessionId, sessionId, StringComparison.Ordinal))
+				{
+					entry.Cancelled = true;
+				}
+			}
+			if (SessionCancellationSources.Remove(sessionId, out cancellationSource))
+			{
+				cancellationSource.Cancel();
+			}
+			Monitor.PulseAll(SyncRoot);
+		}
+
+		GenerationProcess.KillSessionProcesses(sessionId);
+	}
 
 	public static bool IsPaused
 	{
@@ -86,11 +152,20 @@ public static class AssetWorkflowQueue
 
 	public static void WaitWhilePaused()
 	{
+		string? sessionId = _currentSessionId;
 		lock (SyncRoot)
 		{
+			if (sessionId != null && CancelledSessions.Contains(sessionId))
+			{
+				throw new OperationCanceledException("The generation session was deleted.");
+			}
 			while (_paused)
 			{
 				Monitor.Wait(SyncRoot);
+				if (sessionId != null && CancelledSessions.Contains(sessionId))
+				{
+					throw new OperationCanceledException("The generation session was deleted.");
+				}
 			}
 		}
 	}
@@ -123,20 +198,25 @@ public static class AssetWorkflowQueue
 	{
 		if (requests.Count == 0) return Array.Empty<string>();
 
-		var entries = new List<QueueEntry>(requests.Count);
 		var jobIds = new List<string>(requests.Count);
 		lock (SyncRoot)
 		{
+			List<WorkflowJobRequest> activeRequests = requests
+				.Where(request => !CancelledSessions.Contains(request.SessionId) && !AssetWorkflowSessionStore.IsDeleted(request.SessionId))
+				.ToList();
+			if (activeRequests.Count == 0) return Array.Empty<string>();
+
+			var entries = new List<QueueEntry>(activeRequests.Count);
 			long frontStart = 0;
 			if (insertAtFront)
 			{
-				_nextFrontOrder -= requests.Count;
+				_nextFrontOrder -= activeRequests.Count;
 				frontStart = _nextFrontOrder;
 			}
 
-			for (int index = 0; index < requests.Count; index++)
+			for (int index = 0; index < activeRequests.Count; index++)
 			{
-				WorkflowJobRequest request = requests[index];
+				WorkflowJobRequest request = activeRequests[index];
 				var entry = new QueueEntry
 				{
 					JobId = Guid.NewGuid().ToString("N"),
@@ -220,28 +300,58 @@ public static class AssetWorkflowQueue
 			}
 
 			GenerationResult result;
+			bool cancelled;
+			_currentSessionId = entry.SessionId;
 			try
 			{
-				result = entry.Work(message => UpdateStatus(entry.JobId, message));
+				if (entry.Cancelled || IsSessionCancelled(entry.SessionId) || AssetWorkflowSessionStore.IsDeleted(entry.SessionId))
+				{
+					result = new GenerationResult(false, Error: "The generation session was deleted.");
+				}
+				else
+				{
+					result = entry.Work(message => UpdateStatus(entry.JobId, message));
+				}
 			}
 			catch (Exception ex)
 			{
 				result = new GenerationResult(false, Error: ex.Message);
 			}
+			finally
+			{
+				_currentSessionId = null;
+			}
 
 			lock (SyncRoot)
 			{
-				entry.Error = result.Success ? null : result.Error;
-				entry.State = result.Success ? WorkflowJobState.Succeeded : WorkflowJobState.Failed;
-				entry.StatusText = result.Success ? "Done" : "Failed";
+				cancelled = entry.Cancelled
+					|| entry.State == WorkflowJobState.Cancelled
+					|| CancelledSessions.Contains(entry.SessionId)
+					|| AssetWorkflowSessionStore.IsDeleted(entry.SessionId);
+				if (cancelled)
+				{
+					entry.Cancelled = true;
+					entry.Error = null;
+					entry.State = WorkflowJobState.Cancelled;
+					entry.StatusText = "Cancelled";
+				}
+				else
+				{
+					entry.Error = result.Success ? null : result.Error;
+					entry.State = result.Success ? WorkflowJobState.Succeeded : WorkflowJobState.Failed;
+					entry.StatusText = result.Success ? "Done" : "Failed";
+				}
 				TrimFinishedEntries();
 			}
 
-			if (entry.OnCompleted != null)
+			if (!cancelled && entry.OnCompleted != null)
 			{
 				try
 				{
-					entry.OnCompleted(result);
+					if (!IsSessionCancelled(entry.SessionId) && !AssetWorkflowSessionStore.IsDeleted(entry.SessionId))
+					{
+						entry.OnCompleted(result);
+					}
 				}
 				catch
 				{
@@ -271,7 +381,7 @@ public static class AssetWorkflowQueue
 	private static void TrimFinishedEntries()
 	{
 		List<QueueEntry> finished = Entries
-			.Where(entry => entry.State == WorkflowJobState.Succeeded || entry.State == WorkflowJobState.Failed)
+			.Where(entry => entry.State == WorkflowJobState.Succeeded || entry.State == WorkflowJobState.Failed || entry.State == WorkflowJobState.Cancelled)
 			.OrderBy(entry => entry.Sequence)
 			.ToList();
 		int removeCount = finished.Count - MaximumFinishedJobCount;

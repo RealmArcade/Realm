@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -94,7 +94,7 @@ public partial class AssetManagerDialog
 		_btnConvertFormat.Name = "BtnConvertFormat_Button";
 		_btnGenerateAiOnline = AddButton(actionsRow, $"{UnicodeIcons.CLOUD} {TranslationServer.Translate("AI Generator (online)")} {UnicodeIcons.CHEVRON_DOWN}", () => ShowGenerateAiOnlineMenu(), "Generate a new asset online in your browser", 11, new Vector2(190, 26));
 		_btnGenerateAiOnline.Name = "BtnGenerateAiOnline_Button";
-		_btnGenerateAiLocal = AddButton(actionsRow, $"{UnicodeIcons.DESKTOP} {TranslationServer.Translate("AI Generator (local)")} {UnicodeIcons.CHEVRON_DOWN}", () => ShowGenerateAiLocalMenu(), "Generate assets locally with built-in generators", 11, new Vector2(190, 26));
+		_btnGenerateAiLocal = AddButton(actionsRow, $"{UnicodeIcons.DESKTOP} {TranslationServer.Translate("AI Generator (local)")}", () => Hud?.OpenAiAssetWorkflowDialog(), "Generate assets locally with built-in generators", 11, new Vector2(190, 26));
 		_btnGenerateAiLocal.Name = "BtnGenerateAiLocal_Button";
 
 		BodyContainer.AddChild(actionsRow);
@@ -118,8 +118,6 @@ public partial class AssetManagerDialog
 			_importShaderMenu.ItemSelected += (index, _) => OnImportShaderSelected((int)index);
 			_generateAiOnlineMenu = new DropdownSuggestionList(Hud, _btnGenerateAiOnline) { MinWidth = 190.0f, RowHeight = 24.0f };
 			_generateAiOnlineMenu.ItemSelected += (index, _) => OnGenerateAiOnlineSelected((int)index);
-			_generateAiLocalMenu = new DropdownSuggestionList(Hud, _btnGenerateAiLocal) { MinWidth = 190.0f, RowHeight = 24.0f };
-			_generateAiLocalMenu.ItemSelected += (index, _) => OnGenerateAiLocalSelected((int)index);
 		}
 
 		VisibilityChanged += () =>
@@ -127,7 +125,6 @@ public partial class AssetManagerDialog
 			if (Visible) return;
 			_convertFormatMenu?.Hide();
 			_generateAiOnlineMenu?.Hide();
-			_generateAiLocalMenu?.Hide();
 			_importShaderMenu?.Hide();
 		};
 

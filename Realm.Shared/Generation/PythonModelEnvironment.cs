@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Text;
+using Realm.Shared.Generation.Workflows;
 
 namespace Realm.Shared.Generation;
 
@@ -252,6 +253,7 @@ public static class PythonModelEnvironment
 
 	private static (int ExitCode, string Tail) RunCapturing(ProcessStartInfo psi, Action<string>? log)
 	{
+		AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
 		using var process = new Process { StartInfo = psi };
 		var tail = new StringBuilder();
 		void AppendLine(string? line)
@@ -272,13 +274,22 @@ public static class PythonModelEnvironment
 			throw new InvalidOperationException($"Failed to start process: {psi.FileName}");
 		}
 
-		if (psi.RedirectStandardInput) process.StandardInput.Close();
-		process.BeginOutputReadLine();
-		process.BeginErrorReadLine();
-		process.WaitForExit();
-		lock (tail)
+		string? sessionId = AssetWorkflowQueue.CurrentSessionId;
+		GenerationProcess.RegisterSessionProcess(sessionId, process);
+		try
 		{
-			return (process.ExitCode, tail.ToString().Trim());
+			if (psi.RedirectStandardInput) process.StandardInput.Close();
+			process.BeginOutputReadLine();
+			process.BeginErrorReadLine();
+			process.WaitForExit();
+			lock (tail)
+			{
+				return (process.ExitCode, tail.ToString().Trim());
+			}
+		}
+		finally
+		{
+			GenerationProcess.UnregisterSessionProcess(sessionId, process);
 		}
 	}
 

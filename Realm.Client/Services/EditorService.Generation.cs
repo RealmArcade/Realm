@@ -109,21 +109,26 @@ public partial class EditorService
 		string subject,
 		string assetKind = "Prop",
 		string[]? styleValues = null,
-		string sessionId = "")
+		string sessionId = "",
+		string[]? genderValues = null,
+		bool teamColorMask = true)
 	{
 		if (!Enum.TryParse(assetKind, true, out ReferenceAssetKind kind))
 		{
-			return new AiAssetGenerationLaunchResult(false, $"Unknown asset kind '{assetKind}'. Allowed: Prop, Character.", sessionId ?? string.Empty, string.Empty, Array.Empty<string>());
+			return new AiAssetGenerationLaunchResult(false, $"Unknown asset kind '{assetKind}'. Allowed: Prop, Character, Building, Weapon, Projectile.", sessionId ?? string.Empty, string.Empty, Array.Empty<string>());
 		}
 
-		if (!TryResolvePromptOptionValues("style", styleValues, out List<string> resolvedStyles, out string styleError))
+		if (!TryResolvePromptOptionValues("style", styleValues, GameSettings.ReferenceStyleSelections, out List<string> resolvedStyles, out string styleError))
 			return new AiAssetGenerationLaunchResult(false, styleError, sessionId ?? string.Empty, string.Empty, Array.Empty<string>());
+		if (!TryResolvePromptOptionValues("gender", genderValues, null, out List<string> resolvedGenders, out string genderError))
+			return new AiAssetGenerationLaunchResult(false, genderError, sessionId ?? string.Empty, string.Empty, Array.Empty<string>());
 
 		var selections = new Dictionary<string, IReadOnlyList<string>>
 		{
-			["style"] = resolvedStyles
+			["style"] = resolvedStyles,
+			["gender"] = resolvedGenders
 		};
-		List<string> prompts = ReferencePromptBuilder.Expand(kind, subject, selections, randomizeOrder: true)
+		List<string> prompts = ReferencePromptBuilder.Expand(kind, subject, selections, randomizeOrder: true, teamColorMask: teamColorMask)
 			.Select(prompt => prompt.Trim())
 			.Where(prompt => prompt.Length > 0)
 			.ToList();
@@ -138,16 +143,113 @@ public partial class EditorService
 		AssetWorkflowQueue.SetPaused(false);
 		string jobId = AssetWorkflowService.QueuePromptEnhancement(resolvedSessionId, fallbackPrompts, WorkflowJobPriority.Foreground, enhancedPrompts =>
 		{
+			if (AssetWorkflowSessionStore.IsDeleted(resolvedSessionId) || AssetWorkflowSessionStore.Load(resolvedSessionId) == null) return;
 			List<string> finalPrompts = enhancedPrompts != null && enhancedPrompts.Count > 0
 				? enhancedPrompts.Select(prompt => prompt.Trim()).Where(prompt => prompt.Length > 0).ToList()
 				: fallbackPrompts;
 			if (finalPrompts.Count > 0)
 			{
-				AssetWorkflowService.QueueReferenceImageBatch(resolvedSessionId, finalPrompts, WorkflowJobPriority.Foreground, 1024, 1024);
+				AssetWorkflowService.QueueReferenceImageBatch(resolvedSessionId, finalPrompts, WorkflowJobPriority.Foreground, 1024, 1024, kind.ToString());
 			}
-		});
+		}, kind);
 
 		return new AiAssetGenerationLaunchResult(true, string.Empty, resolvedSessionId, jobId, prompts.ToArray());
+	}
+
+	public AiAssetGenerationLaunchResult GenerateAiAsset(
+		string workflowKind,
+		string subject,
+		string variant = "",
+		string sessionId = "")
+	{
+		if (!AssetWorkflowDefinitions.TryGet(workflowKind, out AssetWorkflowDescriptor descriptor))
+		{
+			return new AiAssetGenerationLaunchResult(false, $"Unknown workflow kind '{workflowKind}'.", sessionId ?? string.Empty, string.Empty, Array.Empty<string>());
+		}
+		if (descriptor.OutputKind == AssetWorkflowOutputKind.Reference3D)
+		{
+			return new AiAssetGenerationLaunchResult(false, "Use GenerateAiAssetImages and GenerateAiAssetMesh for the 3D mesh workflow.", sessionId ?? string.Empty, string.Empty, Array.Empty<string>());
+		}
+		if (string.IsNullOrWhiteSpace(subject))
+		{
+			return new AiAssetGenerationLaunchResult(false, "Subject is empty.", sessionId ?? string.Empty, string.Empty, Array.Empty<string>());
+		}
+
+		string resolvedSessionId = ResolveWorkflowSession(sessionId, workflowKind, out AssetWorkflowSession? session, out string sessionError);
+		if (session == null)
+		{
+			return new AiAssetGenerationLaunchResult(false, sessionError, resolvedSessionId, string.Empty, Array.Empty<string>());
+		}
+		string normalizedVariant = AssetWorkflowDefinitions.NormalizeVariant(descriptor, variant);
+		AssetWorkflowQueue.SetPaused(false);
+		string jobId = AssetWorkflowService.QueueWorkflowGeneration(
+			resolvedSessionId,
+			workflowKind,
+			subject,
+			normalizedVariant,
+			WorkflowJobPriority.Foreground);
+		if (string.IsNullOrEmpty(jobId))
+		{
+			return new AiAssetGenerationLaunchResult(false, "The generation session was deleted or the workflow could not be queued.", resolvedSessionId, string.Empty, Array.Empty<string>());
+		}
+		return new AiAssetGenerationLaunchResult(true, string.Empty, resolvedSessionId, jobId, [subject.Trim()]);
+	}
+
+	public AiAssetGenerationLaunchResult GenerateAiAssetDecals(string subject, string sessionId = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.Decals, subject, string.Empty, sessionId);
+
+	public AiAssetGenerationLaunchResult GenerateAiAssetTilesheets(string subject, string sessionId = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.Tilesheets, subject, string.Empty, sessionId);
+
+	public AiAssetGenerationLaunchResult GenerateAiAssetIcons(string subject, string sessionId = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.Icons, subject, string.Empty, sessionId);
+
+	public AiAssetGenerationLaunchResult GenerateAiAssetSoundEffects(string subject, string sessionId = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.SoundEffects, subject, string.Empty, sessionId);
+
+	public AiAssetGenerationLaunchResult GenerateAiAssetMusic(string subject, string sessionId = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.Music, subject, string.Empty, sessionId);
+
+	public AiAssetGenerationLaunchResult GenerateAiAssetVoiceLines(string subject, string sessionId = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.VoiceLines, subject, string.Empty, sessionId);
+
+	public AiAssetGenerationLaunchResult GenerateAiAssetSpellSpritesheets(string subject, string sessionId = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.SpellSpritesheets, subject, string.Empty, sessionId);
+
+	public AiAssetGenerationLaunchResult GenerateAiAssetSkyboxes(string subject, string sessionId = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.Skyboxes, subject, string.Empty, sessionId);
+
+	public AiAssetGenerationLaunchResult GenerateAiAssetRibbons(string subject, string sessionId = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.Ribbons, subject, string.Empty, sessionId);
+
+	public AiAssetGenerationLaunchResult GenerateAiAssetVfx(string subject, string variant = AssetWorkflowDefinitions.RadialVariant, string sessionId = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.Vfx, subject, variant, sessionId);
+
+	public AiAssetGenerationLaunchResult GenerateAiAssetVfxRadial(string subject, string sessionId = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.Vfx, subject, AssetWorkflowDefinitions.RadialVariant, sessionId);
+
+	public AiAssetGenerationLaunchResult GenerateAiAssetVfxVertical(string subject, string sessionId = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.Vfx, subject, AssetWorkflowDefinitions.VerticalVariant, sessionId);
+
+	public EditorOperationResult FinalizeAiAsset(
+		string versionId = "",
+		string assetName = "",
+		string sessionId = "")
+	{
+		string resolvedSessionId = ResolveWorkflowSession(sessionId, string.Empty, out AssetWorkflowSession? session, out string sessionError);
+		if (session == null) return EditorOperationResult.Failed(sessionError);
+		string workspacePath = string.IsNullOrEmpty(_editingDirectory) ? GetWorkspacePath() : _editingDirectory;
+		if (string.IsNullOrWhiteSpace(workspacePath)) return EditorOperationResult.Failed("No map workspace is open.");
+		AssetWorkflowQueue.SetPaused(false);
+		bool queued = AssetFinalizeService.QueueWorkflowFinalization(
+			resolvedSessionId,
+			versionId ?? string.Empty,
+			workspacePath,
+			assetName ?? string.Empty,
+			WorkflowJobPriority.Foreground,
+			null,
+			out string queueError);
+		return queued ? EditorOperationResult.Succeeded() : EditorOperationResult.Failed(queueError);
 	}
 
 	public EditorOperationResult GenerateAiAssetMesh(string referenceVersionId = "", string sessionId = "")
@@ -171,18 +273,58 @@ public partial class EditorService
 			: EditorOperationResult.Failed("The selected reference image version was not found or its file is missing.");
 	}
 
-	public AiAssetGenerationStatus GetAiAssetGenerationStatus(string sessionId = "")
+	public EditorOperationResult FinalizeAiAssetMesh(
+		string texturedVersionId = "",
+		string assetName = "",
+		string assetKind = "",
+		string maskColor = "#FF00FF",
+		bool autoRig = true,
+		bool applyPlayerColor = true,
+		string sessionId = "")
+	{
+		string resolvedSessionId = ResolveWorkflowSession(sessionId, out AssetWorkflowSession? session, out string sessionError);
+		if (session == null) return EditorOperationResult.Failed(sessionError);
+
+		ReferenceAssetKind? requestedKind = null;
+		if (!string.IsNullOrWhiteSpace(assetKind))
+		{
+			if (!Enum.TryParse(assetKind, true, out ReferenceAssetKind parsedKind))
+			{
+				return EditorOperationResult.Failed($"Unknown asset kind '{assetKind}'. Allowed: Prop, Character, Building, Weapon, Projectile.");
+			}
+			requestedKind = parsedKind;
+		}
+
+		string workspacePath = string.IsNullOrEmpty(_editingDirectory) ? GetWorkspacePath() : _editingDirectory;
+		if (string.IsNullOrWhiteSpace(workspacePath)) return EditorOperationResult.Failed("No map workspace is open.");
+		AssetWorkflowQueue.SetPaused(false);
+		bool queued = AssetFinalizeService.QueueFinalization(
+			resolvedSessionId,
+			texturedVersionId ?? string.Empty,
+			workspacePath,
+			assetName ?? string.Empty,
+			requestedKind,
+			autoRig,
+			applyPlayerColor,
+			maskColor,
+			WorkflowJobPriority.Foreground,
+			out string queueError);
+		return queued ? EditorOperationResult.Succeeded() : EditorOperationResult.Failed(queueError);
+	}
+
+	public AiAssetGenerationStatus GetAiAssetGenerationStatus(string sessionId = "", string workflowKind = "")
 	{
 		AssetWorkflowSession? session;
 		if (string.IsNullOrWhiteSpace(sessionId))
 		{
-			session = AssetWorkflowSessionStore.List(AssetWorkflowService.Reference3DWorkflowKind).FirstOrDefault();
-			if (session == null) return new AiAssetGenerationStatus(string.Empty, "NotFound", "No generation session exists yet.", Array.Empty<AiAssetGenerationJobInfo>(), Array.Empty<AiAssetGenerationVersionInfo>(), Array.Empty<AiAssetGenerationVersionInfo>());
+			string lookupKind = string.IsNullOrWhiteSpace(workflowKind) ? AssetWorkflowService.Reference3DWorkflowKind : workflowKind.Trim();
+			session = AssetWorkflowSessionStore.List(lookupKind).FirstOrDefault();
+			if (session == null) return CreateStatusFailure(string.Empty, "NotFound", "No generation session exists yet.");
 		}
 		else
 		{
 			session = AssetWorkflowSessionStore.Load(sessionId.Trim());
-			if (session == null) return new AiAssetGenerationStatus(sessionId, "NotFound", $"Generation session '{sessionId}' was not found.", Array.Empty<AiAssetGenerationJobInfo>(), Array.Empty<AiAssetGenerationVersionInfo>(), Array.Empty<AiAssetGenerationVersionInfo>());
+			if (session == null) return CreateStatusFailure(sessionId, "NotFound", $"Generation session '{sessionId}' was not found.");
 		}
 
 		AiAssetGenerationJobInfo[] jobs = AssetWorkflowQueue.GetJobs(session.SessionId)
@@ -196,6 +338,25 @@ public partial class EditorService
 			.Where(version => version.Stage == AssetWorkflowService.TexturedMeshStage)
 			.Select(ToVersionInfo)
 			.ToArray();
+		AiAssetGenerationVersionInfo[] finalizedAssets = session.Versions
+			.Where(version => version.Stage == AssetWorkflowService.FinalizeStage)
+			.Select(ToVersionInfo)
+			.ToArray();
+		AiAssetGenerationVersionInfo[] generatedOutputs;
+		if (AssetWorkflowDefinitions.TryGet(session.WorkflowKind, out AssetWorkflowDescriptor descriptor))
+		{
+			string outputStage = descriptor.OutputKind == AssetWorkflowOutputKind.Reference3D
+				? AssetWorkflowService.TexturedMeshStage
+				: descriptor.OutputStage;
+			generatedOutputs = session.Versions
+				.Where(version => string.Equals(version.Stage, outputStage, StringComparison.Ordinal))
+				.Select(ToVersionInfo)
+				.ToArray();
+		}
+		else
+		{
+			generatedOutputs = Array.Empty<AiAssetGenerationVersionInfo>();
+		}
 
 		bool active = jobs.Any(job => job.State == nameof(WorkflowJobState.Queued) || job.State == nameof(WorkflowJobState.Running));
 		string[] failedErrors = jobs
@@ -211,12 +372,38 @@ public partial class EditorService
 					: "Idle";
 		string error = failedErrors.Length > 0 ? string.Join("; ", failedErrors) : string.Empty;
 
-		return new AiAssetGenerationStatus(session.SessionId, state, error, jobs, referenceImages, texturedModels);
+		return new AiAssetGenerationStatus(
+			session.SessionId,
+			state,
+			error,
+			jobs,
+			referenceImages,
+			texturedModels,
+			finalizedAssets.Where(version => string.Equals(session.WorkflowKind, AssetWorkflowService.Reference3DWorkflowKind, StringComparison.Ordinal)).ToArray(),
+			session.WorkflowKind,
+			generatedOutputs,
+			finalizedAssets);
+	}
+
+	private static AiAssetGenerationStatus CreateStatusFailure(string sessionId, string state, string error)
+	{
+		return new AiAssetGenerationStatus(
+			sessionId,
+			state,
+			error,
+			Array.Empty<AiAssetGenerationJobInfo>(),
+			Array.Empty<AiAssetGenerationVersionInfo>(),
+			Array.Empty<AiAssetGenerationVersionInfo>(),
+			Array.Empty<AiAssetGenerationVersionInfo>(),
+			string.Empty,
+			Array.Empty<AiAssetGenerationVersionInfo>(),
+			Array.Empty<AiAssetGenerationVersionInfo>());
 	}
 
 	private static bool TryResolvePromptOptionValues(
 		string groupKey,
 		string[]? requestedValues,
+		IReadOnlyList<string>? fallbackValues,
 		out List<string> resolvedValues,
 		out string error)
 	{
@@ -229,7 +416,7 @@ public partial class EditorService
 			return false;
 		}
 
-		string[] requested = requestedValues ?? GameSettings.ReferenceStyleSelections.ToArray();
+		IReadOnlyList<string> requested = requestedValues ?? fallbackValues ?? Array.Empty<string>();
 
 		foreach (string requestedValue in requested)
 		{
@@ -248,10 +435,16 @@ public partial class EditorService
 
 	private static string ResolveWorkflowSession(string sessionId, out AssetWorkflowSession? session, out string error)
 	{
+		return ResolveWorkflowSession(sessionId, AssetWorkflowService.Reference3DWorkflowKind, out session, out error);
+	}
+
+	private static string ResolveWorkflowSession(string sessionId, string workflowKind, out AssetWorkflowSession? session, out string error)
+	{
 		error = string.Empty;
 		if (string.IsNullOrWhiteSpace(sessionId))
 		{
-			session = AssetWorkflowService.StartOrResume(AssetWorkflowService.Reference3DWorkflowKind);
+			string resolvedKind = string.IsNullOrWhiteSpace(workflowKind) ? AssetWorkflowService.Reference3DWorkflowKind : workflowKind.Trim();
+			session = AssetWorkflowService.StartOrResume(resolvedKind);
 			return session.SessionId;
 		}
 
@@ -260,6 +453,12 @@ public partial class EditorService
 		if (session == null)
 		{
 			error = $"Generation session '{trimmedSessionId}' was not found.";
+			return trimmedSessionId;
+		}
+		if (!string.IsNullOrWhiteSpace(workflowKind) && !string.Equals(session.WorkflowKind, workflowKind.Trim(), StringComparison.Ordinal))
+		{
+			error = $"Generation session '{trimmedSessionId}' belongs to workflow '{session.WorkflowKind}', not '{workflowKind}'.";
+			session = null;
 			return trimmedSessionId;
 		}
 

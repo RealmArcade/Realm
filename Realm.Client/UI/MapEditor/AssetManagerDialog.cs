@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -41,7 +41,6 @@ public partial class AssetManagerDialog : AssetGridDialogBase
 
 	private DropdownSuggestionList _convertFormatMenu = null!;
 	private DropdownSuggestionList _generateAiOnlineMenu = null!;
-	private DropdownSuggestionList _generateAiLocalMenu = null!;
 	private DropdownSuggestionList _importShaderMenu = null!;
 
 	private Label _lblEmptyState = null!;
@@ -107,7 +106,6 @@ public partial class AssetManagerDialog : AssetGridDialogBase
 		AssetThumbnailProvider.ThumbnailGenerated -= OnThumbnailGenerated;
 		_convertFormatMenu?.Free();
 		_generateAiOnlineMenu?.Free();
-		_generateAiLocalMenu?.Free();
 		_importShaderMenu?.Free();
 		base._ExitTree();
 	}
@@ -117,7 +115,6 @@ public partial class AssetManagerDialog : AssetGridDialogBase
 		StopAudio();
 		_convertFormatMenu?.Hide();
 		_generateAiOnlineMenu?.Hide();
-		_generateAiLocalMenu?.Hide();
 		_importShaderMenu?.Hide();
 		base.CloseDialog();
 	}
@@ -221,28 +218,6 @@ public partial class AssetManagerDialog : AssetGridDialogBase
 		if (index < 0 || index >= GenerateAiAssetUrls.Length) return;
 
 		OS.ShellOpen(GenerateAiAssetUrls[index]);
-	}
-
-	private void ShowGenerateAiLocalMenu()
-	{
-		_generateAiLocalMenu?.ShowItems(new[]
-		{
-			TranslationServer.Translate("Generate Noise").ToString(),
-			TranslationServer.Translate("3D Mesh").ToString()
-		});
-	}
-
-	private void OnGenerateAiLocalSelected(int index)
-	{
-		switch (index)
-		{
-			case 0:
-				Hud?.OpenNoiseTextureDialog((_) => RefreshAssetList());
-				break;
-			case 1:
-				Hud?.OpenReference3DWorkflowDialog();
-				break;
-		}
 	}
 
 	private string GetWorkspacePath()
