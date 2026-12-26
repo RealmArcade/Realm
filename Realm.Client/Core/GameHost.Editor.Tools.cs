@@ -36,30 +36,7 @@ namespace Realm.Client.Core
 			GameContext.EditorService.Clump.TickCooldown(fDelta);
 
 			var mousePos = EditorPointer.Position;
-			var terrainHit = RaycastTerrainFromMouse(mousePos);
-			Vector3 hitPos = Vector3.Zero;
-			bool hasHit = false;
-
-			if (terrainHit != null && terrainHit.ContainsKey("position"))
-			{
-				hitPos = terrainHit["position"].AsVector3();
-				hasHit = true;
-			}
-			else
-			{
-				var camera = GetViewport().GetCamera3D();
-				if (camera != null)
-				{
-					var from = camera.ProjectRayOrigin(mousePos);
-					var normal = camera.ProjectRayNormal(mousePos);
-					if (Mathf.Abs(normal.Y) > 0.0001f)
-					{
-						float t = (0.0f - from.Y) / normal.Y;
-						hitPos = from + normal * t;
-						hasHit = true;
-					}
-				}
-			}
+			bool hasHit = TryResolveEditorPointerPosition(mousePos, out Vector3 hitPos);
 
 			if (hasHit)
 			{
@@ -75,6 +52,32 @@ namespace Realm.Client.Core
 			}
 
 			ProcessMapEditorPhysics(fDelta);
+		}
+
+		private bool TryResolveEditorPointerPosition(Vector2 mousePos, out Vector3 hitPos)
+		{
+			var terrainHit = RaycastTerrainFromMouse(mousePos);
+			if (terrainHit != null && terrainHit.ContainsKey("position"))
+			{
+				hitPos = terrainHit["position"].AsVector3();
+				return true;
+			}
+
+			var camera = GetViewport().GetCamera3D();
+			if (camera != null)
+			{
+				var from = camera.ProjectRayOrigin(mousePos);
+				var normal = camera.ProjectRayNormal(mousePos);
+				if (Mathf.Abs(normal.Y) > 0.0001f)
+				{
+					float t = (0.0f - from.Y) / normal.Y;
+					hitPos = from + normal * t;
+					return true;
+				}
+			}
+
+			hitPos = Vector3.Zero;
+			return false;
 		}
 
 		private void HandleMapEditorTerrainHit(Vector3 hitPos)

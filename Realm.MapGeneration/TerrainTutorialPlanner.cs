@@ -1575,34 +1575,38 @@ public static class TerrainTutorialPlanner
 			}
 		}
 
-		if (!differs)
+		if (differs)
 		{
-			return;
+			var edit = new PlannedEdit
+			{
+				Kind = EditKind.Pathing,
+				Tool = "PaintPathing",
+				ToolFamily = "PaintPathing",
+				BrushRadius = Math.Max(context.Width, context.Depth) * QuadSize * 0.5f,
+				BrushStrength = 1f,
+				Square = true,
+				WorldX = 0f,
+				WorldY = 0f,
+				WorldZ = 0f,
+				Sequence = NextSequence(context),
+				RawPatch = new TerrainTutorialPatch
+				{
+					CellX = 0,
+					CellZ = 0,
+					CellWidth = context.Width,
+					CellDepth = context.Depth,
+					PathingCodes = pathing
+				}
+			};
+			EmitPatch(context, edit, edit.RawPatch);
+			UpdateCursor(context.Cursor, edit);
 		}
 
-		var edit = new PlannedEdit
+		context.Replay.Events.Add(new TerrainTutorialEvent
 		{
-			Kind = EditKind.Pathing,
-			Tool = "PaintPathing",
-			ToolFamily = "PaintPathing",
-			BrushRadius = Math.Max(context.Width, context.Depth) * QuadSize * 0.5f,
-			BrushStrength = 1f,
-			Square = true,
-			WorldX = 0f,
-			WorldY = 0f,
-			WorldZ = 0f,
-			Sequence = NextSequence(context),
-			RawPatch = new TerrainTutorialPatch
-			{
-				CellX = 0,
-				CellZ = 0,
-				CellWidth = context.Width,
-				CellDepth = context.Depth,
-				PathingCodes = pathing
-			}
-		};
-		EmitPatch(context, edit, edit.RawPatch);
-		UpdateCursor(context.Cursor, edit);
+			Kind = "mode",
+			Tool = "Raise"
+		});
 	}
 
 	private static void EmitPatch(BuildContext context, PlannedEdit edit, TerrainTutorialPatch? patch)
@@ -1695,7 +1699,16 @@ public static class TerrainTutorialPlanner
 		var rawEvents = new List<TerrainTutorialEvent>(context.Replay.Events);
 		foreach (TerrainTutorialEvent rawEvent in rawEvents)
 		{
-			TerrainTutorialToolConfig targetConfig = BuildTargetConfig(state.CurrentConfig, rawEvent);
+			TerrainTutorialToolConfig targetConfig;
+			if (rawEvent.Kind == "mode")
+			{
+				targetConfig = state.CurrentConfig.Clone();
+				targetConfig.Tool = rawEvent.Tool;
+				TransitionConfig(state, targetConfig);
+				continue;
+			}
+
+			targetConfig = BuildTargetConfig(state.CurrentConfig, rawEvent);
 			TransitionConfig(state, targetConfig);
 			rawEvent.Time = state.Time;
 			rawEvent.ToolConfigHash = state.CurrentConfig.ComputeHash();

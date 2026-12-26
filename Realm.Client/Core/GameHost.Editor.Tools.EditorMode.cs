@@ -244,6 +244,32 @@ namespace Realm.Client.Core
 			}
 		}
 
+		public void ShowEditorPaintCursorAtScreenPosition(Vector2 screenPosition)
+		{
+			if (!TryResolveEditorPointerPosition(screenPosition, out Vector3 worldPosition))
+			{
+				return;
+			}
+
+			ShowEditorPaintCursorAtWorldPosition(worldPosition);
+		}
+
+		public void ShowEditorPaintCursorAtWorldPosition(Vector3 worldPosition)
+		{
+			if (_paintCursor == null || !GodotObject.IsInstanceValid(_paintCursor)) return;
+
+			bool isVertexTool = IsVertexTool(ActiveEditorTool);
+			if (!IsTerrainTool(isVertexTool)) return;
+
+			Vector3 targetPos = GetBrushIndicatorTargetPosition(worldPosition, isVertexTool);
+			EditorPaintSurfaceMode? paintMode = ActiveEditorTool == EditorTool.PaintTexture
+				? ResolvePaintSurfaceMode()
+				: null;
+
+			_paintCursor.SetBrushShape(EditorBrushIsSquare);
+			_paintCursor.ShowAt(targetPos, EditorBrushRadius, paintMode);
+		}
+
 		private void UpdateBrushIndicator(Vector3 position)
 		{
 			if (_paintCursor == null) return;
@@ -261,12 +287,7 @@ namespace Realm.Client.Core
 				return;
 			}
 
-			Vector3 targetPos = GetBrushIndicatorTargetPosition(position, isVertexTool);
-			EditorPaintSurfaceMode? paintMode = ActiveEditorTool == EditorTool.PaintTexture
-				? ResolvePaintSurfaceMode()
-				: null;
-
-			_paintCursor.ShowAt(targetPos, EditorBrushRadius, paintMode);
+			ShowEditorPaintCursorAtWorldPosition(position);
 		}
 
 		public EditorPaintSurfaceMode ResolvePaintSurfaceMode()

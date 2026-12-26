@@ -55,6 +55,7 @@ public partial class TerrainTutorialReplay : Node
 	private string _activeTool = string.Empty;
 	private int _appliedEvents;
 	private int _placedProps;
+	private bool _dragCursorActive;
 	private bool _finished;
 
 	public override void _Ready()
@@ -429,19 +430,32 @@ public partial class TerrainTutorialReplay : Node
 			_pointerScreen = _pointerStartScreen.Lerp(targetScreen, t);
 			UpdatePointerScreen(_pointerScreen);
 
+			bool dragCursorAppliedThisFrame = false;
 			while (_eventIndex < _replay.Events.Count && _elapsed >= _replay.Events[_eventIndex].Time)
 			{
 				TerrainTutorialEvent currentEvent = _replay.Events[_eventIndex];
-				if (currentEvent.Kind == "tool_adjust" && currentEvent.AdjustmentRoute == "ux")
-				{
-					_pointerScreen = ResolveUxControlCenter(currentEvent.UxControlName);
-					UpdatePointerScreen(_pointerScreen);
-				}
-
+				_pointerScreen = ResolveEventTargetScreen(currentEvent);
+				UpdatePointerScreen(_pointerScreen);
 				_pointerStartScreen = _pointerScreen;
 				_lastEventTime = currentEvent.Time;
 				ApplyEvent(currentEvent);
 				_eventIndex++;
+				if (IsHeightDragCursorEvent(currentEvent))
+				{
+					_dragCursorActive = !string.Equals(currentEvent.DragPhase, "end", StringComparison.Ordinal);
+					dragCursorAppliedThisFrame = true;
+					GameContext.Host?.ShowEditorPaintCursorAtWorldPosition(new Vector3(currentEvent.WorldX, currentEvent.WorldY, currentEvent.WorldZ));
+				}
+				else
+				{
+					_dragCursorActive = false;
+					dragCursorAppliedThisFrame = false;
+				}
+			}
+
+			if (_dragCursorActive && !dragCursorAppliedThisFrame)
+			{
+				GameContext.Host?.ShowEditorPaintCursorAtScreenPosition(_pointerScreen);
 			}
 		}
 		else
@@ -462,6 +476,13 @@ public partial class TerrainTutorialReplay : Node
 			_overlay.LabelText = _labelText;
 			_overlay.QueueRedraw();
 		}
+	}
+
+	private static bool IsHeightDragCursorEvent(TerrainTutorialEvent tutorialEvent)
+	{
+		return tutorialEvent.Kind == "patch"
+		       && tutorialEvent.Tool == "Height"
+		       && !string.IsNullOrEmpty(tutorialEvent.DragPhase);
 	}
 
 	private Vector2 ResolveEventTargetScreen(TerrainTutorialEvent tutorialEvent)
