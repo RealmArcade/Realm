@@ -35,7 +35,7 @@ namespace Realm.Client.Core
 
 			GameContext.EditorService.Clump.TickCooldown(fDelta);
 
-			var mousePos = GetViewport().GetMousePosition();
+			var mousePos = GetEditorPointerPosition();
 			var terrainHit = RaycastTerrainFromMouse(mousePos);
 			Vector3 hitPos = Vector3.Zero;
 			bool hasHit = false;

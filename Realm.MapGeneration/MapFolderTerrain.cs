@@ -21,6 +21,8 @@ public class MapFolderTerrain
 
 	public byte[] WaterModes { get; set; } = Array.Empty<byte>();
 
+	public byte[] WaterProfileIndices { get; set; } = Array.Empty<byte>();
+
 	public int[] SplatIndices { get; set; } = Array.Empty<int>();
 
 	public int[] CliffSplatIndices { get; set; } = Array.Empty<int>();
