@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -240,6 +240,8 @@ namespace Realm.Client.UI
 			ApplyPaintSurfaceMode(nextMode);
 			ShowFeedback(string.Format(TranslationServer.Translate("Painting {0}"), TranslatePaintSurfaceMode(nextMode)));
 		}
+
+		public void SetPaintSurfaceModeExternal(EditorPaintSurfaceMode mode) => ApplyPaintSurfaceMode(mode);
 
 		private void ApplyPaintSurfaceMode(EditorPaintSurfaceMode mode)
 		{

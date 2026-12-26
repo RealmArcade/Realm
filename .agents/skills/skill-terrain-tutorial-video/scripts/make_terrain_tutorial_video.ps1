@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory = $true)][string]$MapFolder,
     [Parameter(Mandatory = $true)][string]$OutputFolder,
     [int]$Apm = 240,
-    [double]$PlaybackSpeed = 1.0,
+    [double]$PlaybackSpeed = 0.5,
     [int]$Fps = 60,
     [string]$MusicFile = "",
     [string]$AssetPack = $env:REALM_ASSET_PACK,

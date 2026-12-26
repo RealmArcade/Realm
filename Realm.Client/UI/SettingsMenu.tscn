@@ -532,12 +532,18 @@ theme_override_constants/h_separation = 24
 theme_override_constants/v_separation = 10
 columns = 3
 
-[node name="RecordReplaysChk" type="CheckBox" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox/Grid" unique_id=259637422]
+[node name="PruneOldReplaysLabel" type="Label" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox/Grid" unique_id=1049182736]
 layout_mode = 2
-size_flags_horizontal = 3
-focus_mode = 0
-theme_override_constants/h_separation = 8
-text = "Record Replays"
+text = "Prune old replays after days"
+
+[node name="PruneOldReplaysSpinBox" type="SpinBox" parent="CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox/Grid" unique_id=1598273645]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+min_value = 1.0
+max_value = 365.0
+step = 1.0
+value = 30.0
+rounded = true
 
 [node name="ButtonsRow" type="HBoxContainer" parent="CenterContainer/MainFrame/VBoxContainer" unique_id=1169438678]
 layout_mode = 2

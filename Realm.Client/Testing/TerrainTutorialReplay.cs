@@ -8,6 +8,7 @@ using Realm.Client.Core;
 using Realm.Client.Services;
 using Realm.Client.UI;
 using Realm.Ecs.Components.Terrain;
+using Realm.EditorAPI;
 using Realm.MapGeneration;
 using Realm.Shared.Maps;
 using Realm.Shared.Terrain;
@@ -42,7 +43,9 @@ public partial class TerrainTutorialReplay : Node
 	private int _eventIndex;
 	private double _elapsed;
 	private double _lastEventTime;
-	private Vector3 _lastEventWorld;
+	private Vector2 _pointerScreen;
+	private Vector2 _pointerStartScreen;
+	private int _defaultCliffIndex;
 	private bool _playing;
 	private bool _cameraFramed;
 	private float _postRollSeconds = 2.5f;
@@ -68,14 +71,19 @@ public partial class TerrainTutorialReplay : Node
 			ApplyArguments();
 			ReadReplay();
 			await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+			GameContext.SessionState.IsPlayingMapEditorReplay = true;
 			CreateOverlay();
 			EditorPointer.SetSource(_virtualPointer);
 			Input.MouseMode = Input.MouseModeEnum.Hidden;
 			await StartEditorAsync();
 			PrepareState();
+			ApplyBaselineToolConfig();
 			FrameCamera();
 			await ToSignal(GetTree().CreateTimer(1.0), SceneTreeTimer.SignalName.Timeout);
-			_lastEventWorld = Vector3.Zero;
+			Vector2 pointerCenter = GetViewport().GetVisibleRect().Size * 0.5f;
+			_pointerScreen = pointerCenter;
+			_pointerStartScreen = pointerCenter;
+			_lastEventTime = 0.0;
 			_playing = true;
 			while (!_finished)
 			{
@@ -92,6 +100,8 @@ public partial class TerrainTutorialReplay : Node
 		}
 		finally
 		{
+			GameContext.SessionState.SuppressStartupMapOnEditorOpen = false;
+			GameContext.SessionState.IsPlayingMapEditorReplay = false;
 			EditorPointer.Reset();
 			Input.MouseMode = Input.MouseModeEnum.Visible;
 			GetTree().Quit(exitCode);
@@ -169,6 +179,7 @@ public partial class TerrainTutorialReplay : Node
 			throw new InvalidOperationException("The editor world and UI did not start.");
 		}
 
+		GameContext.SessionState.SuppressStartupMapOnEditorOpen = true;
 		GameContext.UserInterface!.TransitionTo(GameScreen.MapEditorHUD);
 		bool hudReady = await WaitUntilAsync(() => GameContext.MapEditorHud != null, 10.0);
 		if (!hudReady)
@@ -178,6 +189,7 @@ public partial class TerrainTutorialReplay : Node
 
 		MapEditorHUD hud = GameContext.MapEditorHud!;
 		GameContext.SessionState.PendingNewMapOnEditorOpen = false;
+		GameContext.SessionState.SuppressStartupMapOnEditorOpen = false;
 		await AcceptCreatorAgreementAsync(hud);
 		await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 		if (!hud.LoadMapFolder(_startMap))
@@ -309,6 +321,52 @@ public partial class TerrainTutorialReplay : Node
 		{
 			_pathingCodes[index] = start.PathingCodes.Length == _pathingCodes.Length ? start.PathingCodes[index] : 44;
 		}
+
+		_defaultCliffIndex = start.Textures.Count > 1 ? 1 : 0;
+	}
+
+	private void ApplyBaselineToolConfig()
+	{
+		GameHost? editor = GameContext.Host;
+		MapEditorHUD? hud = GameContext.MapEditorHud;
+		if (editor == null)
+		{
+			return;
+		}
+
+		if (hud != null)
+		{
+			hud.SelectToolFromHotkey(EditorTool.Raise);
+		}
+		else
+		{
+			editor.ActiveEditorTool = EditorTool.Raise;
+		}
+
+		editor.EditorBrushRadius = 2f;
+		editor.EditorBrushStrength = 0.5f;
+		editor.EditorBrushIsSquare = true;
+		editor.EditorBlockMode = false;
+		editor.EditorBlockLevelHeight = 2f;
+		editor.EditorExactHeight = 0f;
+		editor.ActiveWaterProfileIndex = 0;
+		editor.ActivePlaceId = string.Empty;
+		if (GameContext.EditorService != null)
+		{
+			GameContext.EditorService.Tools.PaintTextureIndex = 0;
+			GameContext.EditorService.Tools.CliffPaintTextureIndex = _defaultCliffIndex;
+			GameContext.EditorService.Tools.WaterHeight = 0.9f;
+		}
+
+		hud?.SetPaintSurfaceModeExternal(EditorPaintSurfaceMode.GroundAndCliff);
+		hud?.UpdateBrushSizeExternal(2f);
+		hud?.UpdateBrushStrengthExternal(0.5f);
+		hud?.UpdateBrushShapeExternal(true);
+		hud?.UpdateBlockModeExternal(false);
+		hud?.UpdateBlockLevelHeightExternal(2f);
+		hud?.UpdateExactHeightExternal(0f);
+		hud?.UpdateTextureLabels();
+		_activeTool = "Raise";
 	}
 
 	private void FrameCamera()
@@ -364,17 +422,23 @@ public partial class TerrainTutorialReplay : Node
 		if (_eventIndex < _replay.Events.Count)
 		{
 			TerrainTutorialEvent nextEvent = _replay.Events[_eventIndex];
-			Vector3 nextWorld = new(nextEvent.WorldX, nextEvent.WorldY, nextEvent.WorldZ);
+			Vector2 targetScreen = ResolveEventTargetScreen(nextEvent);
 			double interval = nextEvent.Time - _lastEventTime;
 			float t = interval > 0.0001 ? (float)Math.Clamp((_elapsed - _lastEventTime) / interval, 0.0, 1.0) : 1f;
 			t = t * t * (3f - 2f * t);
-			Vector3 pointerWorld = _lastEventWorld.Lerp(nextWorld, t);
-			UpdatePointer(pointerWorld);
+			_pointerScreen = _pointerStartScreen.Lerp(targetScreen, t);
+			UpdatePointerScreen(_pointerScreen);
 
 			while (_eventIndex < _replay.Events.Count && _elapsed >= _replay.Events[_eventIndex].Time)
 			{
 				TerrainTutorialEvent currentEvent = _replay.Events[_eventIndex];
-				_lastEventWorld = new Vector3(currentEvent.WorldX, currentEvent.WorldY, currentEvent.WorldZ);
+				if (currentEvent.Kind == "tool_adjust" && currentEvent.AdjustmentRoute == "ux")
+				{
+					_pointerScreen = ResolveUxControlCenter(currentEvent.UxControlName);
+					UpdatePointerScreen(_pointerScreen);
+				}
+
+				_pointerStartScreen = _pointerScreen;
 				_lastEventTime = currentEvent.Time;
 				ApplyEvent(currentEvent);
 				_eventIndex++;
@@ -400,15 +464,85 @@ public partial class TerrainTutorialReplay : Node
 		}
 	}
 
-	private void UpdatePointer(Vector3 worldPosition)
+	private Vector2 ResolveEventTargetScreen(TerrainTutorialEvent tutorialEvent)
 	{
+		if (tutorialEvent.Kind == "tool_adjust")
+		{
+			if (tutorialEvent.AdjustmentRoute == "ux")
+			{
+				return ResolveUxControlCenter(tutorialEvent.UxControlName);
+			}
+
+			return _pointerStartScreen;
+		}
+
 		Camera3D? camera = GameContext.Host?.GetViewport().GetCamera3D();
 		if (camera == null)
 		{
-			return;
+			return _pointerScreen;
 		}
 
-		Vector2 screenPosition = camera.UnprojectPosition(worldPosition);
+		return camera.UnprojectPosition(new Vector3(tutorialEvent.WorldX, tutorialEvent.WorldY, tutorialEvent.WorldZ));
+	}
+
+	private Vector2 ResolveUxControlCenter(string controlName)
+	{
+		MapEditorHUD? hud = GameContext.MapEditorHud;
+		if (hud != null && !string.IsNullOrEmpty(controlName))
+		{
+			Control? control = FindVisibleNamedDescendant<Control>(hud, controlName);
+			if (control == null)
+			{
+				string fallbackName = controlName switch
+				{
+					"OptCategoryItems" => "BtnAddObject",
+					"OptWaterMode" => "BtnWater",
+					_ => string.Empty
+				};
+				if (!string.IsNullOrEmpty(fallbackName))
+				{
+					control = FindVisibleNamedDescendant<Control>(hud, fallbackName);
+				}
+			}
+
+			if (control != null)
+			{
+				Rect2 rect = control.GetGlobalRect();
+				if (rect.Size.X > 1f && rect.Size.Y > 1f)
+				{
+					return rect.Position + rect.Size * 0.5f;
+				}
+			}
+		}
+
+		return GetViewport().GetVisibleRect().Size * 0.5f;
+	}
+
+	private static T? FindVisibleNamedDescendant<T>(Node root, string name) where T : Control
+	{
+		if (root.Name == name && root is T typed && typed.IsVisibleInTree())
+		{
+			Rect2 rect = typed.GetGlobalRect();
+			if (rect.Size.X > 1f && rect.Size.Y > 1f)
+			{
+				return typed;
+			}
+		}
+
+		foreach (Node child in root.GetChildren())
+		{
+			T? found = FindVisibleNamedDescendant<T>(child, name);
+			if (found != null)
+			{
+				return found;
+			}
+		}
+
+		return null;
+	}
+
+	private void UpdatePointerScreen(Vector2 screenPosition)
+	{
 		_virtualPointer.Position = screenPosition;
 		if (_overlay != null)
 		{
@@ -422,6 +556,13 @@ public partial class TerrainTutorialReplay : Node
 		MapEditorHUD? hud = GameContext.MapEditorHud;
 		if (editor == null)
 		{
+			return;
+		}
+
+		if (tutorialEvent.Kind == "tool_adjust")
+		{
+			ApplyToolAdjustment(editor, hud, tutorialEvent);
+			_appliedEvents++;
 			return;
 		}
 
@@ -441,41 +582,144 @@ public partial class TerrainTutorialReplay : Node
 			{
 				_placedProps++;
 			}
+
+			_clickPulse = 1f;
 		}
 		else
 		{
-			editor.EditorBrushRadius = Math.Max(0.5f, tutorialEvent.BrushRadius);
-			editor.EditorBrushStrength = Math.Max(0.1f, tutorialEvent.BrushStrength);
-			editor.EditorBrushIsSquare = tutorialEvent.Square;
-			editor.EditorBlockMode = tutorialEvent.BlockMode;
-			editor.EditorBlockLevelHeight = Math.Max(0.5f, tutorialEvent.BlockLevelHeight);
-			if (tutorialEvent.ExactHeight != 0f)
-			{
-				editor.EditorExactHeight = tutorialEvent.ExactHeight;
-			}
-
-			hud?.UpdateBrushSizeExternal(editor.EditorBrushRadius);
-			hud?.UpdateBrushStrengthExternal(editor.EditorBrushStrength);
-			hud?.UpdateBrushShapeExternal(tutorialEvent.Square);
-			hud?.UpdateBlockModeExternal(editor.EditorBlockMode);
-			if (tutorialEvent.BlockMode)
-			{
-				hud?.UpdateBlockLevelHeightExternal(editor.EditorBlockLevelHeight);
-			}
-
-			if (tutorialEvent.ExactHeight != 0f)
-			{
-				hud?.UpdateExactHeightExternal(editor.EditorExactHeight);
-			}
-
+			ApplyPatchEventFields(editor, hud, tutorialEvent);
 			if (tutorialEvent.Patch != null)
 			{
 				ApplyPatch(tutorialEvent.Patch);
 			}
+
+			if (string.Equals(tutorialEvent.DragPhase, "drag", StringComparison.Ordinal))
+			{
+				_clickPulse = Math.Max(_clickPulse, 0.35f);
+			}
+			else if (string.Equals(tutorialEvent.DragPhase, "end", StringComparison.Ordinal))
+			{
+				_clickPulse = 0f;
+			}
+			else
+			{
+				_clickPulse = 1f;
+			}
 		}
 
-		_clickPulse = 1f;
 		_appliedEvents++;
+	}
+
+	private void ApplyToolAdjustment(GameHost editor, MapEditorHUD? hud, TerrainTutorialEvent tutorialEvent)
+	{
+		if (!string.IsNullOrEmpty(tutorialEvent.Tool) && !string.Equals(_activeTool, tutorialEvent.Tool, StringComparison.Ordinal))
+		{
+			if (hud != null)
+			{
+				hud.SelectToolFromHotkey(ParseTool(tutorialEvent.Tool));
+			}
+			else
+			{
+				editor.ActiveEditorTool = ParseTool(tutorialEvent.Tool);
+			}
+
+			_activeTool = tutorialEvent.Tool;
+		}
+
+		ApplyToolConfig(editor, hud, tutorialEvent);
+		if (string.Equals(tutorialEvent.AdjustmentRoute, "hotkey", StringComparison.Ordinal))
+		{
+			_labelText = tutorialEvent.HotkeyLabel;
+			_labelRemaining = 5.0f;
+		}
+		else
+		{
+			_clickPulse = 1f;
+		}
+	}
+
+	private void ApplyToolConfig(GameHost editor, MapEditorHUD? hud, TerrainTutorialEvent tutorialEvent)
+	{
+		editor.EditorBrushRadius = Math.Max(0.5f, tutorialEvent.BrushRadius);
+		editor.EditorBrushStrength = Math.Max(0.1f, tutorialEvent.BrushStrength);
+		editor.EditorBrushIsSquare = tutorialEvent.Square;
+		editor.EditorBlockMode = tutorialEvent.BlockMode;
+		editor.EditorBlockLevelHeight = Math.Max(0.5f, tutorialEvent.BlockLevelHeight);
+		editor.EditorExactHeight = tutorialEvent.ExactHeight;
+		hud?.UpdateBrushSizeExternal(editor.EditorBrushRadius);
+		hud?.UpdateBrushStrengthExternal(editor.EditorBrushStrength);
+		hud?.UpdateBrushShapeExternal(editor.EditorBrushIsSquare);
+		hud?.UpdateBlockModeExternal(editor.EditorBlockMode);
+		hud?.UpdateBlockLevelHeightExternal(editor.EditorBlockLevelHeight);
+		hud?.UpdateExactHeightExternal(editor.EditorExactHeight);
+		if (tutorialEvent.GroundSwatchIndex >= 0)
+		{
+			hud?.SetGroundSwatchView(tutorialEvent.GroundSwatchIndex);
+		}
+
+		if (tutorialEvent.CliffSwatchIndex >= 0)
+		{
+			hud?.SetCliffSwatchView(tutorialEvent.CliffSwatchIndex);
+		}
+
+		if (!string.IsNullOrEmpty(tutorialEvent.PaintChannel))
+		{
+			hud?.SetPaintSurfaceModeExternal(ParsePaintChannelMode(tutorialEvent.PaintChannel));
+		}
+
+		if (tutorialEvent.WaterProfileIndex >= 0)
+		{
+			editor.ActiveWaterProfileIndex = (byte)Math.Clamp(tutorialEvent.WaterProfileIndex, 0, 255);
+		}
+
+		if (GameContext.EditorService != null)
+		{
+			GameContext.EditorService.Tools.WaterHeight = tutorialEvent.WaterHeight;
+		}
+
+		if (!string.IsNullOrEmpty(tutorialEvent.PropTemplate))
+		{
+			editor.ActivePlaceId = tutorialEvent.PropTemplate;
+		}
+
+		if (tutorialEvent.Tool == "PlaceProp" || !string.IsNullOrEmpty(tutorialEvent.PropTemplate))
+		{
+			hud?.UpdateRotationExternal(tutorialEvent.PropRotation);
+			hud?.UpdateScaleExternal(tutorialEvent.PropScale);
+		}
+	}
+
+	private void ApplyPatchEventFields(GameHost editor, MapEditorHUD? hud, TerrainTutorialEvent tutorialEvent)
+	{
+		editor.EditorBrushRadius = Math.Max(0.5f, tutorialEvent.BrushRadius);
+		editor.EditorBrushStrength = Math.Max(0.1f, tutorialEvent.BrushStrength);
+		editor.EditorBrushIsSquare = tutorialEvent.Square;
+		editor.EditorBlockMode = tutorialEvent.BlockMode;
+		editor.EditorBlockLevelHeight = Math.Max(0.5f, tutorialEvent.BlockLevelHeight);
+		if (tutorialEvent.Tool == "Height")
+		{
+			editor.EditorExactHeight = tutorialEvent.ExactHeight;
+		}
+
+		hud?.UpdateBrushSizeExternal(editor.EditorBrushRadius);
+		hud?.UpdateBrushStrengthExternal(editor.EditorBrushStrength);
+		hud?.UpdateBrushShapeExternal(tutorialEvent.Square);
+		hud?.UpdateBlockModeExternal(editor.EditorBlockMode);
+		hud?.UpdateBlockLevelHeightExternal(editor.EditorBlockLevelHeight);
+		if (tutorialEvent.Tool == "Height")
+		{
+			hud?.UpdateExactHeightExternal(editor.EditorExactHeight);
+		}
+	}
+
+	private static EditorPaintSurfaceMode ParsePaintChannelMode(string paintChannel)
+	{
+		return paintChannel switch
+		{
+			"Ground" => EditorPaintSurfaceMode.GroundOnly,
+			"Cliff" => EditorPaintSurfaceMode.CliffOnly,
+			_ => EditorPaintSurfaceMode.GroundAndCliff
+		};
 	}
 
 	private void EnsureTool(GameHost editor, MapEditorHUD? hud, TerrainTutorialEvent tutorialEvent)
@@ -495,11 +739,36 @@ public partial class TerrainTutorialReplay : Node
 
 		if (tool == EditorTool.PaintTexture)
 		{
-			hud?.SelectPaintSwatchByIndexView(tutorialEvent.SwatchIndex);
+			if (tutorialEvent.GroundSwatchIndex >= 0)
+			{
+				hud?.SetGroundSwatchView(tutorialEvent.GroundSwatchIndex);
+			}
+			else
+			{
+				hud?.SelectPaintSwatchByIndexView(tutorialEvent.SwatchIndex);
+			}
+
+			if (tutorialEvent.CliffSwatchIndex >= 0)
+			{
+				hud?.SetCliffSwatchView(tutorialEvent.CliffSwatchIndex);
+			}
+		}
+		else if (tool == EditorTool.Height)
+		{
+			if (tutorialEvent.GroundSwatchIndex >= 0)
+			{
+				hud?.SetGroundSwatchView(tutorialEvent.GroundSwatchIndex);
+			}
+
+			if (tutorialEvent.CliffSwatchIndex >= 0)
+			{
+				hud?.SetCliffSwatchView(tutorialEvent.CliffSwatchIndex);
+			}
 		}
 		else if (tool == EditorTool.Water)
 		{
-			editor.ActiveWaterProfileIndex = (byte)Math.Clamp(tutorialEvent.SwatchIndex, 0, 255);
+			int profile = tutorialEvent.WaterProfileIndex >= 0 ? tutorialEvent.WaterProfileIndex : tutorialEvent.SwatchIndex;
+			editor.ActiveWaterProfileIndex = (byte)Math.Clamp(profile, 0, 255);
 		}
 	}
 
@@ -510,6 +779,10 @@ public partial class TerrainTutorialReplay : Node
 			"Raise" => EditorTool.Raise,
 			"Lower" => EditorTool.Lower,
 			"Height" => EditorTool.Height,
+			"Smooth" => EditorTool.Smooth,
+			"Plateau" => EditorTool.Plateau,
+			"Ramp" => EditorTool.Ramp,
+			"Noise" => EditorTool.Noise,
 			"PaintTexture" => EditorTool.PaintTexture,
 			"Water" => EditorTool.Water,
 			"PlaceProp" => EditorTool.PlaceProp,
@@ -525,10 +798,14 @@ public partial class TerrainTutorialReplay : Node
 			"Raise" => "1  Raise",
 			"Lower" => "2  Lower",
 			"Height" => "3  Height",
-			"PaintTexture" => "8  Paint texture",
+			"Smooth" => "4  Smooth",
+			"Plateau" => "5  Flatten",
+			"Ramp" => "6  Ramp",
+			"Noise" => "7  Noise",
+			"PaintTexture" => "8  Paint Texture",
 			"Water" => "0  Water",
-			"PlaceProp" => "9  Place prop",
-			"PaintPathing" => "7  Paint pathing",
+			"PlaceProp" => "9  Place Object",
+			"PaintPathing" => "7  Paint Pathing",
 			_ => tool
 		};
 	}
@@ -673,12 +950,9 @@ public partial class TerrainTutorialReplay : Node
 				if (waterMode > 0)
 				{
 					float waterHeightAboveTier = _absoluteWaterSurfaces[cellIndex] - cell.MacroTier * TerrainCell.TIER_HEIGHT;
-					if (waterHeightAboveTier > 0.001f)
-					{
-						cell.WaterMode = (WaterType)waterMode;
-						cell.WaterProfileIndex = _waterProfiles[cellIndex];
-						cell.WaterHeight = waterHeightAboveTier;
-					}
+					cell.WaterMode = (WaterType)waterMode;
+					cell.WaterProfileIndex = _waterProfiles[cellIndex];
+					cell.WaterHeight = waterHeightAboveTier;
 				}
 
 				terrain.Cells[x, z] = cell;

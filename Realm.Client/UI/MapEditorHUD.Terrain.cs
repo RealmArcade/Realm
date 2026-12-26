@@ -49,6 +49,24 @@ namespace Realm.Client.UI
 			}
 		}
 
+		public void SetGroundSwatchView(int index)
+		{
+			if (GameContext.EditorService == null) return;
+			int clamped = Math.Clamp(index, 0, Math.Max(0, GameContext.EditorService.Swatches.DisplayNames.Count - 1));
+			GameContext.EditorService.Tools.PaintTextureIndex = clamped;
+			HighlightSwatch(Swatches.GetButton(clamped));
+			UpdateTextureLabels();
+		}
+
+		public void SetCliffSwatchView(int index)
+		{
+			if (GameContext.EditorService == null) return;
+			int clamped = Math.Clamp(index, 0, Math.Max(0, GameContext.EditorService.Swatches.DisplayNames.Count - 1));
+			GameContext.EditorService.SelectCliffTexture(clamped);
+			HighlightCliffSwatch(Swatches.GetButton(clamped));
+			UpdateTextureLabels();
+		}
+
 		public void ResetToBlankMapView()
 		{
 			_ = CreateBlankMapAsync();
@@ -59,6 +77,7 @@ namespace Realm.Client.UI
 			if (!GameContext.SessionState.PendingNewMapOnEditorOpen) return;
 
 			GameContext.SessionState.PendingNewMapOnEditorOpen = false;
+			if (GameContext.SessionState.SuppressStartupMapOnEditorOpen) return;
 			_ = OpenStartupMapAsync();
 		}
 

@@ -575,7 +575,7 @@ public partial class GameHost
 	private void StartReplayRecordingIfNeeded(string rawMapName)
 	{
 		bool isGameStarted = GameContext.Lobby != null && GameContext.Lobby.IsGameStarted;
-		if (!isGameStarted || GameContext.SessionState.IsMapEditorMode || GameContext.ReplayPlayback.IsPlayingReplay || !GameSettings.RecordReplays) return;
+		if (!isGameStarted || GameContext.SessionState.IsMapEditorMode || GameContext.ReplayPlayback.IsPlayingReplay) return;
 
 		string replayDir = ProjectSettings.GlobalizePath("user://replays");
 		string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");

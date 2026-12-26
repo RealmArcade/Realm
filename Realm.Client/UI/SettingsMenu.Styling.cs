@@ -155,7 +155,8 @@ public partial class SettingsMenu
 			"CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/AudioPanel/VBox/VoiceRow/VoiceLabel",
 			"CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/ScrollRow/ScrollLabel",
 			"CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/SensRow/SensLabel",
-			"CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/HudScaleRow/HudScaleLabel"
+			"CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/HudScaleRow/HudScaleLabel",
+			"CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox/Grid/PruneOldReplaysLabel"
 		};
 		foreach (var path in labelPaths)
 		{
@@ -226,8 +227,7 @@ public partial class SettingsMenu
 		UIStyle.ApplyCheckboxStyle(_unitOutlineChk);
 		_unitOutlineChk.Text = TranslationServer.Translate(_unitOutlineChk.Text);
 		_unitOutlineChk.TooltipText = TranslationServer.Translate(_unitOutlineChk.TooltipText);
-		UIStyle.ApplyCheckboxStyle(_recordReplaysChk);
-		_recordReplaysChk.Text = LocalizationManager.Translate("Record replays");
+		_pruneOldReplaysLabel.Text = TranslationServer.Translate("Prune old replays after days");
 
 		if (_dopplerChk != null)
 		{

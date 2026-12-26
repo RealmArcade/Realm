@@ -6,6 +6,8 @@ public class SessionState
 {
 	public bool IsMapEditorMode { get; set; }
 	public bool PendingNewMapOnEditorOpen { get; set; } = false;
+	public bool SuppressStartupMapOnEditorOpen { get; set; } = false;
+	public bool IsPlayingMapEditorReplay { get; set; } = false;
 	public string? PendingCasSourceDirectory { get; set; } = null;
 	public string? PendingDefaultSaveFolder { get; set; } = null;
 	public bool PendingCasPromptForSave { get; set; } = false;

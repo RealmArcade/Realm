@@ -29,6 +29,7 @@ namespace Realm.Client.UI
 	{
 		public override void _ExitTree()
 		{
+			StopEditorReplayRecording();
 			AssetWorkflowQueue.SetPaused(true);
 
 			try
@@ -389,6 +390,7 @@ namespace Realm.Client.UI
 					TranslationServer.Translate("You haven't saved yet"),
 					onConfirm: () =>
 					{
+						StopEditorReplayRecording();
 						AssetWorkflowQueue.Shutdown();
 						GameContext.Steam.Stop();
 						GetTree().Quit();
@@ -399,6 +401,7 @@ namespace Realm.Client.UI
 			}
 			else
 			{
+				StopEditorReplayRecording();
 				AssetWorkflowQueue.Shutdown();
 				GameContext.Steam.Stop();
 				GetTree().Quit();

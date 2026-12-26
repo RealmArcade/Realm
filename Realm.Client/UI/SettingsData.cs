@@ -23,7 +23,7 @@ public class SettingsData
 	public GameLanguage Language { get; set; } = GameLanguage.English;
 	public bool DisplayFps { get; set; } = false;
 	public bool DisplayPing { get; set; } = false;
-	public bool RecordReplays { get; set; } = false;
+	public int PruneOldReplaysDays { get; set; } = 30;
 	public bool DisableShadows { get; set; } = false;
 	public bool DisableDayNightLighting { get; set; } = false;
 	public bool DisableWeatherEffects { get; set; } = false;

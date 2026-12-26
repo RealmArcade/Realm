@@ -16,6 +16,16 @@ public class TerrainTutorialReplay
 
 	public int Apm { get; set; } = 240;
 
+	public string ReplayKind { get; set; } = "terrain_tutorial";
+
+	public string StartMapFolder { get; set; } = string.Empty;
+
+	public long Timestamp { get; set; }
+
+	public TerrainTutorialCameraState? Camera { get; set; }
+
+	public TerrainTutorialEditorState? EditorState { get; set; }
+
 	public List<TerrainTutorialEvent> Events { get; set; } = new();
 }
 
@@ -27,9 +37,41 @@ public class TerrainTutorialEvent
 
 	public string Tool { get; set; } = string.Empty;
 
+	public string ToolConfigHash { get; set; } = string.Empty;
+
+	public string AdjustmentRoute { get; set; } = string.Empty;
+
+	public string AdjustmentField { get; set; } = string.Empty;
+
+	public string HotkeyLabel { get; set; } = string.Empty;
+
+	public string UxControlName { get; set; } = string.Empty;
+
+	public string UxAction { get; set; } = string.Empty;
+
+	public int UxIndex { get; set; }
+
+	public float UxValue { get; set; }
+
+	public string DragPhase { get; set; } = string.Empty;
+
 	public int SwatchIndex { get; set; }
 
+	public int GroundSwatchIndex { get; set; } = -1;
+
 	public int CliffSwatchIndex { get; set; }
+
+	public int WaterProfileIndex { get; set; } = -1;
+
+	public float WaterHeight { get; set; } = 0.9f;
+
+	public string PaintChannel { get; set; } = "Both";
+
+	public string PropTemplate { get; set; } = string.Empty;
+
+	public float PropRotation { get; set; }
+
+	public float PropScale { get; set; } = 1f;
 
 	public float BrushRadius { get; set; } = 4f;
 
@@ -52,6 +94,8 @@ public class TerrainTutorialEvent
 	public TerrainTutorialPatch? Patch { get; set; }
 
 	public TerrainTutorialPropPlacement? Prop { get; set; }
+
+	public TerrainTutorialInputEvent? Input { get; set; }
 }
 
 public class TerrainTutorialPatch
@@ -92,4 +136,119 @@ public class TerrainTutorialPropPlacement
 	public float RotationY { get; set; }
 
 	public float Scale { get; set; } = 1f;
+}
+
+public class TerrainTutorialInputEvent
+{
+	public string Kind { get; set; } = string.Empty;
+
+	public float PositionX { get; set; }
+
+	public float PositionY { get; set; }
+
+	public float GlobalPositionX { get; set; }
+
+	public float GlobalPositionY { get; set; }
+
+	public float RelativeX { get; set; }
+
+	public float RelativeY { get; set; }
+
+	public int ButtonIndex { get; set; }
+
+	public int ButtonMask { get; set; }
+
+	public bool Pressed { get; set; }
+
+	public bool Canceled { get; set; }
+
+	public bool DoubleClick { get; set; }
+
+	public float Factor { get; set; } = 1f;
+
+	public float Pressure { get; set; }
+
+	public long Keycode { get; set; }
+
+	public long PhysicalKeycode { get; set; }
+
+	public long KeyLabel { get; set; }
+
+	public long Unicode { get; set; }
+
+	public bool Echo { get; set; }
+
+	public bool ShiftPressed { get; set; }
+
+	public bool CtrlPressed { get; set; }
+
+	public bool AltPressed { get; set; }
+
+	public bool MetaPressed { get; set; }
+}
+
+public class TerrainTutorialCameraState
+{
+	public float PositionX { get; set; }
+
+	public float PositionY { get; set; }
+
+	public float PositionZ { get; set; }
+
+	public bool IsFreeCamera { get; set; }
+
+	public float TargetHeight { get; set; }
+
+	public float CurrentHeight { get; set; }
+
+	public float TargetYaw { get; set; }
+
+	public float CurrentYaw { get; set; }
+
+	public float TargetPitch { get; set; }
+
+	public float CurrentPitch { get; set; }
+
+	public bool IsTopDown { get; set; }
+
+	public float YawSwing { get; set; }
+
+	public float PitchSwing { get; set; }
+}
+
+public class TerrainTutorialEditorState
+{
+	public string ActiveTool { get; set; } = string.Empty;
+
+	public string ActivePlaceId { get; set; } = string.Empty;
+
+	public float BrushRadius { get; set; } = 2f;
+
+	public float BrushStrength { get; set; } = 0.5f;
+
+	public bool BrushIsSquare { get; set; } = true;
+
+	public bool BlockMode { get; set; }
+
+	public float BlockLevelHeight { get; set; } = 3f;
+
+	public float ExactHeight { get; set; }
+
+	public int WaterProfileIndex { get; set; }
+
+	public float WaterHeight { get; set; } = 0.9f;
+
+	public int GroundSwatchIndex { get; set; }
+
+	public int CliffSwatchIndex { get; set; }
+
+	public string PaintChannel { get; set; } = "Both";
+
+	public float PropRotation { get; set; }
+
+	public float PropScale { get; set; } = 1f;
+
+	public int MouseMode { get; set; }
+
+	public string ToolConfigHash { get; set; } = string.Empty;
 }

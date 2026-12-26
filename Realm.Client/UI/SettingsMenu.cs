@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading.Tasks;
 using Godot;
 using Realm.Client.Network;
@@ -53,7 +54,8 @@ public partial class SettingsMenu : Control
 	private CheckBox _displayFpsChk = null!;
 	private CheckBox _displayPingChk = null!;
 	private CheckBox _unitOutlineChk = null!;
-	private CheckBox _recordReplaysChk = null!;
+	private Label _pruneOldReplaysLabel = null!;
+	private SpinBox _pruneOldReplaysDaysSpinBox = null!;
 
 	private HSlider _masterSlider = null!;
 	private HSlider _musicSlider = null!;
@@ -144,7 +146,8 @@ public partial class SettingsMenu : Control
 		_displayFpsChk = GetNode<CheckBox>("CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/DisplayFpsChk");
 		_displayPingChk = GetNode<CheckBox>("CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/DisplayPingChk");
 		_unitOutlineChk = GetNode<CheckBox>("CenterContainer/MainFrame/VBoxContainer/TopRowContainer/VideoPanel/VBox/UnitOutlineChk");
-		_recordReplaysChk = GetNode<CheckBox>("CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox/Grid/RecordReplaysChk");
+		_pruneOldReplaysLabel = GetNode<Label>("CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox/Grid/PruneOldReplaysLabel");
+		_pruneOldReplaysDaysSpinBox = GetNode<SpinBox>("CenterContainer/MainFrame/VBoxContainer/OtherPanel/VBox/Grid/PruneOldReplaysSpinBox");
 
 		_scrollSpeedSlider = GetNode<HSlider>("CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/ScrollRow/ScrollSpeedSlider");
 		_mouseSensSlider = GetNode<HSlider>("CenterContainer/MainFrame/VBoxContainer/TopRowContainer/RightColumn/ControlsPanel/VBox/SensRow/MouseSensSlider");
@@ -166,9 +169,11 @@ public partial class SettingsMenu : Control
 		ApplyThemeStyles();
 		PopulateDropdowns();
 		SetupSliders();
+		SetupPruneOldReplaysInput();
 		SetupButtons();
 
 		LoadCurrentSettings();
+		UpdateOtherPanelVisibility();
 	}
 
 	private void PopulateDropdowns()
@@ -294,8 +299,6 @@ public partial class SettingsMenu : Control
 		_displayPingChk.MouseEntered += () => GameContext.UserInterface?.PlayHoverSound();
 		_unitOutlineChk.Pressed += () => GameContext.UserInterface?.PlayClickSound();
 		_unitOutlineChk.MouseEntered += () => GameContext.UserInterface?.PlayHoverSound();
-		_recordReplaysChk.Pressed += () => GameContext.UserInterface?.PlayClickSound();
-		_recordReplaysChk.MouseEntered += () => GameContext.UserInterface?.PlayHoverSound();
 
 		if (_dopplerChk != null)
 		{
@@ -424,6 +427,75 @@ public partial class SettingsMenu : Control
 		return normalizedFpsLimit <= 0 ? TranslationServer.Translate("Unlimited") : normalizedFpsLimit.ToString();
 	}
 
+	private void SetupPruneOldReplaysInput()
+	{
+		_pruneOldReplaysDaysSpinBox.MinValue = GameSettings.MinPruneOldReplaysDays;
+		_pruneOldReplaysDaysSpinBox.MaxValue = GameSettings.MaxPruneOldReplaysDays;
+		_pruneOldReplaysDaysSpinBox.Step = 1;
+		_pruneOldReplaysDaysSpinBox.Rounded = true;
+		_pruneOldReplaysDaysSpinBox.AllowGreater = false;
+		_pruneOldReplaysDaysSpinBox.AllowLesser = false;
+		_pruneOldReplaysDaysSpinBox.MouseEntered += () => GameContext.UserInterface?.PlayHoverSound();
+
+		LineEdit lineEdit = _pruneOldReplaysDaysSpinBox.GetLineEdit();
+		lineEdit.TextSubmitted += _ =>
+		{
+			CommitPruneOldReplaysDaysInput();
+			lineEdit.ReleaseFocus();
+		};
+		lineEdit.FocusExited += CommitPruneOldReplaysDaysInput;
+	}
+
+	private void CommitPruneOldReplaysDaysInput()
+	{
+		if (_pruneOldReplaysDaysSpinBox == null)
+		{
+			return;
+		}
+
+		LineEdit lineEdit = _pruneOldReplaysDaysSpinBox.GetLineEdit();
+		int days = Math.Clamp(
+			(int)_pruneOldReplaysDaysSpinBox.Value,
+			GameSettings.MinPruneOldReplaysDays,
+			GameSettings.MaxPruneOldReplaysDays
+		);
+
+		if (lineEdit != null && int.TryParse(lineEdit.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedDays))
+		{
+			days = Math.Clamp(parsedDays, GameSettings.MinPruneOldReplaysDays, GameSettings.MaxPruneOldReplaysDays);
+		}
+
+		_pruneOldReplaysDaysSpinBox.Value = days;
+
+		if (lineEdit != null)
+		{
+			lineEdit.Text = days.ToString(CultureInfo.InvariantCulture);
+		}
+	}
+
+	private void UpdateOtherPanelVisibility()
+	{
+		_otherPanel.Visible = ContainsInputControl(_otherPanel);
+	}
+
+	private static bool ContainsInputControl(Node node)
+	{
+		foreach (Node child in node.GetChildren())
+		{
+			if (child is BaseButton or Godot.Range or LineEdit or TextEdit)
+			{
+				return true;
+			}
+
+			if (ContainsInputControl(child))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	private void SetupButtons()
 	{
 		SetupSettingsButton(_applyBtn, "ᚠ", "APPLY", "ᚠ", ApplySettings);
@@ -520,7 +592,7 @@ public partial class SettingsMenu : Control
 		_displayFpsChk.ButtonPressed = GameSettings.DisplayFps;
 		_displayPingChk.ButtonPressed = GameSettings.DisplayPing;
 		_unitOutlineChk.ButtonPressed = GameSettings.OccludedUnitOutlines;
-		_recordReplaysChk.ButtonPressed = GameSettings.RecordReplays;
+		_pruneOldReplaysDaysSpinBox.Value = Math.Clamp(GameSettings.PruneOldReplaysDays, GameSettings.MinPruneOldReplaysDays, GameSettings.MaxPruneOldReplaysDays);
 
 		if (_dopplerChk != null) _dopplerChk.ButtonPressed = GameSettings.PositionalDoppler;
 		if (_distanceMuffleChk != null) _distanceMuffleChk.ButtonPressed = GameSettings.PositionalAttenuationFilter;
@@ -531,6 +603,7 @@ public partial class SettingsMenu : Control
 
 	private async void ApplySettings()
 	{
+		CommitPruneOldReplaysDaysInput();
 		if (_applyBtn != null) _applyBtn.Disabled = true;
 
 		try
@@ -631,7 +704,7 @@ public partial class SettingsMenu : Control
 		GameSettings.DisplayFps = _displayFpsChk.ButtonPressed;
 		GameSettings.DisplayPing = _displayPingChk.ButtonPressed;
 		GameSettings.OccludedUnitOutlines = _unitOutlineChk.ButtonPressed;
-		GameSettings.RecordReplays = _recordReplaysChk.ButtonPressed;
+		GameSettings.PruneOldReplaysDays = Math.Clamp((int)_pruneOldReplaysDaysSpinBox.Value, GameSettings.MinPruneOldReplaysDays, GameSettings.MaxPruneOldReplaysDays);
 		GameSettings.ShowHealthBars = (HealthBarMode)_healthBarsOpt.Selected;
 	}
 
@@ -686,6 +759,31 @@ public partial class SettingsMenu : Control
 		GameContext.UnregisterSettings(this);
 
 		base._ExitTree();
+	}
+
+	public override void _Input(InputEvent @event)
+	{
+		if (!Visible || _pruneOldReplaysDaysSpinBox == null)
+		{
+			return;
+		}
+
+		if (@event is not InputEventMouseButton mouseButton || !mouseButton.Pressed)
+		{
+			return;
+		}
+
+		LineEdit lineEdit = _pruneOldReplaysDaysSpinBox.GetLineEdit();
+		if (lineEdit == null || !lineEdit.HasFocus())
+		{
+			return;
+		}
+
+		if (!_pruneOldReplaysDaysSpinBox.GetGlobalRect().HasPoint(mouseButton.Position))
+		{
+			CommitPruneOldReplaysDaysInput();
+			lineEdit.ReleaseFocus();
+		}
 	}
 
 	public override void _GuiInput(InputEvent @event)

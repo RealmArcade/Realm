@@ -154,6 +154,7 @@ namespace Realm.Client.Services
 		public static MetadataService MetadataService => GlobalScope.Get<MetadataService>();
 		public static MapUpgradeService MapUpgradeService => GlobalScope.Get<MapUpgradeService>();
 		public static MapStorageService MapStorageService => GlobalScope.Get<MapStorageService>();
+		public static ReplayStorageService ReplayStorageService => GlobalScope.Get<ReplayStorageService>();
 		public static MapSessionCopyService MapSessionCopy => GlobalScope.Get<MapSessionCopyService>();
 		public static MapReferenceService MapReferenceService => GlobalScope.Get<MapReferenceService>();
 		public static MapAssetImportService MapAssetImportService => GlobalScope.Get<MapAssetImportService>();
@@ -169,6 +170,7 @@ namespace Realm.Client.Services
 		public static FXService FXService => ScreenScope.Get<FXService>();
 		public static SaveLoadService SaveLoadService => ScreenScope.Get<SaveLoadService>();
 		public static EditorService EditorService => ScreenScope.Get<EditorService>();
+		public static MapEditorReplayService MapEditorReplayService => ScreenScope.Get<MapEditorReplayService>();
 		public static MapGenerationService MapGenerationService => ScreenScope.Get<MapGenerationService>();
 		public static ModelOverrideService ModelOverrideService => ScreenScope.Get<ModelOverrideService>();
 		public static ReplayService ReplayService => ScreenScope.Get<ReplayService>();
@@ -234,6 +236,7 @@ namespace Realm.Client.Services
 				EditorWorkspaceWatcher.Stop();
 				service.ResetAllState();
 			});
+			scope.RegisterCleanup<MapEditorReplayService>(static service => service.Dispose());
 			scope.RegisterCleanup<MapGenerationService>(static service => service.DiscardRun());
 			scope.RegisterCleanup<ModelOverrideService>(static service => service.ClearAll());
 			scope.RegisterCleanup<RegistryService>(static service => service.ClearAll());

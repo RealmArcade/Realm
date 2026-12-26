@@ -69,7 +69,7 @@ namespace Realm.Client.UI
 			GameContext.Host?.ClearMapEntirely();
 			GameContext.EditorService.LastUsedFolder = selectedFolder;
 			GameContext.EditorService.SetCurrentSourceFolder(selectedFolder);
-			if (!IsRestrictedSaveDirectory(selectedFolder))
+			if (!GameContext.SessionState.IsPlayingMapEditorReplay && !IsRestrictedSaveDirectory(selectedFolder))
 			{
 				GameSettings.LastOpenedFolder = selectedFolder;
 				GameSettings.Save();
@@ -171,6 +171,7 @@ namespace Realm.Client.UI
 			ShowFeedback(string.Format(TranslationServer.Translate("Map loaded successfully from folder {0}!"), Path.GetFileName(selectedFolder)));
 			RefreshSavedDirectoryHash();
 			PrimeMapHistory();
+			BeginEditorReplayRecording();
 		}
 
 		public async Task<bool> LoadMapFolderAsync(string selectedFolder)
@@ -250,7 +251,7 @@ namespace Realm.Client.UI
 
 			GameContext.EditorService.LastUsedFolder = selectedFolder;
 			GameContext.EditorService.SetCurrentSourceFolder(selectedFolder);
-			if (!IsRestrictedSaveDirectory(selectedFolder))
+			if (!GameContext.SessionState.IsPlayingMapEditorReplay && !IsRestrictedSaveDirectory(selectedFolder))
 			{
 				GameSettings.LastOpenedFolder = selectedFolder;
 				GameSettings.Save();
@@ -309,6 +310,7 @@ namespace Realm.Client.UI
 					ShowFeedback(string.Format(TranslationServer.Translate("Map loaded successfully from folder {0}!"), Path.GetFileName(selectedFolder)));
 				RefreshSavedDirectoryHash();
 				PrimeMapHistory();
+				BeginEditorReplayRecording();
 			}
 			else
 			{

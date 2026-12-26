@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace Realm.Client.Testing;
@@ -48,10 +49,13 @@ public partial class TerrainTutorialOverlay : Control
 		Vector2 textSize = font.GetStringSize(LabelText, HorizontalAlignment.Left, -1f, fontSize);
 		float alpha = Mathf.Clamp(LabelRemaining / 0.75f, 0f, 1f);
 		Vector2 viewportSize = Size;
-		Vector2 origin = new((viewportSize.X - textSize.X) * 0.5f, 78f);
-		var rect = new Rect2(origin - new Vector2(18f, 12f), textSize + new Vector2(36f, 24f));
+		Vector2 boxSize = textSize + new Vector2(36f, 24f);
+		Vector2 rectPosition = new(MathF.Round((viewportSize.X - boxSize.X) * 0.5f), 66f);
+		var rect = new Rect2(rectPosition, boxSize);
 		DrawRect(rect, new Color(0.05f, 0.05f, 0.07f, 0.78f * alpha));
 		DrawRect(rect, new Color(0.95f, 0.85f, 0.35f, 0.9f * alpha), false, 2f);
-		DrawString(font, origin, LabelText, HorizontalAlignment.Left, -1f, fontSize, new Color(1f, 1f, 1f, alpha));
+		float textTop = rect.Position.Y + (rect.Size.Y - textSize.Y) * 0.5f;
+		float baselineY = textTop + font.GetAscent(fontSize);
+		DrawString(font, new Vector2(rect.Position.X, baselineY), LabelText, HorizontalAlignment.Center, rect.Size.X, fontSize, new Color(1f, 1f, 1f, alpha));
 	}
 }

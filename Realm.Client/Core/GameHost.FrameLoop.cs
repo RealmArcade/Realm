@@ -477,7 +477,7 @@ public partial class GameHost
 
 	private void RecordGameplayTickIfNeeded()
 	{
-		if (GameContext.ReplayPlayback.IsPlayingReplay || !GameSettings.RecordReplays) return;
+		if (GameContext.ReplayPlayback.IsPlayingReplay) return;
 		if (GameContext.ReplayService == null || !GameContext.ReplayService.IsRecording) return;
 
 		using (GameContext.PerformanceTrackingService.SampleFunction(ProfileFunctionId.RecordGameplayTick))

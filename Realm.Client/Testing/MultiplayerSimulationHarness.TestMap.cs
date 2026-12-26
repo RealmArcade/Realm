@@ -160,7 +160,6 @@ public partial class MultiplayerSimulationHarness : Node
 	{
 		lobby.ActiveMapName = _mapFolder;
 		lobby.IsGameStarted = true;
-		GameSettings.RecordReplays = false;
 
 		PackedScene scene = GD.Load<PackedScene>("res://GameHost.tscn");
 		Node gameHost = scene.Instantiate();

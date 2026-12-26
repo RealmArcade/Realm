@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Testing/MapEditorReplayTestHarness.cs" id="1_harness"]
+
+[node name="MapEditorReplayTestHarness" type="Node"]
+script = ExtResource("1_harness")

@@ -65,7 +65,11 @@ public static class GameSettings
 	public static GameLanguage Language { get; set; } = GameLanguage.English;
 	public static bool DisplayFps { get; set; } = false;
 	public static bool DisplayPing { get; set; } = false;
-	public static bool RecordReplays { get; set; } = false;
+	public const int MinPruneOldReplaysDays = 1;
+	public const int MaxPruneOldReplaysDays = 365;
+	public const int DefaultPruneOldReplaysDays = 30;
+	public const bool RecordReplays = true;
+	public static int PruneOldReplaysDays { get; set; } = DefaultPruneOldReplaysDays;
 
 	public static string PlayerName { get; set; } = string.Empty;
 	public static List<string> ReferenceStyleSelections { get; set; } = new() { "Sci-Fi", "Medieval_Fantasy", "Anime", "Gothic" };
@@ -160,7 +164,7 @@ public static class GameSettings
 		Language = GameLanguage.English;
 		DisplayFps = false;
 		DisplayPing = false;
-		RecordReplays = false;
+		PruneOldReplaysDays = DefaultPruneOldReplaysDays;
 	}
 
 	public static void InitializeResolutions()
@@ -283,7 +287,7 @@ public static class GameSettings
 		Language = data.Language;
 		DisplayFps = data.DisplayFps;
 		DisplayPing = data.DisplayPing;
-		RecordReplays = data.RecordReplays;
+		PruneOldReplaysDays = Math.Clamp(data.PruneOldReplaysDays, MinPruneOldReplaysDays, MaxPruneOldReplaysDays);
 		PlayerName = data.PlayerName ?? string.Empty;
 		ReferenceStyleSelections = data.ReferenceStyleSelections != null
 			? new List<string>(data.ReferenceStyleSelections)
@@ -344,7 +348,7 @@ public static class GameSettings
 			Language = Language,
 			DisplayFps = DisplayFps,
 			DisplayPing = DisplayPing,
-			RecordReplays = RecordReplays,
+			PruneOldReplaysDays = PruneOldReplaysDays,
 			PlayerName = PlayerName,
 			ReferenceStyleSelections = new List<string>(ReferenceStyleSelections),
 			DisableShadows = DisableShadows,

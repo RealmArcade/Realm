@@ -300,6 +300,14 @@ public partial class UIManager : Control
 	private async Task ApplyStartupSettings()
 	{
 		GameSettings.Load();
+		try
+		{
+			GameContext.ReplayStorageService.PruneOldReplays();
+		}
+		catch (Exception exception)
+		{
+			GameLog.LogError($"[UIManager] Failed to prune old replays: {exception.Message}");
+		}
 		GameSettings.ApplyGraphicsSettings(this);
 		LocalizationManager.SetupTranslations();
 
