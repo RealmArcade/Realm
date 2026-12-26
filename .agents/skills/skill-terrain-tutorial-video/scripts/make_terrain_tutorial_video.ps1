@@ -17,7 +17,7 @@ $ErrorActionPreference = "Stop"
 
 if (-not (Test-Path -LiteralPath $MapFolder)) { throw "Map folder not found: $MapFolder" }
 $MapFolder = (Resolve-Path -LiteralPath $MapFolder).Path
-$repoRoot = "D:\git\realm\Realm"
+$repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))
 if ([string]::IsNullOrWhiteSpace($ClientProject)) { $ClientProject = Join-Path $repoRoot "Realm.Client" }
 if ([string]::IsNullOrWhiteSpace($CliExe)) { $CliExe = Join-Path $repoRoot "Realm.Tools.Cli\bin\Debug\net10.0\win-x64\Realm.Tools.Cli.exe" }
 if (-not (Test-Path -LiteralPath $CliExe)) { throw "Realm CLI not found: $CliExe" }
@@ -47,8 +47,8 @@ if ([string]::IsNullOrWhiteSpace($AssetPack)) {
     )
     $AssetPack = $packCandidates | Where-Object { Test-Path -LiteralPath (Join-Path $_ "Assets\audio\music") } | Select-Object -First 1
 }
-if ([string]::IsNullOrWhiteSpace($AssetPack) -or -not (Test-Path -LiteralPath $AssetPack)) {
-    throw "Asset_Pack not found. Pass -AssetPack <folder> or set REALM_ASSET_PACK."
+if ([string]::IsNullOrWhiteSpace($MusicFile) -and ([string]::IsNullOrWhiteSpace($AssetPack) -or -not (Test-Path -LiteralPath $AssetPack))) {
+    throw "Asset_Pack not found. Pass -AssetPack <folder>, set REALM_ASSET_PACK, or pass -MusicFile."
 }
 
 New-Item -ItemType Directory -Force -Path $OutputFolder | Out-Null
@@ -62,6 +62,8 @@ if (Test-Path -LiteralPath $rawVideo) { Remove-Item -LiteralPath $rawVideo -Forc
 if (Test-Path -LiteralPath $harness) { Remove-Item -LiteralPath $harness -Recurse -Force }
 
 if ($Build) {
+    dotnet build (Join-Path $repoRoot "Realm.Tools.Cli\Realm.Tools.Cli.csproj") -c Debug -v minimal
+    if ($LASTEXITCODE -ne 0) { throw "Realm.Tools.Cli build failed." }
     dotnet build (Join-Path $ClientProject "Realm.Client.csproj") -c Debug -v minimal
     if ($LASTEXITCODE -ne 0) { throw "Realm.Client build failed." }
 }
@@ -71,17 +73,17 @@ Write-Host "Preparing tutorial harness..."
 if ($LASTEXITCODE -ne 0) { throw "mapgen tutorial-prepare failed with exit code $LASTEXITCODE." }
 $startMap = Join-Path $harness "start-map"
 $target = Join-Path $harness "target"
+$replay = Join-Path $harness "replay.json"
 
 Write-Host "Recording tutorial replay with Godot movie maker (1920x1080, ${Fps} fps, speed $PlaybackSpeed)..."
 $argumentList = @(
     "--path", $ClientProject,
     "--write-movie", $rawVideo,
     "--fixed-fps", $Fps,
-    "res://Testing/MultiplayerSimulationHarness.tscn",
+    "res://Testing/TerrainTutorialReplay.tscn",
     "--",
-    "--role=terraintutorial",
     "--map=$startMap",
-    "--target=$target",
+    "--replay=$replay",
     "--output=$resultFolder"
 )
 $previousSpeed = $env:REALM_TUTORIAL_SPEED
@@ -157,10 +159,10 @@ if (-not $KeepRaw) { Remove-Item -LiteralPath $rawVideo -Force -ErrorAction Sile
 $infoPath = Join-Path $OutputFolder "terrain_tutorial_video_info.txt"
 @(
     "map_folder=$MapFolder",
-    "requirements_note=see skill-map-concept-to-requirements output",
     "harness_folder=$harness",
     "start_map=$startMap",
     "target=$target",
+    "replay=$replay",
     "verify=PASS",
     "music_source=$musicSource",
     "music_ogg=$musicOgg",
