@@ -25,8 +25,7 @@ public static class Hunyuan3DMeshModel
 
 		try
 		{
-			ModelStore.EnsureModelFile(ModelCatalog.Hunyuan3DMiniTurboConfig, ModelId, log);
-			ModelStore.EnsureModelFile(ModelCatalog.Hunyuan3DMiniTurboWeights, ModelId, log);
+			ModelStore.EnsureModelPackage(ModelPackageCatalog.Hunyuan3DId, log);
 
 			string fullOutputPath = Path.GetFullPath(request.OutputMeshPath);
 			string? outputDirectory = Path.GetDirectoryName(fullOutputPath);

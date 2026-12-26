@@ -48,20 +48,25 @@ public static class PythonModelEnvironment
 			: Path.Combine(venvDirectory, "bin", "python");
 	}
 
+	public static bool IsEnvironmentReady(string environmentId)
+	{
+		string environmentDirectory = EnvironmentDirectory(environmentId);
+		string pythonPath = VenvPythonPath(environmentId);
+		string markerPath = Path.Combine(environmentDirectory, ".ready");
+		string expectedMarker = ExpectedReadyVersion(environmentId);
+		return File.Exists(pythonPath) &&
+		       File.Exists(markerPath) &&
+		       string.Equals(File.ReadAllText(markerPath).Trim(), expectedMarker, StringComparison.Ordinal);
+	}
+
 	public static string EnsureEnvironment(string environmentId, Action<string>? log = null)
 	{
 		string environmentDirectory = EnvironmentDirectory(environmentId);
 		string pythonPath = VenvPythonPath(environmentId);
 		string markerPath = Path.Combine(environmentDirectory, ".ready");
-		string expectedMarker = environmentId switch
-		{
-			Ben3EnvironmentId => Ben3ReadyVersion,
-			Hunyuan3DEnvironmentId => Hunyuan3DReadyVersion,
-			UltraTexEnvironmentId => UltraTexReadyVersion,
-			_ => throw new ArgumentException($"Unknown python model environment: {environmentId}", nameof(environmentId))
-		};
+		string expectedMarker = ExpectedReadyVersion(environmentId);
 
-		if (File.Exists(pythonPath) && File.Exists(markerPath) && string.Equals(File.ReadAllText(markerPath).Trim(), expectedMarker, StringComparison.Ordinal))
+		if (IsEnvironmentReady(environmentId))
 		{
 			return pythonPath;
 		}
@@ -84,6 +89,17 @@ public static class PythonModelEnvironment
 		File.WriteAllText(markerPath, expectedMarker);
 		log?.Invoke($"[PythonModelEnvironment] Environment '{environmentId}' is ready.");
 		return pythonPath;
+	}
+
+	private static string ExpectedReadyVersion(string environmentId)
+	{
+		return environmentId switch
+		{
+			Ben3EnvironmentId => Ben3ReadyVersion,
+			Hunyuan3DEnvironmentId => Hunyuan3DReadyVersion,
+			UltraTexEnvironmentId => UltraTexReadyVersion,
+			_ => throw new ArgumentException($"Unknown python model environment: {environmentId}", nameof(environmentId))
+		};
 	}
 
 	public static GenerationResult RunPythonScript(

@@ -22,6 +22,44 @@ public static class AssetWorkflowService
 		return AssetWorkflowSessionStore.Create(workflowKind, persist: false);
 	}
 
+	public static bool DeleteReferenceImage(string sessionId, string versionId)
+	{
+		if (string.IsNullOrWhiteSpace(sessionId) || string.IsNullOrWhiteSpace(versionId)) return false;
+		var pathsToDelete = new List<string>();
+		bool removed = AssetWorkflowSessionStore.Update(sessionId, session =>
+		{
+			WorkflowVersion? version = session.Versions.FirstOrDefault(candidate =>
+				string.Equals(candidate.VersionId, versionId, StringComparison.Ordinal)
+				&& string.Equals(candidate.Stage, ReferenceImageStage, StringComparison.Ordinal));
+			if (version == null) return false;
+			pathsToDelete.Add(version.OutputPath);
+			if (version.Metadata.TryGetValue("RawImagePath", out string? rawImagePath))
+			{
+				pathsToDelete.Add(rawImagePath);
+			}
+			session.Versions.Remove(version);
+			return true;
+		});
+		if (!removed) return false;
+		foreach (string path in pathsToDelete)
+		{
+			DeleteFileIfExists(path);
+		}
+		return true;
+	}
+
+	private static void DeleteFileIfExists(string? path)
+	{
+		if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
+		try
+		{
+			File.Delete(path);
+		}
+		catch
+		{
+		}
+	}
+
 	public static void QueueReferenceImageBatch(string sessionId, IReadOnlyList<string> prompts, WorkflowJobPriority priority, int width, int height, string assetKind = "")
 	{
 		if (!AssetWorkflowSessionStore.EnsurePersisted(sessionId)) return;

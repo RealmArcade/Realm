@@ -16,7 +16,8 @@ public static class Ben3BackgroundRemovalModel
 
 		try
 		{
-			string weightsPath = ModelStore.EnsureModelFile(ModelCatalog.Ben3Weights, ModelId, log);
+			ModelStore.EnsureModelPackage(ModelPackageCatalog.Ben3Id, log);
+			string weightsPath = ModelStore.ModelFilePath(ModelId, ModelCatalog.Ben3Weights);
 			string fullOutputPath = Path.GetFullPath(request.OutputImagePath);
 			string? outputDirectory = Path.GetDirectoryName(fullOutputPath);
 			if (!string.IsNullOrEmpty(outputDirectory)) Directory.CreateDirectory(outputDirectory);

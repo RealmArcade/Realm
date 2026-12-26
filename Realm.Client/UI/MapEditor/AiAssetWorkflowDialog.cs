@@ -1442,32 +1442,86 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		foreach (WorkflowVersion version in referenceVersions)
 		{
 			if (!File.Exists(version.OutputPath)) continue;
+			bool isSelected = string.Equals(version.VersionId, _selectedReferenceVersionId, StringComparison.Ordinal);
+			var cardColumn = new VBoxContainer();
+			cardColumn.Name = $"ReferenceCard_{version.VersionId}_VBoxContainer";
+			cardColumn.CustomMinimumSize = new Vector2(170, 0);
+			cardColumn.AddThemeConstantOverride("separation", 2);
+			_referenceGallery.AddChild(cardColumn);
+
 			var card = CreateDialogButton();
 			card.Name = $"ReferenceCard_{version.VersionId}_Button";
 			card.CustomMinimumSize = new Vector2(170, 190);
+			card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 			card.FocusMode = FocusModeEnum.None;
 			card.AddThemeFontSizeOverride("font_size", 9);
 			card.AddThemeConstantOverride("icon_max_width", 128);
 			card.IconAlignment = HorizontalAlignment.Center;
 			card.VerticalIconAlignment = VerticalAlignment.Top;
 			card.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-			bool isSelected = string.Equals(version.VersionId, _selectedReferenceVersionId, StringComparison.Ordinal);
-			card.Text = BuildReferenceCardLabel(version, isSelected);
+			card.Text = BuildReferenceCardLabel(version);
 			card.TooltipText = BuildReferenceTooltip(version);
+			ApplyReferenceCardStyle(card, isSelected);
 			Texture2D? texture = LoadTexture(version.OutputPath);
 			if (texture != null) card.Icon = texture;
 			string versionId = version.VersionId;
 			card.Pressed += () => OnReferenceSelected(versionId);
-			_referenceGallery.AddChild(card);
+			cardColumn.AddChild(card);
+
+			var deleteButton = CreateDialogButton();
+			deleteButton.Name = $"ReferenceCardDelete_{version.VersionId}_Button";
+			deleteButton.Text = UnicodeIcons.TRASH;
+			deleteButton.TooltipText = TranslationServer.Translate("Delete reference image");
+			deleteButton.CustomMinimumSize = new Vector2(170, 24);
+			deleteButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+			deleteButton.FocusMode = FocusModeEnum.None;
+			deleteButton.AddThemeFontSizeOverride("font_size", 11);
+			deleteButton.AddThemeConstantOverride("icon_max_width", 0);
+			ApplyReferenceDeleteButtonStyle(deleteButton);
+			deleteButton.Pressed += () => OnDeleteReferencePressed(versionId);
+			cardColumn.AddChild(deleteButton);
 		}
 	}
 
-	private static string BuildReferenceCardLabel(WorkflowVersion version, bool isSelected)
+	private static void ApplyReferenceCardStyle(Button card, bool isSelected)
+	{
+		Color normalBackground = isSelected ? new Color(0.18f, 0.17f, 0.14f, 0.98f) : new Color(0.13f, 0.12f, 0.10f, 0.94f);
+		Color normalBorder = isSelected ? UIStyle.ColorGold : new Color(0.38f, 0.32f, 0.22f, 0.85f);
+		int normalBorderWidth = isSelected ? 3 : 1;
+		card.AddThemeStyleboxOverride("normal", UIStyle.CreateCardPlate(normalBackground, normalBorder, normalBorderWidth, 4, 6, 6, 6, 6));
+		card.AddThemeStyleboxOverride("hover", UIStyle.CreateCardPlate(new Color(0.20f, 0.19f, 0.16f, 0.98f), UIStyle.ColorGold, isSelected ? 3 : 2, 4, 6, 6, 6, 6));
+		card.AddThemeStyleboxOverride("pressed", UIStyle.CreateCardPlate(new Color(0.18f, 0.17f, 0.14f, 0.98f), UIStyle.ColorCyanGlow, isSelected ? 3 : 2, 4, 6, 6, 6, 6));
+		card.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+	}
+
+	private static void ApplyReferenceDeleteButtonStyle(Button deleteButton)
+	{
+		deleteButton.AddThemeStyleboxOverride("normal", UIStyle.CreateCardPlate(new Color(0.16f, 0.12f, 0.10f, 0.90f), new Color(0.42f, 0.28f, 0.22f, 0.80f), 1, 4, 4, 4, 2, 2));
+		deleteButton.AddThemeStyleboxOverride("hover", UIStyle.CreateCardPlate(new Color(0.28f, 0.16f, 0.13f, 0.98f), new Color(0.95f, 0.40f, 0.40f, 1.0f), 1, 4, 4, 4, 2, 2));
+		deleteButton.AddThemeStyleboxOverride("pressed", UIStyle.CreateCardPlate(new Color(0.20f, 0.12f, 0.10f, 0.98f), UIStyle.ColorGold, 1, 4, 4, 4, 2, 2));
+		deleteButton.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+		deleteButton.AddThemeColorOverride("font_color", new Color(0.90f, 0.55f, 0.48f));
+		deleteButton.AddThemeColorOverride("font_hover_color", new Color(1.0f, 0.45f, 0.35f));
+		deleteButton.AddThemeColorOverride("font_pressed_color", UIStyle.ColorGold);
+	}
+
+	private void OnDeleteReferencePressed(string versionId)
+	{
+		if (_session == null) return;
+		if (!AssetWorkflowService.DeleteReferenceImage(_session.SessionId, versionId)) return;
+		if (string.Equals(_selectedReferenceVersionId, versionId, StringComparison.Ordinal))
+		{
+			_selectedReferenceVersionId = null;
+		}
+		_lastReferenceSignature = string.Empty;
+		RefreshRuntimeState();
+	}
+
+	private static string BuildReferenceCardLabel(WorkflowVersion version)
 	{
 		string label = version.Tags ?? string.Empty;
 		if (label.Length > 42) label = label[..42] + "...";
-		if (!isSelected) return label;
-		return label.Length > 0 ? "★ " + label : "★";
+		return label;
 	}
 
 	private static string BuildReferenceTooltip(WorkflowVersion version)

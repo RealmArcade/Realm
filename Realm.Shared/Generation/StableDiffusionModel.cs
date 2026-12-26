@@ -25,7 +25,7 @@ public static class Flux2KleinImageModel
 	{
 		string? overridePath = ModelStore.ResolveExecutableOverride("SD_CLI_PATH");
 		if (!string.IsNullOrWhiteSpace(overridePath)) return overridePath;
-		return ModelStore.EnsureTool("sd-cli", ModelCatalog.StableDiffusionToolArchives(), ModelCatalog.StableDiffusionExecutableName, log);
+		return ModelStore.ResolveToolPath("sd-cli", ModelCatalog.StableDiffusionExecutableName);
 	}
 
 	public static GenerationResult Generate(ImageGenerationRequest request, Action<string>? log = null)
@@ -37,9 +37,10 @@ public static class Flux2KleinImageModel
 
 		try
 		{
-			string diffusionPath = ModelStore.EnsureModelFile(ModelCatalog.Flux2KleinDiffusion, ModelId, log);
-			string textEncoderPath = ModelStore.EnsureModelFile(ModelCatalog.Flux2KleinTextEncoder, "qwen3-4b", log);
-			string vaePath = ModelStore.EnsureModelFile(ModelCatalog.Flux2Vae, "flux2-vae", log);
+			ModelStore.EnsureModelPackage(ModelPackageCatalog.Flux2KleinId, log);
+			string diffusionPath = ModelStore.ModelFilePath(ModelId, ModelCatalog.Flux2KleinDiffusion);
+			string textEncoderPath = ModelStore.ModelFilePath("qwen3-4b", ModelCatalog.Flux2KleinTextEncoder);
+			string vaePath = ModelStore.ModelFilePath("flux2-vae", ModelCatalog.Flux2Vae);
 			string toolPath = ResolveTool(log);
 
 			string? outputDirectory = Path.GetDirectoryName(Path.GetFullPath(request.OutputPath));

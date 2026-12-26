@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Threading.Tasks;
 using Godot;
@@ -25,6 +25,7 @@ public partial class UIManager : Control
 	public override void _EnterTree()
 	{
 		Realm.Client.Services.GameContext.EnsureServices();
+		SubscribeModelDownloadRequests();
 	}
 
 	[Export] public PackedScene MainMenuScene = null!;
@@ -80,6 +81,7 @@ public partial class UIManager : Control
 
 	public override void _ExitTree()
 	{
+		UnsubscribeModelDownloadRequests();
 		GameContext.UnregisterUserInterface(this);
 	}
 

@@ -46,7 +46,7 @@ public static class StableAudio3Model
 	{
 		string? overridePath = ModelStore.ResolveExecutableOverride("AUDIOCPP_SERVER_PATH");
 		if (!string.IsNullOrWhiteSpace(overridePath)) return overridePath;
-		return ModelStore.EnsureTool("audio-cpp", ModelCatalog.AudioCppToolArchives(), ModelCatalog.AudioCppExecutableName, log);
+		return ModelStore.ResolveToolPath("audio-cpp", ModelCatalog.AudioCppExecutableName);
 	}
 
 	public static GenerationResult Generate(AudioGenerationRequest request, Action<string>? log = null)
@@ -58,8 +58,12 @@ public static class StableAudio3Model
 
 		try
 		{
+			string packageId = request.Kind == AudioModelKind.Music
+				? ModelPackageCatalog.StableAudioMusicId
+				: ModelPackageCatalog.StableAudioSfxId;
+			ModelStore.EnsureModelPackage(packageId, log);
 			HuggingFaceFile modelFile = request.Kind == AudioModelKind.Music ? ModelCatalog.StableAudioMusic : ModelCatalog.StableAudioSfx;
-			string modelPath = ModelStore.EnsureModelFile(modelFile, ModelId, log);
+			string modelPath = ModelStore.ModelFilePath(ModelId, modelFile);
 			string toolPath = ResolveTool(log);
 
 			var fields = new JsonObject
@@ -126,8 +130,12 @@ public static class Qwen3TtsModel
 
 		try
 		{
+			string packageId = request.Kind == VoiceModelKind.VoiceDesign
+				? ModelPackageCatalog.Qwen3TtsVoiceDesignId
+				: ModelPackageCatalog.Qwen3TtsBaseId;
+			ModelStore.EnsureModelPackage(packageId, log);
 			HuggingFaceFile modelFile = request.Kind == VoiceModelKind.VoiceDesign ? ModelCatalog.Qwen3TtsVoiceDesign : ModelCatalog.Qwen3TtsBase;
-			string modelPath = ModelStore.EnsureModelFile(modelFile, ModelId, log);
+			string modelPath = ModelStore.ModelFilePath(ModelId, modelFile);
 			string toolPath = ResolveTool(log);
 
 			var fields = new JsonObject

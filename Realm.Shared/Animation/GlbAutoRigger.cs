@@ -201,7 +201,8 @@ public static class GlbAutoRigger
 			["temperature"] = options.Temperature,
 			["repetition_penalty"] = options.RepetitionPenalty,
 			["use_skeleton"] = options.UseSkeleton,
-			["postprocess"] = options.Postprocess
+			["postprocess"] = options.Postprocess,
+			["transfer_target"] = rigSourcePath
 		};
 
 		log($"Rigging with SkinTokens: {fullInputPath}");

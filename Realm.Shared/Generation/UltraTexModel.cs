@@ -14,15 +14,6 @@ public static class UltraTexTextureModel
 	public const string ModelId = "ultratex";
 	public const int RecommendedVramMegabytes = 8192;
 
-	private static readonly HuggingFaceFile[] ModelFiles =
-	[
-		ModelCatalog.UltraTexDiffusion,
-		ModelCatalog.UltraTexDistillLora,
-		ModelCatalog.UltraTexAlbedoLora,
-		ModelCatalog.UltraTexVae,
-		ModelCatalog.UltraTexEmptyPrompt
-	];
-
 	public static string ResolveModelsRoot()
 	{
 		string? overrideDirectory = ModelStore.ResolveExecutableOverride("REALM_MODELS_DIR");
@@ -43,10 +34,7 @@ public static class UltraTexTextureModel
 
 		try
 		{
-			foreach (HuggingFaceFile file in ModelFiles)
-			{
-				ModelStore.EnsureModelFile(file, ModelId, log);
-			}
+			ModelStore.EnsureModelPackage(ModelPackageCatalog.UltraTexId, log);
 
 			string fullOutputPath = Path.GetFullPath(request.OutputMeshPath);
 			string? outputDirectory = Path.GetDirectoryName(fullOutputPath);

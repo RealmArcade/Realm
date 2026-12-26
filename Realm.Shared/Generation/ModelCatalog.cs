@@ -132,22 +132,22 @@ public static class ModelCatalog
 		{
 			return
 			[
-				new ToolArchive($"{StableDiffusionRelease}/sd-master-0a45f1e-bin-win-cuda12-x64.zip", "sd-cli-win-cuda12.zip"),
-				new ToolArchive($"{StableDiffusionRelease}/cudart-sd-bin-win-cu12-x64.zip", "cudart-win-cu12.zip")
+				new ToolArchive($"{StableDiffusionRelease}/sd-master-0a45f1e-bin-win-cuda12-x64.zip", "sd-cli-win-cuda12.zip", MegabytesToBytes(430)),
+				new ToolArchive($"{StableDiffusionRelease}/cudart-sd-bin-win-cu12-x64.zip", "cudart-win-cu12.zip", MegabytesToBytes(538))
 			];
 		}
 
 		if (OperatingSystem.IsLinux())
 		{
-			return [new ToolArchive($"{StableDiffusionRelease}/sd-master-0a45f1e-bin-Linux-Ubuntu-24.04-x86_64-vulkan.zip", "sd-cli-linux-vulkan.zip")];
+			return [new ToolArchive($"{StableDiffusionRelease}/sd-master-0a45f1e-bin-Linux-Ubuntu-24.04-x86_64-vulkan.zip", "sd-cli-linux-vulkan.zip", MegabytesToBytes(47))];
 		}
 
 		if (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
 		{
-			return [new ToolArchive($"{StableDiffusionRelease}/sd-master-0a45f1e-bin-Darwin-macOS-26.7.3-arm64.zip", "sd-cli-macos-arm64.zip")];
+			return [new ToolArchive($"{StableDiffusionRelease}/sd-master-0a45f1e-bin-Darwin-macOS-26.7.3-arm64.zip", "sd-cli-macos-arm64.zip", MegabytesToBytes(90))];
 		}
 
-		return [new ToolArchive($"{StableDiffusionRelease}/sd-master-0a45f1e-bin-win-cpu-x64.zip", "sd-cli-cpu.zip")];
+		return [new ToolArchive($"{StableDiffusionRelease}/sd-master-0a45f1e-bin-win-cpu-x64.zip", "sd-cli-cpu.zip", MegabytesToBytes(80))];
 	}
 
 	public static string AudioCppExecutableName => OperatingSystem.IsWindows() ? "audiocpp_server.exe" : "audiocpp_server";
@@ -158,23 +158,25 @@ public static class ModelCatalog
 		{
 			return
 			[
-				new ToolArchive($"{AudioCppRelease}/audio-v0.9.9-unsloth.2-bin-windows-x64-cuda12.zip", "audio-win-cuda12.zip"),
-				new ToolArchive($"{AudioCppRelease}/audio-v0.9.9-unsloth.2-cudart-windows-x64-cuda12.zip", "audio-cudart-win-cuda12.zip")
+				new ToolArchive($"{AudioCppRelease}/audio-v0.9.9-unsloth.2-bin-windows-x64-cuda12.zip", "audio-win-cuda12.zip", MegabytesToBytes(187)),
+				new ToolArchive($"{AudioCppRelease}/audio-v0.9.9-unsloth.2-cudart-windows-x64-cuda12.zip", "audio-cudart-win-cuda12.zip", MegabytesToBytes(542))
 			];
 		}
 
 		if (OperatingSystem.IsLinux())
 		{
-			return [new ToolArchive($"{AudioCppRelease}/audio-v0.9.9-unsloth.2-bin-ubuntu-x64-vulkan.tar.gz", "audio-linux-vulkan.tar.gz")];
+			return [new ToolArchive($"{AudioCppRelease}/audio-v0.9.9-unsloth.2-bin-ubuntu-x64-vulkan.tar.gz", "audio-linux-vulkan.tar.gz", MegabytesToBytes(58))];
 		}
 
 		if (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
 		{
-			return [new ToolArchive($"{AudioCppRelease}/audio-v0.9.9-unsloth.2-bin-macos-arm64-metal.tar.gz", "audio-macos-arm64-metal.tar.gz")];
+			return [new ToolArchive($"{AudioCppRelease}/audio-v0.9.9-unsloth.2-bin-macos-arm64-metal.tar.gz", "audio-macos-arm64-metal.tar.gz", MegabytesToBytes(70))];
 		}
 
-		return [new ToolArchive($"{AudioCppRelease}/audio-v0.9.9-unsloth.2-bin-macos-x64-metal.tar.gz", "audio-macos-x64-metal.tar.gz")];
+		return [new ToolArchive($"{AudioCppRelease}/audio-v0.9.9-unsloth.2-bin-macos-x64-metal.tar.gz", "audio-macos-x64-metal.tar.gz", MegabytesToBytes(75))];
 	}
+
+	private static long MegabytesToBytes(long megabytes) => megabytes * 1024L * 1024L;
 
 	public static string AudioCppDefaultBackend
 	{

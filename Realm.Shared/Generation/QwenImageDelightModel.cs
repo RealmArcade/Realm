@@ -27,10 +27,11 @@ public static class QwenImageDelightModel
 
 		try
 		{
-			string diffusionPath = ModelStore.EnsureModelFile(ModelCatalog.QwenImage21Diffusion, ModelId, log);
-			string textEncoderPath = ModelStore.EnsureModelFile(ModelCatalog.QwenImage21TextEncoder, "qwen3-vl-8b", log);
-			string visionEncoderPath = ModelStore.EnsureModelFile(ModelCatalog.QwenImage21VisionEncoder, "qwen3-vl-8b", log);
-			string vaePath = ModelStore.EnsureModelFile(ModelCatalog.QwenImage21Vae, "qwen-image-2.1-vae", log);
+			ModelStore.EnsureModelPackage(ModelPackageCatalog.QwenImage21Id, log);
+			string diffusionPath = ModelStore.ModelFilePath(ModelId, ModelCatalog.QwenImage21Diffusion);
+			string textEncoderPath = ModelStore.ModelFilePath("qwen3-vl-8b", ModelCatalog.QwenImage21TextEncoder);
+			string visionEncoderPath = ModelStore.ModelFilePath("qwen3-vl-8b", ModelCatalog.QwenImage21VisionEncoder);
+			string vaePath = ModelStore.ModelFilePath("qwen-image-2.1-vae", ModelCatalog.QwenImage21Vae);
 			string toolPath = Flux2KleinImageModel.ResolveTool(log);
 
 			string fullOutputPath = Path.GetFullPath(request.OutputImagePath);

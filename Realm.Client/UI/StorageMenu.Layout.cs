@@ -284,11 +284,11 @@ public partial class StorageMenu
 		separator.MouseFilter = MouseFilterEnum.Ignore;
 		_selectedMapContainer.AddChild(separator);
 
-		var versionsHeaderLabel = new Label();
-		versionsHeaderLabel.Name = "VersionsHeaderLabel_Label";
-		UIStyle.ApplyTitle(versionsHeaderLabel, TranslationServer.Translate("INSTALLED VERSIONS"), 16);
-		versionsHeaderLabel.MouseFilter = MouseFilterEnum.Ignore;
-		_selectedMapContainer.AddChild(versionsHeaderLabel);
+		_versionsHeaderLabel = new Label();
+		_versionsHeaderLabel.Name = "VersionsHeaderLabel_Label";
+		UIStyle.ApplyTitle(_versionsHeaderLabel, TranslationServer.Translate("INSTALLED VERSIONS"), 16);
+		_versionsHeaderLabel.MouseFilter = MouseFilterEnum.Ignore;
+		_selectedMapContainer.AddChild(_versionsHeaderLabel);
 
 		var versionsScroll = new ScrollContainer();
 		versionsScroll.Name = "VersionsScroll_ScrollContainer";

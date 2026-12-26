@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -40,6 +40,7 @@ public partial class StorageMenu : Control
 	private Label _selectedTotalSizeLabel = null!;
 	private Button _downloadUpdateButton = null!;
 
+	private Label _versionsHeaderLabel = null!;
 	private VBoxContainer _versionsListContainer = null!;
 
 	private List<DownloadedMapInfo> _allDownloadedMaps = new();

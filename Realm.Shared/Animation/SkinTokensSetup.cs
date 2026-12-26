@@ -87,6 +87,7 @@ public static class SkinTokensSetup
 
 		if (IsSetupComplete())
 		{
+			WriteWrapperFiles();
 			Log("[SkinTokens] Environment is ready.");
 			return;
 		}

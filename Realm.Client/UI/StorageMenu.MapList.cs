@@ -27,9 +27,15 @@ public partial class StorageMenu
 		var workshopFolders = DownloadedMapDiscovery.GetInstalledWorkshopFolders();
 
 		IReadOnlyList<DownloadedMapInfo> discovered;
+		AiGenerationStorageInfo aiGenerationStorage;
 		try
 		{
-			discovered = await Task.Run(() => DownloadedMapDiscovery.CollectFromRoots(globalArchive, null, workshopFolders));
+			(discovered, aiGenerationStorage) = await Task.Run(() =>
+			{
+				IReadOnlyList<DownloadedMapInfo> maps = DownloadedMapDiscovery.CollectFromRoots(globalArchive, null, workshopFolders);
+				AiGenerationStorageInfo storage = AiGenerationStorageService.InspectStorage();
+				return (maps, storage);
+			});
 		}
 		catch (Exception exception)
 		{
@@ -41,6 +47,10 @@ public partial class StorageMenu
 
 		_mapsLoaded = true;
 		_allDownloadedMaps = discovered.ToList();
+		if (aiGenerationStorage.Exists)
+		{
+			_allDownloadedMaps.Add(CreateAiGenerationStorageInfo(aiGenerationStorage));
+		}
 		RenderMapList();
 
 		if (_selectedMap != null)
@@ -157,7 +167,7 @@ public partial class StorageMenu
 
 		var titleLbl = new Label();
 		titleLbl.Name = "TitleLbl_Label";
-		titleLbl.Text = map.Title;
+		titleLbl.Text = map.IsAiGenerationStorage ? TranslationServer.Translate("Editor: AI Generation Models") : map.Title;
 		titleLbl.AddThemeColorOverride("font_color", isSelected ? UIStyle.ColorGold : new Color(0.95f, 0.95f, 0.95f));
 		titleLbl.AddThemeFontSizeOverride("font_size", 14);
 		titleLbl.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
@@ -166,12 +176,20 @@ public partial class StorageMenu
 
 		var subLbl = new Label();
 		subLbl.Name = "SubLbl_Label";
-		string versionsText = map.Versions.Count == 1
-			? TranslationServer.Translate("1 Version")
-			: string.Format(TranslationServer.Translate("{0} Versions"), map.Versions.Count);
 		bool anyHacked = map.Versions.Any(v => v.IsHackedMap);
-		string subText = $"{map.Author} • {versionsText} • {map.FormattedTotalSize}";
-		if (map.IsWorkshopMap) subText += $" • {TranslationServer.Translate("Steam Workshop")}";
+		string subText;
+		if (map.IsAiGenerationStorage)
+		{
+			subText = $"{map.Author} • {map.FormattedTotalSize}";
+		}
+		else
+		{
+			string versionsText = map.Versions.Count == 1
+				? TranslationServer.Translate("1 Version")
+				: string.Format(TranslationServer.Translate("{0} Versions"), map.Versions.Count);
+			subText = $"{map.Author} • {versionsText} • {map.FormattedTotalSize}";
+			if (map.IsWorkshopMap) subText += $" • {TranslationServer.Translate("Steam Workshop")}";
+		}
 		if (anyHacked) subText += $" • ⚠️ {TranslationServer.Translate("HACKED MAP")}";
 		subLbl.Text = subText;
 		subLbl.AddThemeColorOverride("font_color", anyHacked ? new Color(0.95f, 0.35f, 0.35f) : UIStyle.ColorGoldDull);
@@ -197,16 +215,20 @@ public partial class StorageMenu
 		_emptySelectionLabel.Visible = false;
 		_selectedMapContainer.Visible = true;
 
-		_selectedTitleLabel.Text = map.Title;
+		_selectedTitleLabel.Text = map.IsAiGenerationStorage ? TranslationServer.Translate("Editor: AI Generation Models") : map.Title;
 		LocalizedText.Bind(_selectedAuthorLabel, () => $"{TranslationServer.Translate("Author:")} {map.Author}");
 		string tagsCsv = MapTagCatalog.FormatCsv(map.Tags);
 		_selectedGenreLabel.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 		_selectedGenreLabel.TooltipText = tagsCsv;
-		LocalizedText.Bind(_selectedGenreLabel, () => map.Tags.Count > 0
-			? $"{TranslationServer.Translate("Genre:")} {map.Genre}  •  {TranslationServer.Translate("Tags:")} {tagsCsv}"
-			: $"{TranslationServer.Translate("Genre:")} {map.Genre}");
+		LocalizedText.Bind(_selectedGenreLabel, () => map.IsAiGenerationStorage
+			? $"{TranslationServer.Translate("Genre:")} {TranslationServer.Translate("AI Generation Storage")}"
+			: (map.Tags.Count > 0
+				? $"{TranslationServer.Translate("Genre:")} {map.Genre}  •  {TranslationServer.Translate("Tags:")} {tagsCsv}"
+				: $"{TranslationServer.Translate("Genre:")} {map.Genre}"));
 		LocalizedText.Bind(_selectedTotalSizeLabel, () => $"{TranslationServer.Translate("Total Storage:")} {map.FormattedTotalSize}");
-		LocalizedText.Bind(_selectedDescriptionLabel, () => !string.IsNullOrWhiteSpace(map.Description) ? map.Description : TranslationServer.Translate("No description provided."));
+		LocalizedText.Bind(_selectedDescriptionLabel, () => map.IsAiGenerationStorage
+			? TranslationServer.Translate("Downloaded local AI models, runtimes, Python environments, and workflow sessions stored in %APPDATA%\\Realm.Tools.Cli. Uninstalling removes all of these files and frees disk space.")
+			: (!string.IsNullOrWhiteSpace(map.Description) ? map.Description : TranslationServer.Translate("No description provided.")));
 
 		if (!string.IsNullOrEmpty(map.ThumbnailPath) && File.Exists(map.ThumbnailPath))
 		{
@@ -226,8 +248,19 @@ public partial class StorageMenu
 		}
 
 		_downloadUpdateButton.Visible = false;
+		if (map.IsAiGenerationStorage)
+		{
+			UIStyle.ApplyTitle(_versionsHeaderLabel, TranslationServer.Translate("STORAGE CONTENTS"), 16);
+		}
+		else
+		{
+			UIStyle.ApplyTitle(_versionsHeaderLabel, TranslationServer.Translate("INSTALLED VERSIONS"), 16);
+		}
 		RenderVersionsList(map);
-		CheckForServerUpdatesAsync(map);
+		if (!map.IsAiGenerationStorage)
+		{
+			CheckForServerUpdatesAsync(map);
+		}
 	}
 
 	private void ClearSelection()
@@ -242,6 +275,15 @@ public partial class StorageMenu
 		foreach (var child in _versionsListContainer.GetChildren())
 		{
 			child.QueueFree();
+		}
+
+		if (map.IsAiGenerationStorage)
+		{
+			if (map.Versions.Count > 0)
+			{
+				_versionsListContainer.AddChild(CreateAiGenerationStorageRow(map, map.Versions[0]));
+			}
+			return;
 		}
 
 		foreach (var version in map.Versions)

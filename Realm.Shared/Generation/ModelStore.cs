@@ -2,18 +2,68 @@ using System.Formats.Tar;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Threading;
+using Realm.Shared.Generation.Workflows;
 
 namespace Realm.Shared.Generation;
 
 public record HuggingFaceFile(string Repo, string Revision, string RemotePath, string LocalName);
 
-public record ToolArchive(string Url, string FileName);
+public record ToolArchive(string Url, string FileName, long EstimatedSizeBytes = 0);
+
+public class ModelDownloadRequest
+{
+	private readonly TaskCompletionSource<bool> _decision = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+	public string PackageId { get; init; } = string.Empty;
+	public string DisplayName { get; init; } = string.Empty;
+	public string Description { get; init; } = string.Empty;
+	public long EstimatedSizeBytes { get; init; }
+	public string FormattedEstimatedSize => FormatBytes(EstimatedSizeBytes);
+
+	public void Confirm()
+	{
+		_decision.TrySetResult(true);
+	}
+
+	public void Cancel()
+	{
+		_decision.TrySetResult(false);
+	}
+
+	public bool WaitForDecision(CancellationToken cancellationToken)
+	{
+		if (cancellationToken.IsCancellationRequested) _decision.TrySetCanceled(cancellationToken);
+		using CancellationTokenRegistration registration = cancellationToken.Register(() => _decision.TrySetCanceled(cancellationToken));
+		return _decision.Task.GetAwaiter().GetResult();
+	}
+
+	public static string FormatBytes(long bytes)
+	{
+		if (bytes < 1024) return $"{bytes} B";
+		if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} KB";
+		if (bytes < 1024 * 1024 * 1024) return $"{bytes / (1024.0 * 1024.0):F1} MB";
+		return $"{bytes / (1024.0 * 1024.0 * 1024.0):F1} GB";
+	}
+}
+
+public class ModelDownloadUnavailableException : Exception
+{
+	public ModelDownloadUnavailableException(string message, Exception? innerException = null) : base(message, innerException) { }
+}
+
+public class ModelDownloadCancelledException : Exception
+{
+	public ModelDownloadCancelledException(string message) : base(message) { }
+}
 
 public static class ModelStore
 {
 	private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
 
-	private static readonly string AppDataRoot = Path.Combine(
+	public static event Action<ModelDownloadRequest>? ModelDownloadRequested;
+
+	public static string ApplicationDataDirectory => Path.Combine(
 		Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
 		"Realm.Tools.Cli");
 
@@ -22,7 +72,7 @@ public static class ModelStore
 		get
 		{
 			string? overrideDir = Environment.GetEnvironmentVariable("REALM_MODELS_DIR");
-			return string.IsNullOrWhiteSpace(overrideDir) ? Path.Combine(AppDataRoot, "Models") : overrideDir;
+			return string.IsNullOrWhiteSpace(overrideDir) ? Path.Combine(ApplicationDataDirectory, "Models") : overrideDir;
 		}
 	}
 
@@ -30,14 +80,98 @@ public static class ModelStore
 
 	public static string ModelDirectory(string modelId) => Path.Combine(Root, modelId);
 
+	public static string ModelFilePath(string modelId, HuggingFaceFile file) => Path.Combine(ModelDirectory(modelId), file.LocalName);
+
 	public static bool IsFileReady(string path) => File.Exists(path) && new FileInfo(path).Length > 0;
 
-	public static string EnsureModelFile(HuggingFaceFile file, string modelId, Action<string>? log = null)
+	public static void EnsureModelPackage(string packageId, Action<string>? log = null)
 	{
-		string targetPath = Path.Combine(ModelDirectory(modelId), file.LocalName);
+		ModelPackage package = ModelPackageCatalog.Get(packageId);
+		List<ModelPackageFile> missingFiles = [];
+		foreach (ModelPackageFile asset in package.Files)
+		{
+			if (!IsFileReady(ModelFilePath(asset.DirectoryId, asset.File)))
+			{
+				missingFiles.Add(asset);
+			}
+		}
+
+		bool toolMissing = package.Tool != null && !IsToolReady(package.Tool);
+		bool environmentMissing = !string.IsNullOrWhiteSpace(package.PythonEnvironmentId) &&
+		                          !PythonModelEnvironment.IsEnvironmentReady(package.PythonEnvironmentId);
+
+		if (missingFiles.Count == 0 && !toolMissing && !environmentMissing) return;
+
+		long estimatedSizeBytes = 0;
+		foreach (ModelPackageFile asset in missingFiles) estimatedSizeBytes += asset.EstimatedSizeBytes;
+		if (toolMissing) estimatedSizeBytes += package.Tool!.EstimatedSizeBytes;
+		if (environmentMissing) estimatedSizeBytes += package.PythonEnvironmentEstimatedSizeBytes;
+
+		var request = new ModelDownloadRequest
+		{
+			PackageId = package.Id,
+			DisplayName = package.DisplayName,
+			Description = package.Description,
+			EstimatedSizeBytes = estimatedSizeBytes
+		};
+
+		log?.Invoke($"[ModelStore] Waiting for download confirmation for {package.DisplayName} ({request.FormattedEstimatedSize}).");
+		RequestDownloadConfirmation(request);
+
+		foreach (ModelPackageFile asset in missingFiles)
+		{
+			EnsureModelFile(asset.DirectoryId, asset.File, log);
+		}
+
+		if (toolMissing) InstallTool(package.Tool!, log);
+		if (environmentMissing) PythonModelEnvironment.EnsureEnvironment(package.PythonEnvironmentId!, log);
+	}
+
+	private static void RequestDownloadConfirmation(ModelDownloadRequest request)
+	{
+		Action<ModelDownloadRequest>? handler = ModelDownloadRequested;
+		if (handler == null)
+		{
+			throw new ModelDownloadUnavailableException($"Download of '{request.DisplayName}' requires confirmation, but no confirmation dialog is available.");
+		}
+
+		try
+		{
+			handler(request);
+		}
+		catch (Exception exception)
+		{
+			throw new ModelDownloadUnavailableException($"Could not request confirmation to download '{request.DisplayName}': {exception.Message}", exception);
+		}
+
+		string? currentSessionId = AssetWorkflowQueue.CurrentSessionId;
+		CancellationToken cancellationToken = currentSessionId != null
+			? AssetWorkflowQueue.GetSessionCancellationToken(currentSessionId)
+			: CancellationToken.None;
+
+		bool confirmed;
+		try
+		{
+			confirmed = request.WaitForDecision(cancellationToken);
+		}
+		catch (OperationCanceledException)
+		{
+			request.Cancel();
+			throw;
+		}
+
+		if (!confirmed)
+		{
+			throw new ModelDownloadCancelledException($"Download of '{request.DisplayName}' was cancelled.");
+		}
+	}
+
+	private static string EnsureModelFile(string directoryId, HuggingFaceFile file, Action<string>? log)
+	{
+		string targetPath = ModelFilePath(directoryId, file);
 		if (IsFileReady(targetPath)) return targetPath;
 
-		Directory.CreateDirectory(ModelDirectory(modelId));
+		Directory.CreateDirectory(ModelDirectory(directoryId));
 		string url = $"https://huggingface.co/{file.Repo}/resolve/{file.Revision}/{file.RemotePath}";
 		log?.Invoke($"[ModelStore] Downloading {file.Repo}/{file.RemotePath}");
 		Download(url, targetPath, log);
@@ -87,24 +221,42 @@ public static class ModelStore
 		log?.Invoke($"[ModelStore] Saved {Path.GetFileName(targetPath)}");
 	}
 
-	public static string EnsureTool(string toolId, IReadOnlyList<ToolArchive> archives, string executableName, Action<string>? log = null)
+	private static bool IsToolReady(ModelPackageTool tool)
 	{
-		string toolDir = Path.Combine(ToolRoot, toolId);
-		string? existing = FindExecutable(toolDir, executableName);
+		if (!string.IsNullOrWhiteSpace(tool.OverrideEnvironmentVariable) &&
+		    !string.IsNullOrWhiteSpace(ResolveExecutableOverride(tool.OverrideEnvironmentVariable)))
+		{
+			return true;
+		}
+
+		return FindExecutable(Path.Combine(ToolRoot, tool.ToolId), tool.ExecutableName) != null;
+	}
+
+	private static string InstallTool(ModelPackageTool tool, Action<string>? log)
+	{
+		string toolDirectory = Path.Combine(ToolRoot, tool.ToolId);
+		string? existing = FindExecutable(toolDirectory, tool.ExecutableName);
 		if (existing != null) return existing;
 
-		Directory.CreateDirectory(toolDir);
-		foreach (ToolArchive archive in archives)
+		Directory.CreateDirectory(toolDirectory);
+		foreach (ToolArchive archive in tool.Archives)
 		{
-			string archivePath = Path.Combine(toolDir, archive.FileName);
-			log?.Invoke($"[ModelStore] Installing tool {toolId}: {archive.FileName}");
+			string archivePath = Path.Combine(toolDirectory, archive.FileName);
+			log?.Invoke($"[ModelStore] Installing tool {tool.ToolId}: {archive.FileName}");
 			Download(archive.Url, archivePath, log);
-			ExtractArchive(archivePath, toolDir);
+			ExtractArchive(archivePath, toolDirectory);
 			File.Delete(archivePath);
 		}
 
-		return FindExecutable(toolDir, executableName)
-			?? throw new FileNotFoundException($"Executable '{executableName}' was not found after extracting tool '{toolId}'");
+		return FindExecutable(toolDirectory, tool.ExecutableName)
+			?? throw new FileNotFoundException($"Executable '{tool.ExecutableName}' was not found after extracting tool '{tool.ToolId}'");
+	}
+
+	public static string ResolveToolPath(string toolId, string executableName)
+	{
+		string toolDirectory = Path.Combine(ToolRoot, toolId);
+		return FindExecutable(toolDirectory, executableName)
+			?? throw new FileNotFoundException($"Tool '{toolId}' is not installed. Its download must be confirmed first.");
 	}
 
 	public static string? ResolveExecutableOverride(string environmentVariable)

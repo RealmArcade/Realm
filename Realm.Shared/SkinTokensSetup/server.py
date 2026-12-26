@@ -174,11 +174,24 @@ def main():
 
             out_path = Path(args.output).resolve()
             out_path.parent.mkdir(parents=True, exist_ok=True)
-            payload = dict(asset=asset, filepath=str(out_path), group_per_vertex=4)
-            result = post_bpy("export", payload, BPY_PORT)
-            if result != "ok":
-                raise RuntimeError(f"export failed: {result}")
-            print(f"[OK] Exported: {out_path}")
+            transfer_target = params.get("transfer_target")
+            if transfer_target:
+                payload = dict(
+                    source_asset=asset,
+                    target_path=str(Path(transfer_target).resolve()),
+                    export_path=str(out_path),
+                    group_per_vertex=4,
+                )
+                result = post_bpy("transfer", payload, BPY_PORT)
+                if result != "ok":
+                    raise RuntimeError(f"rig transfer failed: {result}")
+                print(f"[OK] Rigged and transferred: {out_path}")
+            else:
+                payload = dict(asset=asset, filepath=str(out_path), group_per_vertex=4)
+                result = post_bpy("export", payload, BPY_PORT)
+                if result != "ok":
+                    raise RuntimeError(f"export failed: {result}")
+                print(f"[OK] Exported: {out_path}")
             return 0
     except Exception:
         traceback.print_exc()
