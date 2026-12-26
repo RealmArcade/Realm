@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Realm.Shared.Generation.Workflows;
 
 namespace Realm.Shared.Generation;
 
@@ -130,23 +131,32 @@ public static class GpuMemoryDetector
 			foreach (string argument in arguments) psi.ArgumentList.Add(argument);
 			using var process = new Process { StartInfo = psi };
 			if (!process.Start()) return null;
-			Task<string> outputTask = process.StandardOutput.ReadToEndAsync();
-			process.ErrorDataReceived += (_, _) => { };
-			process.BeginErrorReadLine();
-			if (!process.WaitForExit(timeoutMilliseconds))
+			string? sessionId = AssetWorkflowQueue.CurrentSessionId;
+			GenerationProcess.RegisterSessionProcess(sessionId, process);
+			try
 			{
-				try
+				Task<string> outputTask = process.StandardOutput.ReadToEndAsync();
+				process.ErrorDataReceived += (_, _) => { };
+				process.BeginErrorReadLine();
+				if (!process.WaitForExit(timeoutMilliseconds))
 				{
-					process.Kill(true);
+					try
+					{
+						process.Kill(true);
+					}
+					catch
+					{
+					}
+					return null;
 				}
-				catch
-				{
-				}
-				return null;
-			}
 
-			outputTask.Wait(1000);
-			return outputTask.IsCompletedSuccessfully ? outputTask.Result : null;
+				outputTask.Wait(1000);
+				return outputTask.IsCompletedSuccessfully ? outputTask.Result : null;
+			}
+			finally
+			{
+				GenerationProcess.UnregisterSessionProcess(sessionId, process);
+			}
 		}
 		catch
 		{

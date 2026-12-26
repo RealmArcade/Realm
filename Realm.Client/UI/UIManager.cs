@@ -6,6 +6,7 @@ using Realm.Client.Core;
 using Realm.Client.Network;
 using Realm.Client.ReplaySystem;
 using Realm.Client.Services;
+using Realm.Shared.Generation.Workflows;
 using static Godot.Control;
 using static Godot.CanvasItem;
 
@@ -147,7 +148,11 @@ public partial class UIManager : Control
 		bool continueIntoGame = await resolved.Task;
 
 		if (GodotObject.IsInstanceValid(gate)) gate.QueueFree();
-		if (!continueIntoGame) GetTree().Quit();
+		if (!continueIntoGame)
+		{
+			AssetWorkflowQueue.Shutdown();
+			GetTree().Quit();
+		}
 	}
 
 	public override void _Notification(int what)
@@ -175,13 +180,18 @@ public partial class UIManager : Control
 			{
 				ShowConfirmationDialog(
 					TranslationServer.Translate("You haven't saved yet"),
-					onConfirm: () => GetTree().Quit(),
+					onConfirm: () =>
+					{
+						AssetWorkflowQueue.Shutdown();
+						GetTree().Quit();
+					},
 					confirmText: TranslationServer.Translate("Quit"),
 					cancelText: TranslationServer.Translate("Stay")
 				);
 			}
 			else
 			{
+				AssetWorkflowQueue.Shutdown();
 				GetTree().Quit();
 			}
 		}

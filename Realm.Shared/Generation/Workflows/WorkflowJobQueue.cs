@@ -65,10 +65,16 @@ public static class AssetWorkflowQueue
 	private static long _nextSequence;
 	private static long _nextFrontOrder;
 	private static Thread? _workerThread;
-	private static bool _paused;
+	private static bool _paused = true;
+	private static volatile bool _shuttingDown;
 	private static int _unreadAlerts;
 	[ThreadStatic]
 	private static string? _currentSessionId;
+
+	static AssetWorkflowQueue()
+	{
+		AppDomain.CurrentDomain.ProcessExit += (_, _) => Shutdown();
+	}
 
 	public static string? CurrentSessionId => _currentSessionId;
 
@@ -89,6 +95,10 @@ public static class AssetWorkflowQueue
 
 	public static void ThrowIfCurrentSessionCancelled()
 	{
+		if (_shuttingDown)
+		{
+			throw new OperationCanceledException("The application is shutting down.");
+		}
 		string? sessionId = _currentSessionId;
 		if (sessionId != null && IsSessionCancelled(sessionId))
 		{
@@ -151,10 +161,31 @@ public static class AssetWorkflowQueue
 	{
 		lock (SyncRoot)
 		{
+			if (_shuttingDown) paused = true;
 			if (_paused == paused) return;
 			_paused = paused;
 			Monitor.PulseAll(SyncRoot);
 		}
+	}
+
+	public static void Shutdown()
+	{
+		lock (SyncRoot)
+		{
+			if (_shuttingDown) return;
+			_shuttingDown = true;
+			_paused = true;
+			foreach (QueueEntry entry in Entries)
+			{
+				if (entry.State == WorkflowJobState.Running || entry.State == WorkflowJobState.Queued)
+				{
+					entry.Cancelled = true;
+				}
+			}
+			Monitor.PulseAll(SyncRoot);
+		}
+
+		GenerationProcess.KillAllProcesses();
 	}
 
 	public static void WaitWhilePaused()
@@ -162,6 +193,10 @@ public static class AssetWorkflowQueue
 		string? sessionId = _currentSessionId;
 		lock (SyncRoot)
 		{
+			if (_shuttingDown)
+			{
+				throw new OperationCanceledException("The application is shutting down.");
+			}
 			if (sessionId != null && CancelledSessions.Contains(sessionId))
 			{
 				throw new OperationCanceledException("The generation session was deleted.");
@@ -169,6 +204,10 @@ public static class AssetWorkflowQueue
 			while (_paused)
 			{
 				Monitor.Wait(SyncRoot);
+				if (_shuttingDown)
+				{
+					throw new OperationCanceledException("The application is shutting down.");
+				}
 				if (sessionId != null && CancelledSessions.Contains(sessionId))
 				{
 					throw new OperationCanceledException("The generation session was deleted.");
@@ -186,7 +225,7 @@ public static class AssetWorkflowQueue
 		Action<GenerationResult>? onCompleted = null,
 		bool insertAtFront = false)
 	{
-		return EnqueueBatch(
+		IReadOnlyList<string> jobIds = EnqueueBatch(
 			[
 				new WorkflowJobRequest
 				{
@@ -198,7 +237,8 @@ public static class AssetWorkflowQueue
 					OnCompleted = onCompleted
 				}
 			],
-			insertAtFront)[0];
+			insertAtFront);
+		return jobIds.Count > 0 ? jobIds[0] : string.Empty;
 	}
 
 	public static IReadOnlyList<string> EnqueueBatch(IReadOnlyList<WorkflowJobRequest> requests, bool insertAtFront = false)
@@ -208,6 +248,7 @@ public static class AssetWorkflowQueue
 		var jobIds = new List<string>(requests.Count);
 		lock (SyncRoot)
 		{
+			if (_shuttingDown) return Array.Empty<string>();
 			List<WorkflowJobRequest> activeRequests = requests
 				.Where(request => !CancelledSessions.Contains(request.SessionId) && !AssetWorkflowSessionStore.IsDeleted(request.SessionId))
 				.ToList();
@@ -291,6 +332,7 @@ public static class AssetWorkflowQueue
 			{
 				while (entry == null)
 				{
+					if (_shuttingDown) return;
 					if (!_paused)
 					{
 						entry = Entries

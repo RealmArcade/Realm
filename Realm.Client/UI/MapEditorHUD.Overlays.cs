@@ -29,6 +29,8 @@ namespace Realm.Client.UI
 	{
 		public override void _ExitTree()
 		{
+			AssetWorkflowQueue.SetPaused(true);
+
 			try
 			{
 				GameContext.MapAutosaveService.FlushPendingWrites(TimeSpan.FromSeconds(3));
@@ -387,6 +389,7 @@ namespace Realm.Client.UI
 					TranslationServer.Translate("You haven't saved yet"),
 					onConfirm: () =>
 					{
+						AssetWorkflowQueue.Shutdown();
 						GameContext.Steam.Stop();
 						GetTree().Quit();
 					},
@@ -396,6 +399,7 @@ namespace Realm.Client.UI
 			}
 			else
 			{
+				AssetWorkflowQueue.Shutdown();
 				GameContext.Steam.Stop();
 				GetTree().Quit();
 			}

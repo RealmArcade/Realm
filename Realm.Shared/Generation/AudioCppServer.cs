@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Realm.Shared.Generation.Workflows;
 
 namespace Realm.Shared.Generation;
 
@@ -46,6 +47,7 @@ public static class AudioCppServer
 
 		var outputTail = new StringBuilder();
 		using var process = new Process { StartInfo = psi };
+		string? sessionId = null;
 		void AppendLine(string line)
 		{
 			lock (outputTail)
@@ -66,6 +68,8 @@ public static class AudioCppServer
 				return new GenerationResult(false, Error: $"Failed to start audio.cpp server: {toolPath}");
 			}
 
+			sessionId = AssetWorkflowQueue.CurrentSessionId;
+			GenerationProcess.RegisterSessionProcess(sessionId, process);
 			if (psi.RedirectStandardInput) process.StandardInput.Close();
 			process.BeginOutputReadLine();
 			process.BeginErrorReadLine();
@@ -107,6 +111,7 @@ public static class AudioCppServer
 		}
 		finally
 		{
+			GenerationProcess.UnregisterSessionProcess(sessionId, process);
 			try
 			{
 				if (!process.HasExited)

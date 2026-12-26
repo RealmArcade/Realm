@@ -140,7 +140,6 @@ public partial class EditorService
 			return new AiAssetGenerationLaunchResult(false, sessionError, sessionId ?? string.Empty, string.Empty, prompts.ToArray());
 
 		List<string> fallbackPrompts = prompts;
-		AssetWorkflowQueue.SetPaused(false);
 		string jobId = AssetWorkflowService.QueuePromptEnhancement(resolvedSessionId, fallbackPrompts, WorkflowJobPriority.Foreground, enhancedPrompts =>
 		{
 			if (AssetWorkflowSessionStore.IsDeleted(resolvedSessionId) || AssetWorkflowSessionStore.Load(resolvedSessionId) == null) return;
@@ -181,7 +180,6 @@ public partial class EditorService
 			return new AiAssetGenerationLaunchResult(false, sessionError, resolvedSessionId, string.Empty, Array.Empty<string>());
 		}
 		string normalizedVariant = AssetWorkflowDefinitions.NormalizeVariant(descriptor, variant);
-		AssetWorkflowQueue.SetPaused(false);
 		string jobId = AssetWorkflowService.QueueWorkflowGeneration(
 			resolvedSessionId,
 			workflowKind,
@@ -240,7 +238,6 @@ public partial class EditorService
 		if (session == null) return EditorOperationResult.Failed(sessionError);
 		string workspacePath = string.IsNullOrEmpty(_editingDirectory) ? GetWorkspacePath() : _editingDirectory;
 		if (string.IsNullOrWhiteSpace(workspacePath)) return EditorOperationResult.Failed("No map workspace is open.");
-		AssetWorkflowQueue.SetPaused(false);
 		bool queued = AssetFinalizeService.QueueWorkflowFinalization(
 			resolvedSessionId,
 			versionId ?? string.Empty,
@@ -266,7 +263,6 @@ public partial class EditorService
 		}
 
 		if (resolvedVersionId.Length == 0) return EditorOperationResult.Failed("No reference image is available in the session. Run GenerateAiAssetImages first.");
-		AssetWorkflowQueue.SetPaused(false);
 		bool queued = AssetWorkflowService.QueueMeshPipeline(resolvedSessionId, resolvedVersionId, WorkflowJobPriority.Foreground);
 		return queued
 			? EditorOperationResult.Succeeded()
@@ -297,7 +293,6 @@ public partial class EditorService
 
 		string workspacePath = string.IsNullOrEmpty(_editingDirectory) ? GetWorkspacePath() : _editingDirectory;
 		if (string.IsNullOrWhiteSpace(workspacePath)) return EditorOperationResult.Failed("No map workspace is open.");
-		AssetWorkflowQueue.SetPaused(false);
 		bool queued = AssetFinalizeService.QueueFinalization(
 			resolvedSessionId,
 			texturedVersionId ?? string.Empty,

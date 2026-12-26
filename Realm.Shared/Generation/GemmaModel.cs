@@ -100,7 +100,8 @@ public static class GemmaModel
 			UseShellExecute = false,
 			CreateNoWindow = true
 		};
-		Process.Start(psi);
+		Process? serverProcess = Process.Start(psi);
+		if (serverProcess != null) GenerationProcess.RegisterSessionProcess(null, serverProcess);
 
 		for (int attempt = 0; attempt < 30; attempt++)
 		{

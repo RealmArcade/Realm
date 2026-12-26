@@ -13,6 +13,7 @@ using Realm.Ecs.Components.Core;
 using Realm.Ecs.Services;
 using Realm.Client.Utils;
 using Realm.Shared.Distribution;
+using Realm.Shared.Generation.Workflows;
 using static Godot.Control;
 
 namespace Realm.Client.UI;
@@ -28,6 +29,7 @@ public partial class MapEditorHUD : Control
 	public override void _EnterTree()
 	{
 		Realm.Client.Services.GameContext.EnsureServices();
+		AssetWorkflowQueue.SetPaused(false);
 		GameSettings.SetMapEditorOpen(true);
 
 		if (OperatingSystem.IsWindows())

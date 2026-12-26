@@ -8,32 +8,43 @@ public static class GenerationProcess
 {
 	private static readonly object SessionProcessSyncRoot = new();
 	private static readonly Dictionary<string, List<Process>> SessionProcesses = new(StringComparer.Ordinal);
+	private static bool _shuttingDown;
+
+	static GenerationProcess()
+	{
+		AppDomain.CurrentDomain.ProcessExit += (_, _) => KillAllProcesses();
+	}
+
+	private static string ProcessKey(string? sessionId)
+	{
+		return string.IsNullOrWhiteSpace(sessionId) ? string.Empty : sessionId;
+	}
 
 	public static void RegisterSessionProcess(string? sessionId, Process process)
 	{
-		if (string.IsNullOrWhiteSpace(sessionId)) return;
+		string key = ProcessKey(sessionId);
 		bool shouldKill;
 		lock (SessionProcessSyncRoot)
 		{
-			if (!SessionProcesses.TryGetValue(sessionId, out List<Process>? processes))
+			if (!SessionProcesses.TryGetValue(key, out List<Process>? processes))
 			{
 				processes = new List<Process>();
-				SessionProcesses[sessionId] = processes;
+				SessionProcesses[key] = processes;
 			}
 			processes.Add(process);
-			shouldKill = AssetWorkflowQueue.IsSessionCancelled(sessionId);
+			shouldKill = _shuttingDown || (key.Length > 0 && AssetWorkflowQueue.IsSessionCancelled(key));
 		}
 		if (shouldKill) KillProcess(process);
 	}
 
 	public static void UnregisterSessionProcess(string? sessionId, Process process)
 	{
-		if (string.IsNullOrWhiteSpace(sessionId)) return;
+		string key = ProcessKey(sessionId);
 		lock (SessionProcessSyncRoot)
 		{
-			if (!SessionProcesses.TryGetValue(sessionId, out List<Process>? processes)) return;
+			if (!SessionProcesses.TryGetValue(key, out List<Process>? processes)) return;
 			processes.Remove(process);
-			if (processes.Count == 0) SessionProcesses.Remove(sessionId);
+			if (processes.Count == 0) SessionProcesses.Remove(key);
 		}
 	}
 
@@ -46,6 +57,25 @@ public static class GenerationProcess
 			if (!SessionProcesses.TryGetValue(sessionId, out List<Process>? existing)) return;
 			processes = new List<Process>(existing);
 			SessionProcesses.Remove(sessionId);
+		}
+
+		foreach (Process process in processes)
+		{
+			KillProcess(process);
+		}
+	}
+
+	public static void KillAllProcesses()
+	{
+		var processes = new List<Process>();
+		lock (SessionProcessSyncRoot)
+		{
+			_shuttingDown = true;
+			foreach (List<Process> sessionProcesses in SessionProcesses.Values)
+			{
+				processes.AddRange(sessionProcesses);
+			}
+			SessionProcesses.Clear();
 		}
 
 		foreach (Process process in processes)

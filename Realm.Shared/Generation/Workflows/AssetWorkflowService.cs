@@ -128,6 +128,7 @@ public static class AssetWorkflowService
 			log =>
 			{
 				AssetWorkflowQueue.WaitWhilePaused();
+				AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
 				TextModelResult result = GemmaModel.Generate(new TextModelRequest(promptRequest, usableImagePath), log);
 				if (!result.Success) return new GenerationResult(false, Error: result.Error);
 				string parsedPrompt = AssetWorkflowPromptBuilder.ParseEnhancedPrompt(workflowKind, result.Text, string.Empty);
@@ -367,9 +368,10 @@ public static class AssetWorkflowService
 	public static string QueueReferenceImage(string sessionId, string prompt, WorkflowJobPriority priority, int width, int height, string assetKind = "")
 	{
 		if (!AssetWorkflowSessionStore.EnsurePersisted(sessionId)) return string.Empty;
-		return AssetWorkflowQueue.EnqueueBatch(
+		IReadOnlyList<string> jobIds = AssetWorkflowQueue.EnqueueBatch(
 			[CreateReferenceImageRequest(sessionId, prompt, priority, width, height, assetKind)],
-			insertAtFront: true)[0];
+			insertAtFront: true);
+		return jobIds.Count > 0 ? jobIds[0] : string.Empty;
 	}
 
 	private static WorkflowJobRequest CreateReferenceImageRequest(string sessionId, string prompt, WorkflowJobPriority priority, int width, int height, string assetKind)
@@ -388,6 +390,8 @@ public static class AssetWorkflowService
 			Stage = ReferenceImageStage,
 			Work = log =>
 			{
+				AssetWorkflowQueue.WaitWhilePaused();
+				AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
 				GenerationResult imageResult = Flux2KleinImageModel.Generate(
 					new ImageGenerationRequest(
 						Prompt: trimmedPrompt,
@@ -402,6 +406,7 @@ public static class AssetWorkflowService
 				if (!imageResult.Success) return imageResult;
 
 				AssetWorkflowQueue.WaitWhilePaused();
+				AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
 				GenerationResult cutoutResult = Ben3BackgroundRemovalModel.RemoveBackground(new BackgroundRemovalRequest(rawPath, cutoutPath), log);
 				if (!cutoutResult.Success) return cutoutResult;
 
@@ -488,10 +493,13 @@ public static class AssetWorkflowService
 				Stage = DelightStage,
 				Work = log =>
 				{
+					AssetWorkflowQueue.WaitWhilePaused();
+					AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
 					GenerationResult delightResult = QwenImageDelightModel.Relight(new ImageDelightRequest(referencePath, delightRawPath, delightSeed), log);
 					if (!delightResult.Success) return delightResult;
 
 					AssetWorkflowQueue.WaitWhilePaused();
+					AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
 					GenerationResult cutoutResult = Ben3BackgroundRemovalModel.RemoveBackground(new BackgroundRemovalRequest(delightRawPath, delightCutoutPath), log);
 					if (!cutoutResult.Success) return cutoutResult;
 
@@ -528,6 +536,8 @@ public static class AssetWorkflowService
 					Stage = MeshStage,
 					Work = log =>
 					{
+						AssetWorkflowQueue.WaitWhilePaused();
+						AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
 						GenerationResult meshResult = Hunyuan3DMeshModel.GenerateMesh(
 							new MeshGenerationRequest(
 								referencePath,
@@ -569,6 +579,8 @@ public static class AssetWorkflowService
 			Stage = TexturedMeshStage,
 			Work = log =>
 			{
+				AssetWorkflowQueue.WaitWhilePaused();
+				AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
 				if (!File.Exists(meshPath) || !File.Exists(delightCutoutPath))
 				{
 					return new GenerationResult(false, Error: "Skipped texture painting because an earlier step failed.");
@@ -601,9 +613,7 @@ public static class AssetWorkflowService
 			}
 		});
 
-		AssetWorkflowQueue.EnqueueBatch(requests, insertAtFront: true);
-
-		return true;
+		return AssetWorkflowQueue.EnqueueBatch(requests, insertAtFront: true).Count > 0;
 	}
 
 	public static string QueuePromptEnhancement(string sessionId, IReadOnlyList<string> prompts, WorkflowJobPriority priority, Action<IReadOnlyList<string>?> onCompleted, ReferenceAssetKind assetKind = ReferenceAssetKind.Prop)
@@ -665,6 +675,8 @@ public static class AssetWorkflowService
 			ReferenceImageStage,
 			log =>
 			{
+				AssetWorkflowQueue.WaitWhilePaused();
+				AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
 				TextModelResult taggingResult = GemmaModel.Generate(new TextModelRequest(ReferencePromptBuilder.TaggingInstruction, imagePath), log);
 				if (!taggingResult.Success) return new GenerationResult(false, Error: taggingResult.Error);
 				string normalizedTags = ReferencePromptBuilder.NormalizeTags(taggingResult.Text);

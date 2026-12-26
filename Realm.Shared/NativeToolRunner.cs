@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json.Nodes;
+using Realm.Shared.Generation;
+using Realm.Shared.Generation.Workflows;
 
 namespace Realm.Shared;
 
@@ -183,16 +185,25 @@ public static class NativeToolRunner
 			return (-1, string.Empty, $"Failed to start process: {toolFileName}");
 		}
 
-		Task<string> stderrTask = proc.StandardError.ReadToEndAsync();
-		string stdout = proc.StandardOutput.ReadToEnd();
-
-		if (!proc.WaitForExit(timeoutMs))
+		string? sessionId = AssetWorkflowQueue.CurrentSessionId;
+		GenerationProcess.RegisterSessionProcess(sessionId, proc);
+		try
 		{
-			KillProcessTree(proc);
-			return (-1, stdout, $"Process timed out after {timeoutMs} ms: {toolFileName}");
-		}
+			Task<string> stderrTask = proc.StandardError.ReadToEndAsync();
+			string stdout = proc.StandardOutput.ReadToEnd();
 
-		return (proc.ExitCode, stdout, stderrTask.GetAwaiter().GetResult());
+			if (!proc.WaitForExit(timeoutMs))
+			{
+				KillProcessTree(proc);
+				return (-1, stdout, $"Process timed out after {timeoutMs} ms: {toolFileName}");
+			}
+
+			return (proc.ExitCode, stdout, stderrTask.GetAwaiter().GetResult());
+		}
+		finally
+		{
+			GenerationProcess.UnregisterSessionProcess(sessionId, proc);
+		}
 	}
 
 	private static void KillProcessTree(Process proc)
@@ -326,24 +337,33 @@ public static class NativeToolRunner
 			return (false, null, "Failed to start gltfpack process.");
 		}
 
-		Task<string> stderrTask = proc.StandardError.ReadToEndAsync();
-		string stdout = proc.StandardOutput.ReadToEnd();
-
-		if (!proc.WaitForExit(60000))
+		string? sessionId = AssetWorkflowQueue.CurrentSessionId;
+		GenerationProcess.RegisterSessionProcess(sessionId, proc);
+		try
 		{
-			KillProcessTree(proc);
-			return (false, null, "gltfpack timed out after 60000 ms.");
+			Task<string> stderrTask = proc.StandardError.ReadToEndAsync();
+			string stdout = proc.StandardOutput.ReadToEnd();
+
+			if (!proc.WaitForExit(60000))
+			{
+				KillProcessTree(proc);
+				return (false, null, "gltfpack timed out after 60000 ms.");
+			}
+
+			string stderr = stderrTask.GetAwaiter().GetResult();
+
+			if (proc.ExitCode == 0 && File.Exists(tempOutput))
+			{
+				byte[] output = File.ReadAllBytes(tempOutput);
+				return (true, output, string.Empty);
+			}
+
+			return (false, null, $"gltfpack exited with code {proc.ExitCode}: {stderr}\n{stdout}");
 		}
-
-		string stderr = stderrTask.GetAwaiter().GetResult();
-
-		if (proc.ExitCode == 0 && File.Exists(tempOutput))
+		finally
 		{
-			byte[] output = File.ReadAllBytes(tempOutput);
-			return (true, output, string.Empty);
+			GenerationProcess.UnregisterSessionProcess(sessionId, proc);
 		}
-
-		return (false, null, $"gltfpack exited with code {proc.ExitCode}: {stderr}\n{stdout}");
 	}
 
 	public static (bool Success, byte[]? OutputBytes, string ErrorMessage) RunGltfPack(
