@@ -88,12 +88,14 @@ public partial class AssetManagerDialog
 
 		_btnImportAsset = AddButton(actionsRow, "📥 " + TranslationServer.Translate("Import Asset"), () => OpenImportFileDialog(), "Import an asset from asset index or disk", 11, new Vector2(110, 26));
 		_btnImportAsset.Name = "BtnImportAsset_Button";
-		_btnImportShader = AddButton(actionsRow, "✨ " + TranslationServer.Translate("Import Shader"), () => OnImportShaderPressed(), "Import shader configuration file", 11, new Vector2(115, 26));
+		_btnImportShader = AddButton(actionsRow, $"✨ {TranslationServer.Translate("Import Shader")} {UnicodeIcons.CHEVRON_DOWN}", () => ShowImportShaderMenu(), "Import shader files, world screen shaders, or HUD screen shaders", 11, new Vector2(150, 26));
+		_btnImportShader.Name = "BtnImportShader_Button";
 		_btnConvertFormat = AddButton(actionsRow, $"🔄 {TranslationServer.Translate("Convert External Format")} {UnicodeIcons.CHEVRON_DOWN}", () => ShowConvertFormatMenu(), "Convert external image, audio, 3D model, or Mixamo animation files to Realm formats", 11, new Vector2(215, 26));
 		_btnConvertFormat.Name = "BtnConvertFormat_Button";
-		_btnGenerateNoise = AddButton(actionsRow, "🎲 " + TranslationServer.Translate("Generate Noise"), () => Hud?.OpenNoiseTextureDialog((_) => RefreshAssetList()), "Generate procedural noise texture", 11, new Vector2(120, 26));
-		_btnGenerateAiAsset = AddButton(actionsRow, $"{UnicodeIcons.CLOUD} {TranslationServer.Translate("Generate AI Asset")} {UnicodeIcons.CHEVRON_DOWN}", () => ShowGenerateAiAssetMenu(), "Generate a new asset online in your browser", 11, new Vector2(190, 26));
-		_btnGenerateAiAsset.Name = "BtnGenerateAiAsset_Button";
+		_btnGenerateAiOnline = AddButton(actionsRow, $"{UnicodeIcons.CLOUD} {TranslationServer.Translate("AI Generator (online)")} {UnicodeIcons.CHEVRON_DOWN}", () => ShowGenerateAiOnlineMenu(), "Generate a new asset online in your browser", 11, new Vector2(190, 26));
+		_btnGenerateAiOnline.Name = "BtnGenerateAiOnline_Button";
+		_btnGenerateAiLocal = AddButton(actionsRow, $"{UnicodeIcons.DESKTOP} {TranslationServer.Translate("AI Generator (local)")} {UnicodeIcons.CHEVRON_DOWN}", () => ShowGenerateAiLocalMenu(), "Generate assets locally with built-in generators", 11, new Vector2(190, 26));
+		_btnGenerateAiLocal.Name = "BtnGenerateAiLocal_Button";
 
 		BodyContainer.AddChild(actionsRow);
 
@@ -112,15 +114,21 @@ public partial class AssetManagerDialog
 		{
 			_convertFormatMenu = new DropdownSuggestionList(Hud, _btnConvertFormat) { MinWidth = 215.0f, RowHeight = 24.0f };
 			_convertFormatMenu.ItemSelected += (index, _) => OnConvertFormatSelected((int)index);
-			_generateAiAssetMenu = new DropdownSuggestionList(Hud, _btnGenerateAiAsset) { MinWidth = 190.0f, RowHeight = 24.0f };
-			_generateAiAssetMenu.ItemSelected += (index, _) => OnGenerateAiAssetSelected((int)index);
+			_importShaderMenu = new DropdownSuggestionList(Hud, _btnImportShader) { MinWidth = 210.0f, RowHeight = 24.0f };
+			_importShaderMenu.ItemSelected += (index, _) => OnImportShaderSelected((int)index);
+			_generateAiOnlineMenu = new DropdownSuggestionList(Hud, _btnGenerateAiOnline) { MinWidth = 190.0f, RowHeight = 24.0f };
+			_generateAiOnlineMenu.ItemSelected += (index, _) => OnGenerateAiOnlineSelected((int)index);
+			_generateAiLocalMenu = new DropdownSuggestionList(Hud, _btnGenerateAiLocal) { MinWidth = 190.0f, RowHeight = 24.0f };
+			_generateAiLocalMenu.ItemSelected += (index, _) => OnGenerateAiLocalSelected((int)index);
 		}
 
 		VisibilityChanged += () =>
 		{
 			if (Visible) return;
 			_convertFormatMenu?.Hide();
-			_generateAiAssetMenu?.Hide();
+			_generateAiOnlineMenu?.Hide();
+			_generateAiLocalMenu?.Hide();
+			_importShaderMenu?.Hide();
 		};
 
 		var gridPanel = new PanelContainer();

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -30,7 +30,17 @@ public static class GameSettings
 	public static int WindowedResolutionWidth { get; set; } = 0;
 	public static int WindowedResolutionHeight { get; set; } = 0;
 	public static List<Vector2I> Resolutions { get; private set; } = null!;
-	public static GraphicsQuality QualityIdx { get; set; } = GraphicsQuality.High;
+	private static GraphicsQuality _qualityIdx = GraphicsQuality.High;
+	private static GraphicsQuality? _qualityIdxOverride;
+
+	public static GraphicsQuality QualityIdx
+	{
+		get => _qualityIdxOverride ?? _qualityIdx;
+		set => _qualityIdx = value;
+	}
+
+	public static GraphicsQuality UserQualityIdx => _qualityIdx;
+	public static bool IsQualityOverridden => _qualityIdxOverride.HasValue;
 	public static float LodDistanceScale => GetLodDistanceScale(QualityIdx);
 	public static WindowMode WindowModeIdx { get; set; } = WindowMode.Fullscreen;
 	public static bool Vsync { get; set; } = true;
@@ -58,6 +68,7 @@ public static class GameSettings
 	public static bool RecordReplays { get; set; } = false;
 
 	public static string PlayerName { get; set; } = string.Empty;
+	public static List<string> ReferenceStyleSelections { get; set; } = new() { "Sci-Fi", "Medieval_Fantasy", "Anime", "Gothic" };
 	public static bool DisableShadows { get; private set; } = false;
 	public static bool DisableDayNightLighting { get; private set; } = false;
 	public static bool DisableWeatherEffects { get; private set; } = false;
@@ -80,7 +91,18 @@ public static class GameSettings
 		set => DisableWeatherEffects = !value;
 	}
 
-	public static int FpsLimit { get; set; } = 0;
+	private static int _fpsLimit = 0;
+	private static int? _fpsLimitOverride;
+
+	public static int FpsLimit
+	{
+		get => _fpsLimitOverride ?? _fpsLimit;
+		set => _fpsLimit = value;
+	}
+
+	public static int UserFpsLimit => _fpsLimit;
+	public static bool IsFpsLimitOverridden => _fpsLimitOverride.HasValue;
+	public const int MapEditorFpsLimit = 30;
 	public const int MinFpsLimit = 30;
 	public const int MaxFpsLimit = 360;
 	public static bool FloatingCombatText { get; set; } = true;
@@ -263,6 +285,9 @@ public static class GameSettings
 		DisplayPing = data.DisplayPing;
 		RecordReplays = data.RecordReplays;
 		PlayerName = data.PlayerName ?? string.Empty;
+		ReferenceStyleSelections = data.ReferenceStyleSelections != null
+			? new List<string>(data.ReferenceStyleSelections)
+			: new List<string> { "Sci-Fi", "Medieval_Fantasy", "Anime", "Gothic" };
 		DisableShadows = data.DisableShadows;
 		DisableDayNightLighting = data.DisableDayNightLighting;
 		DisableWeatherEffects = data.DisableWeatherEffects;
@@ -303,7 +328,7 @@ public static class GameSettings
 			ResolutionIdx = ResolutionIdx,
 			WindowedResolutionWidth = WindowedResolutionWidth,
 			WindowedResolutionHeight = WindowedResolutionHeight,
-			QualityIdx = QualityIdx,
+			QualityIdx = _qualityIdx,
 			WindowModeIdx = WindowModeIdx,
 			Vsync = Vsync,
 			MasterVolume = MasterVolume,
@@ -321,10 +346,11 @@ public static class GameSettings
 			DisplayPing = DisplayPing,
 			RecordReplays = RecordReplays,
 			PlayerName = PlayerName,
+			ReferenceStyleSelections = new List<string>(ReferenceStyleSelections),
 			DisableShadows = DisableShadows,
 			DisableDayNightLighting = DisableDayNightLighting,
 			DisableWeatherEffects = DisableWeatherEffects,
-			FpsLimit = FpsLimit,
+			FpsLimit = _fpsLimit,
 			FloatingCombatText = FloatingCombatText,
 			OccludedUnitOutlines = OccludedUnitOutlines,
 			LastOpenedFolder = LastOpenedFolder,
@@ -359,6 +385,46 @@ public static class GameSettings
 	public static void ApplyFrameRateLimit()
 	{
 		Engine.MaxFps = IsSupportedFpsLimit(FpsLimit) ? FpsLimit : 0;
+	}
+
+	public static void SetMapEditorOpen(bool isOpen)
+	{
+		int? requestedOverride = isOpen ? MapEditorFpsLimit : null;
+		if (_fpsLimitOverride == requestedOverride) return;
+		_fpsLimitOverride = requestedOverride;
+		ApplyFrameRateLimit();
+	}
+
+	public static void SetLocalAiGenerationDialogOpen(bool isOpen)
+	{
+		GraphicsQuality? requestedOverride = isOpen ? GraphicsQuality.Low : null;
+		if (_qualityIdxOverride == requestedOverride) return;
+		_qualityIdxOverride = requestedOverride;
+		ApplyActiveGraphicsSettings();
+	}
+
+	public static void RefreshActiveGraphicsOverrides()
+	{
+		ApplyFrameRateLimit();
+		ApplyActiveGraphicsSettings();
+	}
+
+	private static void ApplyActiveGraphicsSettings()
+	{
+		Node? contextNode = null;
+		if (GameContext.MapEditorHud is { } mapEditorHud && GodotObject.IsInstanceValid(mapEditorHud))
+		{
+			contextNode = mapEditorHud;
+		}
+		else if (Engine.GetMainLoop() is SceneTree sceneTree && sceneTree.Root != null && GodotObject.IsInstanceValid(sceneTree.Root))
+		{
+			contextNode = sceneTree.Root;
+		}
+
+		if (contextNode != null)
+		{
+			ApplyGraphicsSettings(contextNode);
+		}
 	}
 
 	public static bool IsSupportedFpsLimit(int fpsLimit)

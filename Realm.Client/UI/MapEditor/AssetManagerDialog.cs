@@ -36,11 +36,13 @@ public partial class AssetManagerDialog : AssetGridDialogBase
 	private Button _btnImportAsset = null!;
 	private Button _btnImportShader = null!;
 	private Button _btnConvertFormat = null!;
-	private Button _btnGenerateAiAsset = null!;
-	private Button _btnGenerateNoise = null!;
+	private Button _btnGenerateAiOnline = null!;
+	private Button _btnGenerateAiLocal = null!;
 
 	private DropdownSuggestionList _convertFormatMenu = null!;
-	private DropdownSuggestionList _generateAiAssetMenu = null!;
+	private DropdownSuggestionList _generateAiOnlineMenu = null!;
+	private DropdownSuggestionList _generateAiLocalMenu = null!;
+	private DropdownSuggestionList _importShaderMenu = null!;
 
 	private Label _lblEmptyState = null!;
 	private Label _lblAssetPackStatus = null!;
@@ -104,7 +106,9 @@ public partial class AssetManagerDialog : AssetGridDialogBase
 		StopAudio();
 		AssetThumbnailProvider.ThumbnailGenerated -= OnThumbnailGenerated;
 		_convertFormatMenu?.Free();
-		_generateAiAssetMenu?.Free();
+		_generateAiOnlineMenu?.Free();
+		_generateAiLocalMenu?.Free();
+		_importShaderMenu?.Free();
 		base._ExitTree();
 	}
 
@@ -112,7 +116,9 @@ public partial class AssetManagerDialog : AssetGridDialogBase
 	{
 		StopAudio();
 		_convertFormatMenu?.Hide();
-		_generateAiAssetMenu?.Hide();
+		_generateAiOnlineMenu?.Hide();
+		_generateAiLocalMenu?.Hide();
+		_importShaderMenu?.Hide();
 		base.CloseDialog();
 	}
 
@@ -130,12 +136,37 @@ public partial class AssetManagerDialog : AssetGridDialogBase
 		bool isAll = _selectedAssetType == "All";
 
 		SetControlVisible(_btnImportShader, isAll || _selectedAssetType == "Shader");
-		SetControlVisible(_btnGenerateNoise, isAll || _selectedAssetType == "Noise");
 	}
 
 	private static void SetControlVisible(Control? control, bool visible)
 	{
 		if (control != null) control.Visible = visible;
+	}
+
+	private void ShowImportShaderMenu()
+	{
+		_importShaderMenu?.ShowItems(new[]
+		{
+			TranslationServer.Translate("Shader File (.json, .gdshader, .shader)").ToString(),
+			TranslationServer.Translate("World Screen Shader (.gdshader)").ToString(),
+			TranslationServer.Translate("HUD Screen Shader (.gdshader)").ToString()
+		});
+	}
+
+	private void OnImportShaderSelected(int index)
+	{
+		switch (index)
+		{
+			case 0:
+				OnImportShaderPressed();
+				break;
+			case 1:
+				Hud?.OpenImportWorldShaderDialog();
+				break;
+			case 2:
+				Hud?.OpenImportHudShaderDialog();
+				break;
+		}
 	}
 
 	private void ShowConvertFormatMenu()
@@ -175,9 +206,9 @@ public partial class AssetManagerDialog : AssetGridDialogBase
 		AiAssetGenerationUrls.Mesh
 	};
 
-	private void ShowGenerateAiAssetMenu()
+	private void ShowGenerateAiOnlineMenu()
 	{
-		_generateAiAssetMenu?.ShowItems(new[]
+		_generateAiOnlineMenu?.ShowItems(new[]
 		{
 			TranslationServer.Translate("Image").ToString(),
 			TranslationServer.Translate("Audio").ToString(),
@@ -185,11 +216,33 @@ public partial class AssetManagerDialog : AssetGridDialogBase
 		});
 	}
 
-	private void OnGenerateAiAssetSelected(int index)
+	private void OnGenerateAiOnlineSelected(int index)
 	{
 		if (index < 0 || index >= GenerateAiAssetUrls.Length) return;
 
 		OS.ShellOpen(GenerateAiAssetUrls[index]);
+	}
+
+	private void ShowGenerateAiLocalMenu()
+	{
+		_generateAiLocalMenu?.ShowItems(new[]
+		{
+			TranslationServer.Translate("Generate Noise").ToString(),
+			TranslationServer.Translate("3D Mesh").ToString()
+		});
+	}
+
+	private void OnGenerateAiLocalSelected(int index)
+	{
+		switch (index)
+		{
+			case 0:
+				Hud?.OpenNoiseTextureDialog((_) => RefreshAssetList());
+				break;
+			case 1:
+				Hud?.OpenReference3DWorkflowDialog();
+				break;
+		}
 	}
 
 	private string GetWorkspacePath()

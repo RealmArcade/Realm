@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Globalization;
 using System.IO;
 using System.Text.Json.Nodes;
@@ -41,6 +41,8 @@ namespace Realm.Client.UI
 			EditorWorkspaceWatcher.Stop();
 			CloseWasmConsoleModal();
 			GameContext.UnregisterMapEditorHud(this);
+			GameSettings.SetMapEditorOpen(false);
+			FloatingDialogBase.ResetLocalAiGenerationDialogState();
 
 			if (_swatchGrid != null) _swatchGrid.ReleaseOrphanedHighlights();
 

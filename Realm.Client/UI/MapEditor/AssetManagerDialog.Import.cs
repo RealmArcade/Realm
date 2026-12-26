@@ -395,14 +395,16 @@ public partial class AssetManagerDialog
 
 	private void ImportGdShader(string sourceFilePath, string wsPath)
 	{
-		string fileName = Path.GetFileName(sourceFilePath);
-		string targetDir = Path.Combine(wsPath, "Assets", "shaders");
-		Directory.CreateDirectory(targetDir);
-		string destPath = Path.Combine(targetDir, fileName);
-		File.Copy(sourceFilePath, destPath, true);
+		ScreenShaderImportResult result = GameContext.MapScreenShaderImportService.ImportShader(wsPath, sourceFilePath, null);
+		if (!result.Success)
+		{
+			GameLog.LogError($"[AssetManagerDialog] Shader import failed: {result.ErrorMessage}");
+			Hud?.ShowFeedback(string.Format(TranslationServer.Translate("Failed to import shader: {0}"), result.ErrorMessage));
+			return;
+		}
 
-		EnsureTemplateForAsset(wsPath, "Shader", fileName, string.Empty);
-		RefreshAssetListAndSelect(fileName);
-		Hud?.ShowFeedback(string.Format(TranslationServer.Translate("Imported shader '{0}' successfully."), fileName));
+		Hud?.InvalidateMetadataCache();
+		RefreshAssetListAndSelect(result.FileName);
+		Hud?.ShowFeedback(string.Format(TranslationServer.Translate("Imported shader '{0}' successfully."), result.FileName));
 	}
 }

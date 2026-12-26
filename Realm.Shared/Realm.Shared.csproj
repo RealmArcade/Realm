@@ -19,6 +19,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Generation\Scripts\*.py" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="AssimpNet" Version="4.1.0" />
     <PackageReference Include="Blake3" Version="2.2.1" />
     <PackageReference Include="Imazen.WebP" Version="11.0.0" />

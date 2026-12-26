@@ -1,4 +1,6 @@
-﻿namespace Realm.Client.UI;
+﻿using System.Collections.Generic;
+
+namespace Realm.Client.UI;
 
 public class SettingsData
 {
@@ -32,4 +34,5 @@ public class SettingsData
 	public string? LastHostedMapName { get; set; }
 	public string? LastHostedMapVersion { get; set; }
 	public string PlayerName { get; set; } = string.Empty;
+	public List<string> ReferenceStyleSelections { get; set; } = new() { "Sci-Fi", "Medieval_Fantasy", "Anime", "Gothic" };
 }

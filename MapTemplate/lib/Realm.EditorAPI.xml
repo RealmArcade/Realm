@@ -4,6 +4,166 @@
         <name>Realm.EditorAPI</name>
     </assembly>
     <members>
+        <member name="T:Realm.EditorAPI.AiAssetGenerationLaunchResult">
+            <summary>
+            The immediate outcome of queueing a local AI asset generation step.
+            </summary>
+            <param name="Success">True when the generation job was queued; otherwise false.</param>
+            <param name="Error">Why the job was not queued, or an empty string when it was.</param>
+            <param name="SessionId">Identifier of the workflow session the job belongs to.</param>
+            <param name="JobId">Identifier of the queued workflow job, or an empty string for synchronous generation.</param>
+            <param name="Prompts">Prompts that were built and queued for generation.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.AiAssetGenerationLaunchResult.#ctor(System.Boolean,System.String,System.String,System.String,System.String[])">
+            <summary>
+            The immediate outcome of queueing a local AI asset generation step.
+            </summary>
+            <param name="Success">True when the generation job was queued; otherwise false.</param>
+            <param name="Error">Why the job was not queued, or an empty string when it was.</param>
+            <param name="SessionId">Identifier of the workflow session the job belongs to.</param>
+            <param name="JobId">Identifier of the queued workflow job, or an empty string for synchronous generation.</param>
+            <param name="Prompts">Prompts that were built and queued for generation.</param>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationLaunchResult.Success">
+            <summary>True when the generation job was queued; otherwise false.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationLaunchResult.Error">
+            <summary>Why the job was not queued, or an empty string when it was.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationLaunchResult.SessionId">
+            <summary>Identifier of the workflow session the job belongs to.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationLaunchResult.JobId">
+            <summary>Identifier of the queued workflow job, or an empty string for synchronous generation.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationLaunchResult.Prompts">
+            <summary>Prompts that were built and queued for generation.</summary>
+        </member>
+        <member name="T:Realm.EditorAPI.AiAssetGenerationJobInfo">
+            <summary>
+            Snapshot of one queued or finished local AI generation job.
+            </summary>
+            <param name="JobId">Identifier of the workflow job.</param>
+            <param name="Title">Human-readable job title.</param>
+            <param name="Stage">Workflow stage the job belongs to.</param>
+            <param name="State">Current job state: Queued, Running, Succeeded or Failed.</param>
+            <param name="Error">Error text when the job failed, or an empty string.</param>
+            <param name="StatusText">Latest progress text reported by the job.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.AiAssetGenerationJobInfo.#ctor(System.String,System.String,System.String,System.String,System.String,System.String)">
+            <summary>
+            Snapshot of one queued or finished local AI generation job.
+            </summary>
+            <param name="JobId">Identifier of the workflow job.</param>
+            <param name="Title">Human-readable job title.</param>
+            <param name="Stage">Workflow stage the job belongs to.</param>
+            <param name="State">Current job state: Queued, Running, Succeeded or Failed.</param>
+            <param name="Error">Error text when the job failed, or an empty string.</param>
+            <param name="StatusText">Latest progress text reported by the job.</param>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationJobInfo.JobId">
+            <summary>Identifier of the workflow job.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationJobInfo.Title">
+            <summary>Human-readable job title.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationJobInfo.Stage">
+            <summary>Workflow stage the job belongs to.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationJobInfo.State">
+            <summary>Current job state: Queued, Running, Succeeded or Failed.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationJobInfo.Error">
+            <summary>Error text when the job failed, or an empty string.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationJobInfo.StatusText">
+            <summary>Latest progress text reported by the job.</summary>
+        </member>
+        <member name="T:Realm.EditorAPI.AiAssetGenerationVersionInfo">
+            <summary>
+            Snapshot of one generated workflow version on disk.
+            </summary>
+            <param name="VersionId">Identifier of the generated version.</param>
+            <param name="Stage">Workflow stage that produced the version.</param>
+            <param name="ParentVersionId">Identifier of the parent version, or an empty string.</param>
+            <param name="OutputPath">Absolute path of the generated file.</param>
+            <param name="Prompt">Prompt used to generate the file, or an empty string.</param>
+            <param name="Tags">Tags assigned to the generated reference image, or an empty string.</param>
+            <param name="CreatedUtc">UTC timestamp when the version was created.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.AiAssetGenerationVersionInfo.#ctor(System.String,System.String,System.String,System.String,System.String,System.String,System.String)">
+            <summary>
+            Snapshot of one generated workflow version on disk.
+            </summary>
+            <param name="VersionId">Identifier of the generated version.</param>
+            <param name="Stage">Workflow stage that produced the version.</param>
+            <param name="ParentVersionId">Identifier of the parent version, or an empty string.</param>
+            <param name="OutputPath">Absolute path of the generated file.</param>
+            <param name="Prompt">Prompt used to generate the file, or an empty string.</param>
+            <param name="Tags">Tags assigned to the generated reference image, or an empty string.</param>
+            <param name="CreatedUtc">UTC timestamp when the version was created.</param>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationVersionInfo.VersionId">
+            <summary>Identifier of the generated version.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationVersionInfo.Stage">
+            <summary>Workflow stage that produced the version.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationVersionInfo.ParentVersionId">
+            <summary>Identifier of the parent version, or an empty string.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationVersionInfo.OutputPath">
+            <summary>Absolute path of the generated file.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationVersionInfo.Prompt">
+            <summary>Prompt used to generate the file, or an empty string.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationVersionInfo.Tags">
+            <summary>Tags assigned to the generated reference image, or an empty string.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationVersionInfo.CreatedUtc">
+            <summary>UTC timestamp when the version was created.</summary>
+        </member>
+        <member name="T:Realm.EditorAPI.AiAssetGenerationStatus">
+            <summary>
+            Current state of a local AI asset generation session, including its jobs and generated files.
+            </summary>
+            <param name="SessionId">Identifier of the workflow session.</param>
+            <param name="State">Aggregate state: Idle, Running, Succeeded, Failed or NotFound.</param>
+            <param name="Error">Aggregate error text when a job failed, or an empty string.</param>
+            <param name="Jobs">Jobs belonging to the session in queue order.</param>
+            <param name="ReferenceImages">Generated reference image versions in creation order.</param>
+            <param name="TexturedModels">Generated textured 3D model versions in creation order.</param>
+        </member>
+        <member name="M:Realm.EditorAPI.AiAssetGenerationStatus.#ctor(System.String,System.String,System.String,Realm.EditorAPI.AiAssetGenerationJobInfo[],Realm.EditorAPI.AiAssetGenerationVersionInfo[],Realm.EditorAPI.AiAssetGenerationVersionInfo[])">
+            <summary>
+            Current state of a local AI asset generation session, including its jobs and generated files.
+            </summary>
+            <param name="SessionId">Identifier of the workflow session.</param>
+            <param name="State">Aggregate state: Idle, Running, Succeeded, Failed or NotFound.</param>
+            <param name="Error">Aggregate error text when a job failed, or an empty string.</param>
+            <param name="Jobs">Jobs belonging to the session in queue order.</param>
+            <param name="ReferenceImages">Generated reference image versions in creation order.</param>
+            <param name="TexturedModels">Generated textured 3D model versions in creation order.</param>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationStatus.SessionId">
+            <summary>Identifier of the workflow session.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationStatus.State">
+            <summary>Aggregate state: Idle, Running, Succeeded, Failed or NotFound.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationStatus.Error">
+            <summary>Aggregate error text when a job failed, or an empty string.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationStatus.Jobs">
+            <summary>Jobs belonging to the session in queue order.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationStatus.ReferenceImages">
+            <summary>Generated reference image versions in creation order.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AiAssetGenerationStatus.TexturedModels">
+            <summary>Generated textured 3D model versions in creation order.</summary>
+        </member>
         <member name="T:Realm.EditorAPI.Asset">
             <summary>
             Represents an indexed asset in the project index or content addressable storage.
@@ -676,6 +836,56 @@
             <summary>Redraws every placed object of an asset so a change to how it looks is visible at once.</summary>
             <param name="assetKey">Map asset key to redraw, or empty to redraw every placed object.</param>
             <returns>Whether anything was redrawn.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateNoiseTexture(System.String,System.Int32,System.String,System.Int32,System.Single,System.String,System.Int32,System.Single,System.Single,System.Single,System.Boolean,System.Boolean,System.Boolean,System.Boolean,System.String,System.String)">
+            <summary>
+            Generates a procedural noise texture with the local noise generator, saves it into the open map workspace as a Noise asset, and registers it in manifest.json and metadata.json.
+            </summary>
+            <param name="assetName">Asset base name without extension; when empty a unique procedural_noise_N name is chosen.</param>
+            <param name="resolution">Square texture size in pixels; one of 128, 256, 512 or 1024.</param>
+            <param name="noiseType">FastNoiseLite noise type: Perlin, Simplex, SimplexSmooth, Cellular, ValueCubic or Value.</param>
+            <param name="seed">Noise seed.</param>
+            <param name="frequency">Noise frequency between 0.001 and 0.1.</param>
+            <param name="fractalType">Fractal type: Fbm, Ridged, PingPong or None.</param>
+            <param name="octaves">Fractal octave count between 1 and 10.</param>
+            <param name="lacunarity">Fractal lacunarity between 1.0 and 4.0.</param>
+            <param name="gain">Fractal gain between 0.05 and 1.0.</param>
+            <param name="weightedStrength">Fractal weighted strength between 0.0 and 1.0.</param>
+            <param name="invert">True to invert the generated colors.</param>
+            <param name="normalize">True to normalize to full contrast.</param>
+            <param name="flowMap">True to generate a flow map texture.</param>
+            <param name="colorRamp">True to colorize with a two-color ramp instead of grayscale.</param>
+            <param name="colorA">Hex color for the low end of the ramp when colorRamp is true.</param>
+            <param name="colorB">Hex color for the high end of the ramp when colorRamp is true.</param>
+            <returns>Success, or a refusal explaining why the noise asset could not be generated.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetImages(System.String,System.String,System.String[],System.String)">
+            <summary>
+            Builds reference image prompts from the selected asset options, enhances them with the local Gemma model, and queues local reference image generation with FLUX.2, BEN3 cutout and Gemma tagging.
+            </summary>
+            <remarks>
+            Generation runs asynchronously in the workflow queue. Poll <see cref="M:Realm.EditorAPI.IEditorAPI.GetAiAssetGenerationStatus(System.String)"/> with the returned session id to see the generated reference image paths.
+            </remarks>
+            <param name="subject">Description of the object or character to generate.</param>
+            <param name="assetKind">Asset kind: Prop or Character.</param>
+            <param name="styleValues">Style option values to include; null uses the editor's saved style selections, and an empty array selects no styles.</param>
+            <param name="sessionId">Existing workflow session id, or empty to reuse the latest session or start a new one.</param>
+            <returns>The launch result with the workflow session id, enhancement job id and built prompts.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetMesh(System.String,System.String)">
+            <summary>
+            Queues the local 3D pipeline (Qwen-Image relight, Hunyuan3D mesh and UltraTex texturing) for a generated reference image.
+            </summary>
+            <param name="referenceVersionId">Reference image version id; empty selects the latest reference image in the session.</param>
+            <param name="sessionId">Existing workflow session id, or empty to use the latest session.</param>
+            <returns>Success when the pipeline was queued, or a refusal explaining why not.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.GetAiAssetGenerationStatus(System.String)">
+            <summary>
+            Reads the current state, jobs and generated file paths of a local AI asset generation session.
+            </summary>
+            <param name="sessionId">Workflow session id, or empty to read the latest session.</param>
+            <returns>The current session status, including job states and generated output paths.</returns>
         </member>
         <member name="T:Realm.EditorAPI.TemplateType">
             <summary>

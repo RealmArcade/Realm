@@ -1,13 +1,15 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using Fastenshtein;
 using Godot;
 using Realm.Client.Services;
 using Realm.Client.Utils;
 using Realm.Shared.Distribution;
+using Realm.Shared.Generation.Workflows;
 using Realm.Shared.Services;
 using Environment = Godot.Environment;
 
@@ -23,7 +25,27 @@ public partial class FloatingDialogBase : PanelContainer
 
 	private static readonly List<FloatingDialogBase> _openDialogs = new();
 	private readonly List<LineEdit> _focusableInputs = new();
+	private static bool _localAiGenerationDialogOpenState;
 	public static bool HasAnyDialogOpen => _openDialogs.Count > 0;
+	public virtual bool IsLocalAiGenerationDialog => false;
+	public static bool HasOpenLocalAiGenerationDialog => _openDialogs.Any(dialog =>
+		dialog != null && GodotObject.IsInstanceValid(dialog) && dialog.IsOpen && dialog.IsLocalAiGenerationDialog);
+
+	public static void RefreshLocalAiGenerationDialogState()
+	{
+		bool anyLocalDialogOpen = HasOpenLocalAiGenerationDialog;
+		if (anyLocalDialogOpen == _localAiGenerationDialogOpenState) return;
+		_localAiGenerationDialogOpenState = anyLocalDialogOpen;
+		GameSettings.SetLocalAiGenerationDialogOpen(anyLocalDialogOpen);
+		AssetWorkflowQueue.SetPaused(!anyLocalDialogOpen);
+	}
+
+	public static void ResetLocalAiGenerationDialogState()
+	{
+		_localAiGenerationDialogOpenState = false;
+		GameSettings.SetLocalAiGenerationDialogOpen(false);
+		AssetWorkflowQueue.SetPaused(true);
+	}
 
 	public static bool IsMouseOverAnyDialogOpen(Vector2 mousePos)
 	{
@@ -346,7 +368,10 @@ public partial class FloatingDialogBase : PanelContainer
 		base._Notification(what);
 		if (what == NotificationPredelete || what == NotificationExitTree)
 		{
-			_openDialogs.Remove(this);
+			if (_openDialogs.Remove(this))
+			{
+				RefreshLocalAiGenerationDialogState();
+			}
 		}
 	}
 
@@ -424,6 +449,7 @@ public partial class FloatingDialogBase : PanelContainer
 		MoveToFront();
 		_openDialogs.Remove(this);
 		_openDialogs.Add(this);
+		RefreshLocalAiGenerationDialogState();
 
 		Vector2 parentSize = Hud != null ? Hud.GetViewportRect().Size : GetViewportRect().Size;
 		float dialogWidth = Mathf.Max(Size.X, CustomMinimumSize.X);
@@ -511,6 +537,7 @@ public partial class FloatingDialogBase : PanelContainer
 
 		_openDialogs.Remove(this);
 		Visible = false;
+		RefreshLocalAiGenerationDialogState();
 
 		DialogClosed?.Invoke();
 	}

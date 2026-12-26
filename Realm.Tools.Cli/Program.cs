@@ -26,6 +26,40 @@ public static class Program
 			return MapGenerationCommands.ExecuteFromArguments(originalArgs);
 		}
 
+		string firstArgument = originalArgs.Length > 0 ? originalArgs[0] : string.Empty;
+		if (firstArgument.Equals("text_generate", StringComparison.OrdinalIgnoreCase))
+		{
+			return Parser.Default.ParseArguments<TextGenerateOptions>(originalArgs).MapResult(TextGenerateCommand.Execute, _ => 1);
+		}
+		if (firstArgument.Equals("image_generate", StringComparison.OrdinalIgnoreCase))
+		{
+			return Parser.Default.ParseArguments<ImageGenerateOptions>(originalArgs).MapResult(ImageGenerateCommand.Execute, _ => 1);
+		}
+		if (firstArgument.Equals("audio_generate", StringComparison.OrdinalIgnoreCase))
+		{
+			return Parser.Default.ParseArguments<AudioGenerateOptions>(originalArgs).MapResult(AudioGenerateCommand.Execute, _ => 1);
+		}
+		if (firstArgument.Equals("voice_generate", StringComparison.OrdinalIgnoreCase))
+		{
+			return Parser.Default.ParseArguments<VoiceGenerateOptions>(originalArgs).MapResult(VoiceGenerateCommand.Execute, _ => 1);
+		}
+		if (firstArgument.Equals("background_remove", StringComparison.OrdinalIgnoreCase))
+		{
+			return Parser.Default.ParseArguments<BackgroundRemoveOptions>(originalArgs).MapResult(BackgroundRemoveCommand.Execute, _ => 1);
+		}
+		if (firstArgument.Equals("mesh_generate", StringComparison.OrdinalIgnoreCase))
+		{
+			return Parser.Default.ParseArguments<MeshGenerateOptions>(originalArgs).MapResult(MeshGenerateCommand.Execute, _ => 1);
+		}
+		if (firstArgument.Equals("image_delight", StringComparison.OrdinalIgnoreCase))
+		{
+			return Parser.Default.ParseArguments<ImageDelightOptions>(originalArgs).MapResult(ImageDelightCommand.Execute, _ => 1);
+		}
+		if (firstArgument.Equals("texture_mesh", StringComparison.OrdinalIgnoreCase))
+		{
+			return Parser.Default.ParseArguments<TextureMeshOptions>(originalArgs).MapResult(TextureMeshCommand.Execute, _ => 1);
+		}
+
 		string[] sanitizedArgs = CommandLineArgsHelper.SanitizeArgs(
 			originalArgs,
 			typeof(MeshConvertOptions),

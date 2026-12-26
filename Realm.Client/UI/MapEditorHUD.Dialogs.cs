@@ -284,6 +284,11 @@ namespace Realm.Client.UI
 			_noiseTextureDialog?.OpenWithCallback(onSaved);
 		}
 
+		public void OpenReference3DWorkflowDialog()
+		{
+			_reference3DWorkflowDialog?.OpenDialog();
+		}
+
 		public void OpenTemplateManagerDialog()
 		{
 			if (_templateManagerDialog == null)

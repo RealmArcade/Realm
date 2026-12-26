@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace Realm.EditorAPI;
@@ -485,4 +485,70 @@ public interface IEditorAPI
 	/// <param name="assetKey">Map asset key to redraw, or empty to redraw every placed object.</param>
 	/// <returns>Whether anything was redrawn.</returns>
 	EditorOperationResult RefreshPlacedObjectModels(string assetKey = "");
+
+	/// <summary>
+	/// Generates a procedural noise texture with the local noise generator, saves it into the open map workspace as a Noise asset, and registers it in manifest.json and metadata.json.
+	/// </summary>
+	/// <param name="assetName">Asset base name without extension; when empty a unique procedural_noise_N name is chosen.</param>
+	/// <param name="resolution">Square texture size in pixels; one of 128, 256, 512 or 1024.</param>
+	/// <param name="noiseType">FastNoiseLite noise type: Perlin, Simplex, SimplexSmooth, Cellular, ValueCubic or Value.</param>
+	/// <param name="seed">Noise seed.</param>
+	/// <param name="frequency">Noise frequency between 0.001 and 0.1.</param>
+	/// <param name="fractalType">Fractal type: Fbm, Ridged, PingPong or None.</param>
+	/// <param name="octaves">Fractal octave count between 1 and 10.</param>
+	/// <param name="lacunarity">Fractal lacunarity between 1.0 and 4.0.</param>
+	/// <param name="gain">Fractal gain between 0.05 and 1.0.</param>
+	/// <param name="weightedStrength">Fractal weighted strength between 0.0 and 1.0.</param>
+	/// <param name="invert">True to invert the generated colors.</param>
+	/// <param name="normalize">True to normalize to full contrast.</param>
+	/// <param name="flowMap">True to generate a flow map texture.</param>
+	/// <param name="colorRamp">True to colorize with a two-color ramp instead of grayscale.</param>
+	/// <param name="colorA">Hex color for the low end of the ramp when colorRamp is true.</param>
+	/// <param name="colorB">Hex color for the high end of the ramp when colorRamp is true.</param>
+	/// <returns>Success, or a refusal explaining why the noise asset could not be generated.</returns>
+	EditorOperationResult GenerateNoiseTexture(
+		string assetName = "",
+		int resolution = 512,
+		string noiseType = "Perlin",
+		int seed = 1337,
+		float frequency = 0.015f,
+		string fractalType = "Fbm",
+		int octaves = 5,
+		float lacunarity = 2.0f,
+		float gain = 0.5f,
+		float weightedStrength = 0.0f,
+		bool invert = false,
+		bool normalize = true,
+		bool flowMap = false,
+		bool colorRamp = false,
+		string colorA = "#000000",
+		string colorB = "#FFFFFF");
+
+	/// <summary>
+	/// Builds reference image prompts from the selected asset options, enhances them with the local Gemma model, and queues local reference image generation with FLUX.2, BEN3 cutout and Gemma tagging.
+	/// </summary>
+	/// <remarks>
+	/// Generation runs asynchronously in the workflow queue. Poll <see cref="GetAiAssetGenerationStatus"/> with the returned session id to see the generated reference image paths.
+	/// </remarks>
+	/// <param name="subject">Description of the object or character to generate.</param>
+	/// <param name="assetKind">Asset kind: Prop or Character.</param>
+	/// <param name="styleValues">Style option values to include; null uses the editor's saved style selections, and an empty array selects no styles.</param>
+	/// <param name="sessionId">Existing workflow session id, or empty to reuse the latest session or start a new one.</param>
+	/// <returns>The launch result with the workflow session id, enhancement job id and built prompts.</returns>
+	AiAssetGenerationLaunchResult GenerateAiAssetImages(string subject, string assetKind = "Prop", string[]? styleValues = null, string sessionId = "");
+
+	/// <summary>
+	/// Queues the local 3D pipeline (Qwen-Image relight, Hunyuan3D mesh and UltraTex texturing) for a generated reference image.
+	/// </summary>
+	/// <param name="referenceVersionId">Reference image version id; empty selects the latest reference image in the session.</param>
+	/// <param name="sessionId">Existing workflow session id, or empty to use the latest session.</param>
+	/// <returns>Success when the pipeline was queued, or a refusal explaining why not.</returns>
+	EditorOperationResult GenerateAiAssetMesh(string referenceVersionId = "", string sessionId = "");
+
+	/// <summary>
+	/// Reads the current state, jobs and generated file paths of a local AI asset generation session.
+	/// </summary>
+	/// <param name="sessionId">Workflow session id, or empty to read the latest session.</param>
+	/// <returns>The current session status, including job states and generated output paths.</returns>
+	AiAssetGenerationStatus GetAiAssetGenerationStatus(string sessionId = "");
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Godot;
@@ -486,11 +486,11 @@ public partial class SettingsMenu : Control
 			}
 		}
 
-		_qualityOpt.Select((int)GameSettings.QualityIdx);
+		_qualityOpt.Select((int)GameSettings.UserQualityIdx);
 		_windowModeOpt.Select((int)GameSettings.WindowModeIdx);
 		_vsyncOpt.Select(GameSettings.Vsync ? 0 : 1);
 
-		int fpsLimit = GameSettings.NormalizeFpsLimit(GameSettings.FpsLimit);
+		int fpsLimit = GameSettings.NormalizeFpsLimit(GameSettings.UserFpsLimit);
 		_fpsLimitSlider.Value = fpsLimit;
 		_fpsLimitValLabel.Text = FormatFpsLimitValue(fpsLimit);
 

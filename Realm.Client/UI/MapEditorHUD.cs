@@ -28,6 +28,7 @@ public partial class MapEditorHUD : Control
 	public override void _EnterTree()
 	{
 		Realm.Client.Services.GameContext.EnsureServices();
+		GameSettings.SetMapEditorOpen(true);
 
 		if (OperatingSystem.IsWindows())
 		{
@@ -133,6 +134,7 @@ public partial class MapEditorHUD : Control
 	private SpawnAnchorDialog? _spawnAnchorDialog;
 	private AssetBrowserDialog _assetBrowserDialog { get; set; } = null!;
 	private NoiseTextureDialog _noiseTextureDialog { get; set; } = null!;
+	private Reference3DWorkflowDialog _reference3DWorkflowDialog { get; set; } = null!;
 	private ConvertGlbDialog _convertGlbDialog { get; set; } = null!;
 	private EditorSettingsDialog _editorSettingsDialog { get; set; } = null!;
 	private ShaderEditorDialog _shaderEditorDialog { get; set; } = null!;
