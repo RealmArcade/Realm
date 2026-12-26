@@ -77,7 +77,8 @@ AI-generated "vibe" code is acceptable only if it has been thoroughly reviewed b
 
 ## ⚙️ Setting up the Project
 
-1.  **Clone this repository** recursively to include all submodules (including the required third-party packages).
+1.  **Clone this repository**
 2.  **Install the standard Godot .NET (C#) build** for your platform.
-3.  **Create a `steam_appid.txt` in `Realm.Client`**
-4.  **Open Godot, import `Realm.Client\project.godot` and click Run**
+3.  **Install NodeJS** for your platform.
+4.  **Create a `steam_appid.txt` in `Realm.Client`**
+5.  **Open Godot, import `Realm.Client\project.godot` and click Run**
