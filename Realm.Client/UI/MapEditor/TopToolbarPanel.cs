@@ -35,9 +35,7 @@ public sealed record TopToolbarHooks(
 	Action OpenInstanceManager,
 	Action OpenImportFromMap,
 	Action OpenCompositeMap,
-	Action OpenUtilities,
-	Action OpenImportWorldShader,
-	Action OpenImportHudShader);
+	Action OpenUtilities);
 
 public sealed class TopToolbarPanel
 {
@@ -65,8 +63,6 @@ public sealed class TopToolbarPanel
 	public Button ImportFromMapButton { get; private set; } = null!;
 	public Button CompositeMapButton { get; private set; } = null!;
 	public Button UtilitiesButton { get; private set; } = null!;
-	public Button ImportWorldShaderButton { get; private set; } = null!;
-	public Button ImportHudShaderButton { get; private set; } = null!;
 	public Label StatusLabel { get; private set; } = null!;
 	public Label FeedbackLabel { get; private set; } = null!;
 
@@ -348,17 +344,5 @@ public sealed class TopToolbarPanel
 		hooks.SetupOptionButton(UtilitiesButton, $"{UnicodeIcons.WRENCH} " + TranslationServer.Translate("UTILITIES"), () => hooks.OpenUtilities(), 13, "Open batch utilities and maintenance tools");
 		UtilitiesButton.Pressed += () => EditorsPopup.Hide();
 		editorsVBox.AddChild(UtilitiesButton);
-
-		ImportWorldShaderButton = new Button();
-		ImportWorldShaderButton.Name = "BtnImportWorldShader";
-		hooks.SetupOptionButton(ImportWorldShaderButton, $"{UnicodeIcons.CUBE} " + TranslationServer.Translate("IMPORT WORLD SHADER"), () => hooks.OpenImportWorldShader(), 13, "Import a canvas_item shader that is drawn over the 3D world in matches on this map");
-		ImportWorldShaderButton.Pressed += () => EditorsPopup.Hide();
-		editorsVBox.AddChild(ImportWorldShaderButton);
-
-		ImportHudShaderButton = new Button();
-		ImportHudShaderButton.Name = "BtnImportHudShader";
-		hooks.SetupOptionButton(ImportHudShaderButton, $"{UnicodeIcons.PIN} " + TranslationServer.Translate("IMPORT HUD SHADER"), () => hooks.OpenImportHudShader(), 13, "Import a canvas_item shader that is drawn over the 2D HUD in matches on this map");
-		ImportHudShaderButton.Pressed += () => EditorsPopup.Hide();
-		editorsVBox.AddChild(ImportHudShaderButton);
 	}
 }

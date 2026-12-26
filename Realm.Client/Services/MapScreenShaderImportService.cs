@@ -25,6 +25,11 @@ public partial class MapScreenShaderImportService
 
 	public ScreenShaderImportResult ImportScreenShader(string workspacePath, string sourceFilePath, ScreenShaderSlot slot)
 	{
+		return ImportShader(workspacePath, sourceFilePath, slot);
+	}
+
+	public ScreenShaderImportResult ImportShader(string workspacePath, string sourceFilePath, ScreenShaderSlot? slot)
+	{
 		if (string.IsNullOrWhiteSpace(workspacePath) || !Directory.Exists(workspacePath))
 		{
 			return new ScreenShaderImportResult(false, string.Empty, string.Empty, string.Empty, "The map folder is not open.");
@@ -42,7 +47,7 @@ public partial class MapScreenShaderImportService
 		}
 
 		string shaderCode = File.ReadAllText(sourceFilePath);
-		if (!CanvasItemShaderTypeRegex().IsMatch(shaderCode))
+		if (slot.HasValue && !CanvasItemShaderTypeRegex().IsMatch(shaderCode))
 		{
 			return new ScreenShaderImportResult(false, string.Empty, string.Empty, string.Empty, "A screen shader must contain 'shader_type canvas_item;' so it can draw over the game view.");
 		}
@@ -67,16 +72,19 @@ public partial class MapScreenShaderImportService
 		return new ScreenShaderImportResult(true, fileName, relativePath, hash, string.Empty);
 	}
 
-	private static void ApplyShaderMetadata(MapMetadata metadata, string fileName, string relativePath, ScreenShaderSlot slot)
+	private static void ApplyShaderMetadata(MapMetadata metadata, string fileName, string relativePath, ScreenShaderSlot? slot)
 	{
-		metadata.MapProperties ??= new MapInfoMetadata();
-		if (slot == ScreenShaderSlot.Hud)
+		if (slot.HasValue)
 		{
-			metadata.MapProperties.HudShader = relativePath;
-		}
-		else
-		{
-			metadata.MapProperties.WorldShader = relativePath;
+			metadata.MapProperties ??= new MapInfoMetadata();
+			if (slot == ScreenShaderSlot.Hud)
+			{
+				metadata.MapProperties.HudShader = relativePath;
+			}
+			else
+			{
+				metadata.MapProperties.WorldShader = relativePath;
+			}
 		}
 
 		string slug = TemplateIDHelper.GenerateSlug(fileName);
