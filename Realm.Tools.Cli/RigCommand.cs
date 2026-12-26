@@ -29,9 +29,9 @@ public static class RigCommand
 			options.AssetType = canonical;
 		}
 
-		if (!string.IsNullOrWhiteSpace(options.MiaDir))
+		if (!string.IsNullOrWhiteSpace(options.SkinTokensDir))
 		{
-			Environment.SetEnvironmentVariable("MIA_DIR", options.MiaDir);
+			Environment.SetEnvironmentVariable("SKINTOKENS_DIR", options.SkinTokensDir);
 		}
 
 		return CliFileSet.ProcessTraversedFiles(
@@ -69,9 +69,14 @@ public static class RigCommand
 
 			var result = GlbAutoRigger.RigHumanoid(preparedGlbInput, tempGlbOutput, new GlbAutoRiggerOptions
 			{
-				NoFingers = options.NoFingers,
-				UseNormals = options.UseNormals,
-				WeightPostprocess = options.WeightPostprocess
+				Seed = options.Seed,
+				NumBeams = options.NumBeams,
+				TopK = options.TopK,
+				TopP = options.TopP,
+				Temperature = options.Temperature,
+				RepetitionPenalty = options.RepetitionPenalty,
+				UseSkeleton = options.UseSkeleton,
+				Postprocess = options.Postprocess
 			});
 
 			if (!result.Success || !File.Exists(tempGlbOutput))

@@ -1,5 +1,5 @@
-﻿using System.Diagnostics;
 using System.Text.Json.Nodes;
+using Realm.Shared.Generation;
 
 namespace Realm.Shared.Animation;
 
@@ -44,13 +44,12 @@ public static class GlbAutoRigger
 		string fullInputPath = Path.GetFullPath(inputPath);
 		string fullOutputPath = Path.GetFullPath(outputPath);
 
-		bool hasLock = AcquireRiggingLock();
-		if (!hasLock)
+		if (!AcquireRiggingLock())
 		{
 			return new GlbAutoRiggerResult
 			{
 				Success = false,
-				ErrorMessage = "Timed out waiting for Make-It-Animatable GPU lock."
+				ErrorMessage = "Timed out waiting for SkinTokens GPU lock."
 			};
 		}
 
@@ -105,14 +104,14 @@ public static class GlbAutoRigger
 	{
 		try
 		{
-			MakeItAnimatableSetup.EnsureSetup(options.LogCallback);
+			SkinTokensSetup.EnsureSetup(options.LogCallback);
 		}
 		catch (Exception ex)
 		{
 			return new GlbAutoRiggerResult
 			{
 				Success = false,
-				ErrorMessage = $"Make-It-Animatable setup failed: {ex.Message}"
+				ErrorMessage = $"SkinTokens setup failed: {ex.Message}"
 			};
 		}
 
@@ -195,53 +194,50 @@ public static class GlbAutoRigger
 	{
 		var kwargs = new JsonObject
 		{
-			["is_gs"] = false,
-			["no_fingers"] = options.NoFingers,
-			["input_normal"] = options.UseNormals,
-			["bw_fix"] = options.WeightPostprocess,
-			["reset_to_rest"] = true,
-			["inplace"] = true,
-			["animation_file"] = JsonValue.Create<string?>(null)
+			["seed"] = options.Seed,
+			["num_beams"] = options.NumBeams,
+			["top_k"] = options.TopK,
+			["top_p"] = options.TopP,
+			["temperature"] = options.Temperature,
+			["repetition_penalty"] = options.RepetitionPenalty,
+			["use_skeleton"] = options.UseSkeleton,
+			["postprocess"] = options.Postprocess
 		};
-		string kwargsJson = kwargs.ToJsonString();
 
-		log($"Rigging: {fullInputPath}");
+		log($"Rigging with SkinTokens: {fullInputPath}");
 		log($"  Output:             {fullOutputPath}");
-		log($"  no_fingers:         {options.NoFingers}");
-		log($"  use_normals:        {options.UseNormals}");
-		log($"  weight_postprocess: {options.WeightPostprocess}");
+		log($"  seed:               {options.Seed}");
+		log($"  num_beams:          {options.NumBeams}");
+		log($"  top_k:              {options.TopK}");
+		log($"  top_p:              {options.TopP}");
+		log($"  temperature:        {options.Temperature}");
+		log($"  repetition_penalty: {options.RepetitionPenalty}");
+		log($"  use_skeleton:       {options.UseSkeleton}");
+		log($"  postprocess:        {options.Postprocess}");
 
-		var psi = new ProcessStartInfo
-		{
-			FileName = MakeItAnimatableSetup.PythonExePath,
-			WorkingDirectory = MakeItAnimatableSetup.NodeDir,
-			CreateNoWindow = true,
-			UseShellExecute = false,
-			RedirectStandardInput = true,
-			RedirectStandardOutput = true,
-			RedirectStandardError = true
-		};
+		var psi = GenerationProcess.CreateInfo(SkinTokensSetup.PythonExePath, SkinTokensSetup.RepoDir);
 		psi.Environment["PYTHONUNBUFFERED"] = "1";
 		psi.Environment["PYTHONIOENCODING"] = "utf-8";
+		psi.Environment["PYTHONPATH"] = SkinTokensSetup.ShimDir + Path.PathSeparator + SkinTokensSetup.RepoDir;
 		psi.ArgumentList.Add("-u");
-		psi.ArgumentList.Add(MakeItAnimatableSetup.ServerScriptPath);
+		psi.ArgumentList.Add(SkinTokensSetup.ServerScriptPath);
 		psi.ArgumentList.Add("--input");
 		psi.ArgumentList.Add(rigSourcePath);
 		psi.ArgumentList.Add("--output");
 		psi.ArgumentList.Add(fullOutputPath);
 		psi.ArgumentList.Add("--kwargs");
-		psi.ArgumentList.Add(kwargsJson);
+		psi.ArgumentList.Add(kwargs.ToJsonString());
 
-		int exitCode = RunPipelineProcess(psi, log);
+		int exitCode = GenerationProcess.Run(psi, log);
 
 		bool outputCreated = File.Exists(fullOutputPath) && new FileInfo(fullOutputPath).Length > 0;
 
-		if (exitCode != 0 && exitCode != -1073741819 && exitCode != unchecked((int)0xC0000005))
+		if (exitCode != 0)
 		{
 			return new GlbAutoRiggerResult
 			{
 				Success = false,
-				ErrorMessage = $"Make-It-Animatable pipeline exited with code {exitCode}."
+				ErrorMessage = $"SkinTokens pipeline exited with code {exitCode}."
 			};
 		}
 
@@ -300,35 +296,5 @@ public static class GlbAutoRigger
 		catch
 		{
 		}
-	}
-
-	private static int RunPipelineProcess(ProcessStartInfo psi, Action<string> log)
-	{
-		using var proc = new Process { StartInfo = psi };
-		proc.OutputDataReceived += (_, e) =>
-		{
-			if (e.Data != null) log(e.Data);
-		};
-		proc.ErrorDataReceived += (_, e) =>
-		{
-			if (e.Data != null) log(e.Data);
-		};
-
-		if (!proc.Start())
-		{
-			log("Error: Failed to start Python process.");
-			return -1;
-		}
-
-		if (psi.RedirectStandardInput)
-		{
-			proc.StandardInput.Close();
-		}
-
-		proc.BeginOutputReadLine();
-		proc.BeginErrorReadLine();
-		proc.WaitForExit();
-
-		return proc.ExitCode;
 	}
 }
