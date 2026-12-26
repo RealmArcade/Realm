@@ -66,10 +66,17 @@ public static class AssetWorkflowQueue
 	private static long _nextFrontOrder;
 	private static Thread? _workerThread;
 	private static bool _paused;
+	private static int _unreadAlerts;
 	[ThreadStatic]
 	private static string? _currentSessionId;
 
 	public static string? CurrentSessionId => _currentSessionId;
+
+	public static bool UnreadAlerts
+	{
+		get => Volatile.Read(ref _unreadAlerts) != 0;
+		set => Volatile.Write(ref _unreadAlerts, value ? 1 : 0);
+	}
 
 	public static bool IsSessionCancelled(string sessionId)
 	{
@@ -301,6 +308,7 @@ public static class AssetWorkflowQueue
 
 			GenerationResult result;
 			bool cancelled;
+			bool exceptionOccurred = false;
 			_currentSessionId = entry.SessionId;
 			try
 			{
@@ -315,6 +323,7 @@ public static class AssetWorkflowQueue
 			}
 			catch (Exception ex)
 			{
+				exceptionOccurred = true;
 				result = new GenerationResult(false, Error: ex.Message);
 			}
 			finally
@@ -344,6 +353,11 @@ public static class AssetWorkflowQueue
 				TrimFinishedEntries();
 			}
 
+			if (exceptionOccurred && !cancelled)
+			{
+				UnreadAlerts = true;
+			}
+
 			if (!cancelled && entry.OnCompleted != null)
 			{
 				try
@@ -355,6 +369,7 @@ public static class AssetWorkflowQueue
 				}
 				catch
 				{
+					UnreadAlerts = true;
 				}
 			}
 		}

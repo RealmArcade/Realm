@@ -220,9 +220,14 @@ public static class AssetWorkflowSessionStore
 				? pendingSession
 				: LoadUnlocked(trimmedSessionId);
 			if (session == null) return false;
+			int previousVersionCount = session.Versions.Count;
 			if (!update(session)) return false;
 			session.UpdatedUtc = DateTime.UtcNow.ToString("O");
 			SaveUnlocked(session);
+			if (session.Versions.Count > previousVersionCount)
+			{
+				AssetWorkflowQueue.UnreadAlerts = true;
+			}
 			return true;
 		}
 	}

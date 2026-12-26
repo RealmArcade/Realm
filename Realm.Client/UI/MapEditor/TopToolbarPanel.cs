@@ -35,7 +35,8 @@ public sealed record TopToolbarHooks(
 	Action OpenInstanceManager,
 	Action OpenImportFromMap,
 	Action OpenCompositeMap,
-	Action OpenUtilities);
+	Action OpenUtilities,
+	Action OpenAiAssetWorkflow);
 
 public sealed class TopToolbarPanel
 {
@@ -63,6 +64,8 @@ public sealed class TopToolbarPanel
 	public Button ImportFromMapButton { get; private set; } = null!;
 	public Button CompositeMapButton { get; private set; } = null!;
 	public Button UtilitiesButton { get; private set; } = null!;
+	public Button AiAssetWorkflowButton { get; private set; } = null!;
+	public Label AiAssetWorkflowAlertIcon { get; private set; } = null!;
 	public Label StatusLabel { get; private set; } = null!;
 	public Label FeedbackLabel { get; private set; } = null!;
 
@@ -166,6 +169,53 @@ public sealed class TopToolbarPanel
 		}
 
 		BuildTestAndLayoutButtons(hooks);
+
+		BuildAiAssetWorkflowButton(hooks);
+	}
+
+	private void BuildAiAssetWorkflowButton(TopToolbarHooks hooks)
+	{
+		AiAssetWorkflowButton = new Button();
+		AiAssetWorkflowButton.Name = "BtnAiAssetWorkflow";
+		hooks.SetupButton(AiAssetWorkflowButton, UnicodeIcons.WAND_SPARKLES, () => hooks.OpenAiAssetWorkflow(), 13, "AI Asset Workflow");
+		AiAssetWorkflowButton.CustomMinimumSize = new Vector2(36, 32);
+		hooks.StyleTopButton(AiAssetWorkflowButton);
+
+		AiAssetWorkflowAlertIcon = new Label();
+		AiAssetWorkflowAlertIcon.Name = "AiAssetWorkflowAlertIcon";
+		AiAssetWorkflowAlertIcon.Text = UnicodeIcons.CIRCLE_EXCLAMATION;
+		AiAssetWorkflowAlertIcon.MouseFilter = Control.MouseFilterEnum.Ignore;
+		AiAssetWorkflowAlertIcon.HorizontalAlignment = HorizontalAlignment.Center;
+		AiAssetWorkflowAlertIcon.VerticalAlignment = VerticalAlignment.Center;
+		AiAssetWorkflowAlertIcon.AddThemeFontSizeOverride("font_size", 11);
+		AiAssetWorkflowAlertIcon.AddThemeColorOverride("font_color", new Color(1.0f, 0.35f, 0.28f, 1.0f));
+		var font = hooks.FontAwesomeFont();
+		if (font != null)
+		{
+			AiAssetWorkflowAlertIcon.AddThemeFontOverride("font", font);
+		}
+		AiAssetWorkflowAlertIcon.AnchorLeft = 1.0f;
+		AiAssetWorkflowAlertIcon.AnchorTop = 0.0f;
+		AiAssetWorkflowAlertIcon.AnchorRight = 1.0f;
+		AiAssetWorkflowAlertIcon.AnchorBottom = 0.0f;
+		AiAssetWorkflowAlertIcon.OffsetLeft = -15.0f;
+		AiAssetWorkflowAlertIcon.OffsetTop = 0.0f;
+		AiAssetWorkflowAlertIcon.OffsetRight = -1.0f;
+		AiAssetWorkflowAlertIcon.OffsetBottom = 15.0f;
+		AiAssetWorkflowAlertIcon.Visible = false;
+		AiAssetWorkflowButton.AddChild(AiAssetWorkflowAlertIcon);
+
+		if (hooks.TopLeftBox != null)
+		{
+			hooks.TopLeftBox.AddChild(AiAssetWorkflowButton);
+		}
+	}
+
+	public void UpdateAiAssetWorkflowUnreadAlerts(bool unreadAlerts)
+	{
+		if (AiAssetWorkflowAlertIcon == null) return;
+		if (AiAssetWorkflowAlertIcon.Visible == unreadAlerts) return;
+		AiAssetWorkflowAlertIcon.Visible = unreadAlerts;
 	}
 
 	private void BuildTestAndLayoutButtons(TopToolbarHooks hooks)

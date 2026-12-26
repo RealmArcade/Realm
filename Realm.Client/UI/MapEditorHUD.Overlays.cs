@@ -14,6 +14,7 @@ using Realm.Ecs.Services;
 using Realm.EditorAPI;
 using Realm.Shared;
 using Realm.Shared.Distribution;
+using Realm.Shared.Generation.Workflows;
 using Realm.Shared.Services;
 using Environment = System.Environment;
 using Key = NSec.Cryptography.Key;
@@ -131,6 +132,7 @@ namespace Realm.Client.UI
 		private void UpdateControllers()
 		{
 			_topBarController?.Update(_viewModel);
+			_topToolbar?.UpdateAiAssetWorkflowUnreadAlerts(AssetWorkflowQueue.UnreadAlerts);
 			if (!_isDraggingSlider)
 			{
 				_brushSettingsController?.Update(_viewModel);

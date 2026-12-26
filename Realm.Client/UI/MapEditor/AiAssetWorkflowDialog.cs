@@ -113,6 +113,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 
 	public void OpenWithWorkflow(string workflowKind)
 	{
+		AssetWorkflowQueue.UnreadAlerts = false;
 		bool isNoiseWorkflow = string.Equals(workflowKind, GenerateNoiseWorkflowKind, StringComparison.Ordinal);
 		if (!isNoiseWorkflow && !AssetWorkflowDefinitions.TryGet(workflowKind, out _))
 		{

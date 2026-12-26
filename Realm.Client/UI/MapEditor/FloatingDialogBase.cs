@@ -9,7 +9,6 @@ using Godot;
 using Realm.Client.Services;
 using Realm.Client.Utils;
 using Realm.Shared.Distribution;
-using Realm.Shared.Generation.Workflows;
 using Realm.Shared.Services;
 using Environment = Godot.Environment;
 
@@ -37,14 +36,12 @@ public partial class FloatingDialogBase : PanelContainer
 		if (anyLocalDialogOpen == _localAiGenerationDialogOpenState) return;
 		_localAiGenerationDialogOpenState = anyLocalDialogOpen;
 		GameSettings.SetLocalAiGenerationDialogOpen(anyLocalDialogOpen);
-		AssetWorkflowQueue.SetPaused(!anyLocalDialogOpen);
 	}
 
 	public static void ResetLocalAiGenerationDialogState()
 	{
 		_localAiGenerationDialogOpenState = false;
 		GameSettings.SetLocalAiGenerationDialogOpen(false);
-		AssetWorkflowQueue.SetPaused(true);
 	}
 
 	public static bool IsMouseOverAnyDialogOpen(Vector2 mousePos)

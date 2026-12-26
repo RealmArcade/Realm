@@ -312,7 +312,7 @@ namespace Realm.Client.UI
 				() => GameContext.UserInterface?.OpenSettingsOverlay(), TestMapAction,
 				OpenTestSettingsDialog, ResetAllPanelPositions, ToggleVSCodeEditor, GenerateVSCodeFilesExternal,
 				() => _assetManagerDialog?.OpenDialog(), OpenTemplateManagerDialog, () => OpenInstanceManagerDialog(),
-				() => OpenImportFromMapDialog(), OpenCompositeMapDialog, OpenUtilitiesDialog));
+				() => OpenImportFromMapDialog(), OpenCompositeMapDialog, OpenUtilitiesDialog, OpenAiAssetWorkflowDialog));
 		}
 
 
