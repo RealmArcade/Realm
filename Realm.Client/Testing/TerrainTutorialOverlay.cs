@@ -32,7 +32,7 @@ public partial class TerrainTutorialOverlay : Control
 		DrawLine(PointerPosition + new Vector2(0f, 4f), PointerPosition + new Vector2(0f, 16f), outer, 2f);
 		if (ClickPulse > 0.01f)
 		{
-			float pulseRadius = 14f + (1f - ClickPulse) * 26f;
+			float pulseRadius = 14f + ClickPulse * 26f;
 			DrawArc(PointerPosition, pulseRadius, 0f, Mathf.Tau, 32, new Color(0.95f, 0.85f, 0.35f, ClickPulse), 3f);
 		}
 	}

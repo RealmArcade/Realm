@@ -19,10 +19,26 @@ namespace Realm.Client.Testing;
 public partial class TerrainTutorialReplay : Node
 {
 	private const float PointerGlidePixelsPerSecond = 1200f;
-	private const float MinimumPointerGlideSeconds = 0.06f;
 	private const float CameraPanMarginFraction = 0.15f;
 	private const float CameraPanMaxMarginX = 280f;
 	private const float CameraPanMaxMarginY = 140f;
+	private const float ClickPulseDebounceSeconds = 0.5f;
+	private const float ClickPulseExpandSeconds = 0.15f;
+	private const float ClickPulseFadeSeconds = 0.25f;
+	private const float SmallCursorBrushRadius = 4f;
+	private const float LargeCursorBrushRadius = 16f;
+	private const float SmallCursorZoomScale = 0.5f;
+	private const float LargePanDistanceFactor = 1.25f;
+	private const float CameraHeightSettleToleranceFraction = 0.005f;
+	private const float ReplayCameraZoomSpeed = 30f;
+
+	private enum CameraPanPhase
+	{
+		None,
+		ZoomOut,
+		Pan,
+		ZoomIn
+	}
 
 	private class VirtualEditorPointerSource : IEditorPointerSource
 	{
@@ -59,6 +75,11 @@ public partial class TerrainTutorialReplay : Node
 	private bool _cameraFramed;
 	private float _postRollSeconds = 2.5f;
 	private float _clickPulse;
+	private float _clickPulseHoldRemaining;
+	private float _baseCameraHeight;
+	private float _overviewCameraHeight;
+	private float _cursorZoomHeight;
+	private CameraPanPhase _cameraPanPhase;
 	private float _labelRemaining;
 	private float _lastProcessDelta;
 	private string _labelText = string.Empty;
@@ -250,6 +271,7 @@ public partial class TerrainTutorialReplay : Node
 		}
 
 		_clickPulse = 0f;
+		_clickPulseHoldRemaining = 0f;
 		if (_overlay != null)
 		{
 			_overlay.ClickPulse = 0f;
@@ -385,12 +407,16 @@ public partial class TerrainTutorialReplay : Node
 		}
 
 		float mapSpan = Math.Max(_replay.Width, _replay.Depth) * _replay.QuadSize;
-		float height = Math.Max(40f, mapSpan * 0.85f * 0.5f);
-		camera.MaxZoom = Math.Max(camera.MaxZoom, height);
-		camera.TargetHeight = height;
-		camera.CurrentHeight = height;
+		_baseCameraHeight = Math.Max(40f, mapSpan * 0.85f * 0.5f);
+		_overviewCameraHeight = Math.Max(_baseCameraHeight, mapSpan * 0.85f);
+		_cursorZoomHeight = ComputeCursorZoomHeight(2f);
+		_cameraPanPhase = CameraPanPhase.None;
+		camera.ZoomSpeed = ReplayCameraZoomSpeed;
+		camera.MaxZoom = Math.Max(camera.MaxZoom, _baseCameraHeight);
+		camera.TargetHeight = _cursorZoomHeight;
+		camera.CurrentHeight = _cursorZoomHeight;
 		Vector3 cameraPosition = camera.Position;
-		cameraPosition.Y = height;
+		cameraPosition.Y = _cursorZoomHeight;
 		camera.Position = cameraPosition;
 		camera.FocusOnPosition(Vector3.Zero);
 		_cameraFramed = true;
@@ -507,7 +533,7 @@ public partial class TerrainTutorialReplay : Node
 			}
 		}
 
-		_clickPulse = Math.Max(0f, _clickPulse - deltaSeconds * 2.5f);
+		UpdateClickPulse(realDeltaSeconds);
 		_labelRemaining = Math.Max(0f, _labelRemaining - deltaSeconds);
 		if (_overlay != null)
 		{
@@ -590,8 +616,72 @@ public partial class TerrainTutorialReplay : Node
 		_pointerGlideFrom = _pointerScreen;
 		_pointerGlideTo = target;
 		_pointerGlideElapsed = 0f;
-		_pointerGlideDuration = Mathf.Max(MinimumPointerGlideSeconds, distance / PointerGlidePixelsPerSecond);
+		_pointerGlideDuration = distance / PointerGlidePixelsPerSecond;
 		_pointerGlideActive = true;
+	}
+
+	private void TriggerClickPulse()
+	{
+		_clickPulseHoldRemaining = ClickPulseDebounceSeconds;
+	}
+
+	private void UpdateClickPulse(float realDeltaSeconds)
+	{
+		if (_clickPulseHoldRemaining > 0f)
+		{
+			_clickPulseHoldRemaining = Mathf.Max(0f, _clickPulseHoldRemaining - realDeltaSeconds);
+			_clickPulse = Mathf.Min(1f, _clickPulse + realDeltaSeconds / ClickPulseExpandSeconds);
+			return;
+		}
+
+		_clickPulse = Mathf.Max(0f, _clickPulse - realDeltaSeconds / ClickPulseFadeSeconds);
+	}
+
+	private float ComputeCursorZoomHeight(float brushRadius)
+	{
+		float normalized = Mathf.InverseLerp(SmallCursorBrushRadius, LargeCursorBrushRadius, brushRadius);
+		float zoomScale = Mathf.Lerp(SmallCursorZoomScale, 1f, normalized);
+		return Mathf.Max(20f, _baseCameraHeight * zoomScale);
+	}
+
+	private void UpdateCursorCameraZoom(float brushRadius)
+	{
+		_cursorZoomHeight = ComputeCursorZoomHeight(brushRadius);
+		CameraControl? camera = GameContext.Host?.MainCamera;
+		if (camera == null || !_cameraFramed || _cameraPanPhase != CameraPanPhase.None)
+		{
+			return;
+		}
+
+		if (Mathf.Abs(camera.TargetHeight - _cursorZoomHeight) > 0.001f)
+		{
+			camera.TargetHeight = _cursorZoomHeight;
+		}
+	}
+
+	private bool IsWorldTargetInsideSafeView(CameraControl camera, Vector3 targetWorld, Vector2 viewportSize, out Vector2 targetScreen)
+	{
+		float marginX = Mathf.Min(viewportSize.X * CameraPanMarginFraction, CameraPanMaxMarginX);
+		float marginY = Mathf.Min(viewportSize.Y * CameraPanMarginFraction, CameraPanMaxMarginY);
+		targetScreen = camera.UnprojectPosition(targetWorld);
+		bool behind = camera.IsPositionBehind(targetWorld);
+		return !behind
+		       && targetScreen.X >= marginX
+		       && targetScreen.X <= viewportSize.X - marginX
+		       && targetScreen.Y >= marginY
+		       && targetScreen.Y <= viewportSize.Y - marginY;
+	}
+
+	private static bool IsCameraHeightSettled(CameraControl camera, float targetHeight)
+	{
+		float currentTargetHeight = camera.TargetHeight;
+		if (targetHeight > currentTargetHeight + 0.01f)
+		{
+			return false;
+		}
+
+		float tolerance = Mathf.Max(0.05f, currentTargetHeight * CameraHeightSettleToleranceFraction);
+		return Mathf.Abs(camera.CurrentHeight - currentTargetHeight) <= tolerance;
 	}
 
 	private bool EnsureWorldTargetVisible(TerrainTutorialEvent tutorialEvent, float deltaSeconds, bool allowPan)
@@ -604,50 +694,103 @@ public partial class TerrainTutorialReplay : Node
 
 		Vector3 targetWorld = new(tutorialEvent.WorldX, tutorialEvent.WorldY, tutorialEvent.WorldZ);
 		Vector2 viewportSize = GetViewport().GetVisibleRect().Size;
-		float marginX = Mathf.Min(viewportSize.X * CameraPanMarginFraction, CameraPanMaxMarginX);
-		float marginY = Mathf.Min(viewportSize.Y * CameraPanMarginFraction, CameraPanMaxMarginY);
-		Vector2 targetScreen = camera.UnprojectPosition(targetWorld);
-		bool behind = camera.IsPositionBehind(targetWorld);
-		bool inside = !behind
-			&& targetScreen.X >= marginX
-			&& targetScreen.X <= viewportSize.X - marginX
-			&& targetScreen.Y >= marginY
-			&& targetScreen.Y <= viewportSize.Y - marginY;
-		if (inside || !allowPan)
+		if (_cameraPanPhase != CameraPanPhase.None)
 		{
-			return inside;
+			return allowPan && AdvanceCameraPan(camera, targetWorld, deltaSeconds, viewportSize);
 		}
 
-		float yawRad = Mathf.DegToRad(camera.RotationDegrees.Y);
-		Vector3 forwardXZ = new(-Mathf.Sin(yawRad), 0f, -Mathf.Cos(yawRad));
-		Vector3 rightXZ = new(Mathf.Cos(yawRad), 0f, -Mathf.Sin(yawRad));
-		Vector2 screenDelta;
-		if (behind)
+		if (!IsCameraHeightSettled(camera, _cursorZoomHeight))
+		{
+			if (!allowPan)
+			{
+				return false;
+			}
+
+			if (Mathf.Abs(camera.TargetHeight - _cursorZoomHeight) > 0.001f)
+			{
+				camera.TargetHeight = _cursorZoomHeight;
+			}
+
+			return false;
+		}
+
+		if (IsWorldTargetInsideSafeView(camera, targetWorld, viewportSize, out _))
+		{
+			return true;
+		}
+
+		if (!allowPan)
+		{
+			return false;
+		}
+
+		Vector3 focusWorld = ResolveCameraGroundFocus(camera, viewportSize * 0.5f);
+		Vector3 worldDelta = targetWorld - focusWorld;
+		worldDelta.Y = 0f;
+		float worldDistance = worldDelta.Length();
+		if (worldDistance < 0.01f)
+		{
+			return true;
+		}
+
+		if (worldDistance > Mathf.Max(30f, camera.CurrentHeight * LargePanDistanceFactor))
+		{
+			_cameraPanPhase = CameraPanPhase.ZoomOut;
+			camera.TargetHeight = _overviewCameraHeight;
+			return AdvanceCameraPan(camera, targetWorld, deltaSeconds, viewportSize);
+		}
+
+		PanTutorialCamera(camera, worldDelta / worldDistance, deltaSeconds);
+		return false;
+	}
+
+	private bool AdvanceCameraPan(CameraControl camera, Vector3 targetWorld, float deltaSeconds, Vector2 viewportSize)
+	{
+		if (_cameraPanPhase == CameraPanPhase.ZoomOut)
+		{
+			camera.TargetHeight = _overviewCameraHeight;
+			if (!IsCameraHeightSettled(camera, _overviewCameraHeight))
+			{
+				return false;
+			}
+
+			_cameraPanPhase = CameraPanPhase.Pan;
+			return false;
+		}
+
+		if (_cameraPanPhase == CameraPanPhase.Pan)
 		{
 			Vector3 focusWorld = ResolveCameraGroundFocus(camera, viewportSize * 0.5f);
 			Vector3 worldDelta = targetWorld - focusWorld;
 			worldDelta.Y = 0f;
-			screenDelta = new Vector2(worldDelta.Dot(rightXZ), -worldDelta.Dot(forwardXZ));
-		}
-		else
-		{
-			screenDelta = targetScreen - viewportSize * 0.5f;
+			float stopDistance = Mathf.Max(1f, _baseCameraHeight * 0.02f);
+			if (worldDelta.Length() <= stopDistance)
+			{
+				_cameraPanPhase = CameraPanPhase.ZoomIn;
+				camera.TargetHeight = _cursorZoomHeight;
+				camera.FocusOnPosition(targetWorld);
+				return false;
+			}
+
+			PanTutorialCamera(camera, worldDelta.Normalized(), deltaSeconds);
+			return false;
 		}
 
-		if (screenDelta.LengthSquared() < 0.01f)
+		if (_cameraPanPhase == CameraPanPhase.ZoomIn)
 		{
-			return true;
+			camera.TargetHeight = _cursorZoomHeight;
+			camera.FocusOnPosition(targetWorld);
+			if (!IsCameraHeightSettled(camera, _cursorZoomHeight))
+			{
+				return false;
+			}
+
+			_cameraPanPhase = CameraPanPhase.None;
+			return IsWorldTargetInsideSafeView(camera, targetWorld, viewportSize, out _);
 		}
 
-		Vector3 panDirection = rightXZ * screenDelta.X + forwardXZ * (-screenDelta.Y);
-		panDirection.Y = 0f;
-		if (panDirection.LengthSquared() < 0.0001f)
-		{
-			return true;
-		}
-
-		PanTutorialCamera(camera, panDirection.Normalized(), deltaSeconds);
-		return false;
+		_cameraPanPhase = CameraPanPhase.None;
+		return true;
 	}
 
 	private static Vector3 ResolveCameraGroundFocus(Camera3D camera, Vector2 screenCenter)
@@ -796,7 +939,7 @@ public partial class TerrainTutorialReplay : Node
 				hud.SwitchModuleView(module);
 			}
 
-			_clickPulse = 1f;
+			TriggerClickPulse();
 			_appliedEvents++;
 			return;
 		}
@@ -825,7 +968,7 @@ public partial class TerrainTutorialReplay : Node
 				_placedProps++;
 			}
 
-			_clickPulse = 1f;
+			TriggerClickPulse();
 		}
 		else
 		{
@@ -835,17 +978,14 @@ public partial class TerrainTutorialReplay : Node
 				ApplyPatch(tutorialEvent.Patch);
 			}
 
-			if (string.Equals(tutorialEvent.DragPhase, "drag", StringComparison.Ordinal))
-			{
-				_clickPulse = Math.Max(_clickPulse, 0.35f);
-			}
-			else if (string.Equals(tutorialEvent.DragPhase, "end", StringComparison.Ordinal))
+			if (string.Equals(tutorialEvent.DragPhase, "end", StringComparison.Ordinal))
 			{
 				_clickPulse = 0f;
+				_clickPulseHoldRemaining = 0f;
 			}
 			else
 			{
-				_clickPulse = 1f;
+				TriggerClickPulse();
 			}
 		}
 
@@ -876,7 +1016,7 @@ public partial class TerrainTutorialReplay : Node
 		}
 		else
 		{
-			_clickPulse = 1f;
+			TriggerClickPulse();
 		}
 	}
 
@@ -929,10 +1069,17 @@ public partial class TerrainTutorialReplay : Node
 			hud?.UpdateRotationExternal(tutorialEvent.PropRotation);
 			hud?.UpdateScaleExternal(tutorialEvent.PropScale);
 		}
+
+		UpdateCursorCameraZoom(editor.EditorBrushRadius);
 	}
 
 	private void ApplyPatchEventFields(GameHost editor, MapEditorHUD? hud, TerrainTutorialEvent tutorialEvent)
 	{
+		if (tutorialEvent.Tool == "FloodFill")
+		{
+			return;
+		}
+
 		editor.EditorBrushRadius = Math.Max(0.5f, tutorialEvent.BrushRadius);
 		editor.EditorBrushStrength = Math.Max(0.1f, tutorialEvent.BrushStrength);
 		editor.EditorBrushIsSquare = tutorialEvent.Square;
@@ -952,6 +1099,8 @@ public partial class TerrainTutorialReplay : Node
 		{
 			hud?.UpdateExactHeightExternal(editor.EditorExactHeight);
 		}
+
+		UpdateCursorCameraZoom(editor.EditorBrushRadius);
 	}
 
 	private static EditorPaintSurfaceMode ParsePaintChannelMode(string paintChannel)
@@ -979,13 +1128,13 @@ public partial class TerrainTutorialReplay : Node
 			}
 		}
 
-		if (tool == EditorTool.PaintTexture)
+		if (tool == EditorTool.PaintTexture || tool == EditorTool.FloodFill)
 		{
 			if (tutorialEvent.GroundSwatchIndex >= 0)
 			{
 				hud?.SetGroundSwatchView(tutorialEvent.GroundSwatchIndex);
 			}
-			else
+			else if (tool == EditorTool.PaintTexture)
 			{
 				hud?.SelectPaintSwatchByIndexView(tutorialEvent.SwatchIndex);
 			}
@@ -1026,6 +1175,7 @@ public partial class TerrainTutorialReplay : Node
 			"Ramp" => EditorTool.Ramp,
 			"Noise" => EditorTool.Noise,
 			"PaintTexture" => EditorTool.PaintTexture,
+			"FloodFill" => EditorTool.FloodFill,
 			"Water" => EditorTool.Water,
 			"PlaceProp" => EditorTool.PlaceProp,
 			"PaintPathing" => EditorTool.PaintPathing,
@@ -1045,6 +1195,7 @@ public partial class TerrainTutorialReplay : Node
 			"Ramp" => "6  Ramp",
 			"Noise" => "7  Noise",
 			"PaintTexture" => "8  Paint Texture",
+			"FloodFill" => "Flood Fill",
 			"Water" => "0  Water",
 			"PlaceProp" => "9  Place Object",
 			"PaintPathing" => "F3  Paint Pathing",

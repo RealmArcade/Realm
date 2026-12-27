@@ -63,19 +63,19 @@ public class TerrainTutorialToolConfig
 		var builder = new StringBuilder(160);
 		builder.Append(Tool).Append('|');
 		builder.Append(BlockMode ? '1' : '0').Append('|');
-		builder.Append(FormatFloat(BlockLevelHeight)).Append('|');
-		builder.Append(FormatFloat(ExactHeight)).Append('|');
-		builder.Append(FormatFloat(BrushRadius)).Append('|');
-		builder.Append(FormatFloat(BrushStrength)).Append('|');
+		builder.Append(FormatSlider(BlockLevelHeight, 2f)).Append('|');
+		builder.Append(FormatSlider(ExactHeight, 0f)).Append('|');
+		builder.Append(FormatSlider(BrushRadius, 2f)).Append('|');
+		builder.Append(FormatSlider(BrushStrength, 0.5f)).Append('|');
 		builder.Append(Square ? '1' : '0').Append('|');
 		builder.Append(GroundSwatchIndex.ToString(CultureInfo.InvariantCulture)).Append('|');
 		builder.Append(CliffSwatchIndex.ToString(CultureInfo.InvariantCulture)).Append('|');
 		builder.Append(WaterProfileIndex.ToString(CultureInfo.InvariantCulture)).Append('|');
-		builder.Append(FormatFloat(WaterHeight)).Append('|');
+		builder.Append(FormatSlider(WaterHeight, 0.9f)).Append('|');
 		builder.Append(PaintChannel).Append('|');
 		builder.Append(PropTemplate).Append('|');
-		builder.Append(FormatFloat(PropRotation)).Append('|');
-		builder.Append(FormatFloat(PropScale));
+		builder.Append(FormatSlider(PropRotation, 0f)).Append('|');
+		builder.Append(FormatSlider(PropScale, 1f));
 		ulong hash = 14695981039346656037UL;
 		foreach (char character in builder.ToString())
 		{
@@ -86,8 +86,8 @@ public class TerrainTutorialToolConfig
 		return hash.ToString("X16", CultureInfo.InvariantCulture);
 	}
 
-	private static string FormatFloat(float value)
+	private static string FormatSlider(float value, float defaultValue)
 	{
-		return BitConverter.SingleToInt32Bits(value).ToString("X8", CultureInfo.InvariantCulture);
+		return MathF.Abs(value - defaultValue) <= 0.0001f ? "0" : "1";
 	}
 }

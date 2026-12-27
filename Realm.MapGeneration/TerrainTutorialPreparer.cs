@@ -28,10 +28,7 @@ public static class TerrainTutorialPreparer
 		DeleteDirectoryIfExists(startMap);
 		DeleteDirectoryIfExists(target);
 
-		MapFolderTerrain targetTerrain = MapFolderTerrainReader.Read(sourceFullPath);
 		CopyDirectory(sourceFullPath, startMap);
-		WriteBlankTerrainFiles(startMap, targetTerrain);
-		WriteBlankTerrainJson(startMap, sourceFullPath, targetTerrain.Width, targetTerrain.Depth);
 
 		Directory.CreateDirectory(target);
 		CopyFileIfExists(Path.Combine(sourceFullPath, "terrain.json"), Path.Combine(target, "terrain.json"));
@@ -40,6 +37,11 @@ public static class TerrainTutorialPreparer
 		{
 			CopyFileIfExists(Path.Combine(sourceFullPath, fileName), Path.Combine(target, fileName));
 		}
+
+		TerrainHiddenDataFileCleaner.CleanFolder(target);
+		MapFolderTerrain targetTerrain = MapFolderTerrainReader.Read(target);
+		WriteBlankTerrainFiles(startMap, targetTerrain);
+		WriteBlankTerrainJson(startMap, sourceFullPath, targetTerrain.Width, targetTerrain.Depth);
 
 		string mapName = Path.GetFileName(Path.TrimEndingDirectorySeparator(sourceFullPath));
 		TerrainTutorialReplay replay = BuildReplay(targetTerrain, mapName, apm);

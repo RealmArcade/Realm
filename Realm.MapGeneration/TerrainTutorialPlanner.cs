@@ -17,6 +17,9 @@ public static class TerrainTutorialPlanner
 	private const double HotkeyLabelThrottleSeconds = 1.0;
 	private const double HotkeyLabelVisibleSeconds = 5.0;
 	private const double WaterBasinDelaySeconds = 1.0;
+	private const int FloodFillMinimumVertices = 64;
+	private const float FloodFillMaxCorruptionToCorrectRatio = 0.25f;
+	private const float FloodFillMaxCursorFitIoU = 0.75f;
 
 	private enum EditKind
 	{
@@ -24,6 +27,7 @@ public static class TerrainTutorialPlanner
 		HeightMacroExact,
 		HeightExact,
 		PaintUniform,
+		PaintFloodFill,
 		Water,
 		Prop,
 		Pathing
@@ -113,6 +117,8 @@ public static class TerrainTutorialPlanner
 		public float[] CurrentHeights;
 		public int[] CurrentGround;
 		public int[] CurrentCliff;
+		public bool[] GroundVisible;
+		public bool[] CliffVisible;
 		public float MapSpan;
 		public double ActionDuration;
 		public TerrainTutorialReplay Replay;
@@ -134,6 +140,8 @@ public static class TerrainTutorialPlanner
 			CurrentHeights = new float[VertexCount];
 			CurrentGround = new int[VertexCount];
 			CurrentCliff = new int[VertexCount];
+			GroundVisible = FitBoolArray(target.GroundVertexVisible, VertexCount, true);
+			CliffVisible = FitBoolArray(target.CliffVertexVisible, VertexCount, true);
 			Array.Fill(CurrentCliff, DefaultCliff);
 			MapSpan = Math.Max(1f, Math.Max(Width, Depth) * QuadSize);
 			Replay = new TerrainTutorialReplay
@@ -184,6 +192,23 @@ public static class TerrainTutorialPlanner
 
 		Array.Copy(source, result, Math.Min(source.Length, length));
 		return result;
+	}
+
+	private static bool[] FitBoolArray(bool[] source, int length, bool defaultValue)
+	{
+		var result = new bool[length];
+		if (defaultValue)
+		{
+			Array.Fill(result, defaultValue);
+		}
+
+		Array.Copy(source, result, Math.Min(source.Length, length));
+		return result;
+	}
+
+	private static bool IsVertexVisible(BuildContext context, PaintChannel channel, int vertex)
+	{
+		return channel == PaintChannel.Ground ? context.GroundVisible[vertex] : context.CliffVisible[vertex];
 	}
 
 	private static int NextSequence(BuildContext context)
@@ -508,8 +533,15 @@ public static class TerrainTutorialPlanner
 				}
 
 				int vertex = globalZ * context.Stride + edit.CellX + localX;
-				IncrementCount(groundCounts, context.TargetGround[vertex]);
-				IncrementCount(cliffCounts, context.TargetCliff[vertex]);
+				if (context.GroundVisible[vertex])
+				{
+					IncrementCount(groundCounts, context.TargetGround[vertex]);
+				}
+
+				if (context.CliffVisible[vertex])
+				{
+					IncrementCount(cliffCounts, context.TargetCliff[vertex]);
+				}
 			}
 		}
 
@@ -796,19 +828,21 @@ public static class TerrainTutorialPlanner
 					continue;
 				}
 
+				int nextGround = context.GroundVisible[globalVertex] ? edit.SwatchIndex : context.CurrentGround[globalVertex];
+				int nextCliff = context.CliffVisible[globalVertex] ? edit.CliffSwatchIndex : context.CurrentCliff[globalVertex];
 				if (MathF.Abs(context.CurrentHeights[globalVertex] - edit.UniformHeight) > 0.0001f
-				    || context.CurrentGround[globalVertex] != edit.SwatchIndex
-				    || context.CurrentCliff[globalVertex] != edit.CliffSwatchIndex)
+				    || context.CurrentGround[globalVertex] != nextGround
+				    || context.CurrentCliff[globalVertex] != nextCliff)
 				{
 					changed = true;
 				}
 
 				context.CurrentHeights[globalVertex] = edit.UniformHeight;
-				context.CurrentGround[globalVertex] = edit.SwatchIndex;
-				context.CurrentCliff[globalVertex] = edit.CliffSwatchIndex;
+				context.CurrentGround[globalVertex] = nextGround;
+				context.CurrentCliff[globalVertex] = nextCliff;
 				heightValues[localVertex] = edit.UniformHeight;
-				groundValues[localVertex] = edit.SwatchIndex;
-				cliffValues[localVertex] = edit.CliffSwatchIndex;
+				groundValues[localVertex] = nextGround;
+				cliffValues[localVertex] = nextCliff;
 			}
 		}
 
@@ -855,19 +889,21 @@ public static class TerrainTutorialPlanner
 				}
 
 				float targetHeight = RoundToStep(context.TargetHeights[globalVertex], MacroHeightStep);
+				int nextGround = context.GroundVisible[globalVertex] ? edit.SwatchIndex : context.CurrentGround[globalVertex];
+				int nextCliff = context.CliffVisible[globalVertex] ? edit.CliffSwatchIndex : context.CurrentCliff[globalVertex];
 				if (MathF.Abs(context.CurrentHeights[globalVertex] - targetHeight) > 0.0001f
-				    || context.CurrentGround[globalVertex] != edit.SwatchIndex
-				    || context.CurrentCliff[globalVertex] != edit.CliffSwatchIndex)
+				    || context.CurrentGround[globalVertex] != nextGround
+				    || context.CurrentCliff[globalVertex] != nextCliff)
 				{
 					changed = true;
 				}
 
 				context.CurrentHeights[globalVertex] = targetHeight;
-				context.CurrentGround[globalVertex] = edit.SwatchIndex;
-				context.CurrentCliff[globalVertex] = edit.CliffSwatchIndex;
+				context.CurrentGround[globalVertex] = nextGround;
+				context.CurrentCliff[globalVertex] = nextCliff;
 				heightValues[localVertex] = targetHeight;
-				groundValues[localVertex] = edit.SwatchIndex;
-				cliffValues[localVertex] = edit.CliffSwatchIndex;
+				groundValues[localVertex] = nextGround;
+				cliffValues[localVertex] = nextCliff;
 			}
 		}
 
@@ -950,12 +986,16 @@ public static class TerrainTutorialPlanner
 		var cliffCovered = new bool[context.VertexCount];
 		for (int vertex = 0; vertex < context.VertexCount; vertex++)
 		{
-			groundCovered[vertex] = context.CurrentGround[vertex] == context.TargetGround[vertex];
-			cliffCovered[vertex] = context.CurrentCliff[vertex] == context.TargetCliff[vertex];
+			groundCovered[vertex] = !context.GroundVisible[vertex] || context.CurrentGround[vertex] == context.TargetGround[vertex];
+			cliffCovered[vertex] = !context.CliffVisible[vertex] || context.CurrentCliff[vertex] == context.TargetCliff[vertex];
 		}
 
+		int minimumFloodVertices = Math.Max(FloodFillMinimumVertices, coarseSpan * coarseSpan);
+		int[] cursorSizes = { coarseSpan, mediumSpan, fineSpan, 2, 1 };
 		for (int scaleIndex = 0; scaleIndex < sizes.Length; scaleIndex++)
 		{
+			TryApplyFloodFillCandidates(context, PaintChannel.Ground, groundCovered, cursorSizes, minimumFloodVertices);
+			TryApplyFloodFillCandidates(context, PaintChannel.Cliff, cliffCovered, cursorSizes, minimumFloodVertices);
 			var edits = new List<PlannedEdit>();
 			CollectPaintScaleOps(
 				context,
@@ -976,7 +1016,334 @@ public static class TerrainTutorialPlanner
 			SortAndExecutePaintUniform(context, edits, groundCovered, cliffCovered);
 		}
 
+		TryApplyFloodFillCandidates(context, PaintChannel.Ground, groundCovered, cursorSizes, minimumFloodVertices);
+		TryApplyFloodFillCandidates(context, PaintChannel.Cliff, cliffCovered, cursorSizes, minimumFloodVertices);
 		BuildPaintRepair(context, fineSpan, groundCovered, cliffCovered);
+	}
+
+	private static void TryApplyFloodFillCandidates(
+		BuildContext context,
+		PaintChannel channel,
+		bool[] covered,
+		int[] cursorSizes,
+		int minimumVertexCount)
+	{
+		int[] currentMaterials = channel == PaintChannel.Ground ? context.CurrentGround : context.CurrentCliff;
+		int[] targetMaterials = channel == PaintChannel.Ground ? context.TargetGround : context.TargetCliff;
+		bool isCliff = channel == PaintChannel.Cliff;
+		var queue = new Queue<int>();
+		int safety = context.VertexCount + 1;
+		while (safety-- > 0)
+		{
+			PlannedEdit? bestEdit = null;
+			List<int>? bestComponent = null;
+			float bestCost = float.MaxValue;
+			int bestSequence = int.MaxValue;
+			var visited = new bool[context.VertexCount];
+			for (int startVertex = 0; startVertex < context.VertexCount; startVertex++)
+			{
+				if (visited[startVertex] || !IsVertexVisible(context, channel, startVertex))
+				{
+					continue;
+				}
+
+				int sourceMaterial = currentMaterials[startVertex];
+				var component = new List<int>();
+				var targetCounts = new Dictionary<int, int>();
+				queue.Clear();
+				queue.Enqueue(startVertex);
+				visited[startVertex] = true;
+				int clickVertex = -1;
+				int clickBoundaryDistance = -1;
+				int startX = startVertex % context.Stride;
+				int startZ = startVertex / context.Stride;
+				int minX = startX;
+				int maxX = startX;
+				int minZ = startZ;
+				int maxZ = startZ;
+				while (queue.Count > 0)
+				{
+					int vertex = queue.Dequeue();
+					component.Add(vertex);
+					int x = vertex % context.Stride;
+					int z = vertex / context.Stride;
+					minX = Math.Min(minX, x);
+					maxX = Math.Max(maxX, x);
+					minZ = Math.Min(minZ, z);
+					maxZ = Math.Max(maxZ, z);
+					int targetMaterial = targetMaterials[vertex];
+					IncrementCount(targetCounts, targetMaterial);
+					int boundaryDistance = GetFloodClickBoundaryDistance(context, vertex, isCliff);
+					if (boundaryDistance > clickBoundaryDistance)
+					{
+						clickBoundaryDistance = boundaryDistance;
+						clickVertex = vertex;
+					}
+
+					TryEnqueueFloodNeighbor(context, currentMaterials, isCliff, visited, queue, vertex, x - 1, z);
+					TryEnqueueFloodNeighbor(context, currentMaterials, isCliff, visited, queue, vertex, x + 1, z);
+					TryEnqueueFloodNeighbor(context, currentMaterials, isCliff, visited, queue, vertex, x, z - 1);
+					TryEnqueueFloodNeighbor(context, currentMaterials, isCliff, visited, queue, vertex, x, z + 1);
+				}
+
+				if (clickVertex < 0 || component.Count < minimumVertexCount || targetCounts.Count == 0)
+				{
+					continue;
+				}
+
+				int dominantMaterial = GetMajorityKey(targetCounts);
+				if (dominantMaterial == sourceMaterial)
+				{
+					continue;
+				}
+
+				int dominantCount = targetCounts[dominantMaterial];
+				int corruptCount = component.Count - dominantCount;
+				if (dominantCount == 0 || corruptCount > dominantCount * FloodFillMaxCorruptionToCorrectRatio)
+				{
+					continue;
+				}
+
+				if (FloodFillAreaCloselyFitsCursor(context, component, minX, minZ, maxX, maxZ, cursorSizes))
+				{
+					continue;
+				}
+
+				int clickX = clickVertex % context.Stride;
+				int clickZ = clickVertex / context.Stride;
+				float worldX = (clickX - context.Width * 0.5f) * QuadSize;
+				float worldZ = (clickZ - context.Depth * 0.5f) * QuadSize;
+				var edit = new PlannedEdit
+				{
+					Kind = EditKind.PaintFloodFill,
+					Tool = "FloodFill",
+					ToolFamily = "FloodFill",
+					BlockMode = false,
+					BlockLevelHeight = 2f,
+					BrushRadius = context.Cursor.BrushRadius,
+					BrushStrength = context.Cursor.BrushStrength,
+					Square = context.Cursor.Square,
+					Channel = channel,
+					MaterialSwatch = dominantMaterial,
+					SwatchIndex = dominantMaterial,
+					CliffSwatchIndex = channel == PaintChannel.Cliff ? dominantMaterial : 0,
+					CellX = minX,
+					CellZ = minZ,
+					CellWidth = maxX - minX,
+					CellDepth = maxZ - minZ,
+					WorldX = worldX,
+					WorldY = context.CurrentHeights[clickVertex],
+					WorldZ = worldZ,
+					Sequence = NextSequence(context)
+				};
+				float cost = CalculateCognitiveCost(edit, context.Cursor, context.MapSpan);
+				if (cost < bestCost - 0.0001f || (MathF.Abs(cost - bestCost) <= 0.0001f && edit.Sequence < bestSequence))
+				{
+					bestCost = cost;
+					bestSequence = edit.Sequence;
+					bestEdit = edit;
+					bestComponent = component;
+				}
+			}
+
+			if (bestEdit == null || bestComponent == null)
+			{
+				return;
+			}
+
+			TerrainTutorialPatch? patch = ApplyPaintFloodFill(context, bestEdit, bestComponent, covered);
+			if (patch == null)
+			{
+				continue;
+			}
+
+			EmitPatch(context, bestEdit, patch);
+			UpdateCursor(context.Cursor, bestEdit);
+		}
+	}
+
+	private static void TryEnqueueFloodNeighbor(
+		BuildContext context,
+		int[] currentMaterials,
+		bool isCliff,
+		bool[] visited,
+		Queue<int> queue,
+		int currentVertex,
+		int nextX,
+		int nextZ)
+	{
+		if (nextX < 0 || nextZ < 0 || nextX > context.Width || nextZ > context.Depth)
+		{
+			return;
+		}
+
+		int nextVertex = nextZ * context.Stride + nextX;
+		bool nextVisible = isCliff ? context.CliffVisible[nextVertex] : context.GroundVisible[nextVertex];
+		if (!nextVisible || visited[nextVertex] || currentMaterials[nextVertex] != currentMaterials[currentVertex])
+		{
+			return;
+		}
+
+		if (!isCliff && MathF.Abs(context.CurrentHeights[nextVertex] - context.CurrentHeights[currentVertex]) >= 1.0f)
+		{
+			return;
+		}
+
+		visited[nextVertex] = true;
+		queue.Enqueue(nextVertex);
+	}
+
+	private static int GetFloodClickBoundaryDistance(BuildContext context, int vertex, bool isCliff)
+	{
+		int vertexX = vertex % context.Stride;
+		int vertexZ = vertex / context.Stride;
+		int cellX = Math.Min(vertexX, context.Width - 1);
+		int cellZ = Math.Min(vertexZ, context.Depth - 1);
+		int nw = cellZ * context.Stride + cellX;
+		float hNw = context.CurrentHeights[nw];
+		float hNe = context.CurrentHeights[nw + 1];
+		float hSw = context.CurrentHeights[nw + context.Stride];
+		float hSe = context.CurrentHeights[nw + context.Stride + 1];
+		float maxH = MathF.Max(MathF.Max(hNw, hNe), MathF.Max(hSw, hSe));
+		float minH = MathF.Min(MathF.Min(hNw, hNe), MathF.Min(hSw, hSe));
+		bool cellIsCliff = maxH - minH > 1.5f;
+		if (cellIsCliff != isCliff)
+		{
+			return -1;
+		}
+
+		return Math.Min(Math.Min(cellX, context.Width - 1 - cellX), Math.Min(cellZ, context.Depth - 1 - cellZ));
+	}
+
+	private static bool FloodFillAreaCloselyFitsCursor(
+		BuildContext context,
+		List<int> component,
+		int minX,
+		int minZ,
+		int maxX,
+		int maxZ,
+		int[] cursorSizes)
+	{
+		int boundingWidth = maxX - minX + 1;
+		int boundingDepth = maxZ - minZ + 1;
+		for (int sizeIndex = 0; sizeIndex < cursorSizes.Length; sizeIndex++)
+		{
+			int size = cursorSizes[sizeIndex];
+			int maskSpan = size + 1;
+			if (boundingWidth > maskSpan || boundingDepth > maskSpan)
+			{
+				continue;
+			}
+
+			for (int shapeIndex = 0; shapeIndex < 2; shapeIndex++)
+			{
+				var candidate = new PlannedEdit
+				{
+					CellX = 0,
+					CellZ = 0,
+					CellWidth = size,
+					CellDepth = size,
+					Square = shapeIndex == 0
+				};
+				bool[] mask = BuildNodeMask(candidate);
+				int maskCount = 0;
+				for (int index = 0; index < mask.Length; index++)
+				{
+					if (mask[index])
+					{
+						maskCount++;
+					}
+				}
+
+				int maxOffsetX = maskSpan - boundingWidth;
+				int maxOffsetZ = maskSpan - boundingDepth;
+				for (int offsetZ = 0; offsetZ <= maxOffsetZ; offsetZ++)
+				{
+					for (int offsetX = 0; offsetX <= maxOffsetX; offsetX++)
+					{
+						int intersection = 0;
+						for (int index = 0; index < component.Count; index++)
+						{
+							int vertex = component[index];
+							int localX = vertex % context.Stride - minX + offsetX;
+							int localZ = vertex / context.Stride - minZ + offsetZ;
+							if (mask[localZ * maskSpan + localX])
+							{
+								intersection++;
+							}
+						}
+
+						float union = component.Count + maskCount - intersection;
+						float overlap = union > 0f ? intersection / union : 0f;
+						if (overlap >= FloodFillMaxCursorFitIoU)
+						{
+							return true;
+						}
+					}
+				}
+			}
+		}
+
+		return false;
+	}
+
+	private static TerrainTutorialPatch? ApplyPaintFloodFill(
+		BuildContext context,
+		PlannedEdit edit,
+		List<int> component,
+		bool[] covered)
+	{
+		int[] currentMaterials = edit.Channel == PaintChannel.Ground ? context.CurrentGround : context.CurrentCliff;
+		int[] targetMaterials = edit.Channel == PaintChannel.Ground ? context.TargetGround : context.TargetCliff;
+		bool changed = false;
+		for (int index = 0; index < component.Count; index++)
+		{
+			int vertex = component[index];
+			if (currentMaterials[vertex] == edit.MaterialSwatch)
+			{
+				continue;
+			}
+
+			currentMaterials[vertex] = edit.MaterialSwatch;
+			covered[vertex] = targetMaterials[vertex] == edit.MaterialSwatch;
+			changed = true;
+		}
+
+		if (!changed)
+		{
+			return null;
+		}
+
+		int vertexWidth = edit.CellWidth + 1;
+		int vertexDepth = edit.CellDepth + 1;
+		var values = new int[vertexWidth * vertexDepth];
+		for (int localZ = 0; localZ < vertexDepth; localZ++)
+		{
+			int globalZ = edit.CellZ + localZ;
+			for (int localX = 0; localX < vertexWidth; localX++)
+			{
+				int globalVertex = globalZ * context.Stride + edit.CellX + localX;
+				values[localZ * vertexWidth + localX] = currentMaterials[globalVertex];
+			}
+		}
+
+		var patch = new TerrainTutorialPatch
+		{
+			CellX = edit.CellX,
+			CellZ = edit.CellZ,
+			CellWidth = edit.CellWidth,
+			CellDepth = edit.CellDepth
+		};
+		if (edit.Channel == PaintChannel.Ground)
+		{
+			patch.GroundMaterials = values;
+		}
+		else
+		{
+			patch.CliffMaterials = values;
+		}
+
+		return patch;
 	}
 
 	private static void BuildPaintRepair(BuildContext context, int fineSpan, bool[] groundCovered, bool[] cliffCovered)
@@ -1041,6 +1408,11 @@ public static class TerrainTutorialPlanner
 						}
 
 						int globalVertex = globalZ * context.Stride + cellX + localX;
+						if (!IsVertexVisible(context, channel, globalVertex))
+						{
+							continue;
+						}
+
 						int targetMaterial = targetMaterials[globalVertex];
 						totalNodes++;
 						targetHeightSum += context.TargetHeights[globalVertex];
@@ -1160,6 +1532,11 @@ public static class TerrainTutorialPlanner
 						}
 
 						int globalVertex = globalZ * context.Stride + cellX + localX;
+						if (!IsVertexVisible(context, channel, globalVertex))
+						{
+							continue;
+						}
+
 						int targetMaterial = targetMaterials[globalVertex];
 						totalNodes++;
 						targetHeightSum += context.TargetHeights[globalVertex];
@@ -1207,7 +1584,8 @@ public static class TerrainTutorialPlanner
 						}
 
 						int globalVertex = globalZ * context.Stride + cellX + localX;
-						if (targetMaterials[globalVertex] == dominantMaterial
+						if (IsVertexVisible(context, channel, globalVertex)
+						    && targetMaterials[globalVertex] == dominantMaterial
 						    && currentMaterials[globalVertex] != dominantMaterial)
 						{
 							hasUncovered = true;
@@ -1308,7 +1686,8 @@ public static class TerrainTutorialPlanner
 				}
 
 				int globalVertex = globalZ * context.Stride + edit.CellX + localX;
-				if (targetMaterials[globalVertex] == edit.MaterialSwatch
+				if (IsVertexVisible(context, edit.Channel, globalVertex)
+				    && targetMaterials[globalVertex] == edit.MaterialSwatch
 				    && currentMaterials[globalVertex] != edit.MaterialSwatch)
 				{
 					canApply = true;
@@ -1332,7 +1711,7 @@ public static class TerrainTutorialPlanner
 				int globalVertex = globalZ * context.Stride + globalX;
 				int localVertex = localZ * nodeWidth + localX;
 				values[localVertex] = currentMaterials[globalVertex];
-				if (!mask[localVertex])
+				if (!mask[localVertex] || !IsVertexVisible(context, edit.Channel, globalVertex))
 				{
 					continue;
 				}
@@ -1627,7 +2006,7 @@ public static class TerrainTutorialPlanner
 			cliffSwatchIndex = edit.CliffSwatchIndex;
 			paintChannel = "Both";
 		}
-		else if (edit.Tool == "PaintTexture")
+		else if (edit.Tool == "PaintTexture" || edit.Tool == "FloodFill")
 		{
 			if (edit.Channel == PaintChannel.Ground)
 			{
@@ -1870,6 +2249,18 @@ public static class TerrainTutorialPlanner
 			if (!string.IsNullOrEmpty(rawEvent.PaintChannel))
 			{
 				target.PaintChannel = rawEvent.PaintChannel;
+			}
+		}
+		else if (rawEvent.Tool == "FloodFill")
+		{
+			if (rawEvent.GroundSwatchIndex >= 0)
+			{
+				target.GroundSwatchIndex = rawEvent.GroundSwatchIndex;
+			}
+
+			if (rawEvent.CliffSwatchIndex >= 0)
+			{
+				target.CliffSwatchIndex = rawEvent.CliffSwatchIndex;
 			}
 		}
 		else if (rawEvent.Tool == "Water")
@@ -2158,6 +2549,11 @@ public static class TerrainTutorialPlanner
 			return true;
 		}
 
+		if (field == "tool" && string.IsNullOrEmpty(DescribeToolShortcut(nextConfig.Tool)))
+		{
+			return true;
+		}
+
 		string hash = nextConfig.ComputeHash();
 		if (!state.LastConfigUseTimeByHash.TryGetValue(hash, out double lastUseTime))
 		{
@@ -2178,7 +2574,7 @@ public static class TerrainTutorialPlanner
 		float uxValue)
 	{
 		string hash = nextConfig.ComputeHash();
-		bool hasHotkey = FieldHasHotkey(field);
+		bool hasHotkey = FieldHasHotkey(field) && (field != "tool" || !string.IsNullOrEmpty(hotkeyLabel));
 		bool useUx = ShouldUseUxRoute(state, nextConfig, field);
 
 		double actionTime;
@@ -2272,6 +2668,7 @@ public static class TerrainTutorialPlanner
 			"Ramp" => "6  Ramp",
 			"Noise" => "7  Noise",
 			"PaintTexture" => "8  Paint Texture",
+			"FloodFill" => string.Empty,
 			"Water" => "0  Water",
 			"PlaceProp" => "9  Place Object",
 			"PaintPathing" => "F3  Paint Pathing",
@@ -2291,6 +2688,7 @@ public static class TerrainTutorialPlanner
 			"Ramp" => "BtnRamp",
 			"Noise" => "BtnNoise",
 			"PaintTexture" => "BtnTextureBrush",
+			"FloodFill" => "BtnFloodFill",
 			"Water" => "BtnWater",
 			"PlaceProp" => "BtnAddObject",
 			"PaintPathing" => "BtnPathingBrush",
@@ -2370,7 +2768,7 @@ public static class TerrainTutorialPlanner
 		cursor.BlockLevelHeight = edit.BlockLevelHeight;
 		cursor.BrushRadius = edit.BrushRadius;
 		cursor.BrushStrength = edit.BrushStrength;
-		if (edit.ToolFamily == "PaintTexture")
+		if (edit.ToolFamily == "PaintTexture" || edit.ToolFamily == "FloodFill")
 		{
 			cursor.SwatchIndex = edit.SwatchIndex;
 			cursor.CliffSwatchIndex = edit.CliffSwatchIndex;
@@ -2443,7 +2841,8 @@ public static class TerrainTutorialPlanner
 
 		}
 
-		if (edit.ToolFamily == "PaintTexture" && cursor.ToolFamily == "PaintTexture")
+		if ((edit.ToolFamily == "PaintTexture" || edit.ToolFamily == "FloodFill")
+		    && (cursor.ToolFamily == "PaintTexture" || cursor.ToolFamily == "FloodFill"))
 		{
 			if (cursor.SwatchIndex != edit.SwatchIndex)
 			{

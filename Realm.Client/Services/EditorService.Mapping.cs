@@ -5,6 +5,7 @@ using Realm.Client.Core;
 using Realm.Ecs.Components.Terrain;
 using Realm.EditorAPI;
 using Realm.Shared.Metadata;
+using Realm.Shared.Terrain;
 
 namespace Realm.Client.Services;
 

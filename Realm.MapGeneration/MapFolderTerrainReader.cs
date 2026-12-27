@@ -120,6 +120,10 @@ public static class MapFolderTerrainReader
 	{
 		terrain.VertexHeights = new float[(width + 1) * (depth + 1)];
 		terrain.CellHeights = new float[width * depth];
+		terrain.GroundVertexVisible = new bool[(width + 1) * (depth + 1)];
+		terrain.CliffVertexVisible = new bool[(width + 1) * (depth + 1)];
+		Array.Fill(terrain.GroundVertexVisible, true);
+		Array.Fill(terrain.CliffVertexVisible, true);
 
 		string path = MapTerrainFiles.HeightsPath(folderPath);
 		if (!File.Exists(path))
@@ -136,6 +140,27 @@ public static class MapFolderTerrainReader
 			}
 
 			BuildCellHeightsFromVertices(width, depth, terrain);
+			var vertexCells = new Realm.Ecs.Components.Terrain.TerrainCell[width, depth];
+			for (int z = 0; z < depth; z++)
+			{
+				for (int x = 0; x < width; x++)
+				{
+					vertexCells[x, z] = new Realm.Ecs.Components.Terrain.TerrainCell(
+						terrain.HeightAtVertex(x, z),
+						terrain.HeightAtVertex(x + 1, z),
+						terrain.HeightAtVertex(x + 1, z + 1),
+						terrain.HeightAtVertex(x, z + 1));
+				}
+			}
+
+			TerrainHiddenDataFileCleaner.BuildVisibilityMasks(
+				vertexCells,
+				width,
+				depth,
+				out bool[] vertexGroundVisible,
+				out bool[] vertexCliffVisible);
+			terrain.GroundVertexVisible = vertexGroundVisible;
+			terrain.CliffVertexVisible = vertexCliffVisible;
 			return;
 		}
 
@@ -143,6 +168,16 @@ public static class MapFolderTerrainReader
 		{
 			throw new InvalidDataException($"The height map of '{folderPath}' is {imageWidth}x{imageHeight} but the terrain is {width}x{depth}.");
 		}
+
+		var sourceCells = MapTerrainFiles.CellsFromHeights(pixels, width, depth);
+		TerrainHiddenDataFileCleaner.BuildVisibilityMasks(
+			sourceCells,
+			width,
+			depth,
+			out bool[] groundVertexVisible,
+			out bool[] cliffVertexVisible);
+		terrain.GroundVertexVisible = groundVertexVisible;
+		terrain.CliffVertexVisible = cliffVertexVisible;
 
 		var sums = new float[(width + 1) * (depth + 1)];
 		var counts = new int[(width + 1) * (depth + 1)];

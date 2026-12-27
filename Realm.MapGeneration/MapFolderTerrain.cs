@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace Realm.MapGeneration;
@@ -26,6 +26,10 @@ public class MapFolderTerrain
 	public int[] SplatIndices { get; set; } = Array.Empty<int>();
 
 	public int[] CliffSplatIndices { get; set; } = Array.Empty<int>();
+
+	public bool[] GroundVertexVisible { get; set; } = Array.Empty<bool>();
+
+	public bool[] CliffVertexVisible { get; set; } = Array.Empty<bool>();
 
 	public byte[] PathingCodes { get; set; } = Array.Empty<byte>();
 
