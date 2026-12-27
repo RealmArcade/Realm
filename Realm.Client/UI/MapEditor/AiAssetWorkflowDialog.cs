@@ -1711,6 +1711,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		if (_selectedWorkflowKind == AssetWorkflowKinds.Reference3D)
 		{
 			var lines = new List<string>();
+			AddStageStatusLine(lines, jobs, AssetWorkflowService.PoseStage, TranslationServer.Translate("Pose"));
 			AddStageStatusLine(lines, jobs, AssetWorkflowService.DelightStage, TranslationServer.Translate("Relight"));
 			AddStageStatusLine(lines, jobs, AssetWorkflowService.MeshStage, TranslationServer.Translate("Mesh"));
 			AddStageStatusLine(lines, jobs, AssetWorkflowService.TexturedMeshStage, TranslationServer.Translate("Texture"));

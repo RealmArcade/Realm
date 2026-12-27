@@ -2976,6 +2976,7 @@
   "Rebuild pathing and clear buildable on slopes": "重建寻路并清除斜坡上的可建造标记",
   "Regenerate 3D Model": "重新生成 3D 模型",
   "Regenerating the map...": "正在重新生成地图...",
+  "Pose": "姿势",
   "Relight": "重光照",
   "Relighting reference (Qwen-Image-2.1)": "正在重光照参考图（Qwen-Image-2.1）",
   "Remove shallow water that sits closer to the ground than this fraction of a tier; clears puddles and wet specks": "移除比此层级比例更接近地面的浅水；清除水洼和湿润斑点",

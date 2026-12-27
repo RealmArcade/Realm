@@ -2976,6 +2976,7 @@
   "Rebuild pathing and clear buildable on slopes": "إعادة بناء المسارات ومسح قابلية البناء على المنحدرات",
   "Regenerate 3D Model": "إعادة توليد النموذج ثلاثي الأبعاد",
   "Regenerating the map...": "جارٍ إعادة توليد الخريطة...",
+  "Pose": "وضعية",
   "Relight": "إعادة إضاءة",
   "Relighting reference (Qwen-Image-2.1)": "جارٍ إعادة إضاءة المرجع (Qwen-Image-2.1)",
   "Remove shallow water that sits closer to the ground than this fraction of a tier; clears puddles and wet specks": "إزالة المياه الضحلة التي تقع أقرب إلى الأرض من هذا الكسر من مستوى؛ يمسح البرك والبقع الرطبة",

@@ -32,9 +32,13 @@ public record PromptOption(string Value, string Fragment);
 
 public record PromptOptionGroup(string Key, string DisplayNameKey, IReadOnlyList<PromptOption> Options);
 
+public record CharacterPoseCheckResult(bool IsValid, IReadOnlyList<string> Issues);
+
 public static class ReferencePromptBuilder
 {
 	public const string TaggingInstruction = "List 8 to 15 short, lowercase search tags for this game asset image. Include the object type, materials, colors and style. Return only the tags separated by commas. Do not write a sentence.";
+
+	public const string CharacterPoseCheckInstruction = "You check character reference images for 3D reconstruction. A usable image shows one full-body character that: stands upright and faces directly forward toward the camera; holds a T-pose with both arms extended straight out to the sides, horizontal and parallel to the ground; has open hands that are empty and hold no objects; and is fully visible from head to feet. Answer only with valid JSON: {\"ok\": true} when every rule is met, or {\"ok\": false, \"issues\": [\"short reason\"]} when any rule is broken.";
 
 	private const string EnhanceInstruction = "You rewrite prompts for a game asset reference image generator. Rewrite the prompt below into one vivid, detailed prompt. Keep all hard requirements: isolated object, plain pure white background, centered, full object visible, no text, no watermark, no additional objects, and any team-color neon magenta (#FF00FF) accent requirement. Do not add scenery, borders or characters that are not in the prompt. Return only the rewritten prompt with no extra words.";
 
@@ -151,6 +155,43 @@ public static class ReferencePromptBuilder
 	}
 
 	public static string BuildEnhancementRequest(string prompt) => $"{EnhanceInstruction}\n\nPrompt: {prompt}";
+
+	public static string BuildCharacterPoseCheckRequest() => CharacterPoseCheckInstruction;
+
+	public static CharacterPoseCheckResult? ParseCharacterPoseCheckResponse(string response)
+	{
+		if (string.IsNullOrWhiteSpace(response)) return null;
+		int start = response.IndexOf('{');
+		int end = response.LastIndexOf('}');
+		if (start < 0 || end <= start) return null;
+		try
+		{
+			using JsonDocument document = JsonDocument.Parse(response.Substring(start, end - start + 1));
+			JsonElement root = document.RootElement;
+			if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("ok", out JsonElement okElement)) return null;
+			bool isValid = okElement.ValueKind switch
+			{
+				JsonValueKind.True => true,
+				JsonValueKind.False => false,
+				JsonValueKind.String => bool.TryParse(okElement.GetString(), out bool parsed) && parsed,
+				_ => false
+			};
+			var issues = new List<string>();
+			if (root.TryGetProperty("issues", out JsonElement issuesElement) && issuesElement.ValueKind == JsonValueKind.Array)
+			{
+				foreach (JsonElement issue in issuesElement.EnumerateArray())
+				{
+					string? text = issue.GetString();
+					if (!string.IsNullOrWhiteSpace(text)) issues.Add(text.Trim());
+				}
+			}
+			return new CharacterPoseCheckResult(isValid, issues);
+		}
+		catch
+		{
+			return null;
+		}
+	}
 
 	public static string? BuildContradictionRemovalRequest(ReferenceAssetKind kind, string prompt)
 	{

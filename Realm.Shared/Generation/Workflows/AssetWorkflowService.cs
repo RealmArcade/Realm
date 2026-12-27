@@ -4,6 +4,7 @@ public static class AssetWorkflowService
 {
 	public const string Reference3DWorkflowKind = AssetWorkflowKinds.Reference3D;
 	public const string ReferenceImageStage = "reference_image";
+	public const string PoseStage = "pose";
 	public const string MeshStage = "mesh";
 	public const string DelightStage = "delight";
 	public const string TexturedMeshStage = "textured_mesh";
@@ -454,6 +455,10 @@ public static class AssetWorkflowService
 		ReferenceAssetKind assetKind = ResolveReferenceAssetKind(reference, fallbackAssetKind);
 		int targetFaceCount = ReferenceAssetRules.GetTargetFaceCount(assetKind);
 
+		string effectiveReferencePath = referencePath;
+		bool delightUsesReferenceFallback = false;
+		bool poseCorrectionFailed = false;
+
 		string delightVersionId = NewVersionId();
 		string delightRawPath = string.Empty;
 		string delightCutoutPath;
@@ -473,6 +478,7 @@ public static class AssetWorkflowService
 			delightRawPath = AssetWorkflowSessionStore.CreateStageOutputPath(sessionId, "delight_raw", ".png");
 			delightCutoutPath = AssetWorkflowSessionStore.CreateStageOutputPath(sessionId, DelightStage, ".png");
 		}
+		delightUsesReferenceFallback = skipDelight && string.Equals(delightCutoutPath, referencePath, StringComparison.Ordinal);
 
 		string meshVersionId = NewVersionId();
 		string meshPath = AssetWorkflowSessionStore.CreateStageOutputPath(sessionId, MeshStage, ".glb");
@@ -483,6 +489,81 @@ public static class AssetWorkflowService
 		long textureSeed = RandomSeed();
 
 		var requests = new List<WorkflowJobRequest>();
+		if (assetKind == ReferenceAssetKind.Character)
+		{
+			requests.Add(new WorkflowJobRequest
+			{
+				Title = "Checking character pose (Gemma)",
+				Priority = priority,
+				SessionId = sessionId,
+				Stage = PoseStage,
+				Work = log =>
+				{
+					AssetWorkflowQueue.WaitWhilePaused();
+					AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
+
+					log("Checking character pose and empty hands (Gemma)");
+					TextModelResult checkResult = GemmaModel.Generate(new TextModelRequest(ReferencePromptBuilder.BuildCharacterPoseCheckRequest(), referencePath), log);
+					CharacterPoseCheckResult? poseCheck = checkResult.Success
+						? ReferencePromptBuilder.ParseCharacterPoseCheckResponse(checkResult.Text)
+						: null;
+					if (poseCheck?.IsValid == true) return new GenerationResult(true, referencePath);
+
+					string reason = poseCheck == null
+						? (checkResult.Success ? "the vision check gave no readable answer" : checkResult.Error ?? "the vision check failed")
+						: poseCheck.Issues.Count > 0 ? string.Join("; ", poseCheck.Issues) : "pose is not a T-pose with empty hands";
+					log($"Character pose check failed ({reason}). Redrawing the reference in a T-pose with Qwen-Image-2.1.");
+
+					AssetWorkflowQueue.WaitWhilePaused();
+					AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
+					string redrawRawPath = AssetWorkflowSessionStore.CreateStageOutputPath(sessionId, "pose_raw", ".png");
+					string redrawCutoutPath = AssetWorkflowSessionStore.CreateStageOutputPath(sessionId, PoseStage, ".png");
+					long redrawSeed = RandomSeed();
+					GenerationResult redrawResult = QwenImageDelightModel.RedrawPose(new ImagePoseFixRequest(referencePath, redrawRawPath, redrawSeed), log);
+					if (!redrawResult.Success)
+					{
+						poseCorrectionFailed = true;
+						return redrawResult;
+					}
+
+					AssetWorkflowQueue.WaitWhilePaused();
+					AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
+					GenerationResult cutoutResult = Ben3BackgroundRemovalModel.RemoveBackground(new BackgroundRemovalRequest(redrawRawPath, redrawCutoutPath), log);
+					if (!cutoutResult.Success)
+					{
+						poseCorrectionFailed = true;
+						return cutoutResult;
+					}
+
+					var version = new WorkflowVersion
+					{
+						VersionId = NewVersionId(),
+						Stage = PoseStage,
+						ParentVersionId = referenceVersionId,
+						OutputPath = redrawCutoutPath,
+						Prompt = "Redraw character reference in T-pose with empty hands",
+						Seed = redrawSeed,
+						CreatedUtc = DateTime.UtcNow.ToString("O"),
+						Metadata = new Dictionary<string, string>
+						{
+							["RawImagePath"] = redrawRawPath,
+							["ReferenceVersionId"] = referenceVersionId,
+							["PoseCheckIssues"] = reason
+						}
+					};
+					AssetWorkflowSessionStore.Update(sessionId, currentSession =>
+					{
+						currentSession.Versions.Add(version);
+						return true;
+					});
+
+					effectiveReferencePath = redrawCutoutPath;
+					if (delightUsesReferenceFallback) delightCutoutPath = redrawCutoutPath;
+					return new GenerationResult(true, redrawCutoutPath);
+				}
+			});
+		}
+
 		if (!skipDelight)
 		{
 			requests.Add(new WorkflowJobRequest
@@ -495,7 +576,7 @@ public static class AssetWorkflowService
 				{
 					AssetWorkflowQueue.WaitWhilePaused();
 					AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
-					GenerationResult delightResult = QwenImageDelightModel.Relight(new ImageDelightRequest(referencePath, delightRawPath, delightSeed), log);
+					GenerationResult delightResult = QwenImageDelightModel.Relight(new ImageDelightRequest(effectiveReferencePath, delightRawPath, delightSeed), log);
 					if (!delightResult.Success) return delightResult;
 
 					AssetWorkflowQueue.WaitWhilePaused();
@@ -538,9 +619,13 @@ public static class AssetWorkflowService
 					{
 						AssetWorkflowQueue.WaitWhilePaused();
 						AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
+						if (poseCorrectionFailed)
+						{
+							return new GenerationResult(false, Error: "Skipped mesh generation because the character pose correction failed.");
+						}
 						GenerationResult meshResult = Hunyuan3DMeshModel.GenerateMesh(
 							new MeshGenerationRequest(
-								referencePath,
+								effectiveReferencePath,
 								meshPath,
 								meshSeed,
 								OctreeResolution: ReferenceAssetRules.OctreeResolution,
@@ -581,6 +666,10 @@ public static class AssetWorkflowService
 			{
 				AssetWorkflowQueue.WaitWhilePaused();
 				AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
+				if (poseCorrectionFailed)
+				{
+					return new GenerationResult(false, Error: "Skipped texture painting because the character pose correction failed.");
+				}
 				if (!File.Exists(meshPath) || !File.Exists(delightCutoutPath))
 				{
 					return new GenerationResult(false, Error: "Skipped texture painting because an earlier step failed.");

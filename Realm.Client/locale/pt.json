@@ -2976,6 +2976,7 @@
   "Rebuild pathing and clear buildable on slopes": "Reconstrói as rotas e remove a possibilidade de construção em encostas",
   "Regenerate 3D Model": "Regenerar modelo 3D",
   "Regenerating the map...": "Regenerando o mapa...",
+  "Pose": "Pose",
   "Relight": "Reiluminar",
   "Relighting reference (Qwen-Image-2.1)": "Reiluminando a referência (Qwen-Image-2.1)",
   "Remove shallow water that sits closer to the ground than this fraction of a tier; clears puddles and wet specks": "Remove a água rasa que fica mais perto do solo do que essa fração de um nível; limpa poças e manchas molhadas",

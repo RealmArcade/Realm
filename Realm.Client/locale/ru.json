@@ -2976,6 +2976,7 @@
   "Rebuild pathing and clear buildable on slopes": "Перестроить проходимость и убрать возможность строительства на склонах",
   "Regenerate 3D Model": "Пересоздать 3D-модель",
   "Regenerating the map...": "Повторная генерация карты...",
+  "Pose": "Поза",
   "Relight": "Переосвещение",
   "Relighting reference (Qwen-Image-2.1)": "Переосвещение референса (Qwen-Image-2.1)",
   "Remove shallow water that sits closer to the ground than this fraction of a tier; clears puddles and wet specks": "Удаляет мелководье, которое ближе к земле, чем эта доля уровня; убирает лужи и мокрые крапинки",

@@ -2976,6 +2976,7 @@
   "Rebuild pathing and clear buildable on slopes": "경로 재구축 및 경사면의 건설 가능 표시 제거",
   "Regenerate 3D Model": "3D 모델 다시 생성",
   "Regenerating the map...": "맵 다시 생성 중...",
+  "Pose": "포즈",
   "Relight": "재조명",
   "Relighting reference (Qwen-Image-2.1)": "참조 이미지 재조명 중 (Qwen-Image-2.1)",
   "Remove shallow water that sits closer to the ground than this fraction of a tier; clears puddles and wet specks": "단계 높이의 이 비율보다 지면에 더 가까운 얕은 물을 제거합니다. 웅덩이와 젖은 반점을 정리합니다",

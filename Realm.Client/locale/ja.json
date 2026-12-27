@@ -2976,6 +2976,7 @@
   "Rebuild pathing and clear buildable on slopes": "経路探索を再構築し、斜面の建設可能属性を解除します",
   "Regenerate 3D Model": "3Dモデルを再生成",
   "Regenerating the map...": "マップを再生成中...",
+  "Pose": "ポーズ",
   "Relight": "再ライティング",
   "Relighting reference (Qwen-Image-2.1)": "参照画像を再ライティング中 (Qwen-Image-2.1)",
   "Remove shallow water that sits closer to the ground than this fraction of a tier; clears puddles and wet specks": "段のこの割合より地面に近い浅い水を除去し、水たまりや濡れた斑点を消します",
