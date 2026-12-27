@@ -18,6 +18,12 @@ namespace Realm.Client.Testing;
 [GlobalClass]
 public partial class TerrainTutorialReplay : Node
 {
+	private const float PointerGlidePixelsPerSecond = 1200f;
+	private const float MinimumPointerGlideSeconds = 0.06f;
+	private const float CameraPanMarginFraction = 0.15f;
+	private const float CameraPanMaxMarginX = 280f;
+	private const float CameraPanMaxMarginY = 140f;
+
 	private class VirtualEditorPointerSource : IEditorPointerSource
 	{
 		public Vector2 Position { get; set; }
@@ -42,15 +48,19 @@ public partial class TerrainTutorialReplay : Node
 	private int[] _pathingCodes = Array.Empty<int>();
 	private int _eventIndex;
 	private double _elapsed;
-	private double _lastEventTime;
 	private Vector2 _pointerScreen;
-	private Vector2 _pointerStartScreen;
+	private Vector2 _pointerGlideFrom;
+	private Vector2 _pointerGlideTo;
+	private float _pointerGlideElapsed;
+	private float _pointerGlideDuration;
+	private bool _pointerGlideActive;
 	private int _defaultCliffIndex;
 	private bool _playing;
 	private bool _cameraFramed;
 	private float _postRollSeconds = 2.5f;
 	private float _clickPulse;
 	private float _labelRemaining;
+	private float _lastProcessDelta;
 	private string _labelText = string.Empty;
 	private string _activeTool = string.Empty;
 	private int _appliedEvents;
@@ -81,10 +91,7 @@ public partial class TerrainTutorialReplay : Node
 			ApplyBaselineToolConfig();
 			FrameCamera();
 			await ToSignal(GetTree().CreateTimer(1.0), SceneTreeTimer.SignalName.Timeout);
-			Vector2 pointerCenter = GetViewport().GetVisibleRect().Size * 0.5f;
-			_pointerScreen = pointerCenter;
-			_pointerStartScreen = pointerCenter;
-			_lastEventTime = 0.0;
+			_pointerGlideActive = false;
 			_playing = true;
 			while (!_finished)
 			{
@@ -158,7 +165,7 @@ public partial class TerrainTutorialReplay : Node
 		string speedText = System.Environment.GetEnvironmentVariable("REALM_TUTORIAL_SPEED") ?? string.Empty;
 		if (double.TryParse(speedText, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsedSpeed))
 		{
-			_playbackSpeed = Math.Clamp(parsedSpeed, 0.25, 20.0);
+			_playbackSpeed = Math.Clamp(parsedSpeed, 0.15, 20.0);
 		}
 	}
 
@@ -226,14 +233,8 @@ public partial class TerrainTutorialReplay : Node
 
 		Rect2 acceptRect = acceptButton.GetGlobalRect();
 		Vector2 acceptCenter = acceptRect.Position + acceptRect.Size * 0.5f;
-		_virtualPointer.Position = acceptCenter;
-		if (_overlay != null)
-		{
-			_overlay.PointerPosition = acceptCenter;
-			_overlay.QueueRedraw();
-		}
-
-		await ToSignal(GetTree().CreateTimer(0.75), SceneTreeTimer.SignalName.Timeout);
+		await GlidePointerToAsync(acceptCenter);
+		await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
 		_clickPulse = 1f;
 		if (_overlay != null)
 		{
@@ -384,7 +385,7 @@ public partial class TerrainTutorialReplay : Node
 		}
 
 		float mapSpan = Math.Max(_replay.Width, _replay.Depth) * _replay.QuadSize;
-		float height = Math.Max(40f, mapSpan * 0.85f);
+		float height = Math.Max(40f, mapSpan * 0.85f * 0.5f);
 		camera.MaxZoom = Math.Max(camera.MaxZoom, height);
 		camera.TargetHeight = height;
 		camera.CurrentHeight = height;
@@ -405,6 +406,8 @@ public partial class TerrainTutorialReplay : Node
 		_overlay.Name = "TerrainTutorialOverlay";
 		_overlay.MouseFilter = Control.MouseFilterEnum.Ignore;
 		Vector2 center = GetViewport().GetVisibleRect().Size * 0.5f;
+		_pointerScreen = center;
+		_pointerGlideActive = false;
 		_virtualPointer.Position = center;
 		_overlay.PointerPosition = center;
 		layer.AddChild(_overlay);
@@ -413,47 +416,84 @@ public partial class TerrainTutorialReplay : Node
 
 	public override void _Process(double delta)
 	{
+		_lastProcessDelta = (float)delta;
 		if (!_playing || _replay == null)
 		{
 			return;
 		}
 
 		float deltaSeconds = (float)(delta * _playbackSpeed);
-		_elapsed += delta * _playbackSpeed;
+		float realDeltaSeconds = (float)delta;
 		if (_eventIndex < _replay.Events.Count)
 		{
 			TerrainTutorialEvent nextEvent = _replay.Events[_eventIndex];
-			Vector2 targetScreen = ResolveEventTargetScreen(nextEvent);
-			double interval = nextEvent.Time - _lastEventTime;
-			float t = interval > 0.0001 ? (float)Math.Clamp((_elapsed - _lastEventTime) / interval, 0.0, 1.0) : 1f;
-			t = t * t * (3f - 2f * t);
-			_pointerScreen = _pointerStartScreen.Lerp(targetScreen, t);
-			UpdatePointerScreen(_pointerScreen);
-
-			bool dragCursorAppliedThisFrame = false;
-			while (_eventIndex < _replay.Events.Count && _elapsed >= _replay.Events[_eventIndex].Time)
+			bool waitingForCamera = IsWorldTargetEvent(nextEvent)
+				&& !EnsureWorldTargetVisible(nextEvent, realDeltaSeconds, allowPan: true);
+			if (!waitingForCamera)
 			{
-				TerrainTutorialEvent currentEvent = _replay.Events[_eventIndex];
-				_pointerScreen = ResolveEventTargetScreen(currentEvent);
-				UpdatePointerScreen(_pointerScreen);
-				_pointerStartScreen = _pointerScreen;
-				_lastEventTime = currentEvent.Time;
-				ApplyEvent(currentEvent);
-				_eventIndex++;
-				if (IsHeightDragCursorEvent(currentEvent))
+				Vector2 targetScreen = ResolveEventTargetScreen(nextEvent);
+				bool pointerArrived = UpdatePointerGlide(targetScreen, realDeltaSeconds);
+				_elapsed += delta * _playbackSpeed;
+				if (!pointerArrived && _elapsed > nextEvent.Time)
 				{
-					_dragCursorActive = !string.Equals(currentEvent.DragPhase, "end", StringComparison.Ordinal);
-					dragCursorAppliedThisFrame = true;
-					GameContext.Host?.ShowEditorPaintCursorAtWorldPosition(new Vector3(currentEvent.WorldX, currentEvent.WorldY, currentEvent.WorldZ));
+					_elapsed = nextEvent.Time;
 				}
-				else
+
+				bool dragCursorAppliedThisFrame = false;
+				while (_eventIndex < _replay.Events.Count && _elapsed >= _replay.Events[_eventIndex].Time)
 				{
-					_dragCursorActive = false;
-					dragCursorAppliedThisFrame = false;
+					TerrainTutorialEvent currentEvent = _replay.Events[_eventIndex];
+					if (IsWorldTargetEvent(currentEvent)
+					    && !EnsureWorldTargetVisible(currentEvent, realDeltaSeconds, allowPan: false))
+					{
+						break;
+					}
+
+					Vector2 currentTarget = ResolveEventTargetScreen(currentEvent);
+					if (_pointerScreen.DistanceSquaredTo(currentTarget) > 1.0f)
+					{
+						break;
+					}
+
+					ApplyEvent(currentEvent);
+					_eventIndex++;
+					if (IsHeightDragCursorEvent(currentEvent))
+					{
+						_dragCursorActive = !string.Equals(currentEvent.DragPhase, "end", StringComparison.Ordinal);
+						dragCursorAppliedThisFrame = true;
+						GameContext.Host?.ShowEditorPaintCursorAtWorldPosition(new Vector3(currentEvent.WorldX, currentEvent.WorldY, currentEvent.WorldZ));
+					}
+					else
+					{
+						_dragCursorActive = false;
+						dragCursorAppliedThisFrame = false;
+					}
+
+					if (_eventIndex >= _replay.Events.Count)
+					{
+						break;
+					}
+
+					TerrainTutorialEvent followingEvent = _replay.Events[_eventIndex];
+					if (IsWorldTargetEvent(followingEvent)
+					    && !EnsureWorldTargetVisible(followingEvent, realDeltaSeconds, allowPan: false))
+					{
+						break;
+					}
+
+					Vector2 followingTarget = ResolveEventTargetScreen(followingEvent);
+					if (_pointerScreen.DistanceSquaredTo(followingTarget) > 1.0f)
+					{
+						break;
+					}
+				}
+
+				if (_dragCursorActive && !dragCursorAppliedThisFrame)
+				{
+					GameContext.Host?.ShowEditorPaintCursorAtScreenPosition(_pointerScreen);
 				}
 			}
-
-			if (_dragCursorActive && !dragCursorAppliedThisFrame)
+			else if (_dragCursorActive)
 			{
 				GameContext.Host?.ShowEditorPaintCursorAtScreenPosition(_pointerScreen);
 			}
@@ -485,8 +525,176 @@ public partial class TerrainTutorialReplay : Node
 		       && !string.IsNullOrEmpty(tutorialEvent.DragPhase);
 	}
 
+	private static bool IsWorldTargetEvent(TerrainTutorialEvent tutorialEvent)
+	{
+		return tutorialEvent.Kind == "patch" || tutorialEvent.Kind == "prop";
+	}
+
+	private async Task GlidePointerToAsync(Vector2 target)
+	{
+		StartPointerGlide(target);
+		while (_pointerGlideActive)
+		{
+			await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+			float frameDelta = _lastProcessDelta > 0f ? _lastProcessDelta : 1f / 60f;
+			UpdatePointerGlide(_pointerGlideTo, frameDelta);
+			if (_overlay != null)
+			{
+				_overlay.PointerPosition = _pointerScreen;
+				_overlay.QueueRedraw();
+			}
+		}
+	}
+
+	private bool UpdatePointerGlide(Vector2 target, float deltaSeconds)
+	{
+		if (!_pointerGlideActive || _pointerGlideTo.DistanceSquaredTo(target) > 1.0f)
+		{
+			StartPointerGlide(target);
+		}
+
+		if (!_pointerGlideActive)
+		{
+			return true;
+		}
+
+		_pointerGlideElapsed += deltaSeconds;
+		float progress = _pointerGlideDuration > 0.0001f
+			? Mathf.Clamp(_pointerGlideElapsed / _pointerGlideDuration, 0f, 1f)
+			: 1f;
+		float eased = progress * progress * (3f - 2f * progress);
+		_pointerScreen = _pointerGlideFrom.Lerp(_pointerGlideTo, eased);
+		UpdatePointerScreen(_pointerScreen);
+		if (progress < 1f)
+		{
+			return false;
+		}
+
+		_pointerScreen = _pointerGlideTo;
+		UpdatePointerScreen(_pointerScreen);
+		_pointerGlideActive = false;
+		return true;
+	}
+
+	private void StartPointerGlide(Vector2 target)
+	{
+		float distance = _pointerScreen.DistanceTo(target);
+		if (distance <= 0.75f)
+		{
+			_pointerScreen = target;
+			UpdatePointerScreen(_pointerScreen);
+			_pointerGlideActive = false;
+			return;
+		}
+
+		_pointerGlideFrom = _pointerScreen;
+		_pointerGlideTo = target;
+		_pointerGlideElapsed = 0f;
+		_pointerGlideDuration = Mathf.Max(MinimumPointerGlideSeconds, distance / PointerGlidePixelsPerSecond);
+		_pointerGlideActive = true;
+	}
+
+	private bool EnsureWorldTargetVisible(TerrainTutorialEvent tutorialEvent, float deltaSeconds, bool allowPan)
+	{
+		CameraControl? camera = GameContext.Host?.MainCamera;
+		if (camera == null)
+		{
+			return true;
+		}
+
+		Vector3 targetWorld = new(tutorialEvent.WorldX, tutorialEvent.WorldY, tutorialEvent.WorldZ);
+		Vector2 viewportSize = GetViewport().GetVisibleRect().Size;
+		float marginX = Mathf.Min(viewportSize.X * CameraPanMarginFraction, CameraPanMaxMarginX);
+		float marginY = Mathf.Min(viewportSize.Y * CameraPanMarginFraction, CameraPanMaxMarginY);
+		Vector2 targetScreen = camera.UnprojectPosition(targetWorld);
+		bool behind = camera.IsPositionBehind(targetWorld);
+		bool inside = !behind
+			&& targetScreen.X >= marginX
+			&& targetScreen.X <= viewportSize.X - marginX
+			&& targetScreen.Y >= marginY
+			&& targetScreen.Y <= viewportSize.Y - marginY;
+		if (inside || !allowPan)
+		{
+			return inside;
+		}
+
+		float yawRad = Mathf.DegToRad(camera.RotationDegrees.Y);
+		Vector3 forwardXZ = new(-Mathf.Sin(yawRad), 0f, -Mathf.Cos(yawRad));
+		Vector3 rightXZ = new(Mathf.Cos(yawRad), 0f, -Mathf.Sin(yawRad));
+		Vector2 screenDelta;
+		if (behind)
+		{
+			Vector3 focusWorld = ResolveCameraGroundFocus(camera, viewportSize * 0.5f);
+			Vector3 worldDelta = targetWorld - focusWorld;
+			worldDelta.Y = 0f;
+			screenDelta = new Vector2(worldDelta.Dot(rightXZ), -worldDelta.Dot(forwardXZ));
+		}
+		else
+		{
+			screenDelta = targetScreen - viewportSize * 0.5f;
+		}
+
+		if (screenDelta.LengthSquared() < 0.01f)
+		{
+			return true;
+		}
+
+		Vector3 panDirection = rightXZ * screenDelta.X + forwardXZ * (-screenDelta.Y);
+		panDirection.Y = 0f;
+		if (panDirection.LengthSquared() < 0.0001f)
+		{
+			return true;
+		}
+
+		PanTutorialCamera(camera, panDirection.Normalized(), deltaSeconds);
+		return false;
+	}
+
+	private static Vector3 ResolveCameraGroundFocus(Camera3D camera, Vector2 screenCenter)
+	{
+		Vector3 rayOrigin = camera.ProjectRayOrigin(screenCenter);
+		Vector3 rayDirection = camera.ProjectRayNormal(screenCenter);
+		if (Mathf.Abs(rayDirection.Y) > 0.0001f)
+		{
+			float distance = -rayOrigin.Y / rayDirection.Y;
+			if (distance > 0f)
+			{
+				return rayOrigin + rayDirection * distance;
+			}
+		}
+
+		return camera.Position;
+	}
+
+	private static void PanTutorialCamera(CameraControl camera, Vector3 direction, float deltaSeconds)
+	{
+		float maxZoom = camera.MaxZoom * 5f;
+		float zoomFactor = Mathf.Clamp(camera.CurrentHeight / maxZoom, 0.2f, 3f);
+		float speed = camera.MoveSpeed * Mathf.Lerp(0.5f, 1.5f, zoomFactor);
+		Vector3 position = camera.Position + direction * speed * deltaSeconds;
+		GameHost? editor = GameContext.Host;
+		if (editor != null)
+		{
+			float boundMinX = Mathf.Min(editor.EditorCameraBoundsLeft, editor.EditorCameraBoundsRight);
+			float boundMaxX = Mathf.Max(editor.EditorCameraBoundsLeft, editor.EditorCameraBoundsRight);
+			float boundMinZ = Mathf.Min(editor.EditorCameraBoundsTop, editor.EditorCameraBoundsBottom);
+			float boundMaxZ = Mathf.Max(editor.EditorCameraBoundsTop, editor.EditorCameraBoundsBottom);
+			float paddingX = (boundMaxX - boundMinX) * 0.25f;
+			float paddingZ = (boundMaxZ - boundMinZ) * 0.25f;
+			position.X = Mathf.Clamp(position.X, boundMinX - paddingX, boundMaxX + paddingX);
+			position.Z = Mathf.Clamp(position.Z, boundMinZ - paddingZ, boundMaxZ + paddingZ);
+		}
+
+		camera.Position = position;
+	}
+
 	private Vector2 ResolveEventTargetScreen(TerrainTutorialEvent tutorialEvent)
 	{
+		if (tutorialEvent.Kind == "module")
+		{
+			return ResolveUxControlCenter(tutorialEvent.UxControlName);
+		}
+
 		if (tutorialEvent.Kind == "tool_adjust")
 		{
 			if (tutorialEvent.AdjustmentRoute == "ux")
@@ -494,7 +702,7 @@ public partial class TerrainTutorialReplay : Node
 				return ResolveUxControlCenter(tutorialEvent.UxControlName);
 			}
 
-			return _pointerStartScreen;
+			return _pointerScreen;
 		}
 
 		Camera3D? camera = GameContext.Host?.GetViewport().GetCamera3D();
@@ -568,6 +776,7 @@ public partial class TerrainTutorialReplay : Node
 		if (_overlay != null)
 		{
 			_overlay.PointerPosition = screenPosition;
+			_overlay.QueueRedraw();
 		}
 	}
 
@@ -577,6 +786,18 @@ public partial class TerrainTutorialReplay : Node
 		MapEditorHUD? hud = GameContext.MapEditorHud;
 		if (editor == null)
 		{
+			return;
+		}
+
+		if (tutorialEvent.Kind == "module")
+		{
+			if (hud != null && Enum.TryParse(tutorialEvent.Module, true, out Realm.Client.UI.EditorModule module))
+			{
+				hud.SwitchModuleView(module);
+			}
+
+			_clickPulse = 1f;
+			_appliedEvents++;
 			return;
 		}
 
@@ -826,7 +1047,7 @@ public partial class TerrainTutorialReplay : Node
 			"PaintTexture" => "8  Paint Texture",
 			"Water" => "0  Water",
 			"PlaceProp" => "9  Place Object",
-			"PaintPathing" => "7  Paint Pathing",
+			"PaintPathing" => "F3  Paint Pathing",
 			_ => tool
 		};
 	}

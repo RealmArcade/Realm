@@ -45,6 +45,8 @@ public class TerrainTutorialEvent
 
 	public string HotkeyLabel { get; set; } = string.Empty;
 
+	public string Module { get; set; } = string.Empty;
+
 	public string UxControlName { get; set; } = string.Empty;
 
 	public string UxAction { get; set; } = string.Empty;

@@ -93,7 +93,8 @@ public static class TerrainTutorialPlanner
 		public BuildContext Context = null!;
 		public TerrainTutorialToolConfig CurrentConfig = new();
 		public List<TerrainTutorialEvent> Events = new();
-		public Dictionary<string, double> LastUxTimeByHash = new();
+		public Dictionary<string, double> LastConfigUseTimeByHash = new();
+		public string CurrentModule = "Terrain";
 		public double Time;
 		public double LastHotkeyTime = double.NegativeInfinity;
 	}
@@ -1909,6 +1910,13 @@ public static class TerrainTutorialPlanner
 		{
 			TerrainTutorialToolConfig next = state.CurrentConfig.Clone();
 			next.Tool = target.Tool;
+			string targetModule = GetToolModule(target.Tool);
+			if (!string.Equals(state.CurrentModule, targetModule, StringComparison.Ordinal)
+			    && ShouldUseUxRoute(state, next, "tool"))
+			{
+				EmitModuleSwitch(state, targetModule);
+			}
+
 			CommitConfigAdjustment(
 				state,
 				next,
@@ -1918,6 +1926,7 @@ public static class TerrainTutorialPlanner
 				"tool",
 				0,
 				0f);
+			state.CurrentModule = targetModule;
 		}
 
 		if (state.CurrentConfig.PaintChannel != target.PaintChannel)
@@ -2116,6 +2125,48 @@ public static class TerrainTutorialPlanner
 		}
 	}
 
+	private static void EmitModuleSwitch(TimelineState state, string module)
+	{
+		double actionTime = state.Time + UxAdjustmentDuration;
+		state.Events.Add(new TerrainTutorialEvent
+		{
+			Kind = "module",
+			Time = actionTime,
+			ToolConfigHash = state.CurrentConfig.ComputeHash(),
+			Module = module,
+			AdjustmentField = "module",
+			AdjustmentRoute = "ux",
+			UxControlName = "OptModule",
+			UxAction = "module",
+			SwatchIndex = -1,
+			GroundSwatchIndex = -1,
+			CliffSwatchIndex = -1,
+			WaterProfileIndex = -1,
+			PaintChannel = string.Empty
+		});
+		state.Time = actionTime + state.Context.ActionDuration;
+		state.CurrentModule = module;
+	}
+
+	private static bool ShouldUseUxRoute(
+		TimelineState state,
+		TerrainTutorialToolConfig nextConfig,
+		string field)
+	{
+		if (!FieldHasHotkey(field))
+		{
+			return true;
+		}
+
+		string hash = nextConfig.ComputeHash();
+		if (!state.LastConfigUseTimeByHash.TryGetValue(hash, out double lastUseTime))
+		{
+			return true;
+		}
+
+		return state.Time - lastUseTime > ToolConfigUxDebounceSeconds;
+	}
+
 	private static void CommitConfigAdjustment(
 		TimelineState state,
 		TerrainTutorialToolConfig nextConfig,
@@ -2128,15 +2179,7 @@ public static class TerrainTutorialPlanner
 	{
 		string hash = nextConfig.ComputeHash();
 		bool hasHotkey = FieldHasHotkey(field);
-		bool useUx = true;
-		if (hasHotkey && state.LastUxTimeByHash.TryGetValue(hash, out double lastUxTime))
-		{
-			double elapsed = state.Time - lastUxTime;
-			if (elapsed <= ToolConfigUxDebounceSeconds)
-			{
-				useUx = false;
-			}
-		}
+		bool useUx = ShouldUseUxRoute(state, nextConfig, field);
 
 		double actionTime;
 		var adjustmentEvent = new TerrainTutorialEvent
@@ -2172,7 +2215,7 @@ public static class TerrainTutorialPlanner
 			actionTime = state.Time + UxAdjustmentDuration;
 			adjustmentEvent.Time = actionTime;
 			state.Events.Add(adjustmentEvent);
-			state.LastUxTimeByHash[hash] = actionTime;
+			state.LastConfigUseTimeByHash[hash] = actionTime;
 			state.Time = actionTime + state.Context.ActionDuration;
 		}
 		else
@@ -2182,10 +2225,25 @@ public static class TerrainTutorialPlanner
 			adjustmentEvent.Time = actionTime;
 			state.Events.Add(adjustmentEvent);
 			state.LastHotkeyTime = actionTime;
+			state.LastConfigUseTimeByHash[hash] = actionTime;
 			state.Time = actionTime + state.Context.ActionDuration;
 		}
 
 		state.CurrentConfig = nextConfig;
+	}
+
+	private static string GetToolModule(string tool)
+	{
+		return tool switch
+		{
+			"Raise" or "Lower" or "Height" or "Smooth" or "Plateau" or "Ramp" or "Noise" or "Water" or "HeightFill" => "Terrain",
+			"PaintTexture" or "FloodFill" => "TextureDeco",
+			"PaintPathing" or "FloodFillPathing" => "Pathing",
+			"PlaceUnit" or "PlaceProp" or "PlacePropClump" or "PlaceDecal" or "PlaceItem" or "DeleteObject" or "SelectMove" => "Objects",
+			"SelectArea" or "PasteArea" => "Clipboard",
+			"DrawCoordinate" => "Coordinates",
+			_ => "Terrain"
+		};
 	}
 
 	private static bool FieldHasHotkey(string field)
@@ -2216,7 +2274,7 @@ public static class TerrainTutorialPlanner
 			"PaintTexture" => "8  Paint Texture",
 			"Water" => "0  Water",
 			"PlaceProp" => "9  Place Object",
-			"PaintPathing" => "7  Paint Pathing",
+			"PaintPathing" => "F3  Paint Pathing",
 			_ => tool
 		};
 	}
