@@ -57,30 +57,47 @@ public partial class VSCodeManager
 			string projectRoot = PathUtils.GetProjectRoot();
 			string mapFolderRaw = GetMapFolderToOpen(projectRoot);
 			string fullPath = Path.Combine(mapFolderRaw, relativePath);
-
-			string embedDir = GetVSCodeDirectory();
-			string desktopExe = Path.Combine(embedDir, "editor", "VSCodium.exe");
-			if (!File.Exists(desktopExe))
-			{
-				desktopExe = Path.Combine(embedDir, "editor", "bin", "codium.cmd");
-			}
-
-			string serverDataDir = Path.Combine(embedDir, "user-data-dir");
-			string extensionsDir = Path.Combine(serverDataDir, "extensions");
-
-			var openStartInfo = new ProcessStartInfo
-			{
-				FileName = desktopExe,
-				Arguments = $"--user-data-dir \"{serverDataDir}\" --extensions-dir \"{extensionsDir}\" -r -g \"{fullPath}\"",
-				UseShellExecute = false,
-				CreateNoWindow = true
-			};
-			using var openProc = Process.Start(openStartInfo);
+			OpenAbsoluteFileInternal(fullPath);
 		}
 		catch (Exception ex)
 		{
 			GameLog.LogError($"Failed to open file in VSCodium: {ex.Message}");
 		}
+	}
+
+	public void OpenAbsoluteFile(string fullPath)
+	{
+		if (string.IsNullOrWhiteSpace(fullPath)) return;
+		try
+		{
+			OpenAbsoluteFileInternal(Path.GetFullPath(fullPath));
+		}
+		catch (Exception ex)
+		{
+			GameLog.LogError($"Failed to open file in VSCodium: {ex.Message}");
+		}
+	}
+
+	private void OpenAbsoluteFileInternal(string fullPath)
+	{
+		string embedDir = GetVSCodeDirectory();
+		string desktopExe = Path.Combine(embedDir, "editor", "VSCodium.exe");
+		if (!File.Exists(desktopExe))
+		{
+			desktopExe = Path.Combine(embedDir, "editor", "bin", "codium.cmd");
+		}
+
+		string serverDataDir = Path.Combine(embedDir, "user-data-dir");
+		string extensionsDir = Path.Combine(serverDataDir, "extensions");
+
+		var openStartInfo = new ProcessStartInfo
+		{
+			FileName = desktopExe,
+			Arguments = $"--user-data-dir \"{serverDataDir}\" --extensions-dir \"{extensionsDir}\" -r -g \"{fullPath}\"",
+			UseShellExecute = false,
+			CreateNoWindow = true
+		};
+		using var openProc = Process.Start(openStartInfo);
 	}
 
 	private bool _isLaunchingEditor;

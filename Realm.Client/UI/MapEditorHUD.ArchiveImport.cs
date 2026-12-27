@@ -175,6 +175,7 @@ namespace Realm.Client.UI
 		{
 			try
 			{
+				StopCollaborationIfMapChanges(workspacePath);
 				string mapName = GetImportedMapName();
 				await Task.Run(() => MapWorkspaceService.SetupWorkspace(workspacePath, mapName));
 

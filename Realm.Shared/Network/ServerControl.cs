@@ -65,6 +65,8 @@ public record ServerControlCommand
 
 	public string MapWorkspacePath { get; init; } = string.Empty;
 
+	public string MapScriptPath { get; init; } = string.Empty;
+
 	public string RosterPath { get; init; } = string.Empty;
 
 	public string AuthorityRecordFolderPath { get; init; } = string.Empty;

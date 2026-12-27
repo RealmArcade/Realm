@@ -2,6 +2,7 @@ using System;
 using Godot;
 using Realm.Client.Core;
 using Realm.Client.Services;
+using Realm.Client.Services.Collaboration;
 using Realm.Client.Utils;
 
 namespace Realm.Client.UI.MapEditor;
@@ -36,7 +37,8 @@ public sealed record TopToolbarHooks(
 	Action OpenImportFromMap,
 	Action OpenCompositeMap,
 	Action OpenUtilities,
-	Action OpenAiAssetWorkflow);
+	Action OpenAiAssetWorkflow,
+	Action OpenCollaboration);
 
 public sealed class TopToolbarPanel
 {
@@ -66,6 +68,8 @@ public sealed class TopToolbarPanel
 	public Button UtilitiesButton { get; private set; } = null!;
 	public Button AiAssetWorkflowButton { get; private set; } = null!;
 	public Label AiAssetWorkflowAlertIcon { get; private set; } = null!;
+	public Button CollaborationButton { get; private set; } = null!;
+	public Label CollaborationStatusIcon { get; private set; } = null!;
 	public Label StatusLabel { get; private set; } = null!;
 	public Label FeedbackLabel { get; private set; } = null!;
 
@@ -171,6 +175,135 @@ public sealed class TopToolbarPanel
 		BuildTestAndLayoutButtons(hooks);
 
 		BuildAiAssetWorkflowButton(hooks);
+
+		BuildCollaborationButton(hooks);
+	}
+
+	private void BuildCollaborationButton(TopToolbarHooks hooks)
+	{
+		CollaborationButton = new Button();
+		CollaborationButton.Name = "BtnCollaboration";
+		hooks.SetupButton(
+			CollaborationButton,
+			$"{UnicodeIcons.USERS} " + TranslationServer.Translate("COLLABORATE"),
+			() => hooks.OpenCollaboration(),
+			13,
+			"Open the collaboration dialog to host or join a shared map editing session");
+		CollaborationButton.CustomMinimumSize = new Vector2(0, 32);
+		hooks.StyleTopButton(CollaborationButton);
+		LocalizedText.BindTooltip(CollaborationButton, BuildCollaborationTooltip);
+
+		CollaborationStatusIcon = new Label();
+		CollaborationStatusIcon.Name = "CollaborationStatusIcon";
+		CollaborationStatusIcon.Text = UnicodeIcons.CIRCLE;
+		CollaborationStatusIcon.MouseFilter = Control.MouseFilterEnum.Ignore;
+		CollaborationStatusIcon.HorizontalAlignment = HorizontalAlignment.Center;
+		CollaborationStatusIcon.VerticalAlignment = VerticalAlignment.Center;
+		CollaborationStatusIcon.AddThemeFontSizeOverride("font_size", 9);
+		CollaborationStatusIcon.AddThemeColorOverride("font_color", new Color(0.55f, 0.6f, 0.62f, 0.9f));
+		var font = hooks.FontAwesomeFont();
+		if (font != null)
+		{
+			CollaborationStatusIcon.AddThemeFontOverride("font", font);
+		}
+
+		CollaborationStatusIcon.AnchorLeft = 1.0f;
+		CollaborationStatusIcon.AnchorTop = 0.0f;
+		CollaborationStatusIcon.AnchorRight = 1.0f;
+		CollaborationStatusIcon.AnchorBottom = 0.0f;
+		CollaborationStatusIcon.OffsetLeft = -15.0f;
+		CollaborationStatusIcon.OffsetTop = 0.0f;
+		CollaborationStatusIcon.OffsetRight = -1.0f;
+		CollaborationStatusIcon.OffsetBottom = 14.0f;
+		CollaborationButton.AddChild(CollaborationStatusIcon);
+
+		if (hooks.TopLeftBox != null)
+		{
+			hooks.TopLeftBox.AddChild(CollaborationButton);
+		}
+	}
+
+	private string BuildCollaborationTooltip()
+	{
+		if (_lastCollaborationStatus == null || (!_lastCollaborationStatus.IsActive && _lastCollaborationStatus.State != CollaborationState.Starting))
+		{
+			return TranslationServer.Translate("Open the collaboration dialog to host or join a shared map editing session");
+		}
+
+		if (!string.IsNullOrEmpty(_lastCollaborationStatus.Message))
+		{
+			return string.Format(
+				TranslationServer.Translate("Collaboration sync problem: {0}"),
+				_lastCollaborationStatus.Message);
+		}
+
+		if (_lastCollaborationStatus.Conflicts.Count > 0)
+		{
+			return string.Format(
+				TranslationServer.Translate("Collaborating - {0} unresolved conflict(s). Click to review."),
+				_lastCollaborationStatus.Conflicts.Count);
+		}
+
+		if (_lastCollaborationStatus.IsBusy)
+		{
+			return TranslationServer.Translate("Collaborating - syncing...");
+		}
+
+		return TranslationServer.Translate("Collaborating - click to view session status and stop syncing.");
+	}
+
+	private CollaborationStatus? _lastCollaborationStatus;
+
+	public void UpdateCollaborationStatus(CollaborationStatus status)
+	{
+		if (CollaborationStatusIcon == null || CollaborationButton == null) return;
+		string previousKey = _lastCollaborationStatus == null
+			? string.Empty
+			: string.Join(
+				"|",
+				_lastCollaborationStatus.IsActive,
+				_lastCollaborationStatus.IsBusy,
+				_lastCollaborationStatus.State,
+				_lastCollaborationStatus.Conflicts.Count,
+				_lastCollaborationStatus.DataConflictCount,
+				_lastCollaborationStatus.Message);
+		string currentKey = string.Join(
+			"|",
+			status.IsActive,
+			status.IsBusy,
+			status.State,
+			status.Conflicts.Count,
+			status.DataConflictCount,
+			status.Message);
+		_lastCollaborationStatus = status;
+
+		Color color;
+		if (status.State == CollaborationState.Error || !string.IsNullOrEmpty(status.Message))
+		{
+			color = new Color(1.0f, 0.35f, 0.28f, 1.0f);
+		}
+		else if (status.Conflicts.Count > 0 || status.DataConflictCount > 0)
+		{
+			color = new Color(1.0f, 0.72f, 0.22f, 1.0f);
+		}
+		else if (status.IsActive && status.IsBusy)
+		{
+			color = new Color(0.35f, 0.82f, 0.95f, 1.0f);
+		}
+		else if (status.IsActive)
+		{
+			color = new Color(0.45f, 0.9f, 0.55f, 1.0f);
+		}
+		else
+		{
+			color = new Color(0.55f, 0.6f, 0.62f, 0.9f);
+		}
+
+		CollaborationStatusIcon.AddThemeColorOverride("font_color", color);
+		if (!string.Equals(previousKey, currentKey, StringComparison.Ordinal))
+		{
+			LocalizedText.RefreshAll();
+		}
 	}
 
 	private void BuildAiAssetWorkflowButton(TopToolbarHooks hooks)

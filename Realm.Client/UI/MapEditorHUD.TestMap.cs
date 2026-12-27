@@ -36,9 +36,17 @@ public partial class MapEditorHUD
 			await PrepareMapAndWorkspaceForTest();
 			MatchLoadTrace.Mark("map_saved_and_compiled");
 
-			if (_wasmHasErrors) return;
+			if (_wasmHasErrors)
+			{
+				UpdateRunOldVersionAvailability(GameContext.EditorService._editingDirectory);
+				return;
+			}
 
-			if (!TryLocateCompiledWasm(out string wasmPath)) return;
+			if (!TryLocateCompiledWasm(out string wasmPath))
+			{
+				UpdateRunOldVersionAvailability(GameContext.EditorService._editingDirectory);
+				return;
+			}
 
 			AppendWasmConsoleLog($"[WASM] Running {Path.GetFileName(wasmPath)} from {Path.GetDirectoryName(wasmPath)} ({(MapScriptArtifacts.ContainsDebugInformation(wasmPath) ? MapWorkspaceService.DebugBuildFlavor : MapWorkspaceService.ReleaseBuildFlavor)} build)");
 
@@ -49,6 +57,7 @@ public partial class MapEditorHUD
 			_wasmHasErrors = true;
 			SetWasmConsoleStatus("❌ Error launching test mode", new Color(1.0f, 0.3f, 0.3f));
 			AppendWasmConsoleLog($"[RUNTIME EXCEPTION] {ex}");
+			UpdateRunOldVersionAvailability(GameContext.EditorService._editingDirectory);
 		}
 		finally
 		{
@@ -202,10 +211,14 @@ public partial class MapEditorHUD
 		return true;
 	}
 
-	private async Task LaunchTestModeEngine()
+	private async Task LaunchTestModeEngine(string scriptPathOverride = "")
 	{
 		SetWasmConsoleStatus("Launching test mode...", UIStyle.ColorCyanGlow);
 		AppendWasmConsoleLog("=== LAUNCHING GAME ENGINE ===");
+		if (!string.IsNullOrEmpty(scriptPathOverride))
+		{
+			AppendWasmConsoleLog($"[WASM] Test mode will run the preserved script override instead of the current build: {scriptPathOverride}");
+		}
 
 		if (GameContext.UserInterface != null)
 		{
@@ -221,7 +234,7 @@ public partial class MapEditorHUD
 		bool started = false;
 		if (GameContext.Lobby != null)
 		{
-			started = await GameContext.Lobby.HostSinglePlayerGame(GameContext.EditorService._editingDirectory, "Test Map", debugMapScript: true);
+			started = await GameContext.Lobby.HostSinglePlayerGame(GameContext.EditorService._editingDirectory, "Test Map", debugMapScript: true, scriptPathOverride: scriptPathOverride);
 		}
 
 		if (!started)
@@ -230,6 +243,7 @@ public partial class MapEditorHUD
 			SetWasmConsoleStatus("❌ Test mode could not start", new Color(1f, 0.3f, 0.3f));
 			AppendWasmConsoleLog($"[ERROR] {GameContext.Lobby?.LastHostError ?? "this build has no lobby to start a match with"}");
 			AppendAuthorityDiagnostics();
+			UpdateRunOldVersionAvailability(GameContext.EditorService._editingDirectory);
 			return;
 		}
 

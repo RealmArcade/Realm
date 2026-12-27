@@ -3,6 +3,7 @@ using Realm.Client.Core;
 using Realm.Client.Network;
 using Realm.Client.ReplaySystem;
 using Realm.Client.UI;
+using Realm.Client.Services.Collaboration;
 using Realm.Client.Services.MapHistory;
 using Realm.Client.Services.ModelOptimization;
 using Realm.Client.Services.Playtest;
@@ -18,6 +19,7 @@ namespace Realm.Client.Services
 
 		private static ServiceScope _globalScope = new("Global");
 		private static ServiceScope? _screenScope;
+		private static CollaborationService? _collaboration;
 
 		private static ReplayPlaybackManager? _replayPlayback;
 		private static VSCodeManager? _vscode;
@@ -167,6 +169,8 @@ namespace Realm.Client.Services
 		public static MapAttributionService MapAttributionService => GlobalScope.Get<MapAttributionService>();
 		public static ModelOptimizerService ModelOptimizerService => GlobalScope.Get<ModelOptimizerService>();
 		public static CheatService CheatService => GlobalScope.Get<CheatService>();
+		public static CollaborationService Collaboration => _collaboration ??= new CollaborationService();
+
 		public static MapHistoryService MapHistoryService => GlobalScope.Get<MapHistoryService>();
 		public static MapAutosaveService MapAutosaveService => GlobalScope.Get<MapAutosaveService>();
 		public static MapScreenShaderImportService MapScreenShaderImportService => GlobalScope.Get<MapScreenShaderImportService>();
@@ -263,6 +267,7 @@ namespace Realm.Client.Services
 
 		public static void Dispose()
 		{
+			_collaboration?.Shutdown();
 			VoiceCalls.Shutdown();
 
 			EndScreenScope();

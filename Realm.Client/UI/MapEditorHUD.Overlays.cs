@@ -42,6 +42,13 @@ namespace Realm.Client.UI
 			}
 
 			GameContext.MetadataService.MetadataSaved -= OnMetadataSaved;
+			GameContext.Collaboration.StopCollaborating();
+			ShutdownCollaborationHooks();
+			if (GameContext.HasWasmConsole)
+			{
+				GameContext.WasmConsole.RunOldVersionAction = null;
+				GameContext.WasmConsole.SetRunOldVersionAvailable(false);
+			}
 			EditorWorkspaceWatcher.Stop();
 			CloseWasmConsoleModal();
 			GameContext.UnregisterMapEditorHud(this);
@@ -88,6 +95,7 @@ namespace Realm.Client.UI
 			}
 
 			UpdateAutoBackup(delta);
+			UpdateCollaborationUi();
 			ApplyPendingExternalChanges();
 		}
 
@@ -370,6 +378,7 @@ namespace Realm.Client.UI
 					TranslationServer.Translate("You haven't saved yet"),
 					onConfirm: () =>
 					{
+						GameContext.Collaboration.StopCollaborating();
 						GameContext.UserInterface?.TransitionTo(GameScreen.MainMenu);
 					},
 					confirmText: TranslationServer.Translate("Quit"),
@@ -378,6 +387,7 @@ namespace Realm.Client.UI
 			}
 			else
 			{
+				GameContext.Collaboration.StopCollaborating();
 				GameContext.UserInterface?.TransitionTo(GameScreen.MainMenu);
 			}
 		}
@@ -390,6 +400,7 @@ namespace Realm.Client.UI
 					TranslationServer.Translate("You haven't saved yet"),
 					onConfirm: () =>
 					{
+						GameContext.Collaboration.StopCollaborating();
 						StopEditorReplayRecording();
 						AssetWorkflowQueue.Shutdown();
 						GameContext.Steam.Stop();
@@ -401,6 +412,7 @@ namespace Realm.Client.UI
 			}
 			else
 			{
+				GameContext.Collaboration.StopCollaborating();
 				StopEditorReplayRecording();
 				AssetWorkflowQueue.Shutdown();
 				GameContext.Steam.Stop();
@@ -613,6 +625,8 @@ namespace Realm.Client.UI
 
 		private void ShowWasmConsoleModal()
 		{
+			GameContext.WasmConsole.RunOldVersionAction = () => _ = RunPreviousVersionTestAsync();
+			GameContext.WasmConsole.SetRunOldVersionAvailable(false);
 			GameContext.WasmConsole.ClearLogs();
 			GameContext.WasmConsole.ShowConsole();
 		}

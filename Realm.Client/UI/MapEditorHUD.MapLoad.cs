@@ -178,6 +178,7 @@ namespace Realm.Client.UI
 		{
 			_lastMapLoadFailure = null;
 			if (!Directory.Exists(selectedFolder)) return false;
+			StopCollaborationIfMapChanges(selectedFolder);
 
 			if (!GameContext.EditorService.IsValidMapFolder(selectedFolder))
 			{

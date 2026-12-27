@@ -114,6 +114,10 @@ namespace Realm.Client.UI
 			{
 				AdoptMapFolderAsEditingDirectory(targetFolder);
 			}
+			else
+			{
+				StopCollaborationIfMapChanges(targetFolder);
+			}
 
 			ShowFeedback(TranslationServer.Translate("Saving map folder..."));
 

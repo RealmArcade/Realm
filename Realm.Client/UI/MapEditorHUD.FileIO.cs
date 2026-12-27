@@ -661,12 +661,14 @@ namespace Realm.Client.UI
 			_wasmHasErrors = false;
 
 			MapWorkspaceService.RefreshDebuggerAssets(workspace);
+			if (build == MapBuild.TestMap) EnsureInitialLastGoodScript(workspace, isDebug);
 
 			bool compiledSuccessfully = await GameContext.EditorService.PerformCompilationStepAsyncDomain(workspace, FindProjectFile, TryBypassCompilation, CheckMapApiDependency, ExecuteDotnetPublishAsync, msg => { _wasmHasErrors = true; SetWasmConsoleStatus($"❌ WASM Compilation Failed: {msg}", new Color(1.0f, 0.3f, 0.3f)); GameLog.LogError($"[MapEditorHUD] Trigger compilation failed: {msg}"); }, err => AppendWasmConsoleLog($"[COMPILER EXCEPTION] {err}"), isDebug, forceRebuild);
 
 			if (compiledSuccessfully)
 			{
 				GameContext.MapStorageService.DeduplicateWorkspaceBuildArtifacts(workspace);
+				StoreLastGoodScript(workspace, isDebug);
 				return true;
 			}
 

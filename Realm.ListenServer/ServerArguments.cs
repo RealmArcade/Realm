@@ -2,7 +2,7 @@ using Realm.Shared.Network;
 
 namespace Realm.ListenServer;
 
-public record ServerArguments(string MapPath, int Port, string Token, string LogPath, string DataPath, int Seed, bool Cheats = false, bool WasmDebug = false, string WorkspacePath = "", string RosterPath = "", string RecordAuthorityPath = "", bool Lobby = false, string AdminToken = "", string MapName = "", int MaxPlayers = 0, bool LoopbackOnly = false, ulong SteamLobbyId = 0, string JoinCode = "")
+public record ServerArguments(string MapPath, int Port, string Token, string LogPath, string DataPath, int Seed, bool Cheats = false, bool WasmDebug = false, string WorkspacePath = "", string RosterPath = "", string RecordAuthorityPath = "", bool Lobby = false, string AdminToken = "", string MapName = "", int MaxPlayers = 0, bool LoopbackOnly = false, ulong SteamLobbyId = 0, string JoinCode = "", string ScriptPathOverride = "")
 {
 	public static ServerArguments From(ServerControlCommand command, string logPath, string dataPath)
 	{
@@ -26,6 +26,7 @@ public record ServerArguments(string MapPath, int Port, string Token, string Log
 			command.MaxPlayers,
 			command.LoopbackOnly,
 			command.SteamLobbyId,
-			command.JoinCode);
+			command.JoinCode,
+			command.MapScriptPath);
 	}
 }

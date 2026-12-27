@@ -44,6 +44,9 @@ public partial class WasmConsoleWindow : Window
 	private Label? _statusLabel;
 	private RichTextLabel? _logLabel;
 	private LineEdit? _commandInput;
+	private Button? _runOldVersionButton;
+
+	public Action? RunOldVersionAction { get; set; }
 
 	public static bool IsAnyConsoleUnderPointer => GameContext.HasWasmConsole && GameContext.WasmConsole.IsPointerOver;
 
@@ -182,6 +185,17 @@ public partial class WasmConsoleWindow : Window
 		UIStyle.ApplyTextInput(_commandInput, 13);
 		_commandInput.TextSubmitted += OnCommandSubmitted;
 		bottomHBox.AddChild(_commandInput);
+
+		_runOldVersionButton = new Button();
+		_runOldVersionButton.Name = "RunOldVersionButton_Button";
+		_runOldVersionButton.Text = TranslationServer.Translate("RUN OLD VERSION");
+		_runOldVersionButton.TooltipText = TranslationServer.Translate("Run the last successfully compiled map script without compiling the current broken code");
+		_runOldVersionButton.Visible = false;
+		_runOldVersionButton.Pressed += () =>
+		{
+			RunOldVersionAction?.Invoke();
+		};
+		bottomHBox.AddChild(_runOldVersionButton);
 
 		var copyButton = new Button();
 		copyButton.Name = "CopyButton_Button";
@@ -378,9 +392,22 @@ public partial class WasmConsoleWindow : Window
 		}).CallDeferred();
 	}
 
+	public void SetRunOldVersionAvailable(bool available)
+	{
+		Callable.From(() =>
+		{
+			if (_runOldVersionButton != null)
+			{
+				_runOldVersionButton.Visible = available;
+				_runOldVersionButton.Disabled = !available;
+			}
+		}).CallDeferred();
+	}
+
 	public void ClearLogs()
 	{
 		_hasErrors = false;
+		SetRunOldVersionAvailable(false);
 		lock (_logLock)
 		{
 			_bufferedLogs.Clear();

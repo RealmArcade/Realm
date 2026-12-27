@@ -31,7 +31,7 @@ using FileAccess = System.IO.FileAccess;
 namespace Realm.Client.Network;
 public partial class LobbyManager
 {
-	public async Task<bool> HostSinglePlayerGame(string mapPathName, string mapDisplayName, string? mapVersion = null, bool debugMapScript = false)
+	public async Task<bool> HostSinglePlayerGame(string mapPathName, string mapDisplayName, string? mapVersion = null, bool debugMapScript = false, string scriptPathOverride = "")
 	{
 		IsSinglePlayer = true;
 		IsHost = true;
@@ -112,14 +112,14 @@ public partial class LobbyManager
 			PlayerList.Add(botPlayer);
 		}
 
-		if (!await TryStartAuthority(mapDirectory, mapPathName, wasmDebug: debugMapScript)) return false;
+		if (!await TryStartAuthority(mapDirectory, mapPathName, wasmDebug: debugMapScript, scriptPathOverride: scriptPathOverride)) return false;
 
 		IsGameStarted = true;
 		CallDeferred(nameof(EnterMatchScene), mapPathName, MatchSeed);
 		return true;
 	}
 
-	private async Task<bool> TryStartAuthority(string? mapDirectory, string mapPathName, int authorityPort = 0, bool openToOthers = false, bool wasmDebug = false)
+	private async Task<bool> TryStartAuthority(string? mapDirectory, string mapPathName, int authorityPort = 0, bool openToOthers = false, bool wasmDebug = false, string scriptPathOverride = "")
 	{
 		LastAuthorityLogPath = string.Empty;
 		LastAuthorityConsoleLogPath = string.Empty;
@@ -156,7 +156,8 @@ public partial class LobbyManager
 			wasmDebug,
 			BuildMatchRoster(),
 			ShroudMode: ShroudMode > MatchShroudMode.FromMap ? ShroudMode : EffectiveShroudMode,
-			Settings: BuildLobbySettingSet());
+			Settings: BuildLobbySettingSet(),
+			MapScriptPath: scriptPathOverride);
 
 		MatchStartResult started = await session.TryStartAsync(start, authorityPort);
 		LastAuthorityLogPath = started.LogPath;

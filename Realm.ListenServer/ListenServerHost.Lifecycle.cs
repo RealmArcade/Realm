@@ -67,7 +67,7 @@ public partial class ListenServerHost
 			MapWorldLoader.Seat(map, roster);
 			preparedScript = lobbyScript?.DetachHost();
 			MatchShroudMode shroudMode = rosterShroudMode != MatchShroudMode.FromMap ? rosterShroudMode : _mapLobbyRoster?.ShroudMode ?? MatchShroudMode.FromMap;
-			_simulation = new ServerSimulation(map, paths, _log, _arguments.Seed, _arguments.Cheats, _arguments.WasmDebug, _arguments.WorkspacePath, roster, _arguments.Cheats ? 1 : 0, preparedScript, shroudMode: shroudMode, lobbySettings: rosterSettings, teamSpawnCoordinates: _mapLobbyRoster?.CopyTeamSpawnCoordinates());
+			_simulation = new ServerSimulation(map, paths, _log, _arguments.Seed, _arguments.Cheats, _arguments.WasmDebug, _arguments.WorkspacePath, roster, _arguments.Cheats ? 1 : 0, preparedScript, scriptPathOverride: string.IsNullOrWhiteSpace(_arguments.ScriptPathOverride) ? null : _arguments.ScriptPathOverride, shroudMode: shroudMode, lobbySettings: rosterSettings, teamSpawnCoordinates: _mapLobbyRoster?.CopyTeamSpawnCoordinates());
 			preparedScript = null;
 			lobbyScript = null;
 			MarkStartStage("simulation built");
