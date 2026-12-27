@@ -1,4 +1,4 @@
-﻿using Realm.Shared.Maps;
+using Realm.Shared.Maps;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -109,7 +109,7 @@ public partial class RuntimeTerrain
 		return (normNW, normNE, normSE, normSW, normC);
 	}
 
-	private float CalculateQuadCliffWeight(int x, int z, TerrainCell cell, TerrainCell[,] cells, int w, int d, (float hNW, float hNE, float hSE, float hSW, float hC) heights)
+	public static float CalculateQuadCliffWeight(int x, int z, TerrainCell cell, TerrainCell[,] cells, int w, int d, (float hNW, float hNE, float hSE, float hSW, float hC) heights)
 	{
 		bool bordersDifferentTier = CheckBordersDifferentTier(x, z, cell.MacroTier, cells, w, d);
 
@@ -129,7 +129,7 @@ public partial class RuntimeTerrain
 		return isCliffQuad ? 1.0f : 0.0f;
 	}
 
-	private bool CheckBordersDifferentTier(int x, int z, sbyte currentTier, TerrainCell[,] cells, int w, int d)
+	private static bool CheckBordersDifferentTier(int x, int z, sbyte currentTier, TerrainCell[,] cells, int w, int d)
 	{
 		if (x > 0 && Math.Abs(cells[x - 1, z].MacroTier - currentTier) >= 1) return true;
 		if (x < w - 1 && Math.Abs(cells[x + 1, z].MacroTier - currentTier) >= 1) return true;

@@ -211,6 +211,15 @@ public interface IEditorAPI
 	EditorOperationResult ApplyAutomaticPathing();
 
 	/// <summary>
+	/// Resets terrain data that the renderer cannot show to canonical default values without changing the visible
+	/// terrain. This clears cliff textures hidden under non-cliff ground, ground textures hidden beneath cliff faces,
+	/// unused splat slots, water profile and height data on dry cells, and water heights that fall back to the default
+	/// water depth.
+	/// </summary>
+	/// <returns>Success, or a refusal when the editor has no terrain to clean up.</returns>
+	EditorOperationResult CleanupTerrainHiddenData();
+
+	/// <summary>
 	/// Reports every terrain texture swatch slot of the open workspace, including the ones left empty, so an
 	/// image-to-map reconstructor can match an image colour against the textures this map can be painted with.
 	/// </summary>

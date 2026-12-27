@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Godot;
 using Realm.Client.Core;
@@ -282,6 +282,25 @@ public partial class EditorService
 		terrain.UpdatePathingTexture();
 		GameContext.Host?.UpdatePathingOverlay();
 		EditorWorkspaceWatcher.UpdateWatchedFileTimestamps();
+		return EditorOperationResult.Succeeded();
+	}
+
+	public EditorOperationResult CleanupTerrainHiddenData()
+	{
+		RuntimeTerrain? terrain = GameContext.Host?.GroundTerrain;
+		if (terrain == null || terrain.Cells == null || terrain.SplatMap == null)
+		{
+			return EditorOperationResult.Failed("The editor has no terrain to clean up.");
+		}
+
+		TerrainHiddenDataCleanupSummary summary = TerrainHiddenDataCleaner.CleanRuntimeTerrain(terrain);
+		if (!summary.HasChanges)
+		{
+			return EditorOperationResult.Succeeded();
+		}
+
+		terrain.UpdateMeshAndPhysics(false, false);
+		MarkDocumentModified();
 		return EditorOperationResult.Succeeded();
 	}
 

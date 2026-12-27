@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using Godot;
 using Realm.Client.Services;
@@ -100,6 +101,43 @@ public partial class UtilitiesDialog : FloatingDialogBase
 		}
 	}
 
+	public class CleanTerrainHiddenDataUtilityOperation : IUtilityOperation
+	{
+		public string Name => "Clean Terrain Hidden Data";
+		public string Title => TranslationServer.Translate("Clean Terrain Hidden Data");
+		public string Description => TranslationServer.Translate("Resets hidden terrain data to canonical defaults without changing the visible terrain: cliff textures hidden under flat ground, ground textures hidden beneath cliff faces, unused splat slots, water profile and height data on dry cells, water heights that fall back to the default depth, clamped height or fractional encoded values, and unused image channels. Unsaved changes are saved before cleaning.");
+		public string Icon => UnicodeIcons.BRUSH_ALT;
+		public bool ReloadMapAfterExecution => true;
+
+		public Control? CreateConfigurationControl()
+		{
+			return null;
+		}
+
+		public async Task ExecuteAsync(IProgress<(double Progress, string Status)> progress)
+		{
+			string workspacePath = GetWorkspacePath();
+			if (string.IsNullOrWhiteSpace(workspacePath) || !Directory.Exists(workspacePath))
+			{
+				throw new InvalidOperationException("The editor has no map folder to clean up.");
+			}
+
+			if (GameContext.Host == null)
+			{
+				throw new InvalidOperationException("The editor has no map open to clean up.");
+			}
+
+			if (GameContext.Host.EditorHasUnsavedChanges)
+			{
+				progress?.Report((2.0, TranslationServer.Translate("Saving current map...")));
+				GameContext.Host.SaveMapToFile(Path.Combine(workspacePath, "terrain.json"), performReload: false);
+				GameContext.Host.EditorHasUnsavedChanges = false;
+			}
+
+			await Task.Run(() => TerrainHiddenDataCleaner.CleanFolder(workspacePath, progress));
+		}
+	}
+
 	private static string GetWorkspacePath()
 	{
 		if (!string.IsNullOrEmpty(GameContext.EditorService._editingDirectory))
@@ -136,6 +174,7 @@ public partial class UtilitiesDialog : FloatingDialogBase
 	{
 		_operations.Add(new AutoFillAssetsUtilityOperation());
 		_operations.Add(new PruneUnusedAssetsUtilityOperation());
+		_operations.Add(new CleanTerrainHiddenDataUtilityOperation());
 	}
 
 	private void BuildControls()

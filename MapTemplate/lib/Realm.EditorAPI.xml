@@ -581,6 +581,15 @@
             </summary>
             <returns>Success, or a refusal when the editor has no terrain to derive pathing from.</returns>
         </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.CleanupTerrainHiddenData">
+            <summary>
+            Resets terrain data that the renderer cannot show to canonical default values without changing the visible
+            terrain. This clears cliff textures hidden under non-cliff ground, ground textures hidden beneath cliff faces,
+            unused splat slots, water profile and height data on dry cells, and water heights that fall back to the default
+            water depth.
+            </summary>
+            <returns>Success, or a refusal when the editor has no terrain to clean up.</returns>
+        </member>
         <member name="M:Realm.EditorAPI.IEditorAPI.GetTerrainTextureInfo">
             <summary>
             Reports every terrain texture swatch slot of the open workspace, including the ones left empty, so an
