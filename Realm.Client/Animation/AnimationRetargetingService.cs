@@ -304,12 +304,17 @@ public static class AnimationRetargetingService
 		var godotAnim = CreateBaseAnimation(animData);
 		var boneMap = targetSkeleton.BuildSkeletonBoneMap();
 		string skelPathStr = GetSkeletonPathString(targetSkeleton, skeletonRelativePath);
-		float hipHeightRatio = CalculateHipHeightRatio(targetSkeleton, boneMap);
 		bool isDeath = !string.IsNullOrEmpty(animationName) && animationName.StartsWith("Death", StringComparison.OrdinalIgnoreCase);
+		var retargeter = new HumanoidAnimationRetargeter(animData, targetSkeleton, boneMap);
+		float hipHeightRatio = retargeter.ComputeHipHeightRatio();
+		Vector3 hipRestOrigin = boneMap.TryGetValue(HumanoidBone.Hips, out int hipBoneIndex)
+			? targetSkeleton.GetBoneRest(hipBoneIndex).Origin
+			: Vector3.Zero;
+		var rotationPoseCache = new Dictionary<float, Quaternion[]>();
 
 		foreach (var track in animData.Tracks)
 		{
-			ProcessTrack(godotAnim, track, targetSkeleton, boneMap, skelPathStr, isDeath, animData, hipHeightRatio);
+			ProcessTrack(godotAnim, track, targetSkeleton, boneMap, skelPathStr, isDeath, animData, hipHeightRatio, hipRestOrigin, retargeter, rotationPoseCache);
 		}
 
 		return godotAnim;
@@ -340,21 +345,6 @@ public static class AnimationRetargetingService
 		return skelPathStr;
 	}
 
-	private static float CalculateHipHeightRatio(Skeleton3D targetSkeleton, Dictionary<HumanoidBone, int> boneMap)
-	{
-		if (!boneMap.TryGetValue(HumanoidBone.Hips, out int hipBoneIdx)) return 1.0f;
-
-		Transform3D hipRest = targetSkeleton.GetBoneRest(hipBoneIdx);
-		float targetHipHeight = MathF.Abs(hipRest.Origin.Y);
-
-		if (targetHipHeight > 0.01f)
-		{
-			return targetHipHeight / 1.0f;
-		}
-
-		return 1.0f;
-	}
-
 	private static void ProcessTrack(
 		GAnimation godotAnim,
 		RealmAnimationBoneTrack track,
@@ -363,11 +353,14 @@ public static class AnimationRetargetingService
 		string skelPathStr,
 		bool isDeath,
 		RealmAnimationData animData,
-		float hipHeightRatio)
+		float hipHeightRatio,
+		Vector3 hipRestOrigin,
+		HumanoidAnimationRetargeter retargeter,
+		Dictionary<float, Quaternion[]> rotationPoseCache)
 	{
 		if (track == null || string.IsNullOrEmpty(track.BoneName)) return;
 
-		if (!DetermineTargetBone(track, targetSkeleton, boneMap, out var canonicalBone, out string targetBoneName))
+		if (!ResolveTargetBone(track, targetSkeleton, boneMap, out var canonicalBone, out int targetBoneIndex, out string targetBoneName))
 		{
 			return;
 		}
@@ -377,41 +370,54 @@ public static class AnimationRetargetingService
 
 		if (isHips)
 		{
-			ProcessPositionTrack(godotAnim, track, boneTrackPath, isDeath, animData, hipHeightRatio);
+			ProcessPositionTrack(godotAnim, track, boneTrackPath, isDeath, animData, hipHeightRatio, hipRestOrigin);
 		}
 
-		ProcessRotationTrack(godotAnim, track, boneTrackPath);
+		if (canonicalBone.HasValue && retargeter.HasSourceRotationTrack(canonicalBone.Value))
+		{
+			ProcessRetargetedRotationTrack(godotAnim, track, boneTrackPath, targetBoneIndex, retargeter, rotationPoseCache);
+		}
+		else
+		{
+			ProcessRotationTrack(godotAnim, track, boneTrackPath);
+		}
+
 		ProcessScaleTrack(godotAnim, track, boneTrackPath);
 	}
 
-	private static bool DetermineTargetBone(RealmAnimationBoneTrack track, Skeleton3D targetSkeleton, Dictionary<HumanoidBone, int> boneMap, out HumanoidBone canonicalBone, out string targetBoneName)
+	private static bool ResolveTargetBone(
+		RealmAnimationBoneTrack track,
+		Skeleton3D targetSkeleton,
+		Dictionary<HumanoidBone, int> boneMap,
+		out HumanoidBone? canonicalBone,
+		out int targetBoneIndex,
+		out string targetBoneName)
 	{
-		int targetBoneIndex = -1;
+		canonicalBone = null;
+		targetBoneIndex = -1;
 		targetBoneName = string.Empty;
-		canonicalBone = HumanoidBone.Hips;
 
-		if (HumanoidBoneMapper.TryMapToCanonical(track.BoneName, out canonicalBone))
+		if (HumanoidBoneMapper.TryMapToCanonical(track.BoneName, out HumanoidBone mappedCanonical))
 		{
-			if (boneMap.TryGetValue(canonicalBone, out int mappedIdx))
+			if (boneMap.TryGetValue(mappedCanonical, out int mappedIdx))
 			{
+				canonicalBone = mappedCanonical;
 				targetBoneIndex = mappedIdx;
 				targetBoneName = targetSkeleton.GetBoneName(mappedIdx);
+				return !string.IsNullOrEmpty(targetBoneName);
 			}
 		}
 
-		if (targetBoneIndex < 0)
+		targetBoneIndex = targetSkeleton.FindBone(track.BoneName);
+		if (targetBoneIndex >= 0)
 		{
-			targetBoneIndex = targetSkeleton.FindBone(track.BoneName);
-			if (targetBoneIndex >= 0)
-			{
-				targetBoneName = targetSkeleton.GetBoneName(targetBoneIndex);
-			}
+			targetBoneName = targetSkeleton.GetBoneName(targetBoneIndex);
 		}
 
 		return targetBoneIndex >= 0 && !string.IsNullOrEmpty(targetBoneName);
 	}
 
-	private static void ProcessPositionTrack(GAnimation godotAnim, RealmAnimationBoneTrack track, NodePath boneTrackPath, bool isDeath, RealmAnimationData animData, float hipHeightRatio)
+	private static void ProcessPositionTrack(GAnimation godotAnim, RealmAnimationBoneTrack track, NodePath boneTrackPath, bool isDeath, RealmAnimationData animData, float hipHeightRatio, Vector3 hipRestOrigin)
 	{
 		if (track.PositionKeys == null || track.PositionKeys.Length == 0) return;
 
@@ -431,7 +437,7 @@ public static class AnimationRetargetingService
 			totalDuration = animData.Duration;
 		}
 
-		InsertPositionKeys(godotAnim, track, posTrackIdx, totalDuration, firstKey, driftX, driftZ, hipHeightRatio);
+		InsertPositionKeys(godotAnim, track, posTrackIdx, totalDuration, firstKey, driftX, driftZ, hipHeightRatio, hipRestOrigin);
 	}
 
 	private static void InsertPositionKeys(
@@ -442,7 +448,8 @@ public static class AnimationRetargetingService
 		RealmKeyframeVector3 firstKey,
 		float driftX,
 		float driftZ,
-		float hipHeightRatio)
+		float hipHeightRatio,
+		Vector3 hipRestOrigin)
 	{
 		var basePos = track.PositionKeys[0];
 
@@ -457,7 +464,33 @@ public static class AnimationRetargetingService
 			float dy = (key.Y - basePos.Y) * hipHeightRatio;
 			float dz = localZ * hipHeightRatio;
 
-			godotAnim.PositionTrackInsertKey(posTrackIdx, key.Time, new Vector3(dx, dy, dz));
+			godotAnim.PositionTrackInsertKey(posTrackIdx, key.Time, new Vector3(hipRestOrigin.X + dx, hipRestOrigin.Y + dy, hipRestOrigin.Z + dz));
+		}
+	}
+
+	private static void ProcessRetargetedRotationTrack(
+		GAnimation godotAnim,
+		RealmAnimationBoneTrack track,
+		NodePath boneTrackPath,
+		int targetBoneIndex,
+		HumanoidAnimationRetargeter retargeter,
+		Dictionary<float, Quaternion[]> rotationPoseCache)
+	{
+		if (track.RotationKeys == null || track.RotationKeys.Length == 0) return;
+
+		int rotTrackIdx = godotAnim.AddTrack(GAnimation.TrackType.Rotation3D);
+		godotAnim.TrackSetPath(rotTrackIdx, boneTrackPath);
+		godotAnim.TrackSetInterpolationType(rotTrackIdx, GAnimation.InterpolationType.Linear);
+
+		foreach (var key in track.RotationKeys)
+		{
+			if (!rotationPoseCache.TryGetValue(key.Time, out Quaternion[]? localPose))
+			{
+				localPose = retargeter.ComputeTargetLocalRotations(key.Time);
+				rotationPoseCache[key.Time] = localPose;
+			}
+
+			godotAnim.RotationTrackInsertKey(rotTrackIdx, key.Time, localPose[targetBoneIndex]);
 		}
 	}
 
