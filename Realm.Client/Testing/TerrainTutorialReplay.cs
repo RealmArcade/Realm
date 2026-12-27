@@ -30,7 +30,8 @@ public partial class TerrainTutorialReplay : Node
 	private const float SmallCursorZoomScale = 0.5f;
 	private const float LargePanDistanceFactor = 1.25f;
 	private const float CameraHeightSettleToleranceFraction = 0.005f;
-	private const float ReplayCameraZoomSpeed = 30f;
+	private const float ReplayCameraZoomSpeed = 15f;
+	private const float ReplayCameraPanSpeedMultiplier = 8f;
 
 	private enum CameraPanPhase
 	{
@@ -79,6 +80,11 @@ public partial class TerrainTutorialReplay : Node
 	private float _baseCameraHeight;
 	private float _overviewCameraHeight;
 	private float _cursorZoomHeight;
+	private bool _cameraZoomAnimating;
+	private float _cameraZoomStartHeight;
+	private float _cameraZoomTargetHeight;
+	private float _cameraZoomElapsed;
+	private float _cameraZoomDuration;
 	private CameraPanPhase _cameraPanPhase;
 	private float _labelRemaining;
 	private float _lastProcessDelta;
@@ -411,6 +417,11 @@ public partial class TerrainTutorialReplay : Node
 		_overviewCameraHeight = Math.Max(_baseCameraHeight, mapSpan * 0.85f);
 		_cursorZoomHeight = ComputeCursorZoomHeight(2f);
 		_cameraPanPhase = CameraPanPhase.None;
+		_cameraZoomAnimating = false;
+		_cameraZoomStartHeight = _cursorZoomHeight;
+		_cameraZoomTargetHeight = _cursorZoomHeight;
+		_cameraZoomElapsed = 0f;
+		_cameraZoomDuration = 0f;
 		camera.ZoomSpeed = ReplayCameraZoomSpeed;
 		camera.MaxZoom = Math.Max(camera.MaxZoom, _baseCameraHeight);
 		camera.TargetHeight = _cursorZoomHeight;
@@ -450,6 +461,12 @@ public partial class TerrainTutorialReplay : Node
 
 		float deltaSeconds = (float)(delta * _playbackSpeed);
 		float realDeltaSeconds = (float)delta;
+		CameraControl? camera = GameContext.Host?.MainCamera;
+		if (camera != null)
+		{
+			AdvanceReplayCameraZoom(camera, realDeltaSeconds);
+		}
+
 		if (_eventIndex < _replay.Events.Count)
 		{
 			TerrainTutorialEvent nextEvent = _replay.Events[_eventIndex];
@@ -653,10 +670,61 @@ public partial class TerrainTutorialReplay : Node
 			return;
 		}
 
-		if (Mathf.Abs(camera.TargetHeight - _cursorZoomHeight) > 0.001f)
+		SetReplayCameraZoomTarget(camera, _cursorZoomHeight);
+	}
+
+	private void SetReplayCameraZoomTarget(CameraControl camera, float targetHeight)
+	{
+		if (_cameraZoomAnimating && Mathf.Abs(_cameraZoomTargetHeight - targetHeight) <= 0.001f)
 		{
-			camera.TargetHeight = _cursorZoomHeight;
+			return;
 		}
+
+		float startHeight = _cameraZoomAnimating ? camera.CurrentHeight : camera.Position.Y;
+		if (Mathf.Abs(startHeight - targetHeight) <= 0.001f)
+		{
+			ApplyReplayCameraZoomHeight(camera, targetHeight);
+			_cameraZoomAnimating = false;
+			_cameraZoomTargetHeight = targetHeight;
+			return;
+		}
+
+		_cameraZoomAnimating = true;
+		_cameraZoomStartHeight = startHeight;
+		_cameraZoomTargetHeight = targetHeight;
+		_cameraZoomElapsed = 0f;
+		float tolerance = Mathf.Max(0.05f, targetHeight * CameraHeightSettleToleranceFraction);
+		float referenceRate = ReplayCameraZoomSpeed * 0.55f;
+		float duration = Mathf.Log(1f + Mathf.Abs(targetHeight - startHeight) / tolerance) / referenceRate;
+		_cameraZoomDuration = Mathf.Max(0.2f, duration);
+		ApplyReplayCameraZoomHeight(camera, startHeight);
+	}
+
+	private void AdvanceReplayCameraZoom(CameraControl camera, float deltaSeconds)
+	{
+		if (!_cameraZoomAnimating)
+		{
+			return;
+		}
+
+		_cameraZoomElapsed += deltaSeconds;
+		float t = Mathf.Clamp(_cameraZoomElapsed / _cameraZoomDuration, 0f, 1f);
+		float eased = t * t * (3f - 2f * t);
+		float height = Mathf.Lerp(_cameraZoomStartHeight, _cameraZoomTargetHeight, eased);
+		ApplyReplayCameraZoomHeight(camera, height);
+		if (t >= 1f)
+		{
+			_cameraZoomAnimating = false;
+		}
+	}
+
+	private static void ApplyReplayCameraZoomHeight(CameraControl camera, float height)
+	{
+		camera.TargetHeight = height;
+		camera.CurrentHeight = height;
+		Vector3 position = camera.Position;
+		position.Y = height;
+		camera.Position = position;
 	}
 
 	private bool IsWorldTargetInsideSafeView(CameraControl camera, Vector3 targetWorld, Vector2 viewportSize, out Vector2 targetScreen)
@@ -672,16 +740,15 @@ public partial class TerrainTutorialReplay : Node
 		       && targetScreen.Y <= viewportSize.Y - marginY;
 	}
 
-	private static bool IsCameraHeightSettled(CameraControl camera, float targetHeight)
+	private bool IsCameraHeightSettled(CameraControl camera, float targetHeight)
 	{
-		float currentTargetHeight = camera.TargetHeight;
-		if (targetHeight > currentTargetHeight + 0.01f)
+		if (_cameraZoomAnimating)
 		{
 			return false;
 		}
 
-		float tolerance = Mathf.Max(0.05f, currentTargetHeight * CameraHeightSettleToleranceFraction);
-		return Mathf.Abs(camera.CurrentHeight - currentTargetHeight) <= tolerance;
+		float tolerance = Mathf.Max(0.05f, targetHeight * CameraHeightSettleToleranceFraction);
+		return Mathf.Abs(camera.CurrentHeight - targetHeight) <= tolerance;
 	}
 
 	private bool EnsureWorldTargetVisible(TerrainTutorialEvent tutorialEvent, float deltaSeconds, bool allowPan)
@@ -699,6 +766,11 @@ public partial class TerrainTutorialReplay : Node
 			return allowPan && AdvanceCameraPan(camera, targetWorld, deltaSeconds, viewportSize);
 		}
 
+		if (_cameraZoomAnimating)
+		{
+			return false;
+		}
+
 		if (!IsCameraHeightSettled(camera, _cursorZoomHeight))
 		{
 			if (!allowPan)
@@ -706,11 +778,7 @@ public partial class TerrainTutorialReplay : Node
 				return false;
 			}
 
-			if (Mathf.Abs(camera.TargetHeight - _cursorZoomHeight) > 0.001f)
-			{
-				camera.TargetHeight = _cursorZoomHeight;
-			}
-
+			SetReplayCameraZoomTarget(camera, _cursorZoomHeight);
 			return false;
 		}
 
@@ -736,7 +804,7 @@ public partial class TerrainTutorialReplay : Node
 		if (worldDistance > Mathf.Max(30f, camera.CurrentHeight * LargePanDistanceFactor))
 		{
 			_cameraPanPhase = CameraPanPhase.ZoomOut;
-			camera.TargetHeight = _overviewCameraHeight;
+			SetReplayCameraZoomTarget(camera, _overviewCameraHeight);
 			return AdvanceCameraPan(camera, targetWorld, deltaSeconds, viewportSize);
 		}
 
@@ -748,7 +816,7 @@ public partial class TerrainTutorialReplay : Node
 	{
 		if (_cameraPanPhase == CameraPanPhase.ZoomOut)
 		{
-			camera.TargetHeight = _overviewCameraHeight;
+			SetReplayCameraZoomTarget(camera, _overviewCameraHeight);
 			if (!IsCameraHeightSettled(camera, _overviewCameraHeight))
 			{
 				return false;
@@ -767,7 +835,7 @@ public partial class TerrainTutorialReplay : Node
 			if (worldDelta.Length() <= stopDistance)
 			{
 				_cameraPanPhase = CameraPanPhase.ZoomIn;
-				camera.TargetHeight = _cursorZoomHeight;
+				SetReplayCameraZoomTarget(camera, _cursorZoomHeight);
 				camera.FocusOnPosition(targetWorld);
 				return false;
 			}
@@ -778,7 +846,7 @@ public partial class TerrainTutorialReplay : Node
 
 		if (_cameraPanPhase == CameraPanPhase.ZoomIn)
 		{
-			camera.TargetHeight = _cursorZoomHeight;
+			SetReplayCameraZoomTarget(camera, _cursorZoomHeight);
 			camera.FocusOnPosition(targetWorld);
 			if (!IsCameraHeightSettled(camera, _cursorZoomHeight))
 			{
@@ -813,7 +881,7 @@ public partial class TerrainTutorialReplay : Node
 	{
 		float maxZoom = camera.MaxZoom * 5f;
 		float zoomFactor = Mathf.Clamp(camera.CurrentHeight / maxZoom, 0.2f, 3f);
-		float speed = camera.MoveSpeed * Mathf.Lerp(0.5f, 1.5f, zoomFactor);
+		float speed = camera.MoveSpeed * Mathf.Lerp(0.5f, 1.5f, zoomFactor) * ReplayCameraPanSpeedMultiplier;
 		Vector3 position = camera.Position + direction * speed * deltaSeconds;
 		GameHost? editor = GameContext.Host;
 		if (editor != null)
