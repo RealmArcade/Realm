@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
@@ -131,7 +131,7 @@ public static class Migration_0_0_4_TemplateDefaults
 
 	private static string GetVisualMode(string fileName)
 	{
-		return fileName.EndsWith(".rmesh", StringComparison.OrdinalIgnoreCase) ? "3D Mesh (.rmesh)" : "GroundPlane";
+		return fileName.EndsWith(".rmesh", StringComparison.OrdinalIgnoreCase) ? "Mesh" : "GroundPlane";
 	}
 
 	private static void EnsureBuildingTemplate(JsonObject templatesObj, string fileName, string slug)

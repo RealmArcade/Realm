@@ -29,7 +29,7 @@ public abstract class PlaceableMetadata
 	public string? IconPath { get; set; }
 
 	[SchemaDescription("How the model is laid out in the world, such as standing on the ground plane or lying flat as a decal.")]
-	public string VisualMode { get; set; } = "GroundPlane";
+	public string VisualMode { get; set; } = "Mesh";
 
 	[SchemaDescription("The multiplier applied to the model's authored size when it is drawn on the battlefield.")]
 	public virtual float Scale { get; set; } = 1.0f;

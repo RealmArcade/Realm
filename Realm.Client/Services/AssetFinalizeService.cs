@@ -943,6 +943,7 @@ public static class AssetFinalizeService
 			string templateId = TemplateIDHelper.NormalizeTemplateID("unit", templateBaseName);
 			bool updated = metadata.UpdateUnit(templateId, unit =>
 			{
+				unit.VisualMode = "Mesh";
 				if (float.IsFinite(minY) && Math.Abs(minY) > 0.0001f) unit.YOffset = ModelCache.RestingOffsetFor(minY, unit.Scale);
 				return unit;
 			});
@@ -954,6 +955,7 @@ public static class AssetFinalizeService
 					Name = templateBaseName,
 					Description = string.Empty,
 					ModelPath = fileName,
+					VisualMode = "Mesh",
 					Scale = defaultScale,
 					YOffset = autoYOffset,
 					PathingType = 9,
@@ -969,6 +971,7 @@ public static class AssetFinalizeService
 			string templateId = TemplateIDHelper.NormalizeTemplateID("building", templateBaseName);
 			bool updated = metadata.UpdateBuilding(templateId, building =>
 			{
+				building.VisualMode = "Mesh";
 				if (float.IsFinite(minY) && Math.Abs(minY) > 0.0001f) building.YOffset = ModelCache.RestingOffsetFor(minY, building.Scale);
 				return building;
 			});
@@ -980,6 +983,7 @@ public static class AssetFinalizeService
 					Name = templateBaseName,
 					Description = string.Empty,
 					ModelPath = fileName,
+					VisualMode = "Mesh",
 					Scale = defaultScale,
 					YOffset = autoYOffset,
 					PathingType = 32,
@@ -1016,6 +1020,7 @@ public static class AssetFinalizeService
 		string propTemplateId = TemplateIDHelper.NormalizeTemplateID("prop", templateBaseName);
 		bool propUpdated = metadata.UpdateProp(propTemplateId, prop =>
 		{
+			prop.VisualMode = "Mesh";
 			if (float.IsFinite(minY) && Math.Abs(minY) > 0.0001f) prop.YOffset = ModelCache.RestingOffsetFor(minY, prop.Scale);
 			return prop;
 		});
@@ -1027,6 +1032,7 @@ public static class AssetFinalizeService
 				Name = templateBaseName,
 				Description = string.Empty,
 				ModelPath = fileName,
+				VisualMode = "Mesh",
 				Scale = defaultScale,
 				YOffset = autoYOffset,
 				PathingType = 255,
