@@ -120,6 +120,8 @@ namespace Realm.Client.UI
 
 				ApplyThemeStyles();
 
+				SetupVoiceCallPanel();
+
 				RestoreEditorSessionAfterReady();
 			}
 			catch (Exception ex)

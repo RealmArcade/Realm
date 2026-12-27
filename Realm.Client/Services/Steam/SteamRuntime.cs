@@ -18,6 +18,7 @@ public partial class SteamRuntime : Node
 	{
 		GameContext.Steam.Start();
 		GameContext.Steam.LobbyInviteAccepted += OnLobbyInviteAccepted;
+		GameContext.VoiceCalls.InitializeAudio(this);
 		ReadConnectLobbyArgument();
 
 		SetProcess(true);
@@ -27,6 +28,7 @@ public partial class SteamRuntime : Node
 	{
 		GameContext.Steam.Pump();
 		GameContext.Steam.RefreshPresence();
+		GameContext.VoiceCalls.Pump();
 		JoinPendingInvite();
 	}
 
@@ -35,6 +37,7 @@ public partial class SteamRuntime : Node
 		if (what == NotificationWMCloseRequest || what == NotificationExitTree)
 		{
 			GameContext.Steam.LobbyInviteAccepted -= OnLobbyInviteAccepted;
+			GameContext.VoiceCalls.Shutdown();
 			GameContext.Steam.ClearPresence();
 			GameContext.Steam.Stop();
 		}

@@ -127,4 +127,13 @@ public static class UnicodeIcons
 	public static readonly string ID_CARD = char.ConvertFromUtf32(0xF2C2);
 	public static readonly string SCALE = char.ConvertFromUtf32(0xF24E);
 	public static readonly string WIFI = char.ConvertFromUtf32(0xF1EB);
+	public static readonly string PHONE = char.ConvertFromUtf32(0xF095);
+	public static readonly string PHONE_VOLUME = char.ConvertFromUtf32(0xF2A0);
+	public static readonly string PHONE_SLASH = char.ConvertFromUtf32(0xF3DD);
+	public static readonly string PHONE_HANGUP = char.ConvertFromUtf32(0xF095);
+	public static readonly string MICROPHONE = char.ConvertFromUtf32(0xF130);
+	public static readonly string MICROPHONE_SLASH = char.ConvertFromUtf32(0xF131);
+	public static readonly string USER_PLUS = char.ConvertFromUtf32(0xF234);
+	public static readonly string USER_MINUS = char.ConvertFromUtf32(0xF503);
+	public static readonly string SYNC = char.ConvertFromUtf32(0xF2F1);
 }

@@ -74,6 +74,10 @@ namespace Realm.Client.Services
 
 		public static SteamService Steam => _steam ??= new SteamService();
 
+		private static SteamVoiceCallService? _voiceCalls;
+
+		public static SteamVoiceCallService VoiceCalls => _voiceCalls ??= new SteamVoiceCallService();
+
 		public static ReplayPlaybackManager ReplayPlayback => _replayPlayback ??= new ReplayPlaybackManager();
 
 		private static LocalAuthority? _localAuthority;
@@ -259,6 +263,8 @@ namespace Realm.Client.Services
 
 		public static void Dispose()
 		{
+			VoiceCalls.Shutdown();
+
 			EndScreenScope();
 
 			_globalScope.Dispose();

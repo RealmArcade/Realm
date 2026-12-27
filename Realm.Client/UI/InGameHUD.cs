@@ -242,8 +242,16 @@ public partial class InGameHUD : Control
 		ApplySavedHudVisibilityOverrides();
 		SubscribeToLobbyCountdown();
 		SetupPlaytestVoteChip();
+		SetupVoiceCallPanel();
 
 		GameContext.Host?.OnInGameHudReady();
+	}
+
+	private VoiceCallPanel? _voiceCallPanel;
+
+	private void SetupVoiceCallPanel()
+	{
+		_voiceCallPanel = VoiceCallPanel.Create(this, 12f);
 	}
 
 	private PlaytestVoteChip? _playtestVoteChip;
