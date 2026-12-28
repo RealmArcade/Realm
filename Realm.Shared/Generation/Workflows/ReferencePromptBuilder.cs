@@ -47,11 +47,11 @@ public static class ReferencePromptBuilder
 		Use a plain pure white background, even flat lighting with no cast shadows, no ground plane, no extra objects and no text.
 		""";
 
-	private const string EnhanceInstruction = "You rewrite prompts for a game asset reference image generator. Rewrite the prompt below into one vivid, detailed prompt. Keep all hard requirements: isolated object, plain pure white background, centered, full object visible, no text, no watermark, no additional objects, and any team-color neon magenta (#FF00FF) accent requirement. Do not add scenery, borders or characters that are not in the prompt. Return only the rewritten prompt with no extra words.";
+	private const string EnhanceInstruction = "You rewrite prompts for a game asset reference image generator. Rewrite the prompt below into one vivid, detailed prompt. Keep all hard requirements: isolated object, plain pure white background, centered, full object visible, no text, no watermark, no additional objects, and any team-color accent color requirement. Do not add scenery, borders or characters that are not in the prompt. Return only the rewritten prompt with no extra words.";
 
 	private const string QualitySuffix = "Plain pure white background, no ground plane, no cast shadow, no border, no text, no watermark, no additional objects, soft even studio lighting, crisp focus, game asset reference image.";
 	private const string ModelRenderPrefix = "Front-facing orthographic render of a 3d RTS model game asset with centered composition filling frame against transparent background with even ambient diffuse lighting rendering albedo without shadows or highlights, using vibrant bold limited palette high-contrast colors, exaggerated proportions, clean lines, stylized, simplified textures, matte surface.";
-	private const string TeamColorInstruction = "Pick one specific small minor accent piece of the composition to act as the team-color placeholder and specify that this piece exclusively is to be colored in vibrant neon magenta (#FF00FF).";
+	private const string DefaultTeamColorHex = "#FF00FF";
 
 	private const string SciFiStylePrefix = "Sci-Fi style:";
 	private const string MedievalFantasyStylePrefix = "Medieval_Fantasy style:";
@@ -61,6 +61,7 @@ public static class ReferencePromptBuilder
 	public static IReadOnlyList<PromptOptionGroup> Groups { get; } =
 	[
 		new PromptOptionGroup("style", "Style", [
+			new PromptOption("None", string.Empty),
 			new PromptOption("Sci-Fi", SciFiStylePrefix + " futuristic science fiction design with advanced technology and sleek metallic surfaces."),
 			new PromptOption("Medieval_Fantasy", MedievalFantasyStylePrefix + " classic medieval high fantasy design with hand-crafted materials and heraldic details."),
 			new PromptOption("Anime", AnimeStylePrefix + " cel-shaded anime illustration with clean linework, expressive shapes and vibrant colors."),
@@ -68,11 +69,12 @@ public static class ReferencePromptBuilder
 		]),
 		new PromptOptionGroup("gender", "Gender", [
 			new PromptOption("Male", "Male character."),
-			new PromptOption("Female", "Female character.")
+			new PromptOption("Female", "Female character."),
+			new PromptOption("Random", string.Empty)
 		])
 	];
 
-	public static string BuildBasePrompt(ReferenceAssetKind kind, string subject, bool teamColorMask = true)
+	public static string BuildBasePrompt(ReferenceAssetKind kind, string subject, bool teamColorMask = true, string teamColorHex = DefaultTeamColorHex)
 	{
 		string defaultSubject = kind switch
 		{
@@ -83,8 +85,9 @@ public static class ReferencePromptBuilder
 			_ => "a fantasy game prop"
 		};
 		string cleanSubject = string.IsNullOrWhiteSpace(subject) ? defaultSubject : subject.Trim();
+		string normalizedTeamColorHex = NormalizeHexColor(teamColorHex);
 		string teamColorAccent = teamColorMask && kind is ReferenceAssetKind.Character or ReferenceAssetKind.Building
-			? " " + TeamColorInstruction
+			? " " + BuildTeamColorInstruction(normalizedTeamColorHex)
 			: string.Empty;
 
 		if (kind == ReferenceAssetKind.Character)
@@ -110,27 +113,29 @@ public static class ReferencePromptBuilder
 		return $"{ModelRenderPrefix} Create a single fantasy RTS game prop for 3D reconstruction: {cleanSubject}. The object is centered, fully visible, seen from the front with a slight three-quarter turn.";
 	}
 
-	public static IReadOnlyList<string> Expand(ReferenceAssetKind kind, string subject, IReadOnlyDictionary<string, IReadOnlyList<string>> selectedOptionValues, bool randomizeOrder = false, bool teamColorMask = true)
+	public static IReadOnlyList<string> Expand(ReferenceAssetKind kind, string subject, IReadOnlyDictionary<string, IReadOnlyList<string>> selectedOptionValues, bool randomizeOrder = false, bool teamColorMask = true, string teamColorHex = DefaultTeamColorHex)
 	{
-		string basePrompt = BuildBasePrompt(kind, subject, teamColorMask);
-		var selectedFragments = new List<IReadOnlyList<string>>();
+		string basePrompt = BuildBasePrompt(kind, subject, teamColorMask, teamColorHex);
+		var fragments = new List<string>();
 		if (kind == ReferenceAssetKind.Character)
 		{
 			PromptOptionGroup genderGroup = Groups.First(group => group.Key == "gender");
-			var selectedGenderFragments = new List<string>();
+			var concreteGenderOptions = genderGroup.Options
+				.Where(option => option.Value is "Male" or "Female")
+				.ToList();
+			var matchingGenders = new List<PromptOption>();
 			if (selectedOptionValues.TryGetValue("gender", out IReadOnlyList<string>? selectedGenders) && selectedGenders.Count > 0)
 			{
-				selectedGenderFragments = genderGroup.Options
-					.Where(option => selectedGenders.Contains(option.Value))
-					.Select(option => option.Fragment)
+				matchingGenders = concreteGenderOptions
+					.Where(option => selectedGenders.Contains(option.Value, StringComparer.OrdinalIgnoreCase))
 					.ToList();
 			}
-			if (selectedGenderFragments.Count == 0)
+			if (matchingGenders.Count == 0)
 			{
-				PromptOption randomGender = genderGroup.Options[Random.Shared.Next(genderGroup.Options.Count)];
-				selectedGenderFragments.Add(randomGender.Fragment);
+				matchingGenders.Add(concreteGenderOptions[Random.Shared.Next(concreteGenderOptions.Count)]);
 			}
-			selectedFragments.Add(selectedGenderFragments);
+			string genderFragment = matchingGenders[0].Fragment;
+			if (genderFragment.Length > 0) fragments.Add(genderFragment);
 		}
 
 		foreach (PromptOptionGroup group in Groups)
@@ -141,27 +146,43 @@ public static class ReferencePromptBuilder
 				continue;
 			}
 
-			List<string> fragments = group.Options
-				.Where(option => selectedValues.Contains(option.Value))
-				.Select(option => option.Fragment)
-				.ToList();
-			if (fragments.Count > 0) selectedFragments.Add(fragments);
-		}
-
-		var prompts = new List<string>();
-		ExpandRecursive(basePrompt, selectedFragments, 0, new List<string>(), prompts);
-		if (randomizeOrder && prompts.Count > 1)
-		{
-			for (int index = prompts.Count - 1; index > 0; index--)
+			PromptOption? selectedOption = group.Options.FirstOrDefault(option =>
+				selectedValues.Contains(option.Value, StringComparer.OrdinalIgnoreCase));
+			if (selectedOption != null && selectedOption.Fragment.Length > 0)
 			{
-				int swapIndex = Random.Shared.Next(index + 1);
-				(prompts[index], prompts[swapIndex]) = (prompts[swapIndex], prompts[index]);
+				fragments.Add(selectedOption.Fragment);
 			}
 		}
-		return prompts;
+
+		var parts = new List<string> { basePrompt };
+		parts.AddRange(fragments.Where(fragment => fragment.Length > 0));
+		parts.Add(QualitySuffix);
+		return [string.Join(" ", parts)];
 	}
 
 	public static string BuildEnhancementRequest(string prompt) => $"{EnhanceInstruction}\n\nPrompt: {prompt}";
+
+	private static string NormalizeHexColor(string? colorHex)
+	{
+		string trimmed = colorHex?.Trim() ?? string.Empty;
+		if (trimmed.Length == 0) return DefaultTeamColorHex;
+		string withoutHash = trimmed.StartsWith('#') ? trimmed[1..] : trimmed;
+		if (withoutHash.Length != 6) return DefaultTeamColorHex;
+		foreach (char character in withoutHash)
+		{
+			if (!Uri.IsHexDigit(character)) return DefaultTeamColorHex;
+		}
+		return "#" + withoutHash.ToUpperInvariant();
+	}
+
+	private static string BuildTeamColorInstruction(string teamColorHex)
+	{
+		if (string.Equals(teamColorHex, DefaultTeamColorHex, StringComparison.Ordinal))
+		{
+			return "Pick one specific small minor accent piece of the composition to act as the team-color placeholder and specify that this piece exclusively is to be colored in vibrant neon magenta (#FF00FF).";
+		}
+		return $"Pick one specific small minor accent piece of the composition to act as the team-color placeholder and specify that this piece exclusively is to be colored in vibrant {teamColorHex}. Do not use #FF00FF anywhere in the image.";
+	}
 
 	public static string NormalizeTags(string rawTags)
 	{
@@ -178,24 +199,5 @@ public static class ReferencePromptBuilder
 		}
 
 		return string.Join(", ", tags);
-	}
-
-	private static void ExpandRecursive(string basePrompt, List<IReadOnlyList<string>> selectedFragments, int groupIndex, List<string> currentFragments, List<string> prompts)
-	{
-		if (groupIndex >= selectedFragments.Count)
-		{
-			var parts = new List<string> { basePrompt };
-			parts.AddRange(currentFragments);
-			parts.Add(QualitySuffix);
-			prompts.Add(string.Join(" ", parts));
-			return;
-		}
-
-		foreach (string fragment in selectedFragments[groupIndex])
-		{
-			currentFragments.Add(fragment);
-			ExpandRecursive(basePrompt, selectedFragments, groupIndex + 1, currentFragments, prompts);
-			currentFragments.RemoveAt(currentFragments.Count - 1);
-		}
 	}
 }

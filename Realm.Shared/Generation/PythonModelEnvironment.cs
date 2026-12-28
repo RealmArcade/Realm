@@ -230,7 +230,7 @@ public static class PythonModelEnvironment
 
 	private static (int ExitCode, string Tail) RunCapturing(ProcessStartInfo psi, Action<string>? log)
 	{
-		AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
+		AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
 		using var process = new Process { StartInfo = psi };
 		var tail = new StringBuilder();
 		void AppendLine(string? line)
@@ -252,8 +252,8 @@ public static class PythonModelEnvironment
 			throw new InvalidOperationException($"Failed to start process: {psi.FileName}");
 		}
 
-		string? sessionId = AssetWorkflowQueue.CurrentSessionId;
-		GenerationProcess.RegisterSessionProcess(sessionId, process);
+		string? itemId = AssetWorkflowQueue.CurrentItemId;
+		GenerationProcess.RegisterItemProcess(itemId, process);
 		try
 		{
 			if (psi.RedirectStandardInput) process.StandardInput.Close();
@@ -267,7 +267,7 @@ public static class PythonModelEnvironment
 		}
 		finally
 		{
-			GenerationProcess.UnregisterSessionProcess(sessionId, process);
+			GenerationProcess.UnregisterItemProcess(itemId, process);
 		}
 	}
 

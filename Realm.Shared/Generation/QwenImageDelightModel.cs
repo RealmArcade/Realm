@@ -5,6 +5,7 @@ public record ImageDelightRequest(string InputImagePath, string OutputImagePath,
 public static class QwenImageDelightModel
 {
 	public const string ModelId = "qwen-image-2.1";
+	public const string RemoveTextPrompt = "Remove text";
 	public const int RecommendedVramMegabytes = 12288;
 
 	private const string DelightPrompt = """
@@ -18,6 +19,11 @@ public static class QwenImageDelightModel
 	public static GenerationResult Relight(ImageDelightRequest request, Action<string>? log = null)
 	{
 		return RunEdit(request.InputImagePath, DelightPrompt, request.OutputImagePath, request.Seed, 512, log);
+	}
+
+	public static GenerationResult RemoveText(string inputImagePath, string outputImagePath, long seed = -1, int resolution = 512, Action<string>? log = null)
+	{
+		return RunEdit(inputImagePath, RemoveTextPrompt, outputImagePath, seed, resolution, log);
 	}
 
 	private static GenerationResult RunEdit(string inputImagePath, string prompt, string outputImagePath, long seed, int resolution, Action<string>? log)

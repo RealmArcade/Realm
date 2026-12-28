@@ -185,11 +185,11 @@ public sealed class TopToolbarPanel
 		CollaborationButton.Name = "BtnCollaboration";
 		hooks.SetupButton(
 			CollaborationButton,
-			$"{UnicodeIcons.USERS} " + TranslationServer.Translate("COLLABORATE"),
+			UnicodeIcons.USERS,
 			() => hooks.OpenCollaboration(),
 			13,
 			"Open the collaboration dialog to host or join a shared map editing session");
-		CollaborationButton.CustomMinimumSize = new Vector2(0, 32);
+		CollaborationButton.CustomMinimumSize = new Vector2(36, 32);
 		hooks.StyleTopButton(CollaborationButton);
 		LocalizedText.BindTooltip(CollaborationButton, BuildCollaborationTooltip);
 

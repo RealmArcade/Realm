@@ -185,8 +185,8 @@ public static class NativeToolRunner
 			return (-1, string.Empty, $"Failed to start process: {toolFileName}");
 		}
 
-		string? sessionId = AssetWorkflowQueue.CurrentSessionId;
-		GenerationProcess.RegisterSessionProcess(sessionId, proc);
+		string? itemId = AssetWorkflowQueue.CurrentItemId;
+		GenerationProcess.RegisterItemProcess(itemId, proc);
 		try
 		{
 			Task<string> stderrTask = proc.StandardError.ReadToEndAsync();
@@ -202,7 +202,7 @@ public static class NativeToolRunner
 		}
 		finally
 		{
-			GenerationProcess.UnregisterSessionProcess(sessionId, proc);
+			GenerationProcess.UnregisterItemProcess(itemId, proc);
 		}
 	}
 
@@ -337,8 +337,8 @@ public static class NativeToolRunner
 			return (false, null, "Failed to start gltfpack process.");
 		}
 
-		string? sessionId = AssetWorkflowQueue.CurrentSessionId;
-		GenerationProcess.RegisterSessionProcess(sessionId, proc);
+		string? itemId = AssetWorkflowQueue.CurrentItemId;
+		GenerationProcess.RegisterItemProcess(itemId, proc);
 		try
 		{
 			Task<string> stderrTask = proc.StandardError.ReadToEndAsync();
@@ -362,7 +362,7 @@ public static class NativeToolRunner
 		}
 		finally
 		{
-			GenerationProcess.UnregisterSessionProcess(sessionId, proc);
+			GenerationProcess.UnregisterItemProcess(itemId, proc);
 		}
 	}
 

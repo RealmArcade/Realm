@@ -26,6 +26,14 @@ public static class AssetWorkflowVramRequirements
 		new("gemma4", "Gemma 4 E4B", GemmaModel.RecommendedVramMegabytes)
 	];
 
+	private static readonly WorkflowVramModel[] IconModels =
+	[
+		new("flux2-klein-9b", "FLUX.2 klein 9B", Flux2KleinImageModel.RecommendedVramMegabytes),
+		new("qwen-image-2.1", "Qwen-Image-2.1", QwenImageDelightModel.RecommendedVramMegabytes),
+		new("ben3", "BEN3", Ben3BackgroundRemovalModel.RecommendedVramMegabytes),
+		new("gemma4", "Gemma 4 E4B", GemmaModel.RecommendedVramMegabytes)
+	];
+
 	private static readonly WorkflowVramModel[] SoundEffectModels =
 	[
 		new("stable-audio-sfx", "Stable Audio 3 SFX", StableAudio3Model.RecommendedVramMegabytes(AudioModelKind.Sfx)),
@@ -49,7 +57,8 @@ public static class AssetWorkflowVramRequirements
 		IReadOnlyList<WorkflowVramModel> models = workflowKind switch
 		{
 			AssetWorkflowService.Reference3DWorkflowKind => Reference3DModels,
-			AssetWorkflowKinds.Decals or AssetWorkflowKinds.Tilesheets or AssetWorkflowKinds.Icons or AssetWorkflowKinds.SpellSpritesheets or AssetWorkflowKinds.Skyboxes or AssetWorkflowKinds.Ribbons or AssetWorkflowKinds.Vfx => ImageModels,
+			AssetWorkflowKinds.Icons => IconModels,
+			AssetWorkflowKinds.Decals or AssetWorkflowKinds.Tilesheets or AssetWorkflowKinds.SpellSpritesheets or AssetWorkflowKinds.Skyboxes or AssetWorkflowKinds.Ribbons or AssetWorkflowKinds.Vfx => ImageModels,
 			AssetWorkflowKinds.SoundEffects => SoundEffectModels,
 			AssetWorkflowKinds.Music => MusicModels,
 			AssetWorkflowKinds.VoiceLines => VoiceModels,

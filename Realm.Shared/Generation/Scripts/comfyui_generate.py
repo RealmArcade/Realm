@@ -103,8 +103,9 @@ def queue_graph(base_url: str, graph: dict, server_log: Path, timeout: float) ->
     raise RuntimeError(f"ComfyUI generation timed out after {int(timeout)}s.\n{tail_text(server_log)}")
 
 
-def history_file(entry: dict, node_id: str, output_dir: Path, extension: str | None = None) -> Path | None:
+def history_files(entry: dict, node_id: str, output_dir: Path, extension: str | None = None) -> list[Path]:
     node_output = entry.get("outputs", {}).get(str(node_id), {})
+    files = []
     for value in node_output.values():
         if not isinstance(value, list):
             continue
@@ -119,8 +120,13 @@ def history_file(entry: dict, node_id: str, output_dir: Path, extension: str | N
             subfolder = item.get("subfolder") or ""
             candidate = output_dir / subfolder / filename
             if candidate.exists():
-                return candidate
-    return None
+                files.append(candidate)
+    return files
+
+
+def history_file(entry: dict, node_id: str, output_dir: Path, extension: str | None = None) -> Path | None:
+    files = history_files(entry, node_id, output_dir, extension)
+    return files[0] if files else None
 
 
 def find_output(entry: dict, node_id: str, output_dir: Path, run_id: str, extension: str) -> Path:

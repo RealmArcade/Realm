@@ -125,7 +125,7 @@ public static class ImageDelightCommand
 {
 	public static int Execute(ImageDelightOptions options)
 	{
-		var result = QwenImageDelightModel.Relight(new ImageDelightRequest(options.Input, options.Output, options.Seed, options.Steps));
+		GenerationResult result = QwenImageDelightModel.Relight(new ImageDelightRequest(options.Input, options.Output, options.Seed, options.Steps));
 		if (!result.Success)
 		{
 			Console.Error.WriteLine($"Error: {result.Error}");

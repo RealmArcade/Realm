@@ -8,16 +8,33 @@ namespace Realm.Shared.Generation;
 
 public static class ComfyUiRuntime
 {
+	private const int ExistingServerWaitSeconds = 30;
+	private const int ServerReadyTimeoutSeconds = 300;
+
+	private class ComfyUiServer
+	{
+		public ComfyUiServer(Process process, string baseUrl, string inputDirectory, string outputDirectory, string serverLogPath)
+		{
+			Process = process;
+			BaseUrl = baseUrl;
+			InputDirectory = inputDirectory;
+			OutputDirectory = outputDirectory;
+			ServerLogPath = serverLogPath;
+		}
+
+		public Process Process { get; }
+		public string BaseUrl { get; }
+		public string InputDirectory { get; }
+		public string OutputDirectory { get; }
+		public string ServerLogPath { get; }
+	}
+
 	private static readonly object SyncRoot = new();
 	private static readonly object LogSyncRoot = new();
 	private static readonly HttpClient ProbeHttp = new() { Timeout = TimeSpan.FromSeconds(3) };
-	private static Process? _serverProcess;
+	private static ComfyUiServer? _server;
 	private static Thread? _warmupThread;
 	private static long _stopGeneration;
-	private static string? _baseUrl;
-	private static string? _inputDirectory;
-	private static string? _outputDirectory;
-	private static string? _serverLogPath;
 
 	static ComfyUiRuntime()
 	{
@@ -29,7 +46,7 @@ public static class ComfyUiRuntime
 		if (!PythonModelEnvironment.IsEnvironmentReady(PythonModelEnvironment.ComfyUiEnvironmentId)) return;
 		lock (SyncRoot)
 		{
-			if (_serverProcess is { HasExited: false } && !string.IsNullOrEmpty(_baseUrl) && IsServerReachable(_baseUrl))
+			if (_server != null && IsProcessAlive(_server.Process) && IsServerReachable(_server.BaseUrl))
 			{
 				return;
 			}
@@ -81,21 +98,18 @@ public static class ComfyUiRuntime
 	{
 		try
 		{
-			string baseUrl = EnsureServer(log);
+			ComfyUiServer server = EnsureServer(log);
 			List<string> scriptArguments =
 			[
 				"--task", task,
-				"--base-url", baseUrl,
-				"--input-dir", _inputDirectory!,
-				"--output-dir", _outputDirectory!,
-				"--server-log", _serverLogPath!
+				"--base-url", server.BaseUrl,
+				"--input-dir", server.InputDirectory,
+				"--output-dir", server.OutputDirectory,
+				"--server-log", server.ServerLogPath
 			];
 			scriptArguments.AddRange(arguments);
 			GenerationResult result = PythonModelEnvironment.RunPythonScript(PythonModelEnvironment.ComfyUiEnvironmentId, "comfyui_generate.py", scriptArguments, log);
-			if (!result.Success && _serverProcess is { HasExited: true })
-			{
-				ResetServerState();
-			}
+			if (!result.Success) ResetServerIfExited(server);
 			return result;
 		}
 		catch (Exception ex)
@@ -104,19 +118,64 @@ public static class ComfyUiRuntime
 		}
 	}
 
+	private static bool IsProcessAlive(Process process)
+	{
+		try
+		{
+			return !process.HasExited;
+		}
+		catch
+		{
+			return false;
+		}
+	}
+
+	private static void ResetServerIfExited(ComfyUiServer server)
+	{
+		lock (SyncRoot)
+		{
+			if (!ReferenceEquals(_server, server)) return;
+			if (!IsProcessAlive(server.Process)) ResetServerState();
+		}
+	}
+
 	private static bool IsStartCancelled(long? requiredStopGeneration)
 	{
 		return requiredStopGeneration.HasValue && requiredStopGeneration.Value != Volatile.Read(ref _stopGeneration);
 	}
 
-	private static string EnsureServer(Action<string>? log, long? requiredStopGeneration = null)
+	private static bool WaitForExistingServer(ComfyUiServer server, Action<string>? log, long? requiredStopGeneration)
+	{
+		if (!IsProcessAlive(server.Process)) return false;
+		if (IsServerReachable(server.BaseUrl)) return true;
+		log?.Invoke("[ComfyUI] Waiting for the shared ComfyUI runtime...");
+		DateTime deadline = DateTime.UtcNow.AddSeconds(ExistingServerWaitSeconds);
+		while (DateTime.UtcNow < deadline)
+		{
+			if (IsStartCancelled(requiredStopGeneration))
+			{
+				ResetServerState();
+				throw new OperationCanceledException();
+			}
+			if (!IsProcessAlive(server.Process)) return false;
+			if (IsServerReachable(server.BaseUrl)) return true;
+			Thread.Sleep(500);
+		}
+		return false;
+	}
+
+	private static ComfyUiServer EnsureServer(Action<string>? log, long? requiredStopGeneration = null)
 	{
 		lock (SyncRoot)
 		{
-			if (IsStartCancelled(requiredStopGeneration)) throw new OperationCanceledException();
-			if (_serverProcess is { HasExited: false } && !string.IsNullOrEmpty(_baseUrl) && IsServerReachable(_baseUrl))
+			if (IsStartCancelled(requiredStopGeneration))
 			{
-				return _baseUrl;
+				ResetServerState();
+				throw new OperationCanceledException();
+			}
+			if (_server != null && WaitForExistingServer(_server, log, requiredStopGeneration))
+			{
+				return _server;
 			}
 
 			ResetServerState();
@@ -178,13 +237,10 @@ public static class ComfyUiRuntime
 			if (psi.RedirectStandardInput) process.StandardInput.Close();
 			process.BeginOutputReadLine();
 			process.BeginErrorReadLine();
-			_serverProcess = process;
-			_baseUrl = baseUrl;
-			_inputDirectory = inputDirectory;
-			_outputDirectory = outputDirectory;
-			_serverLogPath = serverLogPath;
+			ComfyUiServer server = new(process, baseUrl, inputDirectory, outputDirectory, serverLogPath);
+			_server = server;
 
-			DateTime deadline = DateTime.UtcNow.AddSeconds(300);
+			DateTime deadline = DateTime.UtcNow.AddSeconds(ServerReadyTimeoutSeconds);
 			while (DateTime.UtcNow < deadline)
 			{
 				if (IsStartCancelled(requiredStopGeneration))
@@ -193,7 +249,7 @@ public static class ComfyUiRuntime
 					throw new OperationCanceledException();
 				}
 
-				if (process.HasExited)
+				if (!IsProcessAlive(process))
 				{
 					string tail = ReadTail(serverLogPath);
 					ResetServerState();
@@ -208,7 +264,7 @@ public static class ComfyUiRuntime
 						throw new OperationCanceledException();
 					}
 
-					return baseUrl;
+					return server;
 				}
 
 				Thread.Sleep(500);
@@ -216,19 +272,16 @@ public static class ComfyUiRuntime
 
 			string timeoutTail = ReadTail(serverLogPath);
 			ResetServerState();
-			throw new InvalidOperationException($"ComfyUI did not become ready in 300s.\n{timeoutTail}");
+			throw new InvalidOperationException($"ComfyUI did not become ready in {ServerReadyTimeoutSeconds}s.\n{timeoutTail}");
 		}
 	}
 
 	private static void ResetServerState()
 	{
-		Process? process = _serverProcess;
-		_serverProcess = null;
-		_baseUrl = null;
-		_inputDirectory = null;
-		_outputDirectory = null;
-		_serverLogPath = null;
-		if (process == null) return;
+		ComfyUiServer? server = _server;
+		_server = null;
+		if (server == null) return;
+		Process process = server.Process;
 		try
 		{
 			if (!process.HasExited)

@@ -41,7 +41,6 @@ namespace Realm.Client.UI
 	{
 		private void InitCoreServices()
 		{
-			GameContext.RegisterMapEditorHud(this);
 			GameContext.MetadataService.MetadataSaved += OnMetadataSaved;
 
 			UpdateFPSVisibility();
@@ -123,6 +122,8 @@ namespace Realm.Client.UI
 				ApplyThemeStyles();
 
 				SetupVoiceCallPanel();
+
+				GameContext.RegisterMapEditorHud(this);
 
 				RestoreEditorSessionAfterReady();
 			}

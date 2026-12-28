@@ -148,7 +148,14 @@ namespace Realm.Client.UI
 		private void UpdateControllers()
 		{
 			_topBarController?.Update(_viewModel);
-			_topToolbar?.UpdateAiAssetWorkflowUnreadAlerts(AssetWorkflowQueue.UnreadAlerts);
+			bool aiAssetWorkflowDialogOpen = _aiAssetWorkflowDialog != null
+				&& GodotObject.IsInstanceValid(_aiAssetWorkflowDialog)
+				&& _aiAssetWorkflowDialog.IsOpen;
+			if (aiAssetWorkflowDialogOpen)
+			{
+				AssetWorkflowQueue.UnreadAlerts = false;
+			}
+			_topToolbar?.UpdateAiAssetWorkflowUnreadAlerts(!aiAssetWorkflowDialogOpen && AssetWorkflowQueue.UnreadAlerts);
 			if (!_isDraggingSlider)
 			{
 				_brushSettingsController?.Update(_viewModel);

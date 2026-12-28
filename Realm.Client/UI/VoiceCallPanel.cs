@@ -15,10 +15,13 @@ public partial class VoiceCallPanel : PanelContainer
 
 	private const float FriendsRefreshInterval = 5.0f;
 
+	private const float ExpandedWidth = 272.0f;
+
+	private const float CollapsedWidth = 48.0f;
+
 	private SteamVoiceCallService Service => GameContext.VoiceCalls;
 
 	private HBoxContainer _headerRow = null!;
-	private Label _headerIcon = null!;
 	private Button _headerButton = null!;
 	private VBoxContainer _body = null!;
 	private Label _unavailableLabel = null!;
@@ -36,6 +39,8 @@ public partial class VoiceCallPanel : PanelContainer
 	private Label _emptyFriendsLabel = null!;
 
 	private bool _expanded;
+	private bool _anchored;
+	private float _rightOffset;
 	private float _refreshAccumulator = RefreshInterval;
 	private float _friendsRefreshAccumulator = FriendsRefreshInterval;
 	private string _participantsSignature = string.Empty;
@@ -62,13 +67,15 @@ public partial class VoiceCallPanel : PanelContainer
 
 	private void Build(float topOffset, float rightOffset, bool anchored)
 	{
+		_anchored = anchored;
+		_rightOffset = rightOffset;
 		if (anchored)
 		{
 			AnchorLeft = 1.0f;
 			AnchorRight = 1.0f;
 			AnchorTop = 0.0f;
 			AnchorBottom = 0.0f;
-			OffsetLeft = -(rightOffset + 272.0f);
+			OffsetLeft = -(rightOffset + CollapsedWidth);
 			OffsetRight = -rightOffset;
 			OffsetTop = topOffset;
 			OffsetBottom = topOffset;
@@ -77,12 +84,21 @@ public partial class VoiceCallPanel : PanelContainer
 		}
 		else
 		{
-			SizeFlagsHorizontal = SizeFlags.ExpandFill;
+			AnchorLeft = 0.0f;
+			AnchorRight = 0.0f;
+			AnchorTop = 0.0f;
+			AnchorBottom = 0.0f;
+			OffsetLeft = 0.0f;
+			OffsetRight = CollapsedWidth;
+			OffsetTop = 0.0f;
+			OffsetBottom = 0.0f;
+			GrowHorizontal = GrowDirection.End;
+			GrowVertical = GrowDirection.End;
 		}
 
 		ZIndex = 500;
 		MouseFilter = MouseFilterEnum.Stop;
-		AddThemeStyleboxOverride("panel", UIStyle.CreateCardPlate(new Color(0.10f, 0.11f, 0.14f, 0.92f), new Color(0.55f, 0.45f, 0.28f, 0.95f), 1, 6, 10, 10, 8, 8));
+		AddThemeStyleboxOverride("panel", UIStyle.CreateCardPlate(new Color(0.10f, 0.11f, 0.14f, 0.92f), new Color(0.55f, 0.45f, 0.28f, 0.95f), 1, 6, 10, 10, 6, 6));
 
 		var root = new VBoxContainer { Name = "VoiceCallRoot" };
 		root.AddThemeConstantOverride("separation", 6);
@@ -92,32 +108,23 @@ public partial class VoiceCallPanel : PanelContainer
 		_headerRow.AddThemeConstantOverride("separation", 6);
 		root.AddChild(_headerRow);
 
-		_headerIcon = new Label
-		{
-			Name = "VoiceCallHeaderIcon",
-			Text = UnicodeIcons.PHONE,
-			MouseFilter = MouseFilterEnum.Ignore,
-			VerticalAlignment = VerticalAlignment.Center
-		};
-		if (UIStyle.FontAwesome != null) _headerIcon.AddThemeFontOverride("font", UIStyle.FontAwesome);
-		_headerIcon.AddThemeFontSizeOverride("font_size", 12);
-		_headerIcon.AddThemeColorOverride("font_color", UIStyle.ColorGold);
-		_headerRow.AddChild(_headerIcon);
-
 		_headerButton = new Button
 		{
 			Name = "VoiceCallToggleButton",
+			Text = UnicodeIcons.PHONE,
+			TooltipText = TranslationServer.Translate("Voice"),
 			Flat = true,
-			Alignment = HorizontalAlignment.Left,
+			Alignment = HorizontalAlignment.Center,
+			CustomMinimumSize = new Vector2(28, 28),
 			FocusMode = FocusModeEnum.None,
 			SizeFlagsHorizontal = SizeFlags.ExpandFill
 		};
 		_headerButton.Set("icon_max_width", 0);
-		_headerButton.AddThemeFontSizeOverride("font_size", 12);
+		if (UIStyle.FontAwesome != null) _headerButton.AddThemeFontOverride("font", UIStyle.FontAwesome);
+		_headerButton.AddThemeFontSizeOverride("font_size", 14);
 		_headerButton.AddThemeColorOverride("font_color", UIStyle.ColorGold);
 		_headerButton.AddThemeColorOverride("font_hover_color", new Color(1f, 0.95f, 0.8f));
 		_headerButton.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
-		LocalizedText.Bind(_headerButton, RenderHeaderText);
 		_headerButton.Pressed += ToggleExpanded;
 		_headerRow.AddChild(_headerButton);
 
@@ -255,6 +262,7 @@ public partial class VoiceCallPanel : PanelContainer
 	{
 		_expanded = !_expanded;
 		_body.Visible = _expanded;
+		ApplyPanelWidth();
 		if (_expanded)
 		{
 			RefreshState();
@@ -267,8 +275,21 @@ public partial class VoiceCallPanel : PanelContainer
 		if (_expanded) return;
 		_expanded = true;
 		_body.Visible = true;
+		ApplyPanelWidth();
 		RefreshState();
 		RefreshFriends(force: true);
+	}
+
+	private void ApplyPanelWidth()
+	{
+		float width = _expanded ? ExpandedWidth : CollapsedWidth;
+		if (_anchored)
+		{
+			OffsetLeft = -(_rightOffset + width);
+			return;
+		}
+
+		OffsetRight = width;
 	}
 
 	private void ToggleMute()
@@ -292,7 +313,6 @@ public partial class VoiceCallPanel : PanelContainer
 			_unavailableLabel.Text = GameContext.Steam.UnavailableExplanation;
 			_incomingBox.Visible = false;
 			_activeBox.Visible = false;
-			_headerButton.Text = RenderHeaderText();
 			return;
 		}
 
@@ -322,8 +342,6 @@ public partial class VoiceCallPanel : PanelContainer
 			_endButton.Text = service.State == VoiceCallState.Calling ? TranslationServer.Translate("CANCEL CALL") : TranslationServer.Translate("END CALL");
 			RefreshParticipants(service);
 		}
-
-		_headerButton.Text = RenderHeaderText();
 	}
 
 	private void RefreshParticipants(SteamVoiceCallService service)
@@ -451,19 +469,6 @@ public partial class VoiceCallPanel : PanelContainer
 	{
 		Service.StartCall(steamId);
 		RefreshState();
-	}
-
-	private string RenderHeaderText()
-	{
-		SteamVoiceCallService service = Service;
-		string baseText = TranslationServer.Translate("VOICE");
-		if (!_expanded) return $"{baseText}  [+]";
-
-		if (!service.IsAvailable) return $"{baseText}  <->";
-		if (service.PendingIncomingCall != null) return $"{baseText}  ({TranslationServer.Translate("incoming call")})  [-]";
-		if (service.State == VoiceCallState.Calling) return $"{baseText}  ({TranslationServer.Translate("calling")})  [-]";
-		if (service.IsInCall) return $"{baseText}  ({string.Format(TranslationServer.Translate("{0} in call"), service.GetParticipants().Count)})  [-]";
-		return $"{baseText}  [-]";
 	}
 
 	private string RenderIncomingText()

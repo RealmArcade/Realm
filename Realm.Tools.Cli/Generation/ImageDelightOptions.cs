@@ -2,7 +2,7 @@ using CommandLine;
 
 namespace Realm.Tools.Cli;
 
-[Verb("image_delight", HelpText = "Relight an image into a neutral reference with Qwen-Image-2.1 Turbo.")]
+[Verb("image_delight", HelpText = "Remove lighting from an image into a neutral reference.")]
 public class ImageDelightOptions
 {
 	[Option('i', "input", Required = true, HelpText = "Input image path.")]

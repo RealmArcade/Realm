@@ -135,24 +135,32 @@ public partial class EditorService
 		if (prompts.Count == 0)
 			return new AiAssetGenerationLaunchResult(false, "No prompts were produced from the selected options.", sessionId ?? string.Empty, string.Empty, Array.Empty<string>());
 
-		string resolvedSessionId = ResolveWorkflowSession(sessionId, out AssetWorkflowSession? session, out string sessionError);
-		if (session == null)
-			return new AiAssetGenerationLaunchResult(false, sessionError, sessionId ?? string.Empty, string.Empty, prompts.ToArray());
-
-		List<string> fallbackPrompts = prompts;
-		string jobId = AssetWorkflowService.QueuePromptEnhancement(resolvedSessionId, fallbackPrompts, WorkflowJobPriority.Foreground, enhancedPrompts =>
+		string workspacePath = ResolveAiWorkspacePath();
+		string mapName = AssetWorkflowService.ResolveMapName(workspacePath);
+		string existingItemId = sessionId?.Trim() ?? string.Empty;
+		if (existingItemId.Length > 0)
 		{
-			if (AssetWorkflowSessionStore.IsDeleted(resolvedSessionId) || AssetWorkflowSessionStore.Load(resolvedSessionId) == null) return;
-			List<string> finalPrompts = enhancedPrompts != null && enhancedPrompts.Count > 0
-				? enhancedPrompts.Select(prompt => prompt.Trim()).Where(prompt => prompt.Length > 0).ToList()
-				: fallbackPrompts;
-			if (finalPrompts.Count > 0)
-			{
-				AssetWorkflowService.QueueReferenceImageBatch(resolvedSessionId, finalPrompts, WorkflowJobPriority.Foreground, 1024, 1024, kind.ToString());
-			}
-		});
+			AssetWorkflowItem? existingItem = AssetWorkflowQueueStore.GetItem(existingItemId);
+			if (existingItem == null)
+				return new AiAssetGenerationLaunchResult(false, $"Queued item '{existingItemId}' was not found.", existingItemId, string.Empty, prompts.ToArray());
+			if (!string.Equals(existingItem.WorkflowKind, AssetWorkflowService.Reference3DWorkflowKind, StringComparison.Ordinal))
+				return new AiAssetGenerationLaunchResult(false, $"Queued item '{existingItemId}' belongs to workflow '{existingItem.WorkflowKind}', not '{AssetWorkflowService.Reference3DWorkflowKind}'.", existingItemId, string.Empty, prompts.ToArray());
+		}
 
-		return new AiAssetGenerationLaunchResult(true, string.Empty, resolvedSessionId, jobId, prompts.ToArray());
+		string itemId = AssetWorkflowService.QueueReference3DReferenceStages(
+			existingItemId.Length > 0 ? existingItemId : null,
+			workspacePath,
+			mapName,
+			kind,
+			prompts,
+			riggedHumanoid: true,
+			width: 1024,
+			height: 1024,
+			priority: WorkflowJobPriority.Foreground);
+		if (string.IsNullOrEmpty(itemId))
+			return new AiAssetGenerationLaunchResult(false, "The queued item was not found, was cancelled, or could not be queued.", existingItemId, string.Empty, prompts.ToArray());
+
+		return new AiAssetGenerationLaunchResult(true, string.Empty, itemId, itemId, prompts.ToArray());
 	}
 
 	public AiAssetGenerationLaunchResult GenerateAiAsset(
@@ -174,23 +182,32 @@ public partial class EditorService
 			return new AiAssetGenerationLaunchResult(false, "Subject is empty.", sessionId ?? string.Empty, string.Empty, Array.Empty<string>());
 		}
 
-		string resolvedSessionId = ResolveWorkflowSession(sessionId, workflowKind, out AssetWorkflowSession? session, out string sessionError);
-		if (session == null)
+		string existingItemId = sessionId?.Trim() ?? string.Empty;
+		if (existingItemId.Length > 0)
 		{
-			return new AiAssetGenerationLaunchResult(false, sessionError, resolvedSessionId, string.Empty, Array.Empty<string>());
+			AssetWorkflowItem? existingItem = AssetWorkflowQueueStore.GetItem(existingItemId);
+			if (existingItem == null)
+				return new AiAssetGenerationLaunchResult(false, $"Queued item '{existingItemId}' was not found.", existingItemId, string.Empty, Array.Empty<string>());
+			if (!string.Equals(existingItem.WorkflowKind, workflowKind, StringComparison.Ordinal))
+				return new AiAssetGenerationLaunchResult(false, $"Queued item '{existingItemId}' belongs to workflow '{existingItem.WorkflowKind}', not '{workflowKind}'.", existingItemId, string.Empty, Array.Empty<string>());
 		}
+
+		string workspacePath = ResolveAiWorkspacePath();
+		string mapName = AssetWorkflowService.ResolveMapName(workspacePath);
 		string normalizedVariant = AssetWorkflowDefinitions.NormalizeVariant(descriptor, variant);
-		string jobId = AssetWorkflowService.QueueWorkflowGeneration(
-			resolvedSessionId,
+		string itemId = AssetWorkflowService.QueueGenericWorkflow(
 			workflowKind,
 			subject,
 			normalizedVariant,
-			WorkflowJobPriority.Foreground);
-		if (string.IsNullOrEmpty(jobId))
+			workspacePath,
+			mapName,
+			WorkflowJobPriority.Foreground,
+			existingItemId.Length > 0 ? existingItemId : null);
+		if (string.IsNullOrEmpty(itemId))
 		{
-			return new AiAssetGenerationLaunchResult(false, "The generation session was deleted or the workflow could not be queued.", resolvedSessionId, string.Empty, Array.Empty<string>());
+			return new AiAssetGenerationLaunchResult(false, "The queued item was not found, was cancelled, or the workflow could not be queued.", existingItemId, string.Empty, Array.Empty<string>());
 		}
-		return new AiAssetGenerationLaunchResult(true, string.Empty, resolvedSessionId, jobId, [subject.Trim()]);
+		return new AiAssetGenerationLaunchResult(true, string.Empty, itemId, itemId, [subject.Trim()]);
 	}
 
 	public AiAssetGenerationLaunchResult GenerateAiAssetDecals(string subject, string sessionId = "") =>
@@ -234,12 +251,12 @@ public partial class EditorService
 		string assetName = "",
 		string sessionId = "")
 	{
-		string resolvedSessionId = ResolveWorkflowSession(sessionId, string.Empty, out AssetWorkflowSession? session, out string sessionError);
-		if (session == null) return EditorOperationResult.Failed(sessionError);
-		string workspacePath = string.IsNullOrEmpty(_editingDirectory) ? GetWorkspacePath() : _editingDirectory;
+		AssetWorkflowItem? item = ResolveQueueItem(sessionId, string.Empty, out string queueItemError);
+		if (item == null) return EditorOperationResult.Failed(queueItemError);
+		string workspacePath = ResolveAiWorkspacePath();
 		if (string.IsNullOrWhiteSpace(workspacePath)) return EditorOperationResult.Failed("No map workspace is open.");
 		bool queued = AssetFinalizeService.QueueWorkflowFinalization(
-			resolvedSessionId,
+			item.ItemId,
 			versionId ?? string.Empty,
 			workspacePath,
 			assetName ?? string.Empty,
@@ -251,19 +268,19 @@ public partial class EditorService
 
 	public EditorOperationResult GenerateAiAssetMesh(string referenceVersionId = "", string sessionId = "")
 	{
-		string resolvedSessionId = ResolveWorkflowSession(sessionId, out AssetWorkflowSession? session, out string sessionError);
-		if (session == null) return EditorOperationResult.Failed(sessionError);
+		AssetWorkflowItem? item = ResolveQueueItem(sessionId, AssetWorkflowService.Reference3DWorkflowKind, out string queueItemError);
+		if (item == null) return EditorOperationResult.Failed(queueItemError);
 
 		string resolvedVersionId = referenceVersionId?.Trim() ?? string.Empty;
 		if (resolvedVersionId.Length == 0)
 		{
-			resolvedVersionId = session.Versions
+			resolvedVersionId = item.Versions
 				.LastOrDefault(version => version.Stage == AssetWorkflowService.ReferenceImageStage && File.Exists(version.OutputPath))
 				?.VersionId ?? string.Empty;
 		}
 
-		if (resolvedVersionId.Length == 0) return EditorOperationResult.Failed("No reference image is available in the session. Run GenerateAiAssetImages first.");
-		bool queued = AssetWorkflowService.QueueMeshPipeline(resolvedSessionId, resolvedVersionId, WorkflowJobPriority.Foreground);
+		if (resolvedVersionId.Length == 0) return EditorOperationResult.Failed("No reference image is available in the queued item. Run GenerateAiAssetImages first.");
+		bool queued = AssetWorkflowService.AppendReference3DMeshStages(item.ItemId, resolvedVersionId, null, skipDelight: false);
 		return queued
 			? EditorOperationResult.Succeeded()
 			: EditorOperationResult.Failed("The selected reference image version was not found or its file is missing.");
@@ -278,8 +295,8 @@ public partial class EditorService
 		bool applyPlayerColor = true,
 		string sessionId = "")
 	{
-		string resolvedSessionId = ResolveWorkflowSession(sessionId, out AssetWorkflowSession? session, out string sessionError);
-		if (session == null) return EditorOperationResult.Failed(sessionError);
+		AssetWorkflowItem? item = ResolveQueueItem(sessionId, AssetWorkflowService.Reference3DWorkflowKind, out string queueItemError);
+		if (item == null) return EditorOperationResult.Failed(queueItemError);
 
 		ReferenceAssetKind? requestedKind = null;
 		if (!string.IsNullOrWhiteSpace(assetKind))
@@ -291,10 +308,10 @@ public partial class EditorService
 			requestedKind = parsedKind;
 		}
 
-		string workspacePath = string.IsNullOrEmpty(_editingDirectory) ? GetWorkspacePath() : _editingDirectory;
+		string workspacePath = ResolveAiWorkspacePath();
 		if (string.IsNullOrWhiteSpace(workspacePath)) return EditorOperationResult.Failed("No map workspace is open.");
 		bool queued = AssetFinalizeService.QueueFinalization(
-			resolvedSessionId,
+			item.ItemId,
 			texturedVersionId ?? string.Empty,
 			workspacePath,
 			assetName ?? string.Empty,
@@ -309,41 +326,47 @@ public partial class EditorService
 
 	public AiAssetGenerationStatus GetAiAssetGenerationStatus(string sessionId = "", string workflowKind = "")
 	{
-		AssetWorkflowSession? session;
+		AssetWorkflowItem? item;
 		if (string.IsNullOrWhiteSpace(sessionId))
 		{
 			string lookupKind = string.IsNullOrWhiteSpace(workflowKind) ? AssetWorkflowService.Reference3DWorkflowKind : workflowKind.Trim();
-			session = AssetWorkflowSessionStore.List(lookupKind).FirstOrDefault();
-			if (session == null) return CreateStatusFailure(string.Empty, "NotFound", "No generation session exists yet.");
+			item = AssetWorkflowQueueStore.ListItems().LastOrDefault(candidate => string.Equals(candidate.WorkflowKind, lookupKind, StringComparison.Ordinal));
+			if (item == null) return CreateStatusFailure(string.Empty, "NotFound", "No queued item exists yet.");
 		}
 		else
 		{
-			session = AssetWorkflowSessionStore.Load(sessionId.Trim());
-			if (session == null) return CreateStatusFailure(sessionId, "NotFound", $"Generation session '{sessionId}' was not found.");
+			item = AssetWorkflowQueueStore.GetItem(sessionId.Trim());
+			if (item == null) return CreateStatusFailure(sessionId, "NotFound", $"Queued item '{sessionId}' was not found.");
 		}
 
-		AiAssetGenerationJobInfo[] jobs = AssetWorkflowQueue.GetJobs(session.SessionId)
-			.Select(job => new AiAssetGenerationJobInfo(job.JobId, job.Title, job.Stage, job.State.ToString(), job.Error ?? string.Empty, job.StatusText ?? string.Empty))
+		AiAssetGenerationJobInfo[] jobs = item.Steps
+			.Select(step => new AiAssetGenerationJobInfo(
+				step.StepId,
+				step.DisplayName,
+				step.Stage,
+				ToWorkflowJobState(step.State).ToString(),
+				step.Error ?? string.Empty,
+				step.StatusText ?? string.Empty))
 			.ToArray();
-		AiAssetGenerationVersionInfo[] referenceImages = session.Versions
+		AiAssetGenerationVersionInfo[] referenceImages = item.Versions
 			.Where(version => version.Stage == AssetWorkflowService.ReferenceImageStage)
 			.Select(ToVersionInfo)
 			.ToArray();
-		AiAssetGenerationVersionInfo[] texturedModels = session.Versions
+		AiAssetGenerationVersionInfo[] texturedModels = item.Versions
 			.Where(version => version.Stage == AssetWorkflowService.TexturedMeshStage)
 			.Select(ToVersionInfo)
 			.ToArray();
-		AiAssetGenerationVersionInfo[] finalizedAssets = session.Versions
+		AiAssetGenerationVersionInfo[] finalizedAssets = item.Versions
 			.Where(version => version.Stage == AssetWorkflowService.FinalizeStage)
 			.Select(ToVersionInfo)
 			.ToArray();
 		AiAssetGenerationVersionInfo[] generatedOutputs;
-		if (AssetWorkflowDefinitions.TryGet(session.WorkflowKind, out AssetWorkflowDescriptor descriptor))
+		if (AssetWorkflowDefinitions.TryGet(item.WorkflowKind, out AssetWorkflowDescriptor descriptor))
 		{
 			string outputStage = descriptor.OutputKind == AssetWorkflowOutputKind.Reference3D
 				? AssetWorkflowService.TexturedMeshStage
 				: descriptor.OutputStage;
-			generatedOutputs = session.Versions
+			generatedOutputs = item.Versions
 				.Where(version => string.Equals(version.Stage, outputStage, StringComparison.Ordinal))
 				.Select(ToVersionInfo)
 				.ToArray();
@@ -353,31 +376,51 @@ public partial class EditorService
 			generatedOutputs = Array.Empty<AiAssetGenerationVersionInfo>();
 		}
 
-		bool active = jobs.Any(job => job.State == nameof(WorkflowJobState.Queued) || job.State == nameof(WorkflowJobState.Running));
+		bool active = item.Steps.Any(step => step.State is AssetWorkflowStepState.Pending or AssetWorkflowStepState.Queued or AssetWorkflowStepState.Running);
 		string[] failedErrors = jobs
 			.Where(job => job.State == nameof(WorkflowJobState.Failed))
 			.Select(job => string.IsNullOrWhiteSpace(job.Error) ? job.Title : $"{job.Title}: {job.Error}")
 			.ToArray();
-		string state = active
-			? nameof(WorkflowJobState.Running)
-			: failedErrors.Length > 0
-				? nameof(WorkflowJobState.Failed)
-				: jobs.Any(job => job.State == nameof(WorkflowJobState.Succeeded))
-					? nameof(WorkflowJobState.Succeeded)
-					: "Idle";
+		string state = item.IsCancelled
+			? nameof(WorkflowJobState.Cancelled)
+			: active
+				? nameof(WorkflowJobState.Running)
+				: failedErrors.Length > 0
+					? nameof(WorkflowJobState.Failed)
+					: jobs.Any(job => job.State == nameof(WorkflowJobState.Succeeded))
+						? nameof(WorkflowJobState.Succeeded)
+						: "Idle";
 		string error = failedErrors.Length > 0 ? string.Join("; ", failedErrors) : string.Empty;
 
 		return new AiAssetGenerationStatus(
-			session.SessionId,
+			item.ItemId,
 			state,
 			error,
 			jobs,
 			referenceImages,
 			texturedModels,
-			finalizedAssets.Where(version => string.Equals(session.WorkflowKind, AssetWorkflowService.Reference3DWorkflowKind, StringComparison.Ordinal)).ToArray(),
-			session.WorkflowKind,
+			finalizedAssets.Where(version => string.Equals(item.WorkflowKind, AssetWorkflowService.Reference3DWorkflowKind, StringComparison.Ordinal)).ToArray(),
+			item.WorkflowKind,
 			generatedOutputs,
 			finalizedAssets);
+	}
+
+	private static WorkflowJobState ToWorkflowJobState(AssetWorkflowStepState state)
+	{
+		return state switch
+		{
+			AssetWorkflowStepState.Pending or AssetWorkflowStepState.Queued => WorkflowJobState.Queued,
+			AssetWorkflowStepState.Running => WorkflowJobState.Running,
+			AssetWorkflowStepState.Succeeded => WorkflowJobState.Succeeded,
+			AssetWorkflowStepState.Failed => WorkflowJobState.Failed,
+			AssetWorkflowStepState.Cancelled => WorkflowJobState.Cancelled,
+			_ => WorkflowJobState.Queued
+		};
+	}
+
+	private string ResolveAiWorkspacePath()
+	{
+		return string.IsNullOrEmpty(_editingDirectory) ? GetWorkspacePath() : _editingDirectory;
 	}
 
 	private static AiAssetGenerationStatus CreateStatusFailure(string sessionId, string state, string error)
@@ -428,36 +471,38 @@ public partial class EditorService
 		return true;
 	}
 
-	private static string ResolveWorkflowSession(string sessionId, out AssetWorkflowSession? session, out string error)
-	{
-		return ResolveWorkflowSession(sessionId, AssetWorkflowService.Reference3DWorkflowKind, out session, out error);
-	}
-
-	private static string ResolveWorkflowSession(string sessionId, string workflowKind, out AssetWorkflowSession? session, out string error)
+	private static AssetWorkflowItem? ResolveQueueItem(string sessionId, string workflowKind, out string error)
 	{
 		error = string.Empty;
-		if (string.IsNullOrWhiteSpace(sessionId))
+		if (!string.IsNullOrWhiteSpace(sessionId))
 		{
-			string resolvedKind = string.IsNullOrWhiteSpace(workflowKind) ? AssetWorkflowService.Reference3DWorkflowKind : workflowKind.Trim();
-			session = AssetWorkflowService.StartOrResume(resolvedKind);
-			return session.SessionId;
+			string trimmedItemId = sessionId.Trim();
+			AssetWorkflowItem? item = AssetWorkflowQueueStore.GetItem(trimmedItemId);
+			if (item == null)
+			{
+				error = $"Queued item '{trimmedItemId}' was not found.";
+				return null;
+			}
+			if (!string.IsNullOrWhiteSpace(workflowKind) && !string.Equals(item.WorkflowKind, workflowKind.Trim(), StringComparison.Ordinal))
+			{
+				error = $"Queued item '{trimmedItemId}' belongs to workflow '{item.WorkflowKind}', not '{workflowKind}'.";
+				return null;
+			}
+			return item;
 		}
 
-		string trimmedSessionId = sessionId.Trim();
-		session = AssetWorkflowSessionStore.Load(trimmedSessionId);
-		if (session == null)
+		IReadOnlyList<AssetWorkflowItem> items = AssetWorkflowQueueStore.ListItems();
+		if (!string.IsNullOrWhiteSpace(workflowKind))
 		{
-			error = $"Generation session '{trimmedSessionId}' was not found.";
-			return trimmedSessionId;
-		}
-		if (!string.IsNullOrWhiteSpace(workflowKind) && !string.Equals(session.WorkflowKind, workflowKind.Trim(), StringComparison.Ordinal))
-		{
-			error = $"Generation session '{trimmedSessionId}' belongs to workflow '{session.WorkflowKind}', not '{workflowKind}'.";
-			session = null;
-			return trimmedSessionId;
+			string resolvedKind = workflowKind.Trim();
+			AssetWorkflowItem? matchingItem = items.LastOrDefault(candidate => string.Equals(candidate.WorkflowKind, resolvedKind, StringComparison.Ordinal));
+			if (matchingItem == null) error = "No queued item exists for that workflow yet.";
+			return matchingItem;
 		}
 
-		return trimmedSessionId;
+		AssetWorkflowItem? latestItem = items.LastOrDefault();
+		if (latestItem == null) error = "No queued item exists yet.";
+		return latestItem;
 	}
 
 	private static AiAssetGenerationVersionInfo ToVersionInfo(WorkflowVersion version) =>

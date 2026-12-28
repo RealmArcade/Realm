@@ -7,6 +7,7 @@ using Godot;
 using Realm.Client.Core;
 using Realm.Client.Services;
 using Realm.Client.Utils;
+using Realm.Shared;
 using Realm.Shared.Generation;
 using Realm.Shared.Generation.Workflows;
 using Realm.Shared.ModelOptimization;
@@ -22,12 +23,18 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 
 	private const int ReferenceImageSize = 1024;
 	private const string GenerateNoiseWorkflowKind = "noise";
-	private static bool _genderMaleSelected = true;
-	private static bool _genderFemaleSelected = true;
+	private const string NoStyleOption = "None";
+	private const string RandomGenderOption = "Random";
 
 	private readonly List<string> _workflowKinds = new();
+	private readonly List<string> _styleOptionValues = new();
+	private readonly List<string> _queueMapFilterValues = new();
 	private string _selectedWorkflowKind = AssetWorkflowKinds.Reference3D;
-	private AssetWorkflowSession? _session;
+	private string? _selectedQueueItemId;
+	private string _selectedQueueMapFilter = string.Empty;
+	private bool _updatingQueueMapFilter;
+	private string _lastQueueListSignature = string.Empty;
+	private string _lastQueueDetailSignature = string.Empty;
 	private string? _selectedReferenceVersionId;
 	private string? _latestTexturedOutputPath;
 	private string? _selectedFinalizedOutputPath;
@@ -41,37 +48,48 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private string _contextAnalysisStatus = string.Empty;
 
 	private OptionButton _optWorkflow = null!;
-	private HBoxContainer _sessionRow = null!;
-	private Label _lblSession = null!;
-	private OptionButton _sessionDropdown = null!;
-	private Button _btnDeleteSession = null!;
-	private readonly List<string> _sessionDropdownSessionIds = new();
-	private Label _lblVramWarning = null!;
+	private VBoxContainer _queuePanel = null!;
+	private HBoxContainer _queueHeaderRow = null!;
+	private OptionButton _optQueueMapFilter = null!;
+	private Button _btnQueuePause = null!;
+	private Label _lblQueueSummary = null!;
+	private VBoxContainer _queueList = null!;
+	private VBoxContainer _queueDetailVBox = null!;
+	private Label _lblQueueDetailTitle = null!;
+	private Label _lblQueueDetailProgress = null!;
+	private VBoxContainer _queueDetailAssets = null!;
+	private VBoxContainer _queueDetailSteps = null!;
+	private Label _lblVramUsage = null!;
 	private VBoxContainer _contentVBox = null!;
 	private VBoxContainer _workflowPanel3D = null!;
 	private VBoxContainer _workflowPanelGeneric = null!;
 	private VBoxContainer _workflowPanelNoise = null!;
 	private NoiseTexturePanel _noisePanel = null!;
 	private OptionButton _optAssetKind = null!;
+	private TabBar _inputModeTabs = null!;
+	private VBoxContainer _promptInputPanel = null!;
+	private VBoxContainer _sourceImagePanel = null!;
 	private LineEdit _txtSubject = null!;
-	private VBoxContainer _optionGroupsContainer = null!;
+	private LineEdit _txtSourceImagePath = null!;
+	private HBoxContainer _styleRow = null!;
+	private OptionButton _optStyle = null!;
+	private HBoxContainer _genderRow = null!;
+	private OptionButton _optGender = null!;
+	private VBoxContainer _teamColorContainer = null!;
+	private HBoxContainer _colorPickerRow = null!;
+	private ColorPickerButton _colorPicker = null!;
 	private CheckBox _chkTeamColorMask = null!;
+	private CheckBox _chkRiggedHumanoid = null!;
 	private Label _lblPromptStatus = null!;
-	private Button _btnGenerateImages = null!;
+	private Button _btnAddToAssetLibrary = null!;
 
 	private HFlowContainer _referenceGallery = null!;
 	private TextureRect _selectedReferencePreview = null!;
-	private Label _lblQueueStatus = null!;
 	private Label _lblModelStatus = null!;
 	private Label _lblFinalOutput = null!;
-	private Button _btnGenerate3DModel = null!;
-	private Button _btnRegenerate3DModel = null!;
 	private Button _btnOpenOutputFolder = null!;
 	private VBoxContainer _finalOutputList = null!;
 	private LineEdit _txtFinalizeAssetName = null!;
-	private CheckBox _chkAutoRig = null!;
-	private CheckBox _chkApplyPlayerColor = null!;
-	private Button _btnFinalizeAsset = null!;
 	private Label _lblFinalizeStatus = null!;
 	private VBoxContainer _finalizedOutputList = null!;
 
@@ -88,13 +106,12 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private Label _lblGenericFinalizeStatus = null!;
 	private VBoxContainer _genericFinalizedOutputList = null!;
 
-	private readonly List<(string GroupKey, PromptOption Option, CheckBox Box)> _optionSelections = new();
-	private bool _generatingImages;
 	private double _pollAccumulator;
+	private string _lastDetectedSourceImagePath = string.Empty;
+	private string? _pendingReferenceBaselineVersionId;
 	private string _lastReferenceSignature = string.Empty;
 	private string _lastFinalSignature = string.Empty;
 	private string _lastFinalizeSignature = string.Empty;
-	private string _lastJobSignature = string.Empty;
 	private string _lastGenericOutputSignature = string.Empty;
 	private string _lastGenericFinalizeSignature = string.Empty;
 
@@ -111,6 +128,12 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		OpenWithWorkflow(_selectedWorkflowKind);
 	}
 
+	public override void CloseDialog()
+	{
+		ResetGenderSelection();
+		base.CloseDialog();
+	}
+
 	public void OpenWithWorkflow(string workflowKind)
 	{
 		AssetWorkflowQueue.UnreadAlerts = false;
@@ -122,6 +145,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		}
 		_contextReferenceAssetPath = null;
 		_contextOnAssetGenerated = null;
+		ResetWorkflowInputDefaults();
 		base.OpenDialog();
 		if (!string.Equals(_selectedWorkflowKind, workflowKind, StringComparison.Ordinal))
 		{
@@ -131,18 +155,17 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		{
 			ApplyWorkflowPanelVisibility(workflowKind);
 			_noisePanel.PrepareForOpen();
-			UpdateVramWarning();
 			RefreshRuntimeState();
 		}
 		else
 		{
-			EnsureSession();
-			RefreshSessionDropdown();
-			UpdateVramWarning();
+			AssetWorkflowItem? latestItem = AssetWorkflowQueueStore.ListItems().LastOrDefault(item => string.Equals(item.WorkflowKind, workflowKind, StringComparison.Ordinal));
+			_selectedQueueItemId = latestItem?.ItemId;
+			ResetItemViewState();
+			_selectedReferenceVersionId = latestItem?.Versions.LastOrDefault(version => version.Stage == AssetWorkflowService.ReferenceImageStage)?.VersionId;
 			_lastReferenceSignature = string.Empty;
 			_lastFinalSignature = string.Empty;
 			_lastFinalizeSignature = string.Empty;
-			_lastJobSignature = string.Empty;
 			_lastGenericOutputSignature = string.Empty;
 			_lastGenericFinalizeSignature = string.Empty;
 			RefreshRuntimeState();
@@ -168,20 +191,18 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 			SetContextStatus(TranslationServer.Translate("The reference asset file was not found."));
 			return;
 		}
-		EnsureSession();
-		if (_session == null) return;
 		SetContextStatus(TranslationServer.Translate("Analyzing reference asset..."));
-		RunContextAnalysisAsync(_session.SessionId, _selectedWorkflowKind, _contextReferenceAssetPath);
+		RunContextAnalysisAsync(_selectedWorkflowKind, _contextReferenceAssetPath);
 	}
 
-	private async void RunContextAnalysisAsync(string sessionId, string workflowKind, string referenceAssetPath)
+	private async void RunContextAnalysisAsync(string workflowKind, string referenceAssetPath)
 	{
 		string referenceFileName = Path.GetFileName(referenceAssetPath);
-		string? imagePath = await PrepareReferenceImageForAnalysisAsync(sessionId, referenceAssetPath);
-		Callable.From(() => QueueContextReferenceAnalysis(sessionId, workflowKind, referenceFileName, imagePath)).CallDeferred();
+		string? imagePath = await PrepareReferenceImageForAnalysisAsync(referenceAssetPath);
+		Callable.From(() => QueueContextReferenceAnalysis(workflowKind, referenceFileName, imagePath)).CallDeferred();
 	}
 
-	private static async Task<string?> PrepareReferenceImageForAnalysisAsync(string sessionId, string referenceAssetPath)
+	private static async Task<string?> PrepareReferenceImageForAnalysisAsync(string referenceAssetPath)
 	{
 		string extension = Path.GetExtension(referenceAssetPath).ToLowerInvariant();
 		if (extension is ".png" or ".jpg" or ".jpeg" or ".webp" or ".bmp")
@@ -190,48 +211,36 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		}
 		if (extension is ".glb" or ".rmesh")
 		{
-			string outputPngPath = AssetWorkflowSessionStore.CreateStageOutputPath(sessionId, "reference_analysis_input", ".png");
+			string outputPngPath = Path.Combine(Path.GetTempPath(), $"realm_ref_analysis_{Guid.NewGuid():N}.png");
 			return await GlbThumbnailRenderer.RenderGlbToPngAsync(referenceAssetPath, outputPngPath);
 		}
 		if (extension == ".rtex")
 		{
-			string outputPngPath = AssetWorkflowSessionStore.CreateStageOutputPath(sessionId, "reference_analysis_input", ".png");
+			string outputPngPath = Path.Combine(Path.GetTempPath(), $"realm_ref_analysis_{Guid.NewGuid():N}.png");
 			Realm.Shared.Textures.TextureConversionResult conversionResult = Realm.Shared.Textures.TextureConverter.ConvertTextureFile(referenceAssetPath, outputPngPath);
 			return conversionResult.Success && File.Exists(outputPngPath) ? outputPngPath : null;
 		}
 		return null;
 	}
 
-	private void QueueContextReferenceAnalysis(string sessionId, string workflowKind, string referenceFileName, string? imagePath)
+	private void QueueContextReferenceAnalysis(string workflowKind, string referenceFileName, string? imagePath)
 	{
 		if (!GodotObject.IsInstanceValid(this)) return;
-		if (AssetWorkflowSessionStore.IsDeleted(sessionId)
-			|| _session == null
-			|| !string.Equals(_session.SessionId, sessionId, StringComparison.Ordinal)
-			|| !string.Equals(_selectedWorkflowKind, workflowKind, StringComparison.Ordinal))
+		if (!string.Equals(_selectedWorkflowKind, workflowKind, StringComparison.Ordinal)) return;
+		string analysisItemId = AssetWorkflowService.QueueReferenceAssetAnalysis(workflowKind, imagePath, referenceFileName, prompt =>
 		{
-			return;
-		}
-		string jobId = AssetWorkflowService.QueueReferenceAssetAnalysis(sessionId, workflowKind, imagePath, referenceFileName, prompt =>
-		{
-			Callable.From(() => CompleteContextReferenceAnalysis(sessionId, workflowKind, prompt)).CallDeferred();
+			Callable.From(() => CompleteContextReferenceAnalysis(workflowKind, prompt)).CallDeferred();
 		});
-		if (string.IsNullOrEmpty(jobId))
+		if (string.IsNullOrEmpty(analysisItemId))
 		{
 			SetContextStatus(TranslationServer.Translate("Could not analyze the reference asset."));
 		}
 	}
 
-	private void CompleteContextReferenceAnalysis(string sessionId, string workflowKind, string? prompt)
+	private void CompleteContextReferenceAnalysis(string workflowKind, string? prompt)
 	{
 		if (!GodotObject.IsInstanceValid(this)) return;
-		if (AssetWorkflowSessionStore.IsDeleted(sessionId)
-			|| _session == null
-			|| !string.Equals(_session.SessionId, sessionId, StringComparison.Ordinal)
-			|| !string.Equals(_selectedWorkflowKind, workflowKind, StringComparison.Ordinal))
-		{
-			return;
-		}
+		if (!string.Equals(_selectedWorkflowKind, workflowKind, StringComparison.Ordinal)) return;
 		if (string.IsNullOrWhiteSpace(prompt))
 		{
 			SetContextStatus(TranslationServer.Translate("Could not analyze the reference asset."));
@@ -274,30 +283,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	{
 		BodyContainer.AddThemeConstantOverride("separation", 6);
 
-		_sessionRow = new HBoxContainer();
-		_sessionRow.Name = "SessionRow_HBoxContainer";
-		_sessionRow.AddThemeConstantOverride("separation", 8);
-		BodyContainer.AddChild(_sessionRow);
-
-		_lblSession = AddLabel(_sessionRow, TranslationServer.Translate("Session: "), 11, UIStyle.ColorGoldDull);
-		_lblSession.Name = "LblSession_Label";
-
-		_sessionDropdown = new OptionButton();
-		_sessionDropdown.Name = "OptSession_OptionButton";
-		_sessionDropdown.CustomMinimumSize = new Vector2(260, 26);
-		_sessionDropdown.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-		_sessionDropdown.AddThemeFontSizeOverride("font_size", 10);
-		_sessionDropdown.FocusMode = FocusModeEnum.None;
-		_sessionDropdown.ItemSelected += OnSessionSelected;
-		_sessionRow.AddChild(_sessionDropdown);
-
-		Button btnAddSession = AddButton(_sessionRow, UnicodeIcons.PLUS, OnStartNewSessionPressed, "Start New Session", 11, new Vector2(32, 26));
-		btnAddSession.Name = "BtnAddSession_Button";
-		btnAddSession.Set("icon_max_width", 0);
-
-		_btnDeleteSession = AddButton(_sessionRow, UnicodeIcons.TRASH, OnDeleteSessionPressed, "Delete", 11, new Vector2(32, 26));
-		_btnDeleteSession.Name = "BtnDeleteSession_Button";
-		_btnDeleteSession.Set("icon_max_width", 0);
+		BuildQueuePanel();
 
 		var workflowRow = new HBoxContainer();
 		workflowRow.Name = "WorkflowRow_HBoxContainer";
@@ -314,12 +300,12 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		workflowRow.AddChild(_optWorkflow);
 		PopulateWorkflowOptions();
 
-		_lblVramWarning = AddLabel(BodyContainer, string.Empty, 11, new Color(1.0f, 0.45f, 0.35f, 1.0f));
-		_lblVramWarning.Name = "LblVramWarning_Label";
-		_lblVramWarning.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-		_lblVramWarning.CustomMinimumSize = new Vector2(900, 0);
-		_lblVramWarning.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-		_lblVramWarning.Visible = false;
+		_lblVramUsage = AddLabel(BodyContainer, string.Empty, 11, UIStyle.ColorGoldDull);
+		_lblVramUsage.Name = "LblVramUsage_Label";
+		_lblVramUsage.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		_lblVramUsage.CustomMinimumSize = new Vector2(900, 0);
+		_lblVramUsage.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		_lblVramUsage.Visible = false;
 
 		var bodyScroll = new ScrollContainer();
 		bodyScroll.Name = "BodyScroll_ScrollContainer";
@@ -346,14 +332,14 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		_workflowPanelGeneric.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		_contentVBox.AddChild(_workflowPanelGeneric);
 
-		AddSectionHeader(_workflowPanel3D, TranslationServer.Translate("STEP 1: REFERENCE IMAGES"));
+		AddSectionHeader(_workflowPanel3D, TranslationServer.Translate("STEP 1: REFERENCE IMAGE"));
 
-		var inputsRow = new HBoxContainer();
-		inputsRow.Name = "ReferenceInputsRow_HBoxContainer";
-		inputsRow.AddThemeConstantOverride("separation", 8);
-		_workflowPanel3D.AddChild(inputsRow);
+		var assetTypeRow = new HBoxContainer();
+		assetTypeRow.Name = "ReferenceInputsRow_HBoxContainer";
+		assetTypeRow.AddThemeConstantOverride("separation", 8);
+		_workflowPanel3D.AddChild(assetTypeRow);
 
-		AddLabel(inputsRow, TranslationServer.Translate("Asset Type:"), 11, UIStyle.ColorGoldDull);
+		AddLabel(assetTypeRow, TranslationServer.Translate("Asset Type:"), 11, UIStyle.ColorGoldDull);
 		_optAssetKind = new OptionButton();
 		_optAssetKind.Name = "OptAssetKind_OptionButton";
 		_optAssetKind.CustomMinimumSize = new Vector2(130, 26);
@@ -366,21 +352,69 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		_optAssetKind.AddItem(TranslationServer.Translate("Projectile").ToString(), 4);
 		_optAssetKind.Selected = 0;
 		_optAssetKind.ItemSelected += OnAssetKindSelected;
-		inputsRow.AddChild(_optAssetKind);
+		assetTypeRow.AddChild(_optAssetKind);
 
-		AddLabel(inputsRow, TranslationServer.Translate("Subject:"), 11, UIStyle.ColorGoldDull);
+		_inputModeTabs = new TabBar();
+		_inputModeTabs.Name = "InputModeTabs_TabBar";
+		_inputModeTabs.FocusMode = FocusModeEnum.None;
+		_inputModeTabs.AddTab(TranslationServer.Translate("Prompt"));
+		_inputModeTabs.AddTab(TranslationServer.Translate("Source image"));
+		_inputModeTabs.CurrentTab = 0;
+		_inputModeTabs.TabChanged += OnInputModeTabChanged;
+		_workflowPanel3D.AddChild(_inputModeTabs);
+
+		_promptInputPanel = new VBoxContainer();
+		_promptInputPanel.Name = "PromptInputPanel_VBoxContainer";
+		_promptInputPanel.AddThemeConstantOverride("separation", 4);
+		_promptInputPanel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		_workflowPanel3D.AddChild(_promptInputPanel);
+
+		var subjectRow = new HBoxContainer();
+		subjectRow.Name = "SubjectRow_HBoxContainer";
+		subjectRow.AddThemeConstantOverride("separation", 8);
+		_promptInputPanel.AddChild(subjectRow);
+
+		AddLabel(subjectRow, TranslationServer.Translate("Subject:"), 11, UIStyle.ColorGoldDull);
 		_txtSubject = new LineEdit();
 		_txtSubject.Name = "TxtSubject_LineEdit";
 		_txtSubject.PlaceholderText = TranslationServer.Translate("e.g. round wooden shield, armored dwarf warrior");
 		_txtSubject.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		_txtSubject.AddThemeFontSizeOverride("font_size", 11);
-		inputsRow.AddChild(_txtSubject);
+		subjectRow.AddChild(_txtSubject);
 
-		_optionGroupsContainer = new VBoxContainer();
-		_optionGroupsContainer.Name = "OptionGroups_VBoxContainer";
-		_optionGroupsContainer.AddThemeConstantOverride("separation", 4);
-		_workflowPanel3D.AddChild(_optionGroupsContainer);
-		BuildOptionGroups();
+		_sourceImagePanel = new VBoxContainer();
+		_sourceImagePanel.Name = "SourceImagePanel_VBoxContainer";
+		_sourceImagePanel.AddThemeConstantOverride("separation", 4);
+		_sourceImagePanel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		_sourceImagePanel.Visible = false;
+		_workflowPanel3D.AddChild(_sourceImagePanel);
+
+		var sourceImageRow = new HBoxContainer();
+		sourceImageRow.Name = "SourceImageRow_HBoxContainer";
+		sourceImageRow.AddThemeConstantOverride("separation", 8);
+		_sourceImagePanel.AddChild(sourceImageRow);
+
+		AddLabel(sourceImageRow, TranslationServer.Translate("Source Image:"), 11, UIStyle.ColorGoldDull);
+		_txtSourceImagePath = new LineEdit();
+		_txtSourceImagePath.Name = "TxtSourceImagePath_LineEdit";
+		_txtSourceImagePath.PlaceholderText = TranslationServer.Translate("Select a .png, .webp, .jpg, .bmp, .tga or .rtex image...");
+		_txtSourceImagePath.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		_txtSourceImagePath.AddThemeFontSizeOverride("font_size", 11);
+		_txtSourceImagePath.TextChanged += OnSourceImagePathChanged;
+		_txtSourceImagePath.TextSubmitted += OnSourceImagePathSubmitted;
+		sourceImageRow.AddChild(_txtSourceImagePath);
+
+		Button btnBrowseSourceImage = AddButton(sourceImageRow, UnicodeIcons.FOLDER_OPEN + " " + TranslationServer.Translate("Browse..."), OnBrowseSourceImagePressed, "Select a source image", 11, new Vector2(90, 24));
+		btnBrowseSourceImage.Name = "BtnBrowseSourceImage_Button";
+
+		AddDescription(_sourceImagePanel, TranslationServer.Translate("Generate the 3D asset from a source image instead of a text prompt."));
+
+		BuildReferenceOptionRows();
+
+		_teamColorContainer = new VBoxContainer();
+		_teamColorContainer.Name = "TeamColorContainer_VBoxContainer";
+		_teamColorContainer.AddThemeConstantOverride("separation", 4);
+		_workflowPanel3D.AddChild(_teamColorContainer);
 
 		_chkTeamColorMask = new CheckBox();
 		_chkTeamColorMask.Name = "ChkTeamColorMask_CheckBox";
@@ -388,14 +422,59 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		_chkTeamColorMask.ButtonPressed = true;
 		_chkTeamColorMask.AddThemeFontSizeOverride("font_size", 10);
 		_chkTeamColorMask.FocusMode = FocusModeEnum.None;
-		_workflowPanel3D.AddChild(_chkTeamColorMask);
+		_chkTeamColorMask.Toggled += OnTeamColorMaskToggled;
+		_teamColorContainer.AddChild(_chkTeamColorMask);
+
+		_colorPickerRow = new HBoxContainer();
+		_colorPickerRow.Name = "MaskColorRow_HBoxContainer";
+		_colorPickerRow.AddThemeConstantOverride("separation", 8);
+		_teamColorContainer.AddChild(_colorPickerRow);
+
+		AddLabel(_colorPickerRow, TranslationServer.Translate("Mask Color:"), 11, UIStyle.ColorGoldDull);
+		_colorPicker = new ColorPickerButton();
+		_colorPicker.Name = "MaskColorPicker_ColorPickerButton";
+		_colorPicker.CustomMinimumSize = new Vector2(40, 24);
+		_colorPicker.EditAlpha = false;
+		_colorPicker.Color = new Color(1.0f, 0.0f, 1.0f);
+		_colorPicker.FocusMode = FocusModeEnum.None;
+		_colorPickerRow.AddChild(_colorPicker);
+
+		var lblDefaultMaskColor = new Label();
+		lblDefaultMaskColor.Name = "LblDefaultMaskColor_Label";
+		lblDefaultMaskColor.Text = TranslationServer.Translate("(Default: Hot Pink #FF00FF)");
+		lblDefaultMaskColor.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
+		lblDefaultMaskColor.AddThemeFontSizeOverride("font_size", 10);
+		_colorPickerRow.AddChild(lblDefaultMaskColor);
+
+		_chkRiggedHumanoid = new CheckBox();
+		_chkRiggedHumanoid.Name = "ChkRiggedHumanoid_CheckBox";
+		_chkRiggedHumanoid.Text = TranslationServer.Translate("Rigged Humanoid");
+		_chkRiggedHumanoid.ButtonPressed = true;
+		_chkRiggedHumanoid.AddThemeFontSizeOverride("font_size", 10);
+		_chkRiggedHumanoid.FocusMode = FocusModeEnum.None;
+		_workflowPanel3D.AddChild(_chkRiggedHumanoid);
+
+		var finalizeNameRow = new HBoxContainer();
+		finalizeNameRow.Name = "AssetNameRow_HBoxContainer";
+		finalizeNameRow.AddThemeConstantOverride("separation", 8);
+		_workflowPanel3D.AddChild(finalizeNameRow);
+
+		AddLabel(finalizeNameRow, TranslationServer.Translate("Asset Name:"), 11, UIStyle.ColorGoldDull);
+		_txtFinalizeAssetName = new LineEdit();
+		_txtFinalizeAssetName.Name = "TxtFinalizeAssetName_LineEdit";
+		_txtFinalizeAssetName.PlaceholderText = TranslationServer.Translate("e.g. orc_warrior");
+		_txtFinalizeAssetName.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		_txtFinalizeAssetName.AddThemeFontSizeOverride("font_size", 11);
+		finalizeNameRow.AddChild(_txtFinalizeAssetName);
 
 		var promptActionsRow = new HBoxContainer();
 		promptActionsRow.Name = "PromptActionsRow_HBoxContainer";
 		promptActionsRow.AddThemeConstantOverride("separation", 8);
 		_workflowPanel3D.AddChild(promptActionsRow);
 
-		_btnGenerateImages = AddButton(promptActionsRow, TranslationServer.Translate("Generate Images"), OnGenerateImagesPressed, "Queue every listed prompt: FLUX.2 image, then BEN3 background removal", 11, new Vector2(140, 26));
+		_btnAddToAssetLibrary = AddButton(promptActionsRow, TranslationServer.Translate("Add to Asset Library"), OnAddToAssetLibraryPressed, "Generate the reference image, build the 3D model, rig it when requested, and add the result to the asset library", 11, new Vector2(200, 28));
+		_btnAddToAssetLibrary.Name = "BtnAddToAssetLibrary_Button";
+
 		_lblPromptStatus = AddLabel(promptActionsRow, string.Empty, 10, UIStyle.ColorCyanGlowDim);
 		_lblPromptStatus.Name = "LblPromptStatus_Label";
 		_lblPromptStatus.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -403,7 +482,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		_lblPromptStatus.CustomMinimumSize = new Vector2(200, 0);
 
 		AddSectionHeader(_workflowPanel3D, TranslationServer.Translate("REFERENCE IMAGE RESULTS"));
-		AddDescription(_workflowPanel3D, TranslationServer.Translate("Pick the favorite image to continue."));
+		AddDescription(_workflowPanel3D, TranslationServer.Translate("Generated reference images."));
 
 		_referenceGallery = new HFlowContainer();
 		_referenceGallery.Name = "ReferenceGallery_HFlowContainer";
@@ -413,7 +492,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		_referenceGallery.AddThemeConstantOverride("v_separation", 8);
 		_workflowPanel3D.AddChild(_referenceGallery);
 
-		AddSectionHeader(_workflowPanel3D, TranslationServer.Translate("STEP 2: 3D MODEL"));
+		AddSectionHeader(_workflowPanel3D, TranslationServer.Translate("3D MODEL"));
 
 		var selectedRow = new HBoxContainer();
 		selectedRow.Name = "SelectedReferenceRow_HBoxContainer";
@@ -437,11 +516,6 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		modelActionsRow.Name = "ModelActionsRow_HBoxContainer";
 		modelActionsRow.AddThemeConstantOverride("separation", 8);
 		selectedInfoVBox.AddChild(modelActionsRow);
-
-		_btnGenerate3DModel = AddButton(modelActionsRow, TranslationServer.Translate("Generate 3D Model"), OnGenerate3DModelPressed, "Run Qwen-Image-2.1 relight, Hunyuan3D-2mini Turbo mesh and UltraTex texturing in the queue", 11, new Vector2(150, 28));
-		_btnGenerate3DModel.Name = "BtnGenerate3DModel_Button";
-		_btnRegenerate3DModel = AddButton(modelActionsRow, TranslationServer.Translate("Regenerate 3D Model"), OnRegenerate3DModelPressed, "Run Hunyuan3D-2mini Turbo mesh and UltraTex texturing again for the same reference image, reusing the existing relight", 11, new Vector2(170, 28));
-		_btnRegenerate3DModel.Name = "BtnRegenerate3DModel_Button";
 
 		_btnOpenOutputFolder = AddButton(modelActionsRow, TranslationServer.Translate("Open Output Folder"), OnOpenOutputFolderPressed, "Open the folder of the latest textured model", 11, new Vector2(150, 28));
 		_btnOpenOutputFolder.Name = "BtnOpenOutputFolder_Button";
@@ -470,58 +544,13 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		_finalOutputList.AddThemeConstantOverride("separation", 4);
 		_workflowPanel3D.AddChild(_finalOutputList);
 
-		AddSectionHeader(_workflowPanel3D, TranslationServer.Translate("STEP 3: FINALIZE ASSET"));
-		AddDescription(_workflowPanel3D, TranslationServer.Translate("Convert the selected textured model to .rmesh and register it in the open map workspace. The session GLB stays as the editable intermediate."));
+		AddSectionHeader(_workflowPanel3D, TranslationServer.Translate("FINALIZED ASSETS"));
+		AddDescription(_workflowPanel3D, TranslationServer.Translate("Assets added to the open map workspace from this session."));
 
-		var finalizeNameRow = new HBoxContainer();
-		finalizeNameRow.Name = "FinalizeNameRow_HBoxContainer";
-		finalizeNameRow.AddThemeConstantOverride("separation", 8);
-		_workflowPanel3D.AddChild(finalizeNameRow);
-
-		AddLabel(finalizeNameRow, TranslationServer.Translate("Asset Name:"), 11, UIStyle.ColorGoldDull);
-		_txtFinalizeAssetName = new LineEdit();
-		_txtFinalizeAssetName.Name = "TxtFinalizeAssetName_LineEdit";
-		_txtFinalizeAssetName.PlaceholderText = TranslationServer.Translate("e.g. orc_warrior");
-		_txtFinalizeAssetName.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-		_txtFinalizeAssetName.AddThemeFontSizeOverride("font_size", 11);
-		finalizeNameRow.AddChild(_txtFinalizeAssetName);
-
-		var finalizeOptionsRow = new HBoxContainer();
-		finalizeOptionsRow.Name = "FinalizeOptionsRow_HBoxContainer";
-		finalizeOptionsRow.AddThemeConstantOverride("separation", 16);
-		_workflowPanel3D.AddChild(finalizeOptionsRow);
-
-		_chkAutoRig = new CheckBox();
-		_chkAutoRig.Name = "ChkFinalizeAutoRig_CheckBox";
-		_chkAutoRig.Text = TranslationServer.Translate("Auto-Rig Humanoid");
-		_chkAutoRig.ButtonPressed = false;
-		_chkAutoRig.Disabled = true;
-		_chkAutoRig.AddThemeFontSizeOverride("font_size", 10);
-		_chkAutoRig.FocusMode = FocusModeEnum.None;
-		finalizeOptionsRow.AddChild(_chkAutoRig);
-
-		_chkApplyPlayerColor = new CheckBox();
-		_chkApplyPlayerColor.Name = "ChkFinalizePlayerColor_CheckBox";
-		_chkApplyPlayerColor.Text = TranslationServer.Translate("Apply team color mask");
-		_chkApplyPlayerColor.ButtonPressed = false;
-		_chkApplyPlayerColor.Disabled = true;
-		_chkApplyPlayerColor.AddThemeFontSizeOverride("font_size", 10);
-		_chkApplyPlayerColor.FocusMode = FocusModeEnum.None;
-		finalizeOptionsRow.AddChild(_chkApplyPlayerColor);
-
-		var finalizeActionsRow = new HBoxContainer();
-		finalizeActionsRow.Name = "FinalizeActionsRow_HBoxContainer";
-		finalizeActionsRow.AddThemeConstantOverride("separation", 8);
-		_workflowPanel3D.AddChild(finalizeActionsRow);
-
-		_btnFinalizeAsset = AddButton(finalizeActionsRow, TranslationServer.Translate("Finalize / Add to Asset Library"), OnFinalizeAssetPressed, "Rig Characters, mask player color on Characters and Buildings, convert to .rmesh, and import into the open map workspace", 11, new Vector2(240, 28));
-		_btnFinalizeAsset.Name = "BtnFinalizeAsset_Button";
-		_btnFinalizeAsset.Disabled = true;
-
-		_lblFinalizeStatus = AddLabel(finalizeActionsRow, string.Empty, 10, UIStyle.ColorCyanGlowDim);
+		_lblFinalizeStatus = AddLabel(_workflowPanel3D, string.Empty, 10, UIStyle.ColorCyanGlowDim);
 		_lblFinalizeStatus.Name = "LblFinalizeStatus_Label";
 		_lblFinalizeStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-		_lblFinalizeStatus.CustomMinimumSize = new Vector2(300, 0);
+		_lblFinalizeStatus.CustomMinimumSize = new Vector2(500, 0);
 		_lblFinalizeStatus.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 
 		_finalizedOutputList = new VBoxContainer();
@@ -530,15 +559,10 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		_finalizedOutputList.AddThemeConstantOverride("separation", 4);
 		_workflowPanel3D.AddChild(_finalizedOutputList);
 
-		_lblQueueStatus = AddLabel(_contentVBox, string.Empty, 10, UIStyle.ColorGoldDull);
-		_lblQueueStatus.Name = "LblQueueStatus_Label";
-		_lblQueueStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-		_lblQueueStatus.CustomMinimumSize = new Vector2(900, 0);
-		_lblQueueStatus.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-
 		BuildGenericWorkflowPanel();
 		BuildNoiseWorkflowPanel();
 		ApplyWorkflowPanelVisibility(AssetWorkflowKinds.Reference3D);
+		ApplyAssetKindOptions(SelectedAssetKind, resetRiggedHumanoid: true);
 		UpdateModelControls();
 	}
 
@@ -556,6 +580,83 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		_workflowPanelNoise.AddChild(_noisePanel);
 	}
 
+	private void BuildQueuePanel()
+	{
+		_queuePanel = new VBoxContainer();
+		_queuePanel.Name = "QueuePanel_VBoxContainer";
+		_queuePanel.AddThemeConstantOverride("separation", 4);
+		_queuePanel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		BodyContainer.AddChild(_queuePanel);
+
+		_queueHeaderRow = new HBoxContainer();
+		_queueHeaderRow.Name = "QueueHeaderRow_HBoxContainer";
+		_queueHeaderRow.AddThemeConstantOverride("separation", 8);
+		_queuePanel.AddChild(_queueHeaderRow);
+
+		AddLabel(_queueHeaderRow, TranslationServer.Translate("Queue:"), 11, UIStyle.ColorGoldDull);
+
+		_optQueueMapFilter = new OptionButton();
+		_optQueueMapFilter.Name = "OptQueueMapFilter_OptionButton";
+		_optQueueMapFilter.CustomMinimumSize = new Vector2(180, 26);
+		_optQueueMapFilter.AddThemeFontSizeOverride("font_size", 10);
+		_optQueueMapFilter.FocusMode = FocusModeEnum.None;
+		_optQueueMapFilter.ItemSelected += OnQueueMapFilterSelected;
+		_queueHeaderRow.AddChild(_optQueueMapFilter);
+
+		_btnQueuePause = AddButton(_queueHeaderRow, TranslationServer.Translate("Pause"), OnQueuePausePressed, TranslationServer.Translate("Pause or resume the workflow queue"), 10, new Vector2(80, 26));
+		_btnQueuePause.Name = "BtnQueuePause_Button";
+
+		_lblQueueSummary = AddLabel(_queueHeaderRow, string.Empty, 10, UIStyle.ColorCyanGlowDim);
+		_lblQueueSummary.Name = "LblQueueSummary_Label";
+		_lblQueueSummary.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+
+		var queueScroll = new ScrollContainer();
+		queueScroll.Name = "QueueScroll_ScrollContainer";
+		queueScroll.CustomMinimumSize = new Vector2(0, 110);
+		queueScroll.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		queueScroll.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled;
+		_queuePanel.AddChild(queueScroll);
+
+		_queueList = new VBoxContainer();
+		_queueList.Name = "QueueList_VBoxContainer";
+		_queueList.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		_queueList.AddThemeConstantOverride("separation", 2);
+		queueScroll.AddChild(_queueList);
+
+		_queueDetailVBox = new VBoxContainer();
+		_queueDetailVBox.Name = "QueueDetailVBox_VBoxContainer";
+		_queueDetailVBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		_queueDetailVBox.AddThemeConstantOverride("separation", 3);
+		_queueDetailVBox.Visible = false;
+		_queuePanel.AddChild(_queueDetailVBox);
+
+		_lblQueueDetailTitle = AddLabel(_queueDetailVBox, string.Empty, 11, UIStyle.ColorGoldDull);
+		_lblQueueDetailTitle.Name = "LblQueueDetailTitle_Label";
+		_lblQueueDetailTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		_lblQueueDetailTitle.CustomMinimumSize = new Vector2(900, 0);
+		_lblQueueDetailTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+
+		_lblQueueDetailProgress = AddLabel(_queueDetailVBox, string.Empty, 10, UIStyle.ColorCyanGlowDim);
+		_lblQueueDetailProgress.Name = "LblQueueDetailProgress_Label";
+		_lblQueueDetailProgress.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		_lblQueueDetailProgress.CustomMinimumSize = new Vector2(900, 0);
+		_lblQueueDetailProgress.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+
+		AddSectionHeader(_queueDetailVBox, TranslationServer.Translate("ASSETS GENERATED SO FAR"));
+		_queueDetailAssets = new VBoxContainer();
+		_queueDetailAssets.Name = "QueueDetailAssets_VBoxContainer";
+		_queueDetailAssets.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		_queueDetailAssets.AddThemeConstantOverride("separation", 2);
+		_queueDetailVBox.AddChild(_queueDetailAssets);
+
+		AddSectionHeader(_queueDetailVBox, TranslationServer.Translate("UNFINISHED STEPS REMAINING"));
+		_queueDetailSteps = new VBoxContainer();
+		_queueDetailSteps.Name = "QueueDetailSteps_VBoxContainer";
+		_queueDetailSteps.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		_queueDetailSteps.AddThemeConstantOverride("separation", 2);
+		_queueDetailVBox.AddChild(_queueDetailSteps);
+	}
+
 	private void ApplyWorkflowPanelVisibility(string workflowKind)
 	{
 		bool isNoise = string.Equals(workflowKind, GenerateNoiseWorkflowKind, StringComparison.Ordinal);
@@ -563,8 +664,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		_workflowPanelNoise.Visible = isNoise;
 		_workflowPanel3D.Visible = !isNoise && is3D;
 		_workflowPanelGeneric.Visible = !isNoise && !is3D;
-		_sessionRow.Visible = !isNoise;
-		_lblQueueStatus.Visible = !isNoise;
+		_queuePanel.Visible = true;
 		if (!isNoise && !is3D && AssetWorkflowDefinitions.TryGet(workflowKind, out AssetWorkflowDescriptor descriptor))
 		{
 			_genericVfxOrientationRow.Visible = descriptor.SupportsVfxOrientation;
@@ -657,7 +757,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		finalizeActionsRow.AddThemeConstantOverride("separation", 8);
 		_workflowPanelGeneric.AddChild(finalizeActionsRow);
 
-		_btnGenericFinalize = AddButton(finalizeActionsRow, TranslationServer.Translate("Finalize / Add to Asset Library"), OnGenericFinalizePressed, "Convert to the canonical Realm format and import into the open map workspace", 11, new Vector2(240, 28));
+		_btnGenericFinalize = AddButton(finalizeActionsRow, TranslationServer.Translate("Add to Asset Library"), OnGenericFinalizePressed, "Convert to the canonical Realm format and import into the open map workspace", 11, new Vector2(240, 28));
 		_btnGenericFinalize.Name = "BtnGenericFinalize_Button";
 		_btnGenericFinalize.Disabled = true;
 
@@ -719,7 +819,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		SwitchWorkflow(_workflowKinds[(int)index]);
 	}
 
-	private void SwitchWorkflow(string workflowKind)
+	private void SwitchWorkflow(string workflowKind, bool preserveQueueSelection = false)
 	{
 		bool isNoise = string.Equals(workflowKind, GenerateNoiseWorkflowKind, StringComparison.Ordinal);
 		if (!isNoise && !AssetWorkflowDefinitions.TryGet(workflowKind, out _)) return;
@@ -727,179 +827,197 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		int workflowIndex = _workflowKinds.IndexOf(workflowKind);
 		if (workflowIndex >= 0 && _optWorkflow.Selected != workflowIndex) _optWorkflow.Selected = workflowIndex;
 		ApplyWorkflowPanelVisibility(workflowKind);
-		ResetSessionViewState();
+		if (!preserveQueueSelection)
+		{
+			_selectedQueueItemId = isNoise
+				? null
+				: AssetWorkflowQueueStore.ListItems().LastOrDefault(item => string.Equals(item.WorkflowKind, workflowKind, StringComparison.Ordinal))?.ItemId;
+		}
+		ResetItemViewState();
+		if (!isNoise && _selectedQueueItemId != null)
+		{
+			AssetWorkflowItem? selectedItem = AssetWorkflowQueueStore.GetItem(_selectedQueueItemId);
+			_selectedReferenceVersionId = selectedItem?.Versions.LastOrDefault(version => version.Stage == AssetWorkflowService.ReferenceImageStage)?.VersionId;
+		}
+		_lastQueueListSignature = string.Empty;
+		_lastQueueDetailSignature = string.Empty;
 		if (isNoise)
 		{
 			_noisePanel.PrepareForOpen();
-			UpdateVramWarning();
 			RefreshRuntimeState();
 			return;
 		}
-		_session = AssetWorkflowService.StartOrResume(workflowKind);
-		RefreshSessionDropdown();
-		UpdateVramWarning();
 		RefreshRuntimeState();
 	}
 
-	private void BuildOptionGroups()
+	private void BuildReferenceOptionRows()
 	{
-		foreach (PromptOptionGroup group in ReferencePromptBuilder.Groups)
+		PromptOptionGroup styleGroup = ReferencePromptBuilder.Groups.First(group => group.Key == "style");
+		_styleRow = new HBoxContainer();
+		_styleRow.Name = "StyleRow_HBoxContainer";
+		_styleRow.AddThemeConstantOverride("separation", 8);
+		_workflowPanel3D.AddChild(_styleRow);
+
+		AddLabel(_styleRow, TranslationServer.Translate("Style Options"), 11, UIStyle.ColorGoldDull);
+		_optStyle = new OptionButton();
+		_optStyle.Name = "OptStyle_OptionButton";
+		_optStyle.CustomMinimumSize = new Vector2(220, 26);
+		_optStyle.AddThemeFontSizeOverride("font_size", 11);
+		_optStyle.FocusMode = FocusModeEnum.None;
+		_styleOptionValues.Clear();
+		foreach (PromptOption option in styleGroup.Options)
 		{
-			var groupVBox = new VBoxContainer();
-			groupVBox.Name = $"OptionGroup_{group.Key}_VBoxContainer";
-			groupVBox.AddThemeConstantOverride("separation", 2);
-			_optionGroupsContainer.AddChild(groupVBox);
-
-			string groupLabel = group.Key switch
-			{
-				"style" => TranslationServer.Translate("Style Options"),
-				"gender" => TranslationServer.Translate("Gender"),
-				_ => group.Key
-			};
-			if (!string.IsNullOrEmpty(groupLabel)) AddLabel(groupVBox, groupLabel, 11, UIStyle.ColorGoldDull);
-
-			var flow = new HFlowContainer();
-			flow.Name = $"OptionFlow_{group.Key}_HFlowContainer";
-			flow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-			flow.AddThemeConstantOverride("h_separation", 12);
-			groupVBox.AddChild(flow);
-
-			foreach (PromptOption option in group.Options)
-			{
-				var checkBox = new CheckBox();
-				checkBox.Name = $"Chk_{group.Key}_{option.Value}_CheckBox";
-				checkBox.Text = TranslateOptionValue(option.Value);
-				checkBox.ButtonPressed = group.Key == "gender"
-					? IsGenderSelectedInMemory(option.Value)
-					: GameSettings.ReferenceStyleSelections.Contains(option.Value);
-				checkBox.AddThemeFontSizeOverride("font_size", 10);
-				checkBox.FocusMode = FocusModeEnum.None;
-				checkBox.Toggled += pressed => OnOptionToggled(group.Key, option.Value, pressed);
-				flow.AddChild(checkBox);
-				_optionSelections.Add((group.Key, option, checkBox));
-			}
+			_styleOptionValues.Add(option.Value);
+			_optStyle.AddItem(TranslateOptionValue(option.Value), _styleOptionValues.Count - 1);
 		}
+		_optStyle.Selected = ResolveInitialStyleIndex();
+		_optStyle.ItemSelected += OnStyleSelected;
+		_styleRow.AddChild(_optStyle);
+
+		_genderRow = new HBoxContainer();
+		_genderRow.Name = "GenderRow_HBoxContainer";
+		_genderRow.AddThemeConstantOverride("separation", 8);
+		_workflowPanel3D.AddChild(_genderRow);
+
+		AddLabel(_genderRow, TranslationServer.Translate("Gender"), 11, UIStyle.ColorGoldDull);
+		_optGender = new OptionButton();
+		_optGender.Name = "OptGender_OptionButton";
+		_optGender.CustomMinimumSize = new Vector2(160, 26);
+		_optGender.AddThemeFontSizeOverride("font_size", 11);
+		_optGender.FocusMode = FocusModeEnum.None;
+		_optGender.AddItem(TranslationServer.Translate("Male").ToString(), 0);
+		_optGender.AddItem(TranslationServer.Translate("Female").ToString(), 1);
+		_optGender.AddItem(TranslationServer.Translate("Random").ToString(), 2);
+		_optGender.Selected = 2;
+		_genderRow.AddChild(_optGender);
+	}
+
+	private int ResolveInitialStyleIndex()
+	{
+		string selectedValue = NoStyleOption;
+		if (GameSettings.ReferenceStyleSelections.Count == 1)
+		{
+			string savedValue = GameSettings.ReferenceStyleSelections[0];
+			string? matchingValue = _styleOptionValues.FirstOrDefault(value => string.Equals(value, savedValue, StringComparison.OrdinalIgnoreCase));
+			if (!string.IsNullOrEmpty(matchingValue)) selectedValue = matchingValue;
+		}
+		int selectedIndex = _styleOptionValues.FindIndex(value => string.Equals(value, selectedValue, StringComparison.Ordinal));
+		return selectedIndex >= 0 ? selectedIndex : 0;
+	}
+
+	private void OnStyleSelected(long index)
+	{
+		if (index < 0 || index >= _styleOptionValues.Count) return;
+		string selectedValue = _styleOptionValues[(int)index];
+		GameSettings.ReferenceStyleSelections = string.Equals(selectedValue, NoStyleOption, StringComparison.Ordinal)
+			? new List<string>()
+			: new List<string> { selectedValue };
+		GameSettings.Save();
+	}
+
+	private void ResetGenderSelection()
+	{
+		if (_optGender != null) _optGender.Selected = 2;
+	}
+
+	private void ResetWorkflowInputDefaults()
+	{
+		ResetGenderSelection();
+		_lastDetectedSourceImagePath = string.Empty;
+		if (_colorPicker != null) _colorPicker.Color = new Color(1.0f, 0.0f, 1.0f);
+		ApplyAssetKindOptions(SelectedAssetKind, resetRiggedHumanoid: true);
+	}
+
+	private void OnInputModeTabChanged(long tab)
+	{
+		bool isSourceImageMode = tab == 1;
+		if (_promptInputPanel != null) _promptInputPanel.Visible = !isSourceImageMode;
+		if (_sourceImagePanel != null) _sourceImagePanel.Visible = isSourceImageMode;
+		if (isSourceImageMode && _txtSourceImagePath != null)
+		{
+			string sourcePath = _txtSourceImagePath.Text.Trim();
+			if (sourcePath.Length > 0 && File.Exists(sourcePath)) AutoDetectMaskColorFromSourceImage(sourcePath);
+		}
+	}
+
+	private void OnSourceImagePathChanged(string newText)
+	{
+		if (string.IsNullOrWhiteSpace(newText)) return;
+		string trimmedPath = newText.Trim();
+		if (!File.Exists(trimmedPath)) return;
+		AutoDetectMaskColorFromSourceImage(trimmedPath);
+	}
+
+	private void OnSourceImagePathSubmitted(string newText)
+	{
+		OnSourceImagePathChanged(newText);
+	}
+
+	private void OnBrowseSourceImagePressed()
+	{
+		Error dialogError = DisplayServer.FileDialogShow(
+			TranslationServer.Translate("Select Source Image"),
+			PathUtils.GetProjectRoot(),
+			"",
+			false,
+			DisplayServer.FileDialogMode.OpenFile,
+			new[] { "*.png,*.webp,*.jpg,*.jpeg,*.bmp,*.tga,*.rtex ; Image Files (*.png, *.webp, *.jpg, *.jpeg, *.bmp, *.tga, *.rtex)" },
+			Callable.From((bool status, string[] selectedPaths, int selectedFilterIndex) =>
+			{
+				if (status && selectedPaths.Length > 0)
+				{
+					string selectedPath = selectedPaths[0];
+					_txtSourceImagePath.Text = selectedPath;
+					AutoDetectMaskColorFromSourceImage(selectedPath);
+				}
+			})
+		);
+
+		if (dialogError != Error.Ok)
+		{
+			Hud?.ShowFeedback(TranslationServer.Translate("Failed to show file dialog"));
+		}
+	}
+
+	private void AutoDetectMaskColorFromSourceImage(string sourcePath)
+	{
+		if (string.Equals(_lastDetectedSourceImagePath, sourcePath, StringComparison.OrdinalIgnoreCase)) return;
+		_lastDetectedSourceImagePath = sourcePath;
+		string? detectedKey = GlbChromaKeyDetector.AutoDetectChromaKeyFromImage(sourcePath);
+		if (string.IsNullOrEmpty(detectedKey)) return;
+		if (_colorPicker != null) _colorPicker.Color = Color.FromHtml(detectedKey);
+		if (_teamColorContainer != null && _teamColorContainer.Visible && _chkTeamColorMask != null && !_chkTeamColorMask.ButtonPressed)
+		{
+			_chkTeamColorMask.ButtonPressed = true;
+		}
+		if (_lblPromptStatus != null)
+		{
+			_lblPromptStatus.Text = string.Format(TranslationServer.Translate("Detected mask color: {0}"), detectedKey);
+		}
+	}
+
+	private void OnTeamColorMaskToggled(bool pressed)
+	{
+		if (_colorPickerRow != null) _colorPickerRow.Visible = pressed;
 	}
 
 	private static string TranslateOptionValue(string value)
 	{
 		return value switch
 		{
+			"None" => TranslationServer.Translate("None"),
 			"Sci-Fi" => TranslationServer.Translate("Sci-Fi"),
 			"Medieval_Fantasy" => TranslationServer.Translate("Medieval_Fantasy"),
 			"Anime" => TranslationServer.Translate("Anime"),
 			"Gothic" => TranslationServer.Translate("Gothic"),
 			"Male" => TranslationServer.Translate("Male"),
 			"Female" => TranslationServer.Translate("Female"),
+			"Random" => TranslationServer.Translate("Random"),
 			_ => value
 		};
 	}
 
-	private static bool IsGenderSelectedInMemory(string value)
-	{
-		return value switch
-		{
-			"Male" => _genderMaleSelected,
-			"Female" => _genderFemaleSelected,
-			_ => false
-		};
-	}
-
-	private void OnOptionToggled(string groupKey, string optionValue, bool pressed)
-	{
-		if (groupKey == "gender")
-		{
-			if (optionValue == "Male") _genderMaleSelected = pressed;
-			else if (optionValue == "Female") _genderFemaleSelected = pressed;
-			return;
-		}
-
-		SaveReferenceStyleSelections();
-	}
-
-	private void EnsureSession()
-	{
-		if (_session == null || !string.Equals(_session.WorkflowKind, _selectedWorkflowKind, StringComparison.Ordinal))
-		{
-			_session = AssetWorkflowService.StartOrResume(_selectedWorkflowKind);
-		}
-	}
-
-	private void RefreshSessionDropdown()
-	{
-		if (_sessionDropdown == null) return;
-		_sessionDropdown.Clear();
-		_sessionDropdownSessionIds.Clear();
-
-		List<AssetWorkflowSession> sessions = AssetWorkflowSessionStore.List(_selectedWorkflowKind)
-			.OrderByDescending(session => session.CreatedUtc, StringComparer.Ordinal)
-			.ToList();
-		int selectedIndex = -1;
-		for (int index = 0; index < sessions.Count; index++)
-		{
-			AssetWorkflowSession listedSession = sessions[index];
-			_sessionDropdown.AddItem(FormatSessionCreatedLabel(listedSession), index);
-			_sessionDropdownSessionIds.Add(listedSession.SessionId);
-			if (_session != null && string.Equals(listedSession.SessionId, _session.SessionId, StringComparison.Ordinal))
-			{
-				selectedIndex = index;
-			}
-		}
-
-		if (selectedIndex >= 0) _sessionDropdown.Selected = selectedIndex;
-		if (_btnDeleteSession != null)
-		{
-			_btnDeleteSession.Disabled = _session == null || sessions.Count == 0;
-		}
-	}
-
-	private static string FormatSessionCreatedLabel(AssetWorkflowSession session)
-	{
-		return DateTime.TryParse(session.CreatedUtc, out DateTime createdUtc)
-			? createdUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")
-			: session.CreatedUtc;
-	}
-
-	private void OnSessionSelected(long index)
-	{
-		if (index < 0 || index >= _sessionDropdownSessionIds.Count) return;
-		string sessionId = _sessionDropdownSessionIds[(int)index];
-		if (string.Equals(_session?.SessionId, sessionId, StringComparison.Ordinal)) return;
-		AssetWorkflowSession? loadedSession = AssetWorkflowSessionStore.Load(sessionId);
-		if (loadedSession == null)
-		{
-			RefreshSessionDropdown();
-			return;
-		}
-
-		ResetSessionViewState();
-		_session = loadedSession;
-		RefreshRuntimeState();
-	}
-
-	private void OnDeleteSessionPressed()
-	{
-		if (_session == null) return;
-		string sessionId = _session.SessionId;
-		Hud?.ShowConfirmationDialog(
-			TranslationServer.Translate("Are you sure you want to delete the selected session and all of its generated files?"),
-			() => DeleteSession(sessionId),
-			confirmText: TranslationServer.Translate("DELETE"),
-			cancelText: TranslationServer.Translate("CANCEL"));
-	}
-
-	private void DeleteSession(string sessionId)
-	{
-		AssetWorkflowQueue.CancelSession(sessionId);
-		if (!AssetWorkflowSessionStore.Delete(sessionId)) return;
-
-		ResetSessionViewState();
-		_session = AssetWorkflowService.StartNew(_selectedWorkflowKind);
-		RefreshSessionDropdown();
-		RefreshRuntimeState();
-	}
-
-	private void ResetSessionViewState()
+	private void ResetItemViewState()
 	{
 		_selectedReferenceVersionId = null;
 		_latestTexturedOutputPath = null;
@@ -917,37 +1035,18 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		_lastReferenceSignature = string.Empty;
 		_lastFinalSignature = string.Empty;
 		_lastFinalizeSignature = string.Empty;
-		_lastJobSignature = string.Empty;
 		_lastGenericOutputSignature = string.Empty;
 		_lastGenericFinalizeSignature = string.Empty;
-		_generatingImages = false;
-		if (_btnGenerateImages != null) _btnGenerateImages.Disabled = false;
+		_pendingReferenceBaselineVersionId = null;
 		if (_genericPreview != null) _genericPreview.Texture = null;
 		if (_btnGenericFinalize != null) _btnGenericFinalize.Disabled = true;
 		_lblPromptStatus.Text = string.Empty;
 		_lblModelStatus.Text = string.Empty;
 		_lblFinalOutput.Text = string.Empty;
 		_lblFinalizeStatus.Text = string.Empty;
-		_lblQueueStatus.Text = string.Empty;
 		_lblGenericPromptStatus.Text = string.Empty;
 		_lblGenericStageStatus.Text = string.Empty;
 		_lblGenericFinalizeStatus.Text = string.Empty;
-	}
-
-	private void SaveReferenceStyleSelections()
-	{
-		var selectedValues = new List<string>();
-		foreach ((string groupKey, PromptOption option, CheckBox box) in _optionSelections)
-		{
-			if (groupKey != "style") continue;
-			if (box.ButtonPressed)
-			{
-				selectedValues.Add(option.Value);
-			}
-		}
-
-		GameSettings.ReferenceStyleSelections = selectedValues;
-		GameSettings.Save();
 	}
 
 	private ReferenceAssetKind SelectedAssetKind => _optAssetKind.Selected switch
@@ -961,137 +1060,188 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 
 	private void OnAssetKindSelected(long index)
 	{
-		ApplyDefaultFinalizeOptions(SelectedAssetKind);
+		ApplyAssetKindOptions(SelectedAssetKind, resetRiggedHumanoid: true);
 	}
 
-	private void ApplyDefaultFinalizeOptions(ReferenceAssetKind assetKind)
+	private void ApplyAssetKindOptions(ReferenceAssetKind assetKind, bool resetRiggedHumanoid)
 	{
 		bool isCharacter = assetKind == ReferenceAssetKind.Character;
-		bool usesPlayerColor = assetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building;
-		_chkAutoRig.Disabled = !isCharacter;
-		_chkAutoRig.ButtonPressed = isCharacter;
-		_chkApplyPlayerColor.Disabled = !usesPlayerColor;
-		_chkApplyPlayerColor.ButtonPressed = usesPlayerColor;
+		bool usesStyle = assetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building;
+		bool usesTeamColorMask = assetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building;
+		if (_styleRow != null) _styleRow.Visible = usesStyle;
+		if (_genderRow != null) _genderRow.Visible = isCharacter;
+		if (_teamColorContainer != null) _teamColorContainer.Visible = usesTeamColorMask;
+		if (_chkTeamColorMask != null) _chkTeamColorMask.ButtonPressed = usesTeamColorMask;
+		if (_colorPickerRow != null) _colorPickerRow.Visible = usesTeamColorMask && _chkTeamColorMask != null && _chkTeamColorMask.ButtonPressed;
+		if (_chkRiggedHumanoid != null)
+		{
+			_chkRiggedHumanoid.Visible = isCharacter;
+			if (resetRiggedHumanoid) _chkRiggedHumanoid.ButtonPressed = isCharacter;
+		}
 	}
 
 	private Dictionary<string, IReadOnlyList<string>> CollectSelectedOptionValues()
 	{
-		var selected = new Dictionary<string, List<string>>();
-		foreach ((string groupKey, PromptOption option, CheckBox box) in _optionSelections)
+		var selections = new Dictionary<string, IReadOnlyList<string>>();
+		bool usesStyle = SelectedAssetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building;
+		if (usesStyle && _optStyle != null && _optStyle.Selected >= 0 && _optStyle.Selected < _styleOptionValues.Count)
 		{
-			if (!box.ButtonPressed) continue;
-			if (!selected.TryGetValue(groupKey, out List<string>? values))
+			string styleValue = _styleOptionValues[_optStyle.Selected];
+			if (!string.Equals(styleValue, NoStyleOption, StringComparison.Ordinal))
 			{
-				values = new List<string>();
-				selected[groupKey] = values;
+				selections["style"] = [styleValue];
 			}
-			values.Add(option.Value);
 		}
-
-		var result = new Dictionary<string, IReadOnlyList<string>>();
-		foreach (KeyValuePair<string, List<string>> pair in selected)
+		if (SelectedAssetKind == ReferenceAssetKind.Character && _optGender != null)
 		{
-			result[pair.Key] = pair.Value;
+			string genderValue = _optGender.Selected switch
+			{
+				0 => "Male",
+				1 => "Female",
+				_ => RandomGenderOption
+			};
+			if (!string.Equals(genderValue, RandomGenderOption, StringComparison.Ordinal))
+			{
+				selections["gender"] = [genderValue];
+			}
+		}
+		return selections;
+	}
+
+	private string GetSelectedMaskColorHex()
+	{
+		string htmlColor = _colorPicker != null ? _colorPicker.Color.ToHtml(false) : "ff00ff";
+		return "#" + htmlColor.ToUpperInvariant();
+	}
+
+	private IReadOnlyList<string> BuildExpandedPrompts(string maskColor)
+	{
+		return ReferencePromptBuilder.Expand(SelectedAssetKind, _txtSubject.Text, CollectSelectedOptionValues(), randomizeOrder: false, teamColorMask: _chkTeamColorMask.ButtonPressed, teamColorHex: maskColor);
+	}
+
+	private void UpdateVramUsageLabel()
+	{
+		int? maxVramMegabytes = GpuMemoryDetector.GetTotalVramMegabytes();
+		GpuMemoryUsage? memoryUsage = GpuMemoryDetector.GetCurrentMemoryUsage();
+		if (!maxVramMegabytes.HasValue || maxVramMegabytes.Value <= 0 || !memoryUsage.HasValue)
+		{
+			_lblVramUsage.Visible = false;
+			_lblVramUsage.Text = string.Empty;
+			return;
 		}
 
-		return result;
-	}
-
-	private IReadOnlyList<string> BuildExpandedPrompts()
-	{
-		return ReferencePromptBuilder.Expand(SelectedAssetKind, _txtSubject.Text, CollectSelectedOptionValues(), randomizeOrder: true, teamColorMask: _chkTeamColorMask.ButtonPressed);
-	}
-
-	private void OnStartNewSessionPressed()
-	{
-		ResetSessionViewState();
-		_session = AssetWorkflowService.StartNew(_selectedWorkflowKind);
-		RefreshSessionDropdown();
-		RefreshRuntimeState();
-	}
-
-	private void UpdateVramWarning()
-	{
+		int currentMegabytes = memoryUsage.Value.TotalMegabytes;
+		int maxMegabytes = maxVramMegabytes.Value;
+		Color labelColor = (long)currentMegabytes * 2 >= (long)maxMegabytes * 3
+			? new Color(1.0f, 0.25f, 0.22f, 1.0f)
+			: (long)currentMegabytes * 4 >= (long)maxMegabytes * 5
+				? new Color(1.0f, 0.58f, 0.15f, 1.0f)
+				: UIStyle.ColorGoldDull;
+		_lblVramUsage.AddThemeColorOverride("font_color", labelColor);
+		_lblVramUsage.Text = string.Format(TranslationServer.Translate("VRAM {0} / {1} MB"), currentMegabytes, maxMegabytes);
 		WorkflowVramReport report = AssetWorkflowVramRequirements.GetReport(_selectedWorkflowKind);
-		int? gpuVramMegabytes = GpuMemoryDetector.GetTotalVramMegabytes();
-		if (!gpuVramMegabytes.HasValue || report.MaximumRecommendedVramMegabytes <= 0 || gpuVramMegabytes.Value >= report.MaximumRecommendedVramMegabytes)
-		{
-			_lblVramWarning.Visible = false;
-			_lblVramWarning.Text = string.Empty;
-			return;
-		}
-
-		_lblVramWarning.Text = string.Format(
-			TranslationServer.Translate("Warning: your GPU has {0} MB VRAM, but this workflow needs up to {1} MB VRAM ({2}). Generation can be slow or fail."),
-			gpuVramMegabytes.Value,
-			report.MaximumRecommendedVramMegabytes,
-			report.HighestRequirement.DisplayName);
-		_lblVramWarning.TooltipText = string.Join("\n", report.Models.Select(model => $"{model.DisplayName}: {model.RecommendedVramMegabytes} MB"));
-		_lblVramWarning.Visible = true;
+		_lblVramUsage.TooltipText = string.Join("\n", report.Models.Select(model => $"{model.DisplayName}: {model.RecommendedVramMegabytes} MB"));
+		_lblVramUsage.Visible = true;
 	}
 
-	private void OnGenerateImagesPressed()
+	private void OnAddToAssetLibraryPressed()
 	{
-		if (_generatingImages) return;
-		List<string> prompts = BuildExpandedPrompts()
-			.Select(prompt => prompt.Trim())
-			.Where(prompt => prompt.Length > 0)
-			.ToList();
-		if (prompts.Count == 0)
+		string workspacePath = MapWorkspaceService.GetActiveWorkspacePath();
+		if (string.IsNullOrWhiteSpace(workspacePath))
 		{
-			_lblPromptStatus.Text = TranslationServer.Translate("No prompts to generate.");
+			_lblPromptStatus.Text = TranslationServer.Translate("No map workspace is open.");
 			return;
 		}
 
-		EnsureSession();
-		_generatingImages = true;
-		_btnGenerateImages.Disabled = true;
-		_lblPromptStatus.Text = TranslationServer.Translate("Enhancing prompts with Gemma...");
-		string assetKind = SelectedAssetKind.ToString();
-		string sessionId = _session!.SessionId;
-		string jobId = AssetWorkflowService.QueuePromptEnhancement(sessionId, prompts, WorkflowJobPriority.Foreground, enhancedPrompts =>
+		ReferenceAssetKind assetKind = SelectedAssetKind;
+		bool isCharacter = assetKind == ReferenceAssetKind.Character;
+		bool usesTeamColorMask = assetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building;
+		bool sourceImageMode = _inputModeTabs.CurrentTab == 1;
+		string sourcePath = string.Empty;
+		if (sourceImageMode)
 		{
-			Callable.From(() => CompleteImageGeneration(sessionId, prompts, assetKind, enhancedPrompts)).CallDeferred();
-		});
-		if (string.IsNullOrEmpty(jobId))
+			sourcePath = _txtSourceImagePath.Text.Trim();
+			if (sourcePath.Length == 0 || !File.Exists(sourcePath))
+			{
+				_lblPromptStatus.Text = TranslationServer.Translate("Select a source image first.");
+				return;
+			}
+			AutoDetectMaskColorFromSourceImage(sourcePath);
+		}
+		bool riggedHumanoid = isCharacter && _chkRiggedHumanoid.ButtonPressed;
+		bool applyPlayerColor = usesTeamColorMask && _chkTeamColorMask.ButtonPressed;
+		string maskColor = GetSelectedMaskColorHex();
+		string requestedName = _txtFinalizeAssetName.Text.Trim();
+		if (requestedName.Length == 0)
 		{
-			_generatingImages = false;
-			_btnGenerateImages.Disabled = false;
-			_lblPromptStatus.Text = TranslationServer.Translate("The generation session was deleted.");
+			requestedName = sourceImageMode
+				? Path.GetFileNameWithoutExtension(_txtSourceImagePath.Text.Trim())
+				: _txtSubject.Text.Trim();
+		}
+		string cleanName = AssetFinalizeService.NormalizeAssetName(requestedName, Guid.NewGuid().ToString("N"));
+		if (cleanName.Length == 0)
+		{
+			_lblPromptStatus.Text = TranslationServer.Translate("Enter an asset name.");
 			return;
 		}
-		RefreshRuntimeState();
-	}
+		_txtFinalizeAssetName.Text = cleanName;
 
-	private void CompleteImageGeneration(string sessionId, List<string> fallbackPrompts, string assetKind, IReadOnlyList<string>? enhancedPrompts)
-	{
-		if (!GodotObject.IsInstanceValid(this)) return;
-		if (AssetWorkflowSessionStore.IsDeleted(sessionId)
-			|| _session == null
-			|| !string.Equals(_session.SessionId, sessionId, StringComparison.Ordinal))
+		string fallbackPrompt = string.Empty;
+		if (!sourceImageMode)
 		{
-			return;
+			fallbackPrompt = BuildExpandedPrompts(maskColor)
+				.Select(prompt => prompt.Trim())
+				.FirstOrDefault(prompt => prompt.Length > 0) ?? string.Empty;
+			if (fallbackPrompt.Length == 0)
+			{
+				_lblPromptStatus.Text = TranslationServer.Translate("No prompts to generate.");
+				return;
+			}
 		}
 
-		_generatingImages = false;
-		List<string> prompts = enhancedPrompts != null && enhancedPrompts.Count > 0
-			? enhancedPrompts.Select(prompt => prompt.Trim()).Where(prompt => prompt.Length > 0).ToList()
-			: fallbackPrompts;
-		AssetWorkflowService.QueueReferenceImageBatch(sessionId, prompts, WorkflowJobPriority.Foreground, ReferenceImageSize, ReferenceImageSize, assetKind);
-
-		_btnGenerateImages.Disabled = false;
-		_lblPromptStatus.Text = string.Format(TranslationServer.Translate("Queued reference images: {0}"), prompts.Count);
+		Action<string>? onImported = _contextOnAssetGenerated == null
+			? null
+			: fileName => Callable.From(() => _contextOnAssetGenerated(fileName)).CallDeferred();
+		string mapName = AssetWorkflowService.ResolveMapName(workspacePath);
+		string itemId = AssetWorkflowService.QueueReference3DWorkflow(
+			workspacePath,
+			mapName,
+			assetKind,
+			sourceImageMode ? sourcePath : null,
+			fallbackPrompt,
+			riggedHumanoid,
+			applyPlayerColor,
+			maskColor,
+			cleanName,
+			onImported,
+			ReferenceImageSize,
+			ReferenceImageSize,
+			WorkflowJobPriority.Foreground);
+		if (string.IsNullOrEmpty(itemId))
+		{
+			_lblPromptStatus.Text = TranslationServer.Translate("Could not queue the workflow.");
+			return;
+		}
+		_selectedQueueItemId = itemId;
+		ResetItemViewState();
+		_pendingReferenceBaselineVersionId = string.Empty;
+		_lastQueueListSignature = string.Empty;
+		_lastQueueDetailSignature = string.Empty;
+		_lblPromptStatus.Text = TranslationServer.Translate("Queued workflow.");
 		RefreshRuntimeState();
 	}
 
 	private void OnReferenceSelected(string versionId)
 	{
 		_selectedReferenceVersionId = versionId;
-		WorkflowVersion? referenceVersion = _session?.Versions.FirstOrDefault(version => string.Equals(version.VersionId, versionId, StringComparison.Ordinal));
+		_pendingReferenceBaselineVersionId = null;
+		AssetWorkflowItem? selectedItem = _selectedQueueItemId != null ? AssetWorkflowQueueStore.GetItem(_selectedQueueItemId) : null;
+		WorkflowVersion? referenceVersion = selectedItem?.Versions.FirstOrDefault(version => string.Equals(version.VersionId, versionId, StringComparison.Ordinal));
 		if (referenceVersion != null
 			&& referenceVersion.Metadata.TryGetValue("AssetKind", out string? storedKind)
 			&& Enum.TryParse(storedKind, true, out ReferenceAssetKind assetKind))
 		{
+			ReferenceAssetKind previousAssetKind = SelectedAssetKind;
 			_optAssetKind.Selected = assetKind switch
 			{
 				ReferenceAssetKind.Character => 1,
@@ -1100,91 +1250,9 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 				ReferenceAssetKind.Projectile => 4,
 				_ => 0
 			};
-			ApplyDefaultFinalizeOptions(assetKind);
+			ApplyAssetKindOptions(assetKind, resetRiggedHumanoid: previousAssetKind != assetKind);
 		}
 		_lastReferenceSignature = string.Empty;
-		RefreshRuntimeState();
-	}
-
-	private void OnGenerate3DModelPressed()
-	{
-		QueueMeshGeneration(skipDelight: false);
-	}
-
-	private void OnRegenerate3DModelPressed()
-	{
-		QueueMeshGeneration(skipDelight: true);
-	}
-
-	private void QueueMeshGeneration(bool skipDelight)
-	{
-		EnsureSession();
-		if (string.IsNullOrEmpty(_selectedReferenceVersionId))
-		{
-			_lblModelStatus.Text = TranslationServer.Translate("Select a favorite reference image first.");
-			return;
-		}
-
-		bool queued = AssetWorkflowService.QueueMeshPipeline(_session!.SessionId, _selectedReferenceVersionId, WorkflowJobPriority.Foreground, SelectedAssetKind, skipDelight);
-		_lblModelStatus.Text = queued
-			? skipDelight
-				? TranslationServer.Translate("Queued 3D generation: mesh and texture.")
-				: TranslationServer.Translate("Queued 3D generation: relight, mesh and texture.")
-			: TranslationServer.Translate("The selected reference image file is missing.");
-		RefreshRuntimeState();
-	}
-
-	private void OnFinalizeAssetPressed()
-	{
-		EnsureSession();
-		if (_session == null) return;
-		if (string.IsNullOrWhiteSpace(_latestTexturedOutputPath) || !File.Exists(_latestTexturedOutputPath))
-		{
-			_lblFinalizeStatus.Text = TranslationServer.Translate("Select a textured model first.");
-			return;
-		}
-
-		string workspacePath = MapWorkspaceService.GetActiveWorkspacePath();
-		if (string.IsNullOrWhiteSpace(workspacePath))
-		{
-			_lblFinalizeStatus.Text = TranslationServer.Translate("No map workspace is open.");
-			return;
-		}
-
-		WorkflowVersion? texturedVersion = _session.Versions.LastOrDefault(version =>
-			version.Stage == AssetWorkflowService.TexturedMeshStage
-			&& string.Equals(version.OutputPath, _latestTexturedOutputPath, StringComparison.OrdinalIgnoreCase));
-		if (texturedVersion == null)
-		{
-			_lblFinalizeStatus.Text = TranslationServer.Translate("Select a textured model first.");
-			return;
-		}
-
-		string requestedName = _txtFinalizeAssetName.Text.Trim();
-		if (requestedName.Length == 0) requestedName = _txtSubject.Text.Trim();
-		string cleanName = AssetFinalizeService.NormalizeAssetName(requestedName, texturedVersion.VersionId);
-		if (cleanName.Length == 0)
-		{
-			_lblFinalizeStatus.Text = TranslationServer.Translate("Enter an asset name.");
-			return;
-		}
-		_txtFinalizeAssetName.Text = cleanName;
-
-		bool queued = AssetFinalizeService.QueueFinalization(
-			_session.SessionId,
-			texturedVersion.VersionId,
-			workspacePath,
-			cleanName,
-			SelectedAssetKind,
-			_chkAutoRig.ButtonPressed,
-			_chkApplyPlayerColor.ButtonPressed,
-			"#FF00FF",
-			WorkflowJobPriority.Foreground,
-			out string error,
-			onImported: _contextOnAssetGenerated);
-		_lblFinalizeStatus.Text = queued
-			? string.Format(TranslationServer.Translate("Queued finalization: {0}"), cleanName + ".rmesh")
-			: error;
 		RefreshRuntimeState();
 	}
 
@@ -1200,19 +1268,39 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 
 	private void RefreshRuntimeState()
 	{
+		UpdateVramUsageLabel();
+		IReadOnlyList<AssetWorkflowItem> allItems = AssetWorkflowQueueStore.ListItems();
+		AssetWorkflowItem? selectedItem = _selectedQueueItemId != null
+			? allItems.FirstOrDefault(item => string.Equals(item.ItemId, _selectedQueueItemId, StringComparison.Ordinal))
+			: null;
+		if (_selectedQueueItemId != null && selectedItem == null)
+		{
+			_selectedQueueItemId = null;
+			ResetItemViewState();
+		}
+		RefreshQueuePanel(allItems, selectedItem);
 		if (string.Equals(_selectedWorkflowKind, GenerateNoiseWorkflowKind, StringComparison.Ordinal)) return;
-		if (_session == null) return;
-		AssetWorkflowSession? loadedSession = AssetWorkflowSessionStore.Load(_session.SessionId);
-		if (loadedSession != null) _session = loadedSession;
-
+		AssetWorkflowItem? viewItem = selectedItem != null && string.Equals(selectedItem.WorkflowKind, _selectedWorkflowKind, StringComparison.Ordinal)
+			? selectedItem
+			: null;
 		if (!string.Equals(_selectedWorkflowKind, AssetWorkflowKinds.Reference3D, StringComparison.Ordinal))
 		{
-			RefreshGenericRuntimeState();
-			UpdateQueueLabels(AssetWorkflowQueue.GetJobs(_session.SessionId));
+			RefreshGenericRuntimeState(viewItem);
+			UpdateItemStageStatus(viewItem);
+			UpdateModelControls();
 			return;
 		}
 
-		List<WorkflowVersion> referenceVersions = _session.Versions.Where(version => version.Stage == AssetWorkflowService.ReferenceImageStage).ToList();
+		List<WorkflowVersion> referenceVersions = viewItem?.Versions.Where(version => version.Stage == AssetWorkflowService.ReferenceImageStage).ToList() ?? new List<WorkflowVersion>();
+		WorkflowVersion? latestReference = referenceVersions.LastOrDefault();
+		if (_pendingReferenceBaselineVersionId != null
+			&& latestReference != null
+			&& !string.Equals(latestReference.VersionId, _pendingReferenceBaselineVersionId, StringComparison.Ordinal))
+		{
+			_selectedReferenceVersionId = latestReference.VersionId;
+			_pendingReferenceBaselineVersionId = null;
+			_lastReferenceSignature = string.Empty;
+		}
 		string referenceSignature = string.Join("|", referenceVersions.Select(version => $"{version.VersionId}:{version.Tags}:{version.OutputPath}"));
 		if (!string.Equals(referenceSignature, _lastReferenceSignature, StringComparison.Ordinal))
 		{
@@ -1221,7 +1309,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 			UpdateSelectedReferenceDisplay(referenceVersions);
 		}
 
-		List<WorkflowVersion> texturedVersions = _session.Versions.Where(version => version.Stage == AssetWorkflowService.TexturedMeshStage).ToList();
+		List<WorkflowVersion> texturedVersions = viewItem?.Versions.Where(version => version.Stage == AssetWorkflowService.TexturedMeshStage).ToList() ?? new List<WorkflowVersion>();
 		string finalSignature = string.Join("|", texturedVersions.Select(version => $"{version.VersionId}:{version.OutputPath}"));
 		if (!string.Equals(finalSignature, _lastFinalSignature, StringComparison.Ordinal))
 		{
@@ -1229,7 +1317,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 			RebuildFinalOutputList(texturedVersions);
 		}
 
-		List<WorkflowVersion> finalizedVersions = _session.Versions.Where(version => version.Stage == AssetWorkflowService.FinalizeStage).ToList();
+		List<WorkflowVersion> finalizedVersions = viewItem?.Versions.Where(version => version.Stage == AssetWorkflowService.FinalizeStage).ToList() ?? new List<WorkflowVersion>();
 		string finalizeSignature = string.Join("|", finalizedVersions.Select(version => $"{version.VersionId}:{version.OutputPath}"));
 		if (!string.Equals(finalizeSignature, _lastFinalizeSignature, StringComparison.Ordinal))
 		{
@@ -1237,26 +1325,18 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 			RebuildFinalizedOutputList(finalizedVersions);
 		}
 
-		IReadOnlyList<WorkflowJobSnapshot> jobs = AssetWorkflowQueue.GetJobs(_session.SessionId);
-		string jobSignature = string.Join("|", jobs.Select(job => $"{job.JobId}:{job.State}:{job.StatusText}:{job.Error}"));
-		if (!string.Equals(jobSignature, _lastJobSignature, StringComparison.Ordinal))
-		{
-			_lastJobSignature = jobSignature;
-			UpdateQueueLabels(jobs);
-		}
-
+		UpdateItemStageStatus(viewItem);
 		UpdateModelControls();
 		LoadFinalOutputPreview(_latestTexturedOutputPath);
 	}
 
-	private void RefreshGenericRuntimeState()
+	private void RefreshGenericRuntimeState(AssetWorkflowItem? item)
 	{
-		if (_session == null) return;
 		if (!AssetWorkflowDefinitions.TryGet(_selectedWorkflowKind, out AssetWorkflowDescriptor descriptor)) return;
 
-		List<WorkflowVersion> generatedVersions = _session.Versions
+		List<WorkflowVersion> generatedVersions = item?.Versions
 			.Where(version => string.Equals(version.Stage, descriptor.OutputStage, StringComparison.Ordinal))
-			.ToList();
+			.ToList() ?? new List<WorkflowVersion>();
 		string outputSignature = string.Join("|", generatedVersions.Select(version => $"{version.VersionId}:{version.OutputPath}"));
 		if (!string.Equals(outputSignature, _lastGenericOutputSignature, StringComparison.Ordinal))
 		{
@@ -1264,9 +1344,9 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 			RebuildGenericOutputList(generatedVersions, descriptor);
 		}
 
-		List<WorkflowVersion> finalizedVersions = _session.Versions
+		List<WorkflowVersion> finalizedVersions = item?.Versions
 			.Where(version => string.Equals(version.Stage, AssetWorkflowService.FinalizeStage, StringComparison.Ordinal))
-			.ToList();
+			.ToList() ?? new List<WorkflowVersion>();
 		string finalizedSignature = string.Join("|", finalizedVersions.Select(version => $"{version.VersionId}:{version.OutputPath}"));
 		if (!string.Equals(finalizedSignature, _lastGenericFinalizeSignature, StringComparison.Ordinal))
 		{
@@ -1309,11 +1389,12 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private void OnGenericOutputSelected(string versionId)
 	{
 		_selectedGenericVersionId = versionId;
-		WorkflowVersion? version = _session?.Versions.FirstOrDefault(candidate => string.Equals(candidate.VersionId, versionId, StringComparison.Ordinal));
+		AssetWorkflowItem? item = _selectedQueueItemId != null ? AssetWorkflowQueueStore.GetItem(_selectedQueueItemId) : null;
+		WorkflowVersion? version = item?.Versions.FirstOrDefault(candidate => string.Equals(candidate.VersionId, versionId, StringComparison.Ordinal));
 		_latestGenericOutputPath = version?.OutputPath;
 		if (AssetWorkflowDefinitions.TryGet(_selectedWorkflowKind, out AssetWorkflowDescriptor descriptor))
 		{
-			List<WorkflowVersion> generatedVersions = _session?.Versions
+			List<WorkflowVersion> generatedVersions = item?.Versions
 				.Where(candidate => string.Equals(candidate.Stage, descriptor.OutputStage, StringComparison.Ordinal))
 				.ToList() ?? new List<WorkflowVersion>();
 			RebuildGenericOutputList(generatedVersions, descriptor);
@@ -1372,21 +1453,26 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 			_lblGenericPromptStatus.Text = TranslationServer.Translate("Enter a description first.");
 			return;
 		}
-		EnsureSession();
-		if (_session == null) return;
+		string workspacePath = MapWorkspaceService.GetActiveWorkspacePath();
+		if (string.IsNullOrWhiteSpace(workspacePath))
+		{
+			_lblGenericPromptStatus.Text = TranslationServer.Translate("No map workspace is open.");
+			return;
+		}
 		string variant = descriptor.SupportsVfxOrientation
 			? (_optGenericVfxOrientation.Selected == 1 ? AssetWorkflowDefinitions.VerticalVariant : AssetWorkflowDefinitions.RadialVariant)
 			: string.Empty;
-		string sessionId = _session.SessionId;
-		string jobId = AssetWorkflowService.QueueWorkflowGeneration(sessionId, descriptor.Kind, subject, variant, WorkflowJobPriority.Foreground, () =>
+		string mapName = AssetWorkflowService.ResolveMapName(workspacePath);
+		string itemId = AssetWorkflowService.QueueGenericWorkflow(descriptor.Kind, subject, variant, workspacePath, mapName, WorkflowJobPriority.Foreground);
+		if (string.IsNullOrEmpty(itemId))
 		{
-			Callable.From(() => RefreshRuntimeState()).CallDeferred();
-		});
-		if (string.IsNullOrEmpty(jobId))
-		{
-			_lblGenericPromptStatus.Text = TranslationServer.Translate("The generation session was deleted.");
+			_lblGenericPromptStatus.Text = TranslationServer.Translate("Could not queue the workflow.");
 			return;
 		}
+		_selectedQueueItemId = itemId;
+		ResetItemViewState();
+		_lastQueueListSignature = string.Empty;
+		_lastQueueDetailSignature = string.Empty;
 		_lblGenericPromptStatus.Text = TranslationServer.Translate("Queued generation.");
 		RefreshRuntimeState();
 	}
@@ -1398,21 +1484,25 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		{
 			return;
 		}
-		EnsureSession();
-		if (_session == null) return;
-		WorkflowVersion? sourceVersion = _session.Versions
-			.Where(version => string.Equals(version.Stage, descriptor.OutputStage, StringComparison.Ordinal))
-			.LastOrDefault(version => string.Equals(version.VersionId, _selectedGenericVersionId, StringComparison.Ordinal))
-			?? _session.Versions.LastOrDefault(version => string.Equals(version.Stage, descriptor.OutputStage, StringComparison.Ordinal) && File.Exists(version.OutputPath));
-		if (sourceVersion == null || !File.Exists(sourceVersion.OutputPath))
-		{
-			_lblGenericFinalizeStatus.Text = TranslationServer.Translate("Select a generated asset first.");
-			return;
-		}
+		AssetWorkflowItem? item = _selectedQueueItemId != null ? AssetWorkflowQueueStore.GetItem(_selectedQueueItemId) : null;
 		string workspacePath = MapWorkspaceService.GetActiveWorkspacePath();
 		if (string.IsNullOrWhiteSpace(workspacePath))
 		{
 			_lblGenericFinalizeStatus.Text = TranslationServer.Translate("No map workspace is open.");
+			return;
+		}
+		if (item == null)
+		{
+			_lblGenericFinalizeStatus.Text = TranslationServer.Translate("Select a queued item first.");
+			return;
+		}
+		WorkflowVersion? sourceVersion = item.Versions
+			.Where(version => string.Equals(version.Stage, descriptor.OutputStage, StringComparison.Ordinal))
+			.LastOrDefault(version => string.Equals(version.VersionId, _selectedGenericVersionId, StringComparison.Ordinal))
+			?? item.Versions.LastOrDefault(version => string.Equals(version.Stage, descriptor.OutputStage, StringComparison.Ordinal) && File.Exists(version.OutputPath));
+		if (sourceVersion == null || !File.Exists(sourceVersion.OutputPath))
+		{
+			_lblGenericFinalizeStatus.Text = TranslationServer.Translate("Select a generated asset first.");
 			return;
 		}
 		string requestedName = _txtGenericAssetName.Text.Trim();
@@ -1424,13 +1514,16 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 			return;
 		}
 		_txtGenericAssetName.Text = cleanName;
+		Action<string>? onImported = _contextOnAssetGenerated == null
+			? null
+			: fileName => Callable.From(() => _contextOnAssetGenerated(fileName)).CallDeferred();
 		bool queued = AssetFinalizeService.QueueWorkflowFinalization(
-			_session.SessionId,
+			item.ItemId,
 			sourceVersion.VersionId,
 			workspacePath,
 			cleanName,
 			WorkflowJobPriority.Foreground,
-			_contextOnAssetGenerated,
+			onImported,
 			out string error);
 		_lblGenericFinalizeStatus.Text = queued
 			? string.Format(TranslationServer.Translate("Queued finalization: {0}"), cleanName + descriptor.FinalizedExtension)
@@ -1514,8 +1607,8 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 
 	private void OnDeleteReferencePressed(string versionId)
 	{
-		if (_session == null) return;
-		if (!AssetWorkflowService.DeleteReferenceImage(_session.SessionId, versionId)) return;
+		if (_selectedQueueItemId == null) return;
+		if (!AssetWorkflowService.DeleteReferenceImage(_selectedQueueItemId, versionId)) return;
 		if (string.Equals(_selectedReferenceVersionId, versionId, StringComparison.Ordinal))
 		{
 			_selectedReferenceVersionId = null;
@@ -1691,81 +1784,404 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		_previewModelRoot = null;
 	}
 
-	private void UpdateQueueLabels(IReadOnlyList<WorkflowJobSnapshot> jobs)
+	private void RefreshQueuePanel(IReadOnlyList<AssetWorkflowItem> allItems, AssetWorkflowItem? selectedItem)
 	{
-		WorkflowJobSnapshot? runningJob = jobs.FirstOrDefault(job => job.State == WorkflowJobState.Running);
-		int queuedCount = jobs.Count(job => job.State == WorkflowJobState.Queued);
-		if (runningJob == null && queuedCount == 0)
+		List<string> mapNames = allItems
+			.Select(item => item.MapName ?? string.Empty)
+			.Where(name => name.Length > 0)
+			.Distinct(StringComparer.Ordinal)
+			.OrderBy(name => name, StringComparer.Ordinal)
+			.ToList();
+		bool filterOptionsChanged = _queueMapFilterValues.Count != mapNames.Count + 1;
+		if (!filterOptionsChanged)
 		{
-			_lblQueueStatus.Text = TranslationServer.Translate("Queue: idle");
+			for (int index = 0; index < mapNames.Count; index++)
+			{
+				if (!string.Equals(_queueMapFilterValues[index + 1], mapNames[index], StringComparison.Ordinal))
+				{
+					filterOptionsChanged = true;
+					break;
+				}
+			}
 		}
-		else if (runningJob == null)
+		if (filterOptionsChanged)
 		{
-			_lblQueueStatus.Text = string.Format(TranslationServer.Translate("Queue: {0} waiting"), queuedCount);
+			_updatingQueueMapFilter = true;
+			_optQueueMapFilter.Clear();
+			_queueMapFilterValues.Clear();
+			_queueMapFilterValues.Add(string.Empty);
+			_optQueueMapFilter.AddItem(TranslationServer.Translate("All maps"), 0);
+			for (int index = 0; index < mapNames.Count; index++)
+			{
+				_queueMapFilterValues.Add(mapNames[index]);
+				_optQueueMapFilter.AddItem(mapNames[index], index + 1);
+			}
+			int selectedFilterIndex = _queueMapFilterValues.FindIndex(value => string.Equals(value, _selectedQueueMapFilter, StringComparison.Ordinal));
+			if (selectedFilterIndex < 0)
+			{
+				_selectedQueueMapFilter = string.Empty;
+				selectedFilterIndex = 0;
+			}
+			_optQueueMapFilter.Selected = selectedFilterIndex;
+			_updatingQueueMapFilter = false;
+		}
+
+		_btnQueuePause.Text = AssetWorkflowQueue.IsPaused
+			? TranslationServer.Translate("Resume")
+			: TranslationServer.Translate("Pause");
+		int activeCount = allItems.Count(item => !item.IsCancelled && item.HasActiveOrPendingSteps());
+		int waitingCount = allItems.Count(item => !item.IsCancelled && item.GetNextPendingStep() != null);
+		AssetWorkflowItem? runningItem = allItems.FirstOrDefault(item => item.Steps.Any(step => step.State == AssetWorkflowStepState.Running));
+		if (AssetWorkflowQueue.IsPaused)
+		{
+			_lblQueueSummary.Text = string.Format(TranslationServer.Translate("Paused · active: {0}"), activeCount);
+		}
+		else if (runningItem != null)
+		{
+			_lblQueueSummary.Text = string.Format(TranslationServer.Translate("Running: {0} · active: {1}"), runningItem.DisplayName, activeCount);
+		}
+		else if (waitingCount > 0)
+		{
+			_lblQueueSummary.Text = string.Format(TranslationServer.Translate("Waiting: {0}"), waitingCount);
 		}
 		else
 		{
-			string statusText = string.IsNullOrWhiteSpace(runningJob.StatusText) ? string.Empty : " — " + runningJob.StatusText;
-			_lblQueueStatus.Text = string.Format(TranslationServer.Translate("Queue: running {0}{1} · waiting: {2}"), runningJob.Title, statusText, queuedCount);
+			_lblQueueSummary.Text = TranslationServer.Translate("Idle");
 		}
 
-		if (_selectedWorkflowKind == AssetWorkflowKinds.Reference3D)
+		List<AssetWorkflowItem> filteredItems = string.IsNullOrEmpty(_selectedQueueMapFilter)
+			? allItems.ToList()
+			: allItems.Where(item => string.Equals(item.MapName, _selectedQueueMapFilter, StringComparison.OrdinalIgnoreCase)).ToList();
+		string listSignature = string.Join("||", filteredItems.Select(item =>
 		{
-			var lines = new List<string>();
-			AddStageStatusLine(lines, jobs, AssetWorkflowService.DelightStage, TranslationServer.Translate("Relight"));
-			AddStageStatusLine(lines, jobs, AssetWorkflowService.MeshStage, TranslationServer.Translate("Mesh"));
-			AddStageStatusLine(lines, jobs, AssetWorkflowService.TexturedMeshStage, TranslationServer.Translate("Texture"));
-			AddStageStatusLine(lines, jobs, AssetWorkflowService.FinalizeStage, TranslationServer.Translate("Finalize"));
-			_lblModelStatus.Text = string.Join("\n", lines);
+			string stepSignature = string.Join(",", item.Steps.Select(step => $"{step.StepId}:{step.State}:{step.Error}"));
+			return $"{item.ItemId}:{item.DisplayName}:{item.WorkflowKind}:{item.MapName}:{item.IsCancelled}:{stepSignature}";
+		}))
+			+ $"##{_selectedQueueMapFilter}##{_selectedQueueItemId}##{AssetWorkflowQueue.IsPaused}";
+		if (!string.Equals(listSignature, _lastQueueListSignature, StringComparison.Ordinal))
+		{
+			_lastQueueListSignature = listSignature;
+			RebuildQueueList(filteredItems, selectedItem);
+		}
+		RefreshQueueDetail(selectedItem);
+	}
+
+	private void RebuildQueueList(List<AssetWorkflowItem> filteredItems, AssetWorkflowItem? selectedItem)
+	{
+		ClearChildren(_queueList);
+		if (filteredItems.Count == 0)
+		{
+			Label emptyLabel = AddLabel(_queueList, TranslationServer.Translate("No queued workflows."), 10, UIStyle.ColorGoldDull);
+			emptyLabel.Name = "QueueEmpty_Label";
 			return;
 		}
-		if (AssetWorkflowDefinitions.TryGet(_selectedWorkflowKind, out AssetWorkflowDescriptor descriptor))
+		foreach (AssetWorkflowItem item in filteredItems)
 		{
-			var lines = new List<string>();
-			AddStageStatusLine(lines, jobs, descriptor.OutputStage, TranslationServer.Translate("Generate"));
-			AddStageStatusLine(lines, jobs, descriptor.FinalizeStage, TranslationServer.Translate("Finalize"));
-			_lblGenericStageStatus.Text = string.Join("\n", lines);
+			bool isSelected = selectedItem != null && string.Equals(item.ItemId, selectedItem.ItemId, StringComparison.Ordinal);
+			var row = new HBoxContainer();
+			row.Name = $"QueueRow_{item.ItemId}_HBoxContainer";
+			row.AddThemeConstantOverride("separation", 4);
+			_queueList.AddChild(row);
+
+			string itemId = item.ItemId;
+			Button selectButton = CreateDialogButton();
+			selectButton.Name = $"QueueItem_{item.ItemId}_Button";
+			selectButton.Text = FormatQueueItemLabel(item, isSelected);
+			selectButton.TooltipText = BuildQueueItemTooltip(item);
+			selectButton.AddThemeFontSizeOverride("font_size", 10);
+			selectButton.FocusMode = FocusModeEnum.None;
+			selectButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+			selectButton.Alignment = HorizontalAlignment.Left;
+			selectButton.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+			selectButton.Pressed += () => OnQueueItemSelected(itemId);
+			row.AddChild(selectButton);
+
+			bool canCancel = !item.IsCancelled && item.Steps.Any(step => step.State is AssetWorkflowStepState.Pending or AssetWorkflowStepState.Queued or AssetWorkflowStepState.Running);
+			Button cancelButton = AddButton(row, TranslationServer.Translate("Cancel"), () => OnQueueCancelPressed(itemId), TranslationServer.Translate("Cancel this queued item"), 9, new Vector2(64, 24));
+			cancelButton.Name = $"QueueCancel_{item.ItemId}_Button";
+			cancelButton.Disabled = !canCancel;
+
+			Button removeButton = AddButton(row, TranslationServer.Translate("Remove"), () => OnQueueRemovePressed(itemId), TranslationServer.Translate("Remove this item from the queue and delete its files"), 9, new Vector2(70, 24));
+			removeButton.Name = $"QueueRemove_{item.ItemId}_Button";
 		}
 	}
 
-	private static void AddStageStatusLine(List<string> lines, IReadOnlyList<WorkflowJobSnapshot> jobs, string stage, string stageName)
+	private static string FormatQueueItemLabel(AssetWorkflowItem item, bool isSelected)
 	{
-		WorkflowJobSnapshot? latest = jobs.LastOrDefault(job => string.Equals(job.Stage, stage, StringComparison.Ordinal));
-		if (latest == null) return;
+		string selectionPrefix = isSelected ? "▶ " : string.Empty;
+		int completedSteps = item.Steps.Count(step => step.State == AssetWorkflowStepState.Succeeded);
+		string mapLabel = string.IsNullOrWhiteSpace(item.MapName) ? TranslationServer.Translate("Unknown map") : item.MapName;
+		string statusText = GetItemStatusText(item);
+		return string.Format(
+			TranslationServer.Translate("{0}{1} — {2} — Map: {3} — {4}/{5} steps — {6}"),
+			selectionPrefix,
+			item.DisplayName,
+			GetWorkflowDisplayName(item.WorkflowKind),
+			mapLabel,
+			completedSteps,
+			item.Steps.Count,
+			statusText);
+	}
 
-		string stateText = latest.State switch
+	private static string BuildQueueItemTooltip(AssetWorkflowItem item)
+	{
+		return string.Join("\n", item.Steps.Select(step => $"{step.DisplayName}: {GetStepStateText(step.State)}"));
+	}
+
+	private static string GetItemStatusText(AssetWorkflowItem item)
+	{
+		AssetWorkflowStep? runningStep = item.Steps.FirstOrDefault(step => step.State == AssetWorkflowStepState.Running);
+		if (runningStep != null) return string.Format(TranslationServer.Translate("Running: {0}"), runningStep.DisplayName);
+		AssetWorkflowStep? queuedStep = item.Steps.FirstOrDefault(step => step.State == AssetWorkflowStepState.Queued);
+		if (queuedStep != null) return string.Format(TranslationServer.Translate("Queued: {0}"), queuedStep.DisplayName);
+		AssetWorkflowStep? failedStep = item.Steps.FirstOrDefault(step => step.State == AssetWorkflowStepState.Failed);
+		if (failedStep != null) return string.Format(TranslationServer.Translate("Failed: {0}"), failedStep.DisplayName);
+		if (item.IsCancelled) return TranslationServer.Translate("Cancelled");
+		if (item.Steps.Any(step => step.State == AssetWorkflowStepState.Pending)) return TranslationServer.Translate("Waiting");
+		return TranslationServer.Translate("Complete");
+	}
+
+	private static string GetStepStateText(AssetWorkflowStepState state)
+	{
+		return state switch
 		{
-			WorkflowJobState.Queued => TranslationServer.Translate("queued"),
-			WorkflowJobState.Running => TranslationServer.Translate("running"),
-			WorkflowJobState.Succeeded => TranslationServer.Translate("done"),
-			WorkflowJobState.Failed => TranslationServer.Translate("failed"),
-			WorkflowJobState.Cancelled => TranslationServer.Translate("cancelled"),
-			_ => string.Empty
+			AssetWorkflowStepState.Pending => TranslationServer.Translate("Waiting"),
+			AssetWorkflowStepState.Queued => TranslationServer.Translate("Queued"),
+			AssetWorkflowStepState.Running => TranslationServer.Translate("Running"),
+			AssetWorkflowStepState.Succeeded => TranslationServer.Translate("Done"),
+			AssetWorkflowStepState.Failed => TranslationServer.Translate("Failed"),
+			AssetWorkflowStepState.Cancelled => TranslationServer.Translate("Cancelled"),
+			_ => state.ToString()
 		};
+	}
 
-		string line = $"{stageName}: {stateText}";
-		if (latest.State == WorkflowJobState.Failed && !string.IsNullOrWhiteSpace(latest.Error))
+	private void RefreshQueueDetail(AssetWorkflowItem? item)
+	{
+		if (item == null)
 		{
-			string errorText = latest.Error!.Length > 140 ? latest.Error[..140] + "..." : latest.Error;
-			line += $" — {errorText}";
+			_queueDetailVBox.Visible = false;
+			_lastQueueDetailSignature = string.Empty;
+			return;
 		}
-		else if (latest.State == WorkflowJobState.Running && !string.IsNullOrWhiteSpace(latest.StatusText))
+		_queueDetailVBox.Visible = true;
+		string mapLabel = string.IsNullOrWhiteSpace(item.MapName) ? TranslationServer.Translate("Unknown map") : item.MapName;
+		_lblQueueDetailTitle.Text = string.Format(
+			TranslationServer.Translate("Selected: {0} — {1} — Map: {2}"),
+			item.DisplayName,
+			GetWorkflowDisplayName(item.WorkflowKind),
+			mapLabel);
+		_lblQueueDetailProgress.Text = BuildQueueItemProgressText(item);
+
+		string assetSignature = string.Join("|", item.Versions.Select(version => $"{version.VersionId}:{version.Stage}:{version.OutputPath}"));
+		string stepSignature = string.Join("|", item.Steps.Where(step => step.State != AssetWorkflowStepState.Succeeded).Select(step => $"{step.StepId}:{step.DisplayName}:{step.State}:{step.Error}"));
+		string detailSignature = $"{item.ItemId}##{item.IsCancelled}##{assetSignature}##{stepSignature}";
+		if (string.Equals(detailSignature, _lastQueueDetailSignature, StringComparison.Ordinal)) return;
+		_lastQueueDetailSignature = detailSignature;
+
+		ClearChildren(_queueDetailAssets);
+		if (item.Versions.Count == 0)
 		{
-			line += $" — {latest.StatusText}";
+			Label noneLabel = AddLabel(_queueDetailAssets, TranslationServer.Translate("No assets generated yet."), 10, UIStyle.ColorGoldDull);
+			noneLabel.Name = "QueueDetailAssetsEmpty_Label";
+		}
+		else
+		{
+			foreach (WorkflowVersion version in item.Versions)
+			{
+				string versionPath = version.OutputPath;
+				string stageLabel = GetVersionStageDisplayName(version.Stage);
+				string label = string.Format(TranslationServer.Translate("{0}: {1}"), stageLabel, Path.GetFileName(versionPath));
+				Button assetButton = CreateDialogButton();
+				assetButton.Name = $"QueueAsset_{version.VersionId}_Button";
+				assetButton.Text = label;
+				assetButton.TooltipText = versionPath;
+				assetButton.AddThemeFontSizeOverride("font_size", 10);
+				assetButton.FocusMode = FocusModeEnum.None;
+				assetButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+				assetButton.Alignment = HorizontalAlignment.Left;
+				assetButton.Pressed += () =>
+				{
+					string? directory = Path.GetDirectoryName(versionPath);
+					if (!string.IsNullOrEmpty(directory) && Directory.Exists(directory)) OS.ShellOpen(directory);
+				};
+				_queueDetailAssets.AddChild(assetButton);
+			}
 		}
 
-		lines.Add(line);
+		ClearChildren(_queueDetailSteps);
+		List<AssetWorkflowStep> remainingSteps = item.Steps.Where(step => step.State != AssetWorkflowStepState.Succeeded).ToList();
+		if (remainingSteps.Count == 0)
+		{
+			Label completeLabel = AddLabel(_queueDetailSteps, TranslationServer.Translate("No unfinished steps remaining."), 10, UIStyle.ColorCyanGlowDim);
+			completeLabel.Name = "QueueDetailStepsComplete_Label";
+			return;
+		}
+		foreach (AssetWorkflowStep step in remainingSteps)
+		{
+			string line = $"{step.DisplayName} — {GetStepStateText(step.State)}";
+			if (step.State == AssetWorkflowStepState.Failed && !string.IsNullOrWhiteSpace(step.Error))
+			{
+				line += $" — {step.Error}";
+			}
+			Color lineColor = step.State switch
+			{
+				AssetWorkflowStepState.Failed => new Color(1.0f, 0.45f, 0.35f, 1.0f),
+				AssetWorkflowStepState.Running => UIStyle.ColorCyanGlowDim,
+				AssetWorkflowStepState.Cancelled => UIStyle.ColorGoldDull,
+				_ => new Color(0.82f, 0.80f, 0.72f, 1.0f)
+			};
+			Label stepLabel = AddLabel(_queueDetailSteps, line, 10, lineColor);
+			stepLabel.Name = $"QueueDetailStep_{step.StepId}_Label";
+			stepLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+			stepLabel.CustomMinimumSize = new Vector2(900, 0);
+			stepLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		}
+	}
+
+	private static string BuildQueueItemProgressText(AssetWorkflowItem item)
+	{
+		AssetWorkflowStep? runningStep = item.Steps.FirstOrDefault(step => step.State == AssetWorkflowStepState.Running);
+		if (runningStep != null)
+		{
+			return string.IsNullOrWhiteSpace(runningStep.StatusText)
+				? string.Format(TranslationServer.Translate("Running: {0}"), runningStep.DisplayName)
+				: string.Format(TranslationServer.Translate("Running: {0} — {1}"), runningStep.DisplayName, runningStep.StatusText);
+		}
+		AssetWorkflowStep? failedStep = item.Steps.FirstOrDefault(step => step.State == AssetWorkflowStepState.Failed);
+		if (failedStep != null)
+		{
+			return string.IsNullOrWhiteSpace(failedStep.Error)
+				? string.Format(TranslationServer.Translate("Failed: {0}"), failedStep.DisplayName)
+				: string.Format(TranslationServer.Translate("Failed: {0} — {1}"), failedStep.DisplayName, failedStep.Error);
+		}
+		if (item.IsCancelled) return TranslationServer.Translate("Cancelled");
+		AssetWorkflowStep? pendingStep = item.Steps.FirstOrDefault(step => step.State == AssetWorkflowStepState.Pending);
+		if (pendingStep != null) return string.Format(TranslationServer.Translate("Waiting: {0}"), pendingStep.DisplayName);
+		if (item.Steps.All(step => step.State == AssetWorkflowStepState.Succeeded)) return TranslationServer.Translate("All steps complete.");
+		return TranslationServer.Translate("Idle");
+	}
+
+	private static string GetVersionStageDisplayName(string stage)
+	{
+		return stage switch
+		{
+			AssetWorkflowService.ReferenceSourceStage => TranslationServer.Translate("Source Image"),
+			AssetWorkflowService.ReferenceRawStage => TranslationServer.Translate("Raw Image"),
+			AssetWorkflowService.ReferenceReposedStage => TranslationServer.Translate("Re-posed Image"),
+			AssetWorkflowService.ReferenceImageStage => TranslationServer.Translate("Reference Image"),
+			AssetWorkflowService.RemoveTextStage => TranslationServer.Translate("Text-Removed Image"),
+			AssetWorkflowService.DelightRawStage => TranslationServer.Translate("Relit Image"),
+			AssetWorkflowService.DelightStage => TranslationServer.Translate("Delight Image"),
+			AssetWorkflowService.MeshStage => TranslationServer.Translate("Mesh"),
+			AssetWorkflowService.TexturedMeshStage => TranslationServer.Translate("Textured Mesh"),
+			AssetWorkflowService.FinalizeStage => TranslationServer.Translate("Finalized Asset"),
+			_ => stage
+		};
+	}
+
+	private void UpdateItemStageStatus(AssetWorkflowItem? item)
+	{
+		if (item == null)
+		{
+			if (_selectedWorkflowKind == AssetWorkflowKinds.Reference3D) _lblModelStatus.Text = string.Empty;
+			else _lblGenericStageStatus.Text = string.Empty;
+			return;
+		}
+		string status = BuildItemStageStatusText(item);
+		if (_selectedWorkflowKind == AssetWorkflowKinds.Reference3D) _lblModelStatus.Text = status;
+		else _lblGenericStageStatus.Text = status;
+	}
+
+	private static string BuildItemStageStatusText(AssetWorkflowItem item)
+	{
+		var lines = new List<string>();
+		foreach (AssetWorkflowStep step in item.Steps)
+		{
+			string line = $"{step.DisplayName}: {GetStepStateText(step.State)}";
+			if (step.State == AssetWorkflowStepState.Failed && !string.IsNullOrWhiteSpace(step.Error))
+			{
+				string errorText = step.Error.Length > 140 ? step.Error[..140] + "..." : step.Error;
+				line += $" — {errorText}";
+			}
+			else if (step.State == AssetWorkflowStepState.Running && !string.IsNullOrWhiteSpace(step.StatusText))
+			{
+				line += $" — {step.StatusText}";
+			}
+			lines.Add(line);
+		}
+		return string.Join("\n", lines);
+	}
+
+	private void OnQueueItemSelected(string itemId)
+	{
+		AssetWorkflowItem? item = AssetWorkflowQueueStore.GetItem(itemId);
+		if (item == null) return;
+		_selectedQueueItemId = itemId;
+		ResetItemViewState();
+		_selectedReferenceVersionId = item.Versions.LastOrDefault(version => version.Stage == AssetWorkflowService.ReferenceImageStage)?.VersionId;
+		_lastQueueDetailSignature = string.Empty;
+		if (!string.Equals(_selectedWorkflowKind, item.WorkflowKind, StringComparison.Ordinal)
+			&& AssetWorkflowDefinitions.TryGet(item.WorkflowKind, out _))
+		{
+			SwitchWorkflow(item.WorkflowKind, preserveQueueSelection: true);
+			return;
+		}
+		_lastQueueListSignature = string.Empty;
+		RefreshRuntimeState();
+	}
+
+	private void OnQueueMapFilterSelected(long index)
+	{
+		if (_updatingQueueMapFilter) return;
+		if (index < 0 || index >= _queueMapFilterValues.Count) return;
+		_selectedQueueMapFilter = _queueMapFilterValues[(int)index];
+		_lastQueueListSignature = string.Empty;
+		RefreshRuntimeState();
+	}
+
+	private void OnQueuePausePressed()
+	{
+		AssetWorkflowQueue.SetPaused(!AssetWorkflowQueue.IsPaused);
+		RefreshRuntimeState();
+	}
+
+	private void OnQueueCancelPressed(string itemId)
+	{
+		AssetWorkflowQueue.CancelItem(itemId);
+		_lastQueueListSignature = string.Empty;
+		_lastQueueDetailSignature = string.Empty;
+		RefreshRuntimeState();
+	}
+
+	private void OnQueueRemovePressed(string itemId)
+	{
+		string capturedItemId = itemId;
+		Hud?.ShowConfirmationDialog(
+			TranslationServer.Translate("Remove this item from the queue and delete all of its generated files?"),
+			() => RemoveQueueItem(capturedItemId),
+			confirmText: TranslationServer.Translate("REMOVE"),
+			cancelText: TranslationServer.Translate("CANCEL"));
+	}
+
+	private void RemoveQueueItem(string itemId)
+	{
+		AssetWorkflowQueue.RemoveItem(itemId);
+		if (string.Equals(_selectedQueueItemId, itemId, StringComparison.Ordinal))
+		{
+			_selectedQueueItemId = null;
+			ResetItemViewState();
+		}
+		_lastQueueListSignature = string.Empty;
+		_lastQueueDetailSignature = string.Empty;
+		RefreshRuntimeState();
 	}
 
 	private void UpdateModelControls()
 	{
-		bool hasReference = !string.IsNullOrEmpty(_selectedReferenceVersionId);
-		_btnGenerate3DModel.Disabled = !hasReference;
-		_btnRegenerate3DModel.Disabled = !hasReference;
+		if (_btnAddToAssetLibrary != null) _btnAddToAssetLibrary.Disabled = false;
 		bool hasTexturedOutput = !string.IsNullOrWhiteSpace(_latestTexturedOutputPath) && File.Exists(_latestTexturedOutputPath);
-		_btnFinalizeAsset.Disabled = !hasTexturedOutput;
 		bool hasOutput = hasTexturedOutput || (!string.IsNullOrWhiteSpace(_selectedFinalizedOutputPath) && File.Exists(_selectedFinalizedOutputPath));
-		_btnOpenOutputFolder.Disabled = !hasOutput;
+		if (_btnOpenOutputFolder != null) _btnOpenOutputFolder.Disabled = !hasOutput;
 	}
 
 	private void UpdateGenericControls(AssetWorkflowDescriptor descriptor)

@@ -21,15 +21,20 @@ namespace Realm.Client.UI;
 [GlobalClass]
 public partial class MapEditorHUD : Control
 {
-	public MapEditorHUD()
-	{
-		GameContext.RegisterMapEditorHud(this);
-	}
-
 	public override void _EnterTree()
 	{
 		Realm.Client.Services.GameContext.EnsureServices();
-		AssetWorkflowQueue.SetPaused(false);
+		AssetWorkflowService.EnsureStepExecutorsRegistered();
+		AssetFinalizeService.EnsureStepExecutorsRegistered();
+		MapAssetTaggingService.EnsureStepExecutorsRegistered();
+		if (AssetWorkflowQueueStore.HasUnfinishedPersistedItems())
+		{
+			AssetWorkflowQueue.InitializeAndResume();
+		}
+		else
+		{
+			AssetWorkflowQueue.SetPaused(false);
+		}
 		GameSettings.SetMapEditorOpen(true);
 		GameSettings.SetBackgroundGenerationActive(AssetWorkflowQueue.HasActiveJobs);
 

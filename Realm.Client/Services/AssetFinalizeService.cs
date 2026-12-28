@@ -18,7 +18,7 @@ namespace Realm.Client.Services;
 
 public class AssetFinalizationOutcome
 {
-	public string SessionId { get; set; } = string.Empty;
+	public string ItemId { get; set; } = string.Empty;
 	public string FinalizeVersionId { get; set; } = string.Empty;
 	public string TexturedVersionId { get; set; } = string.Empty;
 	public string WorkspacePath { get; set; } = string.Empty;
@@ -34,7 +34,7 @@ public class AssetFinalizationOutcome
 
 public class GenericAssetFinalizationOutcome
 {
-	public string SessionId { get; set; } = string.Empty;
+	public string ItemId { get; set; } = string.Empty;
 	public string WorkflowKind { get; set; } = string.Empty;
 	public string VersionId { get; set; } = string.Empty;
 	public string WorkspacePath { get; set; } = string.Empty;
@@ -49,8 +49,14 @@ public static class AssetFinalizeService
 {
 	private const string DefaultMaskColor = "#FF00FF";
 
+	public static void EnsureStepExecutorsRegistered()
+	{
+		AssetWorkflowQueue.RegisterStepExecutor(AssetWorkflowService.Finalize3DStage, ExecuteFinalize3DStep);
+		AssetWorkflowQueue.RegisterStepExecutor(AssetWorkflowService.FinalizeAssetStage, ExecuteFinalizeAssetStep);
+	}
+
 	public static bool QueueWorkflowFinalization(
-		string sessionId,
+		string itemId,
 		string versionId,
 		string workspacePath,
 		string assetName,
@@ -59,15 +65,20 @@ public static class AssetFinalizeService
 		out string error)
 	{
 		error = string.Empty;
-		AssetWorkflowSession? session = AssetWorkflowSessionStore.Load(sessionId);
-		if (session == null)
+		AssetWorkflowItem? item = AssetWorkflowQueueStore.GetItem(itemId);
+		if (item == null)
 		{
-			error = $"Generation session '{sessionId}' was not found.";
+			error = $"Queued item '{itemId}' was not found.";
 			return false;
 		}
-		if (!AssetWorkflowDefinitions.TryGet(session.WorkflowKind, out AssetWorkflowDescriptor descriptor))
+		if (item.IsCancelled)
 		{
-			error = $"Unknown workflow kind '{session.WorkflowKind}'.";
+			error = "The queued item was cancelled.";
+			return false;
+		}
+		if (!AssetWorkflowDefinitions.TryGet(item.WorkflowKind, out AssetWorkflowDescriptor descriptor))
+		{
+			error = $"Unknown workflow kind '{item.WorkflowKind}'.";
 			return false;
 		}
 		if (descriptor.OutputKind == AssetWorkflowOutputKind.Reference3D)
@@ -75,16 +86,11 @@ public static class AssetFinalizeService
 			error = "3D workflow finalization must use QueueFinalization.";
 			return false;
 		}
-		if (!AssetWorkflowSessionStore.EnsurePersisted(sessionId))
-		{
-			error = $"Generation session '{sessionId}' was deleted.";
-			return false;
-		}
 
 		string trimmedVersionId = versionId?.Trim() ?? string.Empty;
 		WorkflowVersion? sourceVersion = trimmedVersionId.Length > 0
-			? session.Versions.FirstOrDefault(candidate => string.Equals(candidate.VersionId, trimmedVersionId, StringComparison.Ordinal))
-			: session.Versions.LastOrDefault(candidate => string.Equals(candidate.Stage, descriptor.OutputStage, StringComparison.Ordinal));
+			? item.Versions.FirstOrDefault(candidate => string.Equals(candidate.VersionId, trimmedVersionId, StringComparison.Ordinal))
+			: item.Versions.LastOrDefault(candidate => string.Equals(candidate.Stage, descriptor.OutputStage, StringComparison.Ordinal));
 		if (sourceVersion == null || !File.Exists(sourceVersion.OutputPath))
 		{
 			error = "No generated asset is available to finalize.";
@@ -102,6 +108,78 @@ public static class AssetFinalizeService
 			error = "Asset name is empty after sanitizing.";
 			return false;
 		}
+
+		var step = new AssetWorkflowStep
+		{
+			StepId = Guid.NewGuid().ToString("N"),
+			Stage = AssetWorkflowService.FinalizeAssetStage,
+			ModelKey = AssetWorkflowModelKeys.AssetFinalize,
+			DisplayName = string.Format(TranslationServer.Translate("Finalizing asset: {0}"), cleanName),
+			State = AssetWorkflowStepState.Pending,
+			Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
+			{
+				["VersionId"] = sourceVersion.VersionId,
+				["WorkspacePath"] = Path.GetFullPath(workspacePath),
+				["AssetName"] = cleanName
+			}
+		};
+		if (onImported != null)
+		{
+			AssetWorkflowQueue.RegisterStepCompletionCallback(step.StepId, result =>
+			{
+				if (!result.Success || string.IsNullOrWhiteSpace(result.OutputPath)) return;
+				string fileName = Path.GetFileName(result.OutputPath);
+				Callable.From(() => onImported(fileName)).CallDeferred();
+			});
+		}
+
+		bool updated = AssetWorkflowQueueStore.UpdateItem(item.ItemId, storedItem =>
+		{
+			if (priority == WorkflowJobPriority.Foreground) storedItem.Priority = WorkflowJobPriority.Foreground;
+			storedItem.Steps.Add(step);
+			return true;
+		});
+		if (!updated)
+		{
+			error = "Could not update the queued item.";
+			return false;
+		}
+		AssetWorkflowQueue.Wake();
+		return true;
+	}
+
+	private static GenerationResult ExecuteFinalizeAssetStep(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
+	{
+		AssetWorkflowItem? currentItem = AssetWorkflowQueueStore.GetItem(item.ItemId);
+		if (currentItem == null) return new GenerationResult(false, Error: "The queued item was removed.");
+		if (!AssetWorkflowDefinitions.TryGet(currentItem.WorkflowKind, out AssetWorkflowDescriptor descriptor))
+		{
+			return new GenerationResult(false, Error: $"Unknown workflow kind '{currentItem.WorkflowKind}'.");
+		}
+		string versionId = step.Parameters.TryGetValue("VersionId", out string? storedVersionId) ? storedVersionId : string.Empty;
+		WorkflowVersion? sourceVersion = !string.IsNullOrWhiteSpace(versionId)
+			? currentItem.Versions.FirstOrDefault(candidate => string.Equals(candidate.VersionId, versionId, StringComparison.Ordinal))
+			: currentItem.Versions.LastOrDefault(candidate => string.Equals(candidate.Stage, descriptor.OutputStage, StringComparison.Ordinal));
+		if (sourceVersion == null || !File.Exists(sourceVersion.OutputPath))
+		{
+			return new GenerationResult(false, Error: "No generated asset is available to finalize.");
+		}
+
+		string workspacePath = step.Parameters.TryGetValue("WorkspacePath", out string? storedWorkspace) && !string.IsNullOrWhiteSpace(storedWorkspace)
+			? storedWorkspace
+			: currentItem.WorkspacePath;
+		if (string.IsNullOrWhiteSpace(workspacePath) || !Directory.Exists(workspacePath))
+		{
+			return new GenerationResult(false, Error: "No map workspace is open.");
+		}
+
+		string assetName = step.Parameters.TryGetValue("AssetName", out string? storedAssetName) ? storedAssetName : string.Empty;
+		string cleanName = NormalizeAssetName(assetName, sourceVersion.VersionId);
+		if (cleanName.Length == 0)
+		{
+			return new GenerationResult(false, Error: "Asset name is empty after sanitizing.");
+		}
+
 		string variant = sourceVersion.Metadata.TryGetValue("Variant", out string? storedVariant)
 			? AssetWorkflowDefinitions.NormalizeVariant(descriptor, storedVariant)
 			: string.Empty;
@@ -109,48 +187,31 @@ public static class AssetFinalizeService
 		string subFolder = AssetWorkflowDefinitions.ResolveWorkspaceSubFolder(descriptor, variant);
 		string workspaceFullPath = Path.GetFullPath(workspacePath);
 		string finalizeVersionId = Guid.NewGuid().ToString("N");
-		string sessionFinalOutputPath = AssetWorkflowSessionStore.CreateStageOutputPath(sessionId, descriptor.FinalizeStage, descriptor.FinalizedExtension);
-		string extension = descriptor.FinalizedExtension;
+		string finalizeOutputPath = AssetWorkflowQueueStore.CreateStageOutputPath(currentItem.ItemId, descriptor.FinalizeStage, descriptor.FinalizedExtension);
 
-		GenericAssetFinalizationOutcome? outcome = null;
-		AssetWorkflowQueue.EnqueueBatch(
-			[
-				new WorkflowJobRequest
-				{
-					Title = string.Format(TranslationServer.Translate("Finalizing asset: {0}"), cleanName),
-					Priority = priority,
-					SessionId = sessionId,
-					Stage = descriptor.FinalizeStage,
-					Work = log =>
-					{
-						outcome = ExecuteGenericFinalization(
-							sessionId,
-							finalizeVersionId,
-							sourceVersion,
-							descriptor,
-							variant,
-							manifestCategory,
-							subFolder,
-							workspaceFullPath,
-							cleanName,
-							sessionFinalOutputPath,
-							log);
-						return new GenerationResult(true, outcome.DestinationPath);
-					},
-					OnCompleted = result =>
-					{
-						if (!result.Success || outcome == null) return;
-						GenericAssetFinalizationOutcome completedOutcome = outcome;
-						Callable.From(() => ApplyGenericFinalizedAsset(completedOutcome, onImported)).CallDeferred();
-					}
-				}
-			],
-			insertAtFront: true);
-		return true;
+		GenericAssetFinalizationOutcome outcome = ExecuteGenericFinalization(
+			currentItem.ItemId,
+			finalizeVersionId,
+			sourceVersion,
+			descriptor,
+			variant,
+			manifestCategory,
+			subFolder,
+			workspaceFullPath,
+			cleanName,
+			finalizeOutputPath,
+			log);
+		AssetWorkflowQueueStore.UpdateStep(currentItem.ItemId, step.StepId, currentStep =>
+		{
+			currentStep.OutputVersionId = finalizeVersionId;
+		}, persist: false);
+		GenericAssetFinalizationOutcome completedOutcome = outcome;
+		Callable.From(() => ApplyGenericFinalizedAsset(completedOutcome, null)).CallDeferred();
+		return new GenerationResult(true, outcome.DestinationPath);
 	}
 
 	private static GenericAssetFinalizationOutcome ExecuteGenericFinalization(
-		string sessionId,
+		string itemId,
 		string finalizeVersionId,
 		WorkflowVersion sourceVersion,
 		AssetWorkflowDescriptor descriptor,
@@ -159,14 +220,14 @@ public static class AssetFinalizeService
 		string subFolder,
 		string workspacePath,
 		string assetName,
-		string sessionFinalOutputPath,
+		string finalizeOutputPath,
 		Action<string> log)
 	{
 		string tempWorkingDirectory = Path.Combine(Path.GetTempPath(), $"realm_asset_finalize_{Guid.NewGuid():N}");
 		Directory.CreateDirectory(tempWorkingDirectory);
 		try
 		{
-			AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
+			AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
 			AssetWorkflowQueue.WaitWhilePaused();
 			string tempConvertedPath = Path.Combine(tempWorkingDirectory, $"{assetName}{descriptor.FinalizedExtension}");
 			log(string.Format(TranslationServer.Translate("Converting {0} for the asset library..."), assetName));
@@ -214,10 +275,10 @@ public static class AssetFinalizeService
 				throw new InvalidOperationException("Conversion did not produce an output file.");
 			}
 
-			AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
+			AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
 			AssetWorkflowQueue.WaitWhilePaused();
 			byte[] convertedBytes = File.ReadAllBytes(tempConvertedPath);
-			File.WriteAllBytes(sessionFinalOutputPath, convertedBytes);
+			File.WriteAllBytes(finalizeOutputPath, convertedBytes);
 			string destinationDirectory = Path.Combine(workspacePath, "Assets", subFolder);
 			Directory.CreateDirectory(destinationDirectory);
 			string destinationFileName = $"{assetName}{descriptor.FinalizedExtension}";
@@ -240,7 +301,7 @@ public static class AssetFinalizeService
 					["Variant"] = variant,
 					["GeneratedVersionId"] = sourceVersion.VersionId,
 					["SourcePath"] = sourceVersion.OutputPath,
-					["SessionAssetPath"] = sessionFinalOutputPath,
+					["QueueAssetPath"] = finalizeOutputPath,
 					["WorkspacePath"] = workspacePath,
 					["AssetName"] = assetName,
 					["ManifestCategory"] = manifestCategory,
@@ -248,15 +309,15 @@ public static class AssetFinalizeService
 					["Blake3Hash"] = blake3Hash
 				}
 			};
-			AssetWorkflowSessionStore.Update(sessionId, session =>
+			AssetWorkflowQueueStore.UpdateItem(itemId, storedItem =>
 			{
-				session.Versions.Add(version);
+				storedItem.Versions.Add(version);
 				return true;
 			});
 			log(string.Format(TranslationServer.Translate("Finalized asset saved to {0}"), destinationPath));
 			return new GenericAssetFinalizationOutcome
 			{
-				SessionId = sessionId,
+				ItemId = itemId,
 				WorkflowKind = descriptor.Kind,
 				VersionId = finalizeVersionId,
 				WorkspacePath = workspacePath,
@@ -286,7 +347,7 @@ public static class AssetFinalizeService
 
 	private static void ApplyGenericFinalizedAsset(GenericAssetFinalizationOutcome outcome, Action<string>? onImported)
 	{
-		if (AssetWorkflowSessionStore.IsDeleted(outcome.SessionId)) return;
+		if (AssetWorkflowQueueStore.GetItem(outcome.ItemId) == null) return;
 		try
 		{
 			string fileName = Path.GetFileName(outcome.DestinationPath);
@@ -448,7 +509,7 @@ public static class AssetFinalizeService
 	}
 
 	public static bool QueueFinalization(
-		string sessionId,
+		string itemId,
 		string texturedVersionId,
 		string workspacePath,
 		string assetName,
@@ -461,19 +522,19 @@ public static class AssetFinalizeService
 		Action<string>? onImported = null)
 	{
 		error = string.Empty;
-		AssetWorkflowSession? session = AssetWorkflowSessionStore.Load(sessionId);
-		if (session == null)
+		AssetWorkflowItem? item = AssetWorkflowQueueStore.GetItem(itemId);
+		if (item == null)
 		{
-			error = $"Generation session '{sessionId}' was not found.";
+			error = $"Queued item '{itemId}' was not found.";
 			return false;
 		}
-		if (!AssetWorkflowSessionStore.EnsurePersisted(sessionId))
+		if (item.IsCancelled)
 		{
-			error = $"Generation session '{sessionId}' was deleted.";
+			error = "The queued item was cancelled.";
 			return false;
 		}
 
-		WorkflowVersion? texturedVersion = ResolveTexturedVersion(session, texturedVersionId);
+		WorkflowVersion? texturedVersion = ResolveTexturedVersion(item, texturedVersionId);
 		if (texturedVersion == null || !File.Exists(texturedVersion.OutputPath))
 		{
 			error = "No textured GLB model is available to finalize.";
@@ -486,7 +547,7 @@ public static class AssetFinalizeService
 			return false;
 		}
 
-		ReferenceAssetKind assetKind = ResolveAssetKind(session, texturedVersion, requestedAssetKind);
+		ReferenceAssetKind assetKind = ResolveAssetKind(item, texturedVersion, requestedAssetKind);
 		string cleanName = NormalizeAssetName(assetName, texturedVersion.VersionId);
 		if (cleanName.Length == 0)
 		{
@@ -494,66 +555,149 @@ public static class AssetFinalizeService
 			return false;
 		}
 
-		string finalizeVersionId = Guid.NewGuid().ToString("N");
-		string sessionFinalOutputPath = AssetWorkflowSessionStore.CreateStageOutputPath(sessionId, AssetWorkflowService.FinalizeStage, ".rmesh");
 		string cleanedMaskColor = string.IsNullOrWhiteSpace(maskColor) ? DefaultMaskColor : maskColor.Trim();
 		if (!cleanedMaskColor.StartsWith('#')) cleanedMaskColor = "#" + cleanedMaskColor;
 		bool shouldAutoRig = assetKind == ReferenceAssetKind.Character && autoRig;
 		bool shouldMaskPlayerColor = (assetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building) && applyPlayerColor;
-		string workspaceFullPath = Path.GetFullPath(workspacePath);
-		string sourceGlbPath = texturedVersion.OutputPath;
 		string title = string.Format(TranslationServer.Translate("Finalizing asset: {0}"), cleanName);
 
-		AssetFinalizationOutcome? outcome = null;
-		AssetWorkflowQueue.EnqueueBatch(
-			[
-				new WorkflowJobRequest
-				{
-					Title = title,
-					Priority = priority,
-					SessionId = sessionId,
-					Stage = AssetWorkflowService.FinalizeStage,
-					Work = log =>
-					{
-						outcome = ExecuteFinalization(
-							sessionId,
-							finalizeVersionId,
-							texturedVersion,
-							workspaceFullPath,
-							cleanName,
-							assetKind,
-							shouldAutoRig,
-							shouldMaskPlayerColor,
-							cleanedMaskColor,
-							sessionFinalOutputPath,
-							log);
-						return new GenerationResult(true, outcome.DestinationPath);
-					},
-					OnCompleted = result =>
-					{
-						if (!result.Success || outcome == null) return;
-						AssetFinalizationOutcome completedOutcome = outcome;
-						Callable.From(() => ApplyFinalizedAsset(completedOutcome, onImported)).CallDeferred();
-					}
-				}
-			],
-			insertAtFront: true);
+		var step = new AssetWorkflowStep
+		{
+			StepId = Guid.NewGuid().ToString("N"),
+			Stage = AssetWorkflowService.Finalize3DStage,
+			ModelKey = shouldAutoRig ? AssetWorkflowModelKeys.SkinTokens : AssetWorkflowModelKeys.AssetFinalize,
+			DisplayName = title,
+			State = AssetWorkflowStepState.Pending,
+			Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
+			{
+				["TexturedVersionId"] = texturedVersion.VersionId,
+				["WorkspacePath"] = Path.GetFullPath(workspacePath),
+				["AssetName"] = cleanName,
+				["AssetKind"] = assetKind.ToString(),
+				["AutoRig"] = shouldAutoRig.ToString(),
+				["ApplyPlayerColor"] = shouldMaskPlayerColor.ToString(),
+				["MaskColor"] = cleanedMaskColor
+			}
+		};
+		if (onImported != null)
+		{
+			AssetWorkflowQueue.RegisterStepCompletionCallback(step.StepId, result =>
+			{
+				if (!result.Success || string.IsNullOrWhiteSpace(result.OutputPath)) return;
+				string fileName = Path.GetFileName(result.OutputPath);
+				Callable.From(() => onImported(fileName)).CallDeferred();
+			});
+		}
 
+		bool updated = AssetWorkflowQueueStore.UpdateItem(item.ItemId, storedItem =>
+		{
+			if (priority == WorkflowJobPriority.Foreground) storedItem.Priority = WorkflowJobPriority.Foreground;
+			storedItem.Steps.Add(step);
+			return true;
+		});
+		if (!updated)
+		{
+			error = "Could not update the queued item.";
+			return false;
+		}
+		AssetWorkflowQueue.Wake();
 		return true;
 	}
 
-	private static WorkflowVersion? ResolveTexturedVersion(AssetWorkflowSession session, string texturedVersionId)
+	private static GenerationResult ExecuteFinalize3DStep(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
+	{
+		AssetWorkflowItem? currentItem = AssetWorkflowQueueStore.GetItem(item.ItemId);
+		if (currentItem == null) return new GenerationResult(false, Error: "The queued item was removed.");
+		string texturedVersionId = step.Parameters.TryGetValue("TexturedVersionId", out string? storedTexturedVersionId) ? storedTexturedVersionId : string.Empty;
+		WorkflowVersion? texturedVersion = ResolveTexturedVersion(currentItem, texturedVersionId);
+		if (texturedVersion == null || !File.Exists(texturedVersion.OutputPath))
+		{
+			return new GenerationResult(false, Error: "No textured GLB model is available to finalize.");
+		}
+
+		string workspacePath = step.Parameters.TryGetValue("WorkspacePath", out string? storedWorkspace) && !string.IsNullOrWhiteSpace(storedWorkspace)
+			? storedWorkspace
+			: currentItem.WorkspacePath;
+		if (string.IsNullOrWhiteSpace(workspacePath) || !Directory.Exists(workspacePath))
+		{
+			return new GenerationResult(false, Error: "No map workspace is open.");
+		}
+
+		ReferenceAssetKind? requestedAssetKind = null;
+		if (step.Parameters.TryGetValue("AssetKind", out string? storedAssetKind)
+			&& !string.IsNullOrWhiteSpace(storedAssetKind)
+			&& Enum.TryParse(storedAssetKind, true, out ReferenceAssetKind parsedKind))
+		{
+			requestedAssetKind = parsedKind;
+		}
+
+		ReferenceAssetKind assetKind = ResolveAssetKind(currentItem, texturedVersion, requestedAssetKind);
+		string assetName = step.Parameters.TryGetValue("AssetName", out string? storedAssetName) ? storedAssetName : string.Empty;
+		if (string.IsNullOrWhiteSpace(assetName) && currentItem.Options.TryGetValue("AssetName", out string? itemAssetName))
+		{
+			assetName = itemAssetName;
+		}
+
+		string cleanName = NormalizeAssetName(assetName, texturedVersion.VersionId);
+		if (cleanName.Length == 0)
+		{
+			return new GenerationResult(false, Error: "Asset name is empty after sanitizing.");
+		}
+
+		bool autoRig = ParseBoolParameter(step, "AutoRig", ParseBoolOption(currentItem, "RiggedHumanoid", true));
+		bool applyPlayerColor = ParseBoolParameter(step, "ApplyPlayerColor", ParseBoolOption(currentItem, "ApplyPlayerColor", false));
+		string maskColor = step.Parameters.TryGetValue("MaskColor", out string? storedMaskColor) && !string.IsNullOrWhiteSpace(storedMaskColor)
+			? storedMaskColor
+			: (currentItem.Options.TryGetValue("MaskColor", out string? itemMaskColor) ? itemMaskColor : DefaultMaskColor);
+		string cleanedMaskColor = string.IsNullOrWhiteSpace(maskColor) ? DefaultMaskColor : maskColor.Trim();
+		if (!cleanedMaskColor.StartsWith('#')) cleanedMaskColor = "#" + cleanedMaskColor;
+		bool shouldAutoRig = assetKind == ReferenceAssetKind.Character && autoRig;
+		bool shouldMaskPlayerColor = (assetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building) && applyPlayerColor;
+		string finalizeVersionId = Guid.NewGuid().ToString("N");
+		string finalizeOutputPath = AssetWorkflowQueueStore.CreateStageOutputPath(currentItem.ItemId, AssetWorkflowService.FinalizeStage, ".rmesh");
+		AssetFinalizationOutcome outcome = ExecuteFinalization(
+			currentItem.ItemId,
+			finalizeVersionId,
+			texturedVersion,
+			Path.GetFullPath(workspacePath),
+			cleanName,
+			assetKind,
+			shouldAutoRig,
+			shouldMaskPlayerColor,
+			cleanedMaskColor,
+			finalizeOutputPath,
+			log);
+		AssetWorkflowQueueStore.UpdateStep(currentItem.ItemId, step.StepId, currentStep =>
+		{
+			currentStep.OutputVersionId = finalizeVersionId;
+		}, persist: false);
+		AssetFinalizationOutcome completedOutcome = outcome;
+		Callable.From(() => ApplyFinalizedAsset(completedOutcome, null)).CallDeferred();
+		return new GenerationResult(true, outcome.DestinationPath);
+	}
+
+	private static bool ParseBoolParameter(AssetWorkflowStep step, string key, bool fallback)
+	{
+		return step.Parameters.TryGetValue(key, out string? value) && bool.TryParse(value, out bool parsed) ? parsed : fallback;
+	}
+
+	private static bool ParseBoolOption(AssetWorkflowItem item, string key, bool fallback)
+	{
+		return item.Options.TryGetValue(key, out string? value) && bool.TryParse(value, out bool parsed) ? parsed : fallback;
+	}
+
+	private static WorkflowVersion? ResolveTexturedVersion(AssetWorkflowItem item, string texturedVersionId)
 	{
 		string trimmedId = texturedVersionId?.Trim() ?? string.Empty;
 		if (trimmedId.Length > 0)
 		{
-			return session.Versions.FirstOrDefault(version => string.Equals(version.VersionId, trimmedId, StringComparison.Ordinal));
+			return item.Versions.FirstOrDefault(version => string.Equals(version.VersionId, trimmedId, StringComparison.Ordinal));
 		}
 
-		return session.Versions.LastOrDefault(version => version.Stage == AssetWorkflowService.TexturedMeshStage);
+		return item.Versions.LastOrDefault(version => version.Stage == AssetWorkflowService.TexturedMeshStage);
 	}
 
-	private static ReferenceAssetKind ResolveAssetKind(AssetWorkflowSession session, WorkflowVersion texturedVersion, ReferenceAssetKind? requestedAssetKind)
+	private static ReferenceAssetKind ResolveAssetKind(AssetWorkflowItem item, WorkflowVersion texturedVersion, ReferenceAssetKind? requestedAssetKind)
 	{
 		string? referenceVersionId = null;
 		if (texturedVersion.Metadata.TryGetValue("ReferenceVersionId", out string? storedReferenceId) && !string.IsNullOrWhiteSpace(storedReferenceId))
@@ -567,7 +711,7 @@ public static class AssetFinalizeService
 
 		WorkflowVersion? referenceVersion = referenceVersionId == null
 			? null
-			: session.Versions.FirstOrDefault(version => string.Equals(version.VersionId, referenceVersionId, StringComparison.Ordinal));
+			: item.Versions.FirstOrDefault(version => string.Equals(version.VersionId, referenceVersionId, StringComparison.Ordinal));
 		if (referenceVersion != null
 			&& TryReadAssetKind(referenceVersion, out ReferenceAssetKind referenceKind))
 		{
@@ -577,7 +721,7 @@ public static class AssetFinalizeService
 		if (texturedVersion.Metadata.TryGetValue("MeshVersionId", out string? meshVersionId)
 			&& !string.IsNullOrWhiteSpace(meshVersionId))
 		{
-			WorkflowVersion? meshVersion = session.Versions.FirstOrDefault(version => string.Equals(version.VersionId, meshVersionId, StringComparison.Ordinal));
+			WorkflowVersion? meshVersion = item.Versions.FirstOrDefault(version => string.Equals(version.VersionId, meshVersionId, StringComparison.Ordinal));
 			if (meshVersion != null && TryReadAssetKind(meshVersion, out ReferenceAssetKind meshKind))
 			{
 				return meshKind;
@@ -627,7 +771,7 @@ public static class AssetFinalizeService
 	}
 
 	private static AssetFinalizationOutcome ExecuteFinalization(
-		string sessionId,
+		string itemId,
 		string finalizeVersionId,
 		WorkflowVersion texturedVersion,
 		string workspacePath,
@@ -636,7 +780,7 @@ public static class AssetFinalizeService
 		bool autoRig,
 		bool applyPlayerColor,
 		string maskColor,
-		string sessionFinalOutputPath,
+		string finalizeOutputPath,
 		Action<string> log)
 	{
 		string tempWorkingDirectory = Path.Combine(Path.GetTempPath(), $"realm_asset_finalize_{Guid.NewGuid():N}");
@@ -644,7 +788,7 @@ public static class AssetFinalizeService
 		try
 		{
 			long finalizeStartTimestamp = WorkflowTiming.Start();
-			AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
+			AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
 			long prepareCopyStartTimestamp = WorkflowTiming.Start();
 			string currentPath = Path.Combine(tempWorkingDirectory, Path.GetFileName(texturedVersion.OutputPath));
 			File.Copy(texturedVersion.OutputPath, currentPath, true);
@@ -704,7 +848,7 @@ public static class AssetFinalizeService
 			}
 
 			AssetWorkflowQueue.WaitWhilePaused();
-			AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
+			AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
 			log(TranslationServer.Translate("Converting the finalized model to .rmesh..."));
 			string canonicalAssetType = GetCanonicalAssetType(assetKind);
 			string subFolder = GetModelSubFolder(assetKind);
@@ -715,7 +859,7 @@ public static class AssetFinalizeService
 			string tempRmeshPath = Path.Combine(tempWorkingDirectory, destinationFileName);
 
 			long encodeReferenceStartTimestamp = WorkflowTiming.Start();
-			byte[]? sourceProfileImageWebp = EncodeReferenceImage(ResolveReferenceImagePath(sessionId, texturedVersion));
+			byte[]? sourceProfileImageWebp = EncodeReferenceImage(ResolveReferenceImagePath(itemId, texturedVersion));
 			WorkflowTiming.Record("finalize.encode_reference_webp", encodeReferenceStartTimestamp);
 			long convertStartTimestamp = WorkflowTiming.Start();
 			ModelConversionResult conversionResult = ModelConverter.ConvertToRmesh(
@@ -744,10 +888,10 @@ public static class AssetFinalizeService
 				: File.ReadAllBytes(tempRmeshPath);
 			File.WriteAllBytes(tempRmeshPath, finalRmeshBytes);
 			string[] tags = Array.Empty<string>();
-			File.WriteAllBytes(sessionFinalOutputPath, finalRmeshBytes);
-			byte[] copiedSessionBytes = File.ReadAllBytes(sessionFinalOutputPath);
-			File.WriteAllBytes(destinationPath, copiedSessionBytes);
-			string blake3Hash = RealmMetadataHelper.ComputeBlake3(copiedSessionBytes, ".rmesh");
+			File.WriteAllBytes(finalizeOutputPath, finalRmeshBytes);
+			byte[] copiedFinalBytes = File.ReadAllBytes(finalizeOutputPath);
+			File.WriteAllBytes(destinationPath, copiedFinalBytes);
+			string blake3Hash = RealmMetadataHelper.ComputeBlake3(copiedFinalBytes, ".rmesh");
 			MapAssetHelper.UpdateManifestAsset(workspacePath, canonicalAssetType, destinationFileName, blake3Hash);
 			WorkflowTiming.Record("finalize.write_and_manifest", writeStartTimestamp);
 
@@ -764,7 +908,7 @@ public static class AssetFinalizeService
 				{
 					["TexturedVersionId"] = texturedVersion.VersionId,
 					["SourceGlbPath"] = texturedVersion.OutputPath,
-					["SessionRmeshPath"] = sessionFinalOutputPath,
+					["QueueRmeshPath"] = finalizeOutputPath,
 					["WorkspacePath"] = workspacePath,
 					["AssetName"] = assetName,
 					["AssetKind"] = assetKind.ToString(),
@@ -776,15 +920,15 @@ public static class AssetFinalizeService
 					["Tags"] = string.Empty
 				}
 			};
-			AssetWorkflowSessionStore.Update(sessionId, session =>
+			AssetWorkflowQueueStore.UpdateItem(itemId, storedItem =>
 			{
-				session.Versions.Add(version);
+				storedItem.Versions.Add(version);
 				return true;
 			});
 
 			AssetFinalizationOutcome outcome = new()
 			{
-				SessionId = sessionId,
+				ItemId = itemId,
 				FinalizeVersionId = finalizeVersionId,
 				TexturedVersionId = texturedVersion.VersionId,
 				WorkspacePath = workspacePath,
@@ -823,16 +967,16 @@ public static class AssetFinalizeService
 		throw new InvalidOperationException(message);
 	}
 
-	private static string ResolveReferenceImagePath(string sessionId, WorkflowVersion texturedVersion)
+	private static string ResolveReferenceImagePath(string itemId, WorkflowVersion texturedVersion)
 	{
-		AssetWorkflowSession? session = AssetWorkflowSessionStore.Load(sessionId);
-		if (session == null) return string.Empty;
+		AssetWorkflowItem? item = AssetWorkflowQueueStore.GetItem(itemId);
+		if (item == null) return string.Empty;
 		string? referenceVersionId = texturedVersion.Metadata.TryGetValue("ReferenceVersionId", out string? storedReferenceId)
 			? storedReferenceId
 			: texturedVersion.ParentVersionId;
 		WorkflowVersion? referenceVersion = referenceVersionId == null
 			? null
-			: session.Versions.FirstOrDefault(version => string.Equals(version.VersionId, referenceVersionId, StringComparison.Ordinal));
+			: item.Versions.FirstOrDefault(version => string.Equals(version.VersionId, referenceVersionId, StringComparison.Ordinal));
 		return referenceVersion != null && File.Exists(referenceVersion.OutputPath) ? referenceVersion.OutputPath : string.Empty;
 	}
 
@@ -885,7 +1029,7 @@ public static class AssetFinalizeService
 
 	private static void ApplyFinalizedAsset(AssetFinalizationOutcome outcome, Action<string>? onImported)
 	{
-		if (AssetWorkflowSessionStore.IsDeleted(outcome.SessionId)) return;
+		if (AssetWorkflowQueueStore.GetItem(outcome.ItemId) == null) return;
 		try
 		{
 			long importStartTimestamp = WorkflowTiming.Start();
@@ -912,7 +1056,7 @@ public static class AssetFinalizeService
 				GameContext.MapEditorHud?.ReadMetadataAndRefreshTextures();
 			}
 
-			WorkflowTiming.Record("finalize.import_metadata", importStartTimestamp, $"asset={fileName}", outcome.SessionId);
+			WorkflowTiming.Record("finalize.import_metadata", importStartTimestamp, $"asset={fileName}", outcome.ItemId);
 			GameContext.MapEditorHud?.ShowFeedback(string.Format(TranslationServer.Translate("Finalized and imported asset '{0}'!"), fileName));
 			onImported?.Invoke(fileName);
 		}

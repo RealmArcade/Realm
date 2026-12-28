@@ -17,13 +17,13 @@ public static class GemmaModel
 			return new TextModelResult(false, string.Empty, "Prompt is empty.");
 		}
 
-		string? currentSessionId = AssetWorkflowQueue.CurrentSessionId;
-		CancellationToken cancellationToken = currentSessionId != null
-			? AssetWorkflowQueue.GetSessionCancellationToken(currentSessionId)
+		string? currentItemId = AssetWorkflowQueue.CurrentItemId;
+		CancellationToken cancellationToken = currentItemId != null
+			? AssetWorkflowQueue.GetItemCancellationToken(currentItemId)
 			: CancellationToken.None;
 		if (cancellationToken.IsCancellationRequested)
 		{
-			return new TextModelResult(false, string.Empty, "The generation session was deleted.");
+			return new TextModelResult(false, string.Empty, "The queued item was cancelled.");
 		}
 
 		if (!string.IsNullOrWhiteSpace(request.ImagePath) && !File.Exists(request.ImagePath))

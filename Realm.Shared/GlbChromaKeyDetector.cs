@@ -63,6 +63,22 @@ public static class GlbChromaKeyDetector
 		}
 	}
 
+	public static string? AutoDetectChromaKeyFromImage(string filePath)
+	{
+		if (!File.Exists(filePath)) return null;
+		try
+		{
+			using SKBitmap? image = string.Equals(Path.GetExtension(filePath), ".rtex", StringComparison.OrdinalIgnoreCase)
+				? TextureConverter.ExtractImageFromRtex(filePath)
+				: SKBitmap.Decode(filePath);
+			return image == null ? null : AutoDetectChromaKey(image);
+		}
+		catch
+		{
+			return null;
+		}
+	}
+
 	public static string? AutoDetectChromaKey(ReadOnlySpan<byte> glbOrRmeshBytes)
 	{
 		if (glbOrRmeshBytes.Length == 0) return null;

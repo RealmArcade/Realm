@@ -31,4 +31,13 @@ public class RigHumanoidOptions : ModelCliOptionsBase
 
 	[Option("skintokens-dir", Required = false, HelpText = "Install directory for SkinTokens. Falls back to the SKINTOKENS_DIR environment variable, then the AppData default.")]
 	public string? SkinTokensDir { get; set; }
+
+	[Option("chroma_key", Required = false, HelpText = "Apply player color mask using this chroma key color (e.g. #FF00FF).")]
+	public string? ChromaKey { get; set; }
+
+	[Option("source_image", Required = false, HelpText = "Path to the source reference image to embed in the produced .rmesh.")]
+	public string? SourceImage { get; set; }
+
+	[Option("canonical_size", Required = false, Default = false, HelpText = "Normalize the finalized model to the canonical target size.")]
+	public bool CanonicalSize { get; set; }
 }

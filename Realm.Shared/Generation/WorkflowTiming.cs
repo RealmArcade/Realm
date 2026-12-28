@@ -13,17 +13,17 @@ public static class WorkflowTiming
 	public static double ElapsedMilliseconds(long startTimestamp) =>
 		(Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / Stopwatch.Frequency;
 
-	public static void Record(string stage, long startTimestamp, string detail = "", string? sessionId = null)
+	public static void Record(string stage, long startTimestamp, string detail = "", string? itemId = null)
 	{
 		double milliseconds = ElapsedMilliseconds(startTimestamp);
 		string detailText = string.IsNullOrEmpty(detail) ? string.Empty : $" | {detail}";
-		WriteLine($"{Clock.Elapsed.TotalSeconds,9:F2}s | {stage} | {milliseconds,9:F1} ms{detailText}", sessionId);
+		WriteLine($"{Clock.Elapsed.TotalSeconds,9:F2}s | {stage} | {milliseconds,9:F1} ms{detailText}", itemId);
 	}
 
-	public static void WriteLine(string line, string? sessionId = null)
+	public static void WriteLine(string line, string? itemId = null)
 	{
 		Console.WriteLine($"[WorkflowTiming] {line}");
-		AppendToSessionLog(line, sessionId);
+		AppendToItemLog(line, itemId);
 	}
 
 	public static void CaptureSubprocessLine(string line)
@@ -32,15 +32,15 @@ public static class WorkflowTiming
 		WriteLine($"subprocess | {line}");
 	}
 
-	private static void AppendToSessionLog(string line, string? sessionId)
+	private static void AppendToItemLog(string line, string? itemId)
 	{
-		string? resolvedSessionId = string.IsNullOrWhiteSpace(sessionId) ? AssetWorkflowQueue.CurrentSessionId : sessionId;
-		if (string.IsNullOrWhiteSpace(resolvedSessionId)) return;
+		string? resolvedItemId = string.IsNullOrWhiteSpace(itemId) ? AssetWorkflowQueue.CurrentItemId : itemId;
+		if (string.IsNullOrWhiteSpace(resolvedItemId)) return;
 		try
 		{
 			lock (SyncRoot)
 			{
-				string directory = AssetWorkflowSessionStore.SessionDirectory(resolvedSessionId);
+				string directory = AssetWorkflowQueueStore.ItemDirectory(resolvedItemId);
 				Directory.CreateDirectory(directory);
 				File.AppendAllText(Path.Combine(directory, "timings.log"), $"{line}\n");
 			}

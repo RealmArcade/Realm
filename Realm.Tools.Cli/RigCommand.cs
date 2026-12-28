@@ -116,11 +116,44 @@ public static class RigCommand
 		byte[] riggedGlb = File.ReadAllBytes(tempGlbOutput);
 		RmeshIo.EnsureDirectoryForFile(targetOutput);
 
+		string? effectiveChromaKey = null;
+		if (!string.IsNullOrWhiteSpace(options.ChromaKey))
+		{
+			var maskResult = GlbPlayerColorProcessor.ProcessBytes(riggedGlb, new GlbPlayerColorOptions
+			{
+				ChromaKey = options.ChromaKey,
+				AutoCorrectChromaKey = true
+			});
+			if (!maskResult.Success || maskResult.OutputBytes == null)
+			{
+				Console.Error.WriteLine($"Error applying player color mask: {maskResult.ErrorMessage}");
+				return 1;
+			}
+
+			riggedGlb = maskResult.OutputBytes;
+			effectiveChromaKey = string.IsNullOrWhiteSpace(maskResult.DetectedChromaKey) ? options.ChromaKey : maskResult.DetectedChromaKey;
+			Console.WriteLine($"  Player color masked {maskResult.MaskedFaces}/{maskResult.TotalFaces} faces (chroma key {effectiveChromaKey}).");
+		}
+
+		byte[]? sourceProfileImageWebp = null;
+		if (!string.IsNullOrWhiteSpace(options.SourceImage))
+		{
+			try
+			{
+				sourceProfileImageWebp = ImageFormatConverter.EncodeWebpBytes(options.SourceImage, RmeshFile.SourceProfileImageQuality);
+			}
+			catch (Exception ex)
+			{
+				Console.Error.WriteLine($"Error embedding source image '{options.SourceImage}': {ex.Message}");
+				return 1;
+			}
+		}
+
 		bool isRmeshOutput = Path.GetExtension(targetOutput).Equals(".rmesh", StringComparison.OrdinalIgnoreCase);
 
 		if (isRmeshOutput)
 		{
-			int rmeshResult = SaveRiggedRmesh(riggedGlb, inputPath, targetOutput, options, existingMeta);
+			int rmeshResult = SaveRiggedRmesh(riggedGlb, inputPath, targetOutput, options, existingMeta, effectiveChromaKey, sourceProfileImageWebp);
 			if (rmeshResult != 0) return rmeshResult;
 		}
 		else
@@ -165,18 +198,37 @@ public static class RigCommand
 		return (tempExtractedGlb, meta);
 	}
 
-	private static int SaveRiggedRmesh(byte[] riggedGlb, string inputPath, string targetOutput, RigHumanoidOptions options, string? existingMeta)
+	private static int SaveRiggedRmesh(
+		byte[] riggedGlb,
+		string inputPath,
+		string targetOutput,
+		RigHumanoidOptions options,
+		string? existingMeta,
+		string? effectiveChromaKey,
+		byte[]? sourceProfileImageWebp)
 	{
 		var (extractedType, targetAuthor) = RmeshIo.ExtractAssetTypeAndAuthor(existingMeta, options.AssetType);
 		string targetAssetType = extractedType ?? "Character";
+		OptimizationOptions? optimizationOptions = options.CanonicalSize
+			? new OptimizationOptions
+			{
+				SimplificationRatio = 0.5f,
+				MaxTextureResolution = 1024,
+				ForceReDecimate = true,
+				CanonicalSizeTargetMeters = GlbSizeNormalizer.DefaultTargetSizeMeters
+			}
+			: null;
 
 		var convRes = ModelConverter.ConvertToRmesh(
 			riggedGlb,
 			inputPath,
 			targetAssetType,
 			force: true,
+			options: optimizationOptions,
 			author: targetAuthor,
-			existingMetadataJson: existingMeta);
+			chromaKey: effectiveChromaKey,
+			existingMetadataJson: existingMeta,
+			sourceProfileImageWebp: sourceProfileImageWebp);
 
 		if (!convRes.Success || convRes.OutputBytes == null)
 		{

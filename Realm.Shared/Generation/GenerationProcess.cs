@@ -6,8 +6,8 @@ namespace Realm.Shared.Generation;
 
 public static class GenerationProcess
 {
-	private static readonly object SessionProcessSyncRoot = new();
-	private static readonly Dictionary<string, List<Process>> SessionProcesses = new(StringComparer.Ordinal);
+	private static readonly object ItemProcessSyncRoot = new();
+	private static readonly Dictionary<string, List<Process>> ItemProcesses = new(StringComparer.Ordinal);
 	private static bool _shuttingDown;
 
 	static GenerationProcess()
@@ -15,48 +15,50 @@ public static class GenerationProcess
 		AppDomain.CurrentDomain.ProcessExit += (_, _) => KillAllProcesses();
 	}
 
-	private static string ProcessKey(string? sessionId)
+	private static string ProcessKey(string? itemId)
 	{
-		return string.IsNullOrWhiteSpace(sessionId) ? string.Empty : sessionId;
+		return string.IsNullOrWhiteSpace(itemId) ? string.Empty : itemId;
 	}
 
-	public static void RegisterSessionProcess(string? sessionId, Process process)
+	public static void RegisterItemProcess(string? itemId, Process process)
 	{
-		string key = ProcessKey(sessionId);
+		string key = ProcessKey(itemId);
 		bool shouldKill;
-		lock (SessionProcessSyncRoot)
+		lock (ItemProcessSyncRoot)
 		{
-			if (!SessionProcesses.TryGetValue(key, out List<Process>? processes))
+			if (!ItemProcesses.TryGetValue(key, out List<Process>? processes))
 			{
 				processes = new List<Process>();
-				SessionProcesses[key] = processes;
+				ItemProcesses[key] = processes;
 			}
+
 			processes.Add(process);
-			shouldKill = _shuttingDown || (key.Length > 0 && AssetWorkflowQueue.IsSessionCancelled(key));
+			shouldKill = _shuttingDown || (key.Length > 0 && AssetWorkflowQueue.IsItemCancelled(key));
 		}
+
 		if (shouldKill) KillProcess(process);
 	}
 
-	public static void UnregisterSessionProcess(string? sessionId, Process process)
+	public static void UnregisterItemProcess(string? itemId, Process process)
 	{
-		string key = ProcessKey(sessionId);
-		lock (SessionProcessSyncRoot)
+		string key = ProcessKey(itemId);
+		lock (ItemProcessSyncRoot)
 		{
-			if (!SessionProcesses.TryGetValue(key, out List<Process>? processes)) return;
+			if (!ItemProcesses.TryGetValue(key, out List<Process>? processes)) return;
 			processes.Remove(process);
-			if (processes.Count == 0) SessionProcesses.Remove(key);
+			if (processes.Count == 0) ItemProcesses.Remove(key);
 		}
 	}
 
-	public static void KillSessionProcesses(string sessionId)
+	public static void KillItemProcesses(string itemId)
 	{
-		if (string.IsNullOrWhiteSpace(sessionId)) return;
+		if (string.IsNullOrWhiteSpace(itemId)) return;
 		List<Process>? processes;
-		lock (SessionProcessSyncRoot)
+		lock (ItemProcessSyncRoot)
 		{
-			if (!SessionProcesses.TryGetValue(sessionId, out List<Process>? existing)) return;
+			if (!ItemProcesses.TryGetValue(itemId, out List<Process>? existing)) return;
 			processes = new List<Process>(existing);
-			SessionProcesses.Remove(sessionId);
+			ItemProcesses.Remove(itemId);
 		}
 
 		foreach (Process process in processes)
@@ -68,14 +70,15 @@ public static class GenerationProcess
 	public static void KillAllProcesses()
 	{
 		var processes = new List<Process>();
-		lock (SessionProcessSyncRoot)
+		lock (ItemProcessSyncRoot)
 		{
 			_shuttingDown = true;
-			foreach (List<Process> sessionProcesses in SessionProcesses.Values)
+			foreach (List<Process> itemProcesses in ItemProcesses.Values)
 			{
-				processes.AddRange(sessionProcesses);
+				processes.AddRange(itemProcesses);
 			}
-			SessionProcesses.Clear();
+
+			ItemProcesses.Clear();
 		}
 
 		foreach (Process process in processes)
@@ -99,7 +102,7 @@ public static class GenerationProcess
 
 	public static int Run(ProcessStartInfo psi, Action<string>? log = null)
 	{
-		AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
+		AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
 		using var proc = new Process { StartInfo = psi };
 		proc.OutputDataReceived += (_, e) =>
 		{
@@ -121,8 +124,8 @@ public static class GenerationProcess
 			throw new InvalidOperationException($"Failed to start process: {psi.FileName}");
 		}
 
-		string? sessionId = AssetWorkflowQueue.CurrentSessionId;
-		RegisterSessionProcess(sessionId, proc);
+		string? itemId = AssetWorkflowQueue.CurrentItemId;
+		RegisterItemProcess(itemId, proc);
 		try
 		{
 			if (psi.RedirectStandardInput)
@@ -137,13 +140,13 @@ public static class GenerationProcess
 		}
 		finally
 		{
-			UnregisterSessionProcess(sessionId, proc);
+			UnregisterItemProcess(itemId, proc);
 		}
 	}
 
 	public static (int ExitCode, string StdOut, string StdErr) Capture(ProcessStartInfo psi)
 	{
-		AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
+		AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
 		using var proc = new Process { StartInfo = psi };
 		var stdout = new StringBuilder();
 		var stderr = new StringBuilder();
@@ -165,8 +168,8 @@ public static class GenerationProcess
 			throw new InvalidOperationException($"Failed to start process: {psi.FileName}");
 		}
 
-		string? sessionId = AssetWorkflowQueue.CurrentSessionId;
-		RegisterSessionProcess(sessionId, proc);
+		string? itemId = AssetWorkflowQueue.CurrentItemId;
+		RegisterItemProcess(itemId, proc);
 		try
 		{
 			if (psi.RedirectStandardInput)
@@ -181,7 +184,7 @@ public static class GenerationProcess
 		}
 		finally
 		{
-			UnregisterSessionProcess(sessionId, proc);
+			UnregisterItemProcess(itemId, proc);
 		}
 	}
 

@@ -157,9 +157,9 @@ public static class ModelStore
 			throw new ModelDownloadUnavailableException($"Could not request confirmation to download '{request.DisplayName}': {exception.Message}", exception);
 		}
 
-		string? currentSessionId = AssetWorkflowQueue.CurrentSessionId;
-		CancellationToken cancellationToken = currentSessionId != null
-			? AssetWorkflowQueue.GetSessionCancellationToken(currentSessionId)
+		string? currentItemId = AssetWorkflowQueue.CurrentItemId;
+		CancellationToken cancellationToken = currentItemId != null
+			? AssetWorkflowQueue.GetItemCancellationToken(currentItemId)
 			: CancellationToken.None;
 
 		bool confirmed;

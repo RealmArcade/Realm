@@ -18,7 +18,6 @@ namespace Realm.Client.Services;
 public static class MapAssetTaggingService
 {
 	private const int MinimumAdequateSearchTagCount = 3;
-	private const string SearchTagStage = "search_tags";
 
 	private static readonly object SyncRoot = new();
 	private static readonly Queue<TaggingCandidate> PendingAssets = new();
@@ -26,6 +25,11 @@ public static class MapAssetTaggingService
 	private static bool _comfyUiStarted;
 
 	private record TaggingCandidate(string WorkspacePath, string Category, string AssetKey, string FilePath);
+
+	public static void EnsureStepExecutorsRegistered()
+	{
+		AssetWorkflowQueue.RegisterStepExecutor(AssetWorkflowService.SearchTagsStage, ExecuteSearchTagStep);
+	}
 
 	public static void InitializeForWorkspace(string workspacePath)
 	{
@@ -101,12 +105,33 @@ public static class MapAssetTaggingService
 		}
 
 		string fileName = Path.GetFileName(candidate.FilePath);
-		AssetWorkflowQueue.Enqueue(
-			$"Search tags: {fileName}",
-			WorkflowJobPriority.Background,
-			string.Empty,
-			SearchTagStage,
-			log => TagAsset(candidate, log));
+		var step = new AssetWorkflowStep
+		{
+			StepId = Guid.NewGuid().ToString("N"),
+			Stage = AssetWorkflowService.SearchTagsStage,
+			ModelKey = AssetWorkflowModelKeys.Gemma,
+			DisplayName = $"Search tags: {fileName}",
+			Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
+			{
+				["WorkspacePath"] = candidate.WorkspacePath,
+				["Category"] = candidate.Category,
+				["AssetKey"] = candidate.AssetKey,
+				["FilePath"] = candidate.FilePath
+			}
+		};
+		var item = new AssetWorkflowItem
+		{
+			ItemId = $"{DateTime.UtcNow:yyyyMMdd_HHmmss}_{Guid.NewGuid().ToString("N")[..8]}",
+			WorkflowKind = "asset_tagging",
+			DisplayName = $"Search tags: {fileName}",
+			MapName = AssetWorkflowService.ResolveMapName(candidate.WorkspacePath),
+			WorkspacePath = candidate.WorkspacePath,
+			Priority = WorkflowJobPriority.Background,
+			PersistToDisk = false,
+			IsHidden = true,
+			Steps = [step]
+		};
+		AssetWorkflowQueue.EnqueueItem(item);
 	}
 
 	private static List<TaggingCandidate> CollectMissingSearchTagAssets(string workspacePath)
@@ -173,6 +198,16 @@ public static class MapAssetTaggingService
 		}
 
 		return meaningfulTagCount >= MinimumAdequateSearchTagCount;
+	}
+
+	private static GenerationResult ExecuteSearchTagStep(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
+	{
+		var candidate = new TaggingCandidate(
+			step.Parameters.TryGetValue("WorkspacePath", out string? workspacePath) ? workspacePath : string.Empty,
+			step.Parameters.TryGetValue("Category", out string? category) ? category : string.Empty,
+			step.Parameters.TryGetValue("AssetKey", out string? assetKey) ? assetKey : string.Empty,
+			step.Parameters.TryGetValue("FilePath", out string? filePath) ? filePath : string.Empty);
+		return TagAsset(candidate, log);
 	}
 
 	private static GenerationResult TagAsset(TaggingCandidate candidate, Action<string> log)
