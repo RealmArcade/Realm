@@ -104,12 +104,14 @@ public static class GenerationProcess
 		proc.OutputDataReceived += (_, e) =>
 		{
 			if (e.Data == null) return;
+			WorkflowTiming.CaptureSubprocessLine(e.Data);
 			if (log != null) log(e.Data);
 			else Console.WriteLine(e.Data);
 		};
 		proc.ErrorDataReceived += (_, e) =>
 		{
 			if (e.Data == null) return;
+			WorkflowTiming.CaptureSubprocessLine(e.Data);
 			if (log != null) log(e.Data);
 			else Console.Error.WriteLine(e.Data);
 		};
@@ -147,11 +149,15 @@ public static class GenerationProcess
 		var stderr = new StringBuilder();
 		proc.OutputDataReceived += (_, e) =>
 		{
-			if (e.Data != null) stdout.AppendLine(e.Data);
+			if (e.Data == null) return;
+			WorkflowTiming.CaptureSubprocessLine(e.Data);
+			stdout.AppendLine(e.Data);
 		};
 		proc.ErrorDataReceived += (_, e) =>
 		{
-			if (e.Data != null) stderr.AppendLine(e.Data);
+			if (e.Data == null) return;
+			WorkflowTiming.CaptureSubprocessLine(e.Data);
+			stderr.AppendLine(e.Data);
 		};
 
 		if (!proc.Start())
@@ -181,7 +187,7 @@ public static class GenerationProcess
 
 	public static ProcessStartInfo CreateInfo(string fileName, string? workingDirectory = null)
 	{
-		return new ProcessStartInfo
+		var info = new ProcessStartInfo
 		{
 			FileName = fileName,
 			WorkingDirectory = workingDirectory ?? string.Empty,
@@ -191,5 +197,8 @@ public static class GenerationProcess
 			RedirectStandardError = true,
 			CreateNoWindow = true
 		};
+		info.Environment["PYTHONUTF8"] = "1";
+		info.Environment["PYTHONIOENCODING"] = "utf-8";
+		return info;
 	}
 }

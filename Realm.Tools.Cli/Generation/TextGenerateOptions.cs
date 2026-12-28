@@ -2,7 +2,7 @@ using CommandLine;
 
 namespace Realm.Tools.Cli;
 
-[Verb("text_generate", HelpText = "Generate text with the local Gemma 4 model through Ollama (prompt augmentation, translation, tagging, image analysis).")]
+[Verb("text_generate", HelpText = "Generate text with the local Gemma 4 model through ComfyUI (prompt augmentation, translation, tagging, image analysis).")]
 public class TextGenerateOptions
 {
 	[Option('p', "prompt", Required = true, HelpText = "Prompt to send to the model.")]

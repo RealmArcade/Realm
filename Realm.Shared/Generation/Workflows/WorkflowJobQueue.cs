@@ -50,6 +50,7 @@ public static class AssetWorkflowQueue
 		public WorkflowJobPriority Priority { get; init; }
 		public long Sequence { get; set; }
 		public long QueueOrder { get; set; }
+		public long QueuedTimestamp { get; init; }
 		public Func<Action<string>, GenerationResult> Work { get; init; } = null!;
 		public Action<GenerationResult>? OnCompleted { get; init; }
 		public WorkflowJobState State { get; set; }
@@ -168,6 +169,23 @@ public static class AssetWorkflowQueue
 		}
 	}
 
+	public static bool HasActiveJobs
+	{
+		get
+		{
+			lock (SyncRoot)
+			{
+				for (int index = 0; index < Entries.Count; index++)
+				{
+					WorkflowJobState state = Entries[index].State;
+					if (state == WorkflowJobState.Queued || state == WorkflowJobState.Running) return true;
+				}
+
+				return false;
+			}
+		}
+	}
+
 	public static void Shutdown()
 	{
 		lock (SyncRoot)
@@ -185,6 +203,7 @@ public static class AssetWorkflowQueue
 			Monitor.PulseAll(SyncRoot);
 		}
 
+		ComfyUiRuntime.StopServer();
 		GenerationProcess.KillAllProcesses();
 	}
 
@@ -274,7 +293,8 @@ public static class AssetWorkflowQueue
 					Stage = request.Stage,
 					Work = request.Work,
 					OnCompleted = request.OnCompleted,
-					Sequence = _nextSequence++
+					Sequence = _nextSequence++,
+					QueuedTimestamp = WorkflowTiming.Start()
 				};
 				entry.QueueOrder = insertAtFront ? frontStart + index : entry.Sequence;
 				entries.Add(entry);
@@ -351,6 +371,8 @@ public static class AssetWorkflowQueue
 			GenerationResult result;
 			bool cancelled;
 			bool exceptionOccurred = false;
+			long runStartTimestamp = WorkflowTiming.Start();
+			WorkflowTiming.Record("job.queue_wait", entry.QueuedTimestamp, $"stage={entry.Stage} title={entry.Title}", entry.SessionId);
 			_currentSessionId = entry.SessionId;
 			try
 			{
@@ -370,6 +392,7 @@ public static class AssetWorkflowQueue
 			}
 			finally
 			{
+				WorkflowTiming.Record("job.run", runStartTimestamp, $"stage={entry.Stage} title={entry.Title}", entry.SessionId);
 				_currentSessionId = null;
 			}
 

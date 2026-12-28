@@ -32,6 +32,8 @@ public static class GameSettings
 	public static List<Vector2I> Resolutions { get; private set; } = null!;
 	private static GraphicsQuality _qualityIdx = GraphicsQuality.High;
 	private static GraphicsQuality? _qualityIdxOverride;
+	private static bool _localAiGenerationDialogOpen;
+	private static bool _backgroundGenerationActive;
 
 	public static GraphicsQuality QualityIdx
 	{
@@ -401,7 +403,21 @@ public static class GameSettings
 
 	public static void SetLocalAiGenerationDialogOpen(bool isOpen)
 	{
-		GraphicsQuality? requestedOverride = isOpen ? GraphicsQuality.Low : null;
+		if (_localAiGenerationDialogOpen == isOpen) return;
+		_localAiGenerationDialogOpen = isOpen;
+		RefreshQualityOverride();
+	}
+
+	public static void SetBackgroundGenerationActive(bool isActive)
+	{
+		if (_backgroundGenerationActive == isActive) return;
+		_backgroundGenerationActive = isActive;
+		RefreshQualityOverride();
+	}
+
+	private static void RefreshQualityOverride()
+	{
+		GraphicsQuality? requestedOverride = _localAiGenerationDialogOpen || _backgroundGenerationActive ? GraphicsQuality.Low : null;
 		if (_qualityIdxOverride == requestedOverride) return;
 		_qualityIdxOverride = requestedOverride;
 		ApplyActiveGraphicsSettings();

@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace Realm.Shared.Generation.Workflows;
 
 public enum ReferenceAssetKind
@@ -13,7 +11,7 @@ public enum ReferenceAssetKind
 
 public static class ReferenceAssetRules
 {
-	public const int OctreeResolution = 512;
+	public const int OctreeResolution = 256;
 
 	public static int GetTargetFaceCount(ReferenceAssetKind assetKind)
 	{
@@ -32,13 +30,22 @@ public record PromptOption(string Value, string Fragment);
 
 public record PromptOptionGroup(string Key, string DisplayNameKey, IReadOnlyList<PromptOption> Options);
 
-public record CharacterPoseCheckResult(bool IsValid, IReadOnlyList<string> Issues);
-
 public static class ReferencePromptBuilder
 {
 	public const string TaggingInstruction = "List 8 to 15 short, lowercase search tags for this game asset image. Include the object type, materials, colors and style. Return only the tags separated by commas. Do not write a sentence.";
 
-	public const string CharacterPoseCheckInstruction = "You check character reference images for 3D reconstruction. A usable image shows one full-body character that: stands upright and faces directly forward toward the camera; holds a T-pose with both arms extended straight out to the sides, horizontal and parallel to the ground; has open hands that are empty and hold no objects; and is fully visible from head to feet. Answer only with valid JSON: {\"ok\": true} when every rule is met, or {\"ok\": false, \"issues\": [\"short reason\"]} when any rule is broken.";
+	public const string TextTaggingInstruction = "List 8 to 15 short, lowercase search tags for this game asset. Use the asset name and asset type to infer the object, materials, colors, style and function. Return only the tags separated by commas. Do not write a sentence.";
+
+	public static string BuildTextTaggingRequest(string assetName, string assetType)
+	{
+		return $"{TextTaggingInstruction}\n\nAsset name: {assetName}\nAsset type: {assetType}";
+	}
+
+	public const string CharacterReferenceRepairPrompt = """
+		Edit this character reference image to fix the pose for image-to-3D reconstruction. Keep the same character identity, face, hair, body shape, outfit, colors, materials, markings and art style. Stand upright, face directly forward toward the camera, and extend both arms straight out to the sides horizontally and parallel to the ground. Show open hands with empty palms, and remove any object the character holds. Make the whole body visible from head to feet, centered in the frame.
+
+		Use a plain pure white background, even flat lighting with no cast shadows, no ground plane, no extra objects and no text.
+		""";
 
 	private const string EnhanceInstruction = "You rewrite prompts for a game asset reference image generator. Rewrite the prompt below into one vivid, detailed prompt. Keep all hard requirements: isolated object, plain pure white background, centered, full object visible, no text, no watermark, no additional objects, and any team-color neon magenta (#FF00FF) accent requirement. Do not add scenery, borders or characters that are not in the prompt. Return only the rewritten prompt with no extra words.";
 
@@ -155,78 +162,6 @@ public static class ReferencePromptBuilder
 	}
 
 	public static string BuildEnhancementRequest(string prompt) => $"{EnhanceInstruction}\n\nPrompt: {prompt}";
-
-	public static string BuildCharacterPoseCheckRequest() => CharacterPoseCheckInstruction;
-
-	public static CharacterPoseCheckResult? ParseCharacterPoseCheckResponse(string response)
-	{
-		if (string.IsNullOrWhiteSpace(response)) return null;
-		int start = response.IndexOf('{');
-		int end = response.LastIndexOf('}');
-		if (start < 0 || end <= start) return null;
-		try
-		{
-			using JsonDocument document = JsonDocument.Parse(response.Substring(start, end - start + 1));
-			JsonElement root = document.RootElement;
-			if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("ok", out JsonElement okElement)) return null;
-			bool isValid = okElement.ValueKind switch
-			{
-				JsonValueKind.True => true,
-				JsonValueKind.False => false,
-				JsonValueKind.String => bool.TryParse(okElement.GetString(), out bool parsed) && parsed,
-				_ => false
-			};
-			var issues = new List<string>();
-			if (root.TryGetProperty("issues", out JsonElement issuesElement) && issuesElement.ValueKind == JsonValueKind.Array)
-			{
-				foreach (JsonElement issue in issuesElement.EnumerateArray())
-				{
-					string? text = issue.GetString();
-					if (!string.IsNullOrWhiteSpace(text)) issues.Add(text.Trim());
-				}
-			}
-			return new CharacterPoseCheckResult(isValid, issues);
-		}
-		catch
-		{
-			return null;
-		}
-	}
-
-	public static string? BuildContradictionRemovalRequest(ReferenceAssetKind kind, string prompt)
-	{
-		if (string.IsNullOrWhiteSpace(prompt)) return null;
-		IReadOnlyList<string> terms = kind switch
-		{
-			ReferenceAssetKind.Character => ["objects in hands", "pose or stance", "gestures"],
-			ReferenceAssetKind.Weapon or ReferenceAssetKind.Projectile => ["character", "hands"],
-			_ => Array.Empty<string>()
-		};
-		if (terms.Count == 0) return null;
-
-		string termList = string.Join("\r\n", terms);
-		return $"Update this prompt by removing any words or phrases related to these terms:\r\n{termList}\r\n\r\nPrompt: {prompt}\r\nOutput in JSON format with only this field: fluxPrompt";
-	}
-
-	public static string? ParseFluxPromptResponse(string response)
-	{
-		if (string.IsNullOrWhiteSpace(response)) return null;
-		int start = response.IndexOf('{');
-		int end = response.LastIndexOf('}');
-		if (start < 0 || end <= start) return null;
-		try
-		{
-			using JsonDocument document = JsonDocument.Parse(response.Substring(start, end - start + 1));
-			if (document.RootElement.TryGetProperty("fluxPrompt", out JsonElement property))
-			{
-				return property.GetString();
-			}
-		}
-		catch
-		{
-		}
-		return null;
-	}
 
 	public static string NormalizeTags(string rawTags)
 	{

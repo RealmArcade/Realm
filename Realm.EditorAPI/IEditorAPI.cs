@@ -534,7 +534,7 @@ public interface IEditorAPI
 		string colorB = "#FFFFFF");
 
 	/// <summary>
-	/// Builds reference image prompts from the selected asset options, enhances them with the local Gemma model, and queues local reference image generation with FLUX.2, BEN3 cutout and Gemma tagging.
+	/// Builds reference image prompts from the selected asset options, enhances them with the local Gemma model, and queues local reference image generation with FLUX.2 and BEN3 cutout.
 	/// </summary>
 	/// <remarks>
 	/// Generation runs asynchronously in the workflow queue. Poll <see cref="GetAiAssetGenerationStatus"/> with the returned session id to see the generated reference image paths.

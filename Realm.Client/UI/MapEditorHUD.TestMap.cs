@@ -12,6 +12,7 @@ using Realm.Client.UI.MapEditor;
 using Realm.Ecs.Components.Core;
 using Realm.Ecs.Services;
 using Realm.Shared.Distribution;
+using Realm.Shared.Generation.Workflows;
 using static Godot.Control;
 
 namespace Realm.Client.UI;
@@ -22,6 +23,9 @@ public partial class MapEditorHUD
 	{
 		if (GameContext.Host == null) return;
 
+		bool simulationStarted = false;
+		bool wasPaused = AssetWorkflowQueue.IsPaused;
+		AssetWorkflowQueue.SetPaused(true);
 		_wasmHasErrors = false;
 		ShowWasmConsoleModal();
 		MatchLoadTrace.Begin("test_map");
@@ -50,7 +54,7 @@ public partial class MapEditorHUD
 
 			AppendWasmConsoleLog($"[WASM] Running {Path.GetFileName(wasmPath)} from {Path.GetDirectoryName(wasmPath)} ({(MapScriptArtifacts.ContainsDebugInformation(wasmPath) ? MapWorkspaceService.DebugBuildFlavor : MapWorkspaceService.ReleaseBuildFlavor)} build)");
 
-			await LaunchTestModeEngine();
+			simulationStarted = await LaunchTestModeEngine();
 		}
 		catch (Exception ex)
 		{
@@ -61,6 +65,7 @@ public partial class MapEditorHUD
 		}
 		finally
 		{
+			if (!simulationStarted && !wasPaused) AssetWorkflowQueue.SetPaused(false);
 			if (ReferenceEquals(GameContext.Host, tracingHost) && MatchLoadTrace.IsTracing) MatchLoadTrace.WriteSummary("test_map_abandoned");
 			GameLog.OnLine -= logHandler;
 		}
@@ -211,7 +216,7 @@ public partial class MapEditorHUD
 		return true;
 	}
 
-	private async Task LaunchTestModeEngine(string scriptPathOverride = "")
+	private async Task<bool> LaunchTestModeEngine(string scriptPathOverride = "")
 	{
 		SetWasmConsoleStatus("Launching test mode...", UIStyle.ColorCyanGlow);
 		AppendWasmConsoleLog("=== LAUNCHING GAME ENGINE ===");
@@ -244,7 +249,7 @@ public partial class MapEditorHUD
 			AppendWasmConsoleLog($"[ERROR] {GameContext.Lobby?.LastHostError ?? "this build has no lobby to start a match with"}");
 			AppendAuthorityDiagnostics();
 			UpdateRunOldVersionAvailability(GameContext.EditorService._editingDirectory);
-			return;
+			return false;
 		}
 
 		MatchLoadTrace.Mark("authority_started");
@@ -267,6 +272,7 @@ public partial class MapEditorHUD
 
 		await Task.Delay(500);
 		CloseWasmConsoleModal();
+		return true;
 	}
 
 	private const int AuthorityDiagnosticsLineCount = 20;

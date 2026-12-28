@@ -6,6 +6,7 @@ using Realm.Client.Core;
 using Realm.Client.Network;
 using Realm.Client.ReplaySystem;
 using Realm.Client.Services;
+using Realm.Shared.Generation;
 using Realm.Shared.Generation.Workflows;
 using static Godot.Control;
 using static Godot.CanvasItem;
@@ -84,6 +85,7 @@ public partial class UIManager : Control
 	{
 		UnsubscribeModelDownloadRequests();
 		GameContext.UnregisterUserInterface(this);
+		ComfyUiRuntime.StopServer();
 	}
 
 	public override void _Ready()

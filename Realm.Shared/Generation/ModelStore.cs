@@ -84,6 +84,19 @@ public static class ModelStore
 
 	public static bool IsFileReady(string path) => File.Exists(path) && new FileInfo(path).Length > 0;
 
+	public static bool IsModelPackageReady(string packageId)
+	{
+		ModelPackage package = ModelPackageCatalog.Get(packageId);
+		foreach (ModelPackageFile asset in package.Files)
+		{
+			if (!IsFileReady(ModelFilePath(asset.DirectoryId, asset.File))) return false;
+		}
+
+		if (package.Tool != null && !IsToolReady(package.Tool)) return false;
+		if (!string.IsNullOrWhiteSpace(package.PythonEnvironmentId) && !PythonModelEnvironment.IsEnvironmentReady(package.PythonEnvironmentId)) return false;
+		return true;
+	}
+
 	public static void EnsureModelPackage(string packageId, Action<string>? log = null)
 	{
 		ModelPackage package = ModelPackageCatalog.Get(packageId);
@@ -188,11 +201,20 @@ public static class ModelStore
 
 		using var request = new HttpRequestMessage(HttpMethod.Get, url);
 		if (existingLength > 0) request.Headers.Range = new RangeHeaderValue(existingLength, null);
+		Uri requestUri = new(url);
+		if (requestUri.Host.EndsWith("huggingface.co", StringComparison.OrdinalIgnoreCase) || requestUri.Host.EndsWith("hf.co", StringComparison.OrdinalIgnoreCase))
+		{
+			string? token = ResolveHuggingFaceToken();
+			if (!string.IsNullOrWhiteSpace(token)) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+		}
 
 		using var response = Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult();
 		if (!response.IsSuccessStatusCode)
 		{
-			throw new HttpRequestException($"Download failed ({(int)response.StatusCode}) for {url}");
+			string hint = response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+				? " Set HF_TOKEN or accept the model license on Hugging Face."
+				: string.Empty;
+			throw new HttpRequestException($"Download failed ({(int)response.StatusCode}) for {url}.{hint}");
 		}
 
 		bool resume = existingLength > 0 && response.StatusCode == HttpStatusCode.PartialContent;
@@ -219,6 +241,31 @@ public static class ModelStore
 
 		File.Move(partPath, targetPath, true);
 		log?.Invoke($"[ModelStore] Saved {Path.GetFileName(targetPath)}");
+	}
+
+	private static string? ResolveHuggingFaceToken()
+	{
+		string? token = Environment.GetEnvironmentVariable("HF_TOKEN");
+		if (string.IsNullOrWhiteSpace(token)) token = Environment.GetEnvironmentVariable("HUGGING_FACE_HUB_TOKEN");
+		if (!string.IsNullOrWhiteSpace(token)) return token.Trim();
+
+		string? tokenPath = ResolveHuggingFaceTokenPath();
+		if (string.IsNullOrWhiteSpace(tokenPath) || !File.Exists(tokenPath)) return null;
+		token = File.ReadAllText(tokenPath).Trim();
+		return string.IsNullOrWhiteSpace(token) ? null : token;
+	}
+
+	private static string? ResolveHuggingFaceTokenPath()
+	{
+		string? hfHome = Environment.GetEnvironmentVariable("HF_HOME");
+		if (!string.IsNullOrWhiteSpace(hfHome)) return Path.Combine(hfHome, "token");
+
+		string? xdgCacheHome = Environment.GetEnvironmentVariable("XDG_CACHE_HOME");
+		if (!string.IsNullOrWhiteSpace(xdgCacheHome)) return Path.Combine(xdgCacheHome, "huggingface", "token");
+
+		string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+		if (string.IsNullOrWhiteSpace(userProfile)) return null;
+		return Path.Combine(userProfile, ".cache", "huggingface", "token");
 	}
 
 	private static bool IsToolReady(ModelPackageTool tool)

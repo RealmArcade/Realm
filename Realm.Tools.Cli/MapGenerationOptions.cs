@@ -59,6 +59,9 @@ public class MapGenerationOptions
 	[Option("apm", Required = false, Default = 240, HelpText = "Human action rate for terrain tutorial replay authoring.")]
 	public int Apm { get; set; } = 240;
 
+	[Option("playback-speed", Required = false, Default = 1.0, HelpText = "Replay playback speed used to weight action costs during tutorial authoring.")]
+	public double PlaybackSpeed { get; set; } = 1.0;
+
 	[Value(2, MetaName = "target", Required = false, HelpText = "Second positional folder, used by tutorial-verify for the target map.")]
 	public string? TargetMap { get; set; }
 }

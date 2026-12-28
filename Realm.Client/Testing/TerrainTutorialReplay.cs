@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
@@ -26,9 +27,8 @@ public partial class TerrainTutorialReplay : Node
 	private const float ClickPulseExpandSeconds = 0.15f;
 	private const float ClickPulseFadeSeconds = 0.25f;
 	private const float SmallCursorBrushRadius = 4f;
-	private const float LargeCursorBrushRadius = 16f;
+	private const float LargeCursorBrushRadius = 20f;
 	private const float SmallCursorZoomScale = 0.5f;
-	private const float LargePanDistanceFactor = 1.25f;
 	private const float CameraHeightSettleToleranceFraction = 0.005f;
 	private const float ReplayCameraZoomSpeed = 15f;
 	private const float ReplayCameraPanSpeedMultiplier = 8f;
@@ -94,6 +94,16 @@ public partial class TerrainTutorialReplay : Node
 	private int _placedProps;
 	private bool _dragCursorActive;
 	private bool _finished;
+	private readonly Stopwatch _playbackStopwatch = new();
+	private double _measuredPointerGlideSeconds;
+	private double _measuredCameraPanSeconds;
+	private double _measuredCameraZoomSeconds;
+	private int _appliedUxAdjustments;
+	private int _appliedHotkeyAdjustments;
+	private int _appliedModuleSwitches;
+	private int _appliedPatchEvents;
+	private int _appliedPropEvents;
+	private int _appliedWaterEvents;
 
 	public override void _Ready()
 	{
@@ -120,11 +130,13 @@ public partial class TerrainTutorialReplay : Node
 			await ToSignal(GetTree().CreateTimer(1.0), SceneTreeTimer.SignalName.Timeout);
 			_pointerGlideActive = false;
 			_playing = true;
+			_playbackStopwatch.Restart();
 			while (!_finished)
 			{
 				await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 			}
 
+			_playbackStopwatch.Stop();
 			SaveMap();
 			exitCode = WriteReport(null) ? 0 : 1;
 		}
@@ -472,7 +484,25 @@ public partial class TerrainTutorialReplay : Node
 			TerrainTutorialEvent nextEvent = _replay.Events[_eventIndex];
 			bool waitingForCamera = IsWorldTargetEvent(nextEvent)
 				&& !EnsureWorldTargetVisible(nextEvent, realDeltaSeconds, allowPan: true);
-			if (!waitingForCamera)
+			if (waitingForCamera)
+			{
+				bool zoomOrSettleActive = camera != null
+					&& (_cameraZoomAnimating || !IsCameraHeightSettled(camera, _cursorZoomHeight));
+				if (_cameraPanPhase != CameraPanPhase.None || !zoomOrSettleActive)
+				{
+					_measuredCameraPanSeconds += realDeltaSeconds;
+				}
+				else
+				{
+					_measuredCameraZoomSeconds += realDeltaSeconds;
+				}
+
+				if (_dragCursorActive)
+				{
+					GameContext.Host?.ShowEditorPaintCursorAtScreenPosition(_pointerScreen);
+				}
+			}
+			else
 			{
 				Vector2 targetScreen = ResolveEventTargetScreen(nextEvent);
 				bool pointerArrived = UpdatePointerGlide(targetScreen, realDeltaSeconds);
@@ -536,10 +566,6 @@ public partial class TerrainTutorialReplay : Node
 					GameContext.Host?.ShowEditorPaintCursorAtScreenPosition(_pointerScreen);
 				}
 			}
-			else if (_dragCursorActive)
-			{
-				GameContext.Host?.ShowEditorPaintCursorAtScreenPosition(_pointerScreen);
-			}
 		}
 		else
 		{
@@ -564,7 +590,7 @@ public partial class TerrainTutorialReplay : Node
 	private static bool IsHeightDragCursorEvent(TerrainTutorialEvent tutorialEvent)
 	{
 		return tutorialEvent.Kind == "patch"
-		       && tutorialEvent.Tool == "Height"
+		       && (tutorialEvent.Tool == "Height" || tutorialEvent.Tool == "Smooth")
 		       && !string.IsNullOrEmpty(tutorialEvent.DragPhase);
 	}
 
@@ -599,6 +625,11 @@ public partial class TerrainTutorialReplay : Node
 		if (!_pointerGlideActive)
 		{
 			return true;
+		}
+
+		if (_playing)
+		{
+			_measuredPointerGlideSeconds += deltaSeconds;
 		}
 
 		_pointerGlideElapsed += deltaSeconds;
@@ -693,11 +724,21 @@ public partial class TerrainTutorialReplay : Node
 		_cameraZoomStartHeight = startHeight;
 		_cameraZoomTargetHeight = targetHeight;
 		_cameraZoomElapsed = 0f;
+		_cameraZoomDuration = (float)EstimateReplayZoomSeconds(startHeight, targetHeight);
+		ApplyReplayCameraZoomHeight(camera, startHeight);
+	}
+
+	private static double EstimateReplayZoomSeconds(float startHeight, float targetHeight)
+	{
+		if (Mathf.Abs(startHeight - targetHeight) <= 0.001f)
+		{
+			return 0.0;
+		}
+
 		float tolerance = Mathf.Max(0.05f, targetHeight * CameraHeightSettleToleranceFraction);
 		float referenceRate = ReplayCameraZoomSpeed * 0.55f;
 		float duration = Mathf.Log(1f + Mathf.Abs(targetHeight - startHeight) / tolerance) / referenceRate;
-		_cameraZoomDuration = Mathf.Max(0.2f, duration);
-		ApplyReplayCameraZoomHeight(camera, startHeight);
+		return Math.Max(0.2, duration);
 	}
 
 	private void AdvanceReplayCameraZoom(CameraControl camera, float deltaSeconds)
@@ -801,14 +842,19 @@ public partial class TerrainTutorialReplay : Node
 			return true;
 		}
 
-		if (worldDistance > Mathf.Max(30f, camera.CurrentHeight * LargePanDistanceFactor))
+		double directPanSeconds = worldDistance / ComputeTutorialPanDistancePerSecond(camera, camera.CurrentHeight);
+		double overviewPanSeconds = EstimateReplayZoomSeconds(camera.CurrentHeight, _overviewCameraHeight)
+			+ worldDistance / ComputeTutorialPanDistancePerSecond(camera, _overviewCameraHeight)
+			+ EstimateReplayZoomSeconds(_overviewCameraHeight, _cursorZoomHeight);
+		if (worldDistance > 30f && overviewPanSeconds < directPanSeconds)
 		{
 			_cameraPanPhase = CameraPanPhase.ZoomOut;
 			SetReplayCameraZoomTarget(camera, _overviewCameraHeight);
 			return AdvanceCameraPan(camera, targetWorld, deltaSeconds, viewportSize);
 		}
 
-		PanTutorialCamera(camera, worldDelta / worldDistance, deltaSeconds);
+		float panDistance = Mathf.Min(ComputeTutorialPanDistance(camera, deltaSeconds), worldDistance);
+		PanTutorialCamera(camera, worldDelta / worldDistance, panDistance);
 		return false;
 	}
 
@@ -831,8 +877,9 @@ public partial class TerrainTutorialReplay : Node
 			Vector3 focusWorld = ResolveCameraGroundFocus(camera, viewportSize * 0.5f);
 			Vector3 worldDelta = targetWorld - focusWorld;
 			worldDelta.Y = 0f;
+			float worldDistance = worldDelta.Length();
 			float stopDistance = Mathf.Max(1f, _baseCameraHeight * 0.02f);
-			if (worldDelta.Length() <= stopDistance)
+			if (worldDistance <= stopDistance)
 			{
 				_cameraPanPhase = CameraPanPhase.ZoomIn;
 				SetReplayCameraZoomTarget(camera, _cursorZoomHeight);
@@ -840,7 +887,8 @@ public partial class TerrainTutorialReplay : Node
 				return false;
 			}
 
-			PanTutorialCamera(camera, worldDelta.Normalized(), deltaSeconds);
+			float panDistance = Mathf.Min(ComputeTutorialPanDistance(camera, deltaSeconds), worldDistance);
+			PanTutorialCamera(camera, worldDelta / worldDistance, panDistance);
 			return false;
 		}
 
@@ -877,26 +925,21 @@ public partial class TerrainTutorialReplay : Node
 		return camera.Position;
 	}
 
-	private static void PanTutorialCamera(CameraControl camera, Vector3 direction, float deltaSeconds)
+	private static float ComputeTutorialPanDistancePerSecond(CameraControl camera, float height)
 	{
 		float maxZoom = camera.MaxZoom * 5f;
-		float zoomFactor = Mathf.Clamp(camera.CurrentHeight / maxZoom, 0.2f, 3f);
-		float speed = camera.MoveSpeed * Mathf.Lerp(0.5f, 1.5f, zoomFactor) * ReplayCameraPanSpeedMultiplier;
-		Vector3 position = camera.Position + direction * speed * deltaSeconds;
-		GameHost? editor = GameContext.Host;
-		if (editor != null)
-		{
-			float boundMinX = Mathf.Min(editor.EditorCameraBoundsLeft, editor.EditorCameraBoundsRight);
-			float boundMaxX = Mathf.Max(editor.EditorCameraBoundsLeft, editor.EditorCameraBoundsRight);
-			float boundMinZ = Mathf.Min(editor.EditorCameraBoundsTop, editor.EditorCameraBoundsBottom);
-			float boundMaxZ = Mathf.Max(editor.EditorCameraBoundsTop, editor.EditorCameraBoundsBottom);
-			float paddingX = (boundMaxX - boundMinX) * 0.25f;
-			float paddingZ = (boundMaxZ - boundMinZ) * 0.25f;
-			position.X = Mathf.Clamp(position.X, boundMinX - paddingX, boundMaxX + paddingX);
-			position.Z = Mathf.Clamp(position.Z, boundMinZ - paddingZ, boundMaxZ + paddingZ);
-		}
+		float zoomFactor = Mathf.Clamp(height / maxZoom, 0.2f, 3f);
+		return camera.MoveSpeed * Mathf.Lerp(0.5f, 1.5f, zoomFactor) * ReplayCameraPanSpeedMultiplier;
+	}
 
-		camera.Position = position;
+	private static float ComputeTutorialPanDistance(CameraControl camera, float deltaSeconds)
+	{
+		return ComputeTutorialPanDistancePerSecond(camera, camera.CurrentHeight) * deltaSeconds;
+	}
+
+	private static void PanTutorialCamera(CameraControl camera, Vector3 direction, float distance)
+	{
+		camera.Position += direction * distance;
 	}
 
 	private Vector2 ResolveEventTargetScreen(TerrainTutorialEvent tutorialEvent)
@@ -1000,6 +1043,19 @@ public partial class TerrainTutorialReplay : Node
 			return;
 		}
 
+		if (tutorialEvent.Kind == "patch")
+		{
+			_appliedPatchEvents++;
+			if (string.Equals(tutorialEvent.Tool, "Water", StringComparison.Ordinal))
+			{
+				_appliedWaterEvents++;
+			}
+		}
+		else if (tutorialEvent.Kind == "prop")
+		{
+			_appliedPropEvents++;
+		}
+
 		if (tutorialEvent.Kind == "module")
 		{
 			if (hud != null && Enum.TryParse(tutorialEvent.Module, true, out Realm.Client.UI.EditorModule module))
@@ -1008,6 +1064,7 @@ public partial class TerrainTutorialReplay : Node
 			}
 
 			TriggerClickPulse();
+			_appliedModuleSwitches++;
 			_appliedEvents++;
 			return;
 		}
@@ -1015,6 +1072,15 @@ public partial class TerrainTutorialReplay : Node
 		if (tutorialEvent.Kind == "tool_adjust")
 		{
 			ApplyToolAdjustment(editor, hud, tutorialEvent);
+			if (string.Equals(tutorialEvent.AdjustmentRoute, "ux", StringComparison.Ordinal))
+			{
+				_appliedUxAdjustments++;
+			}
+			else
+			{
+				_appliedHotkeyAdjustments++;
+			}
+
 			_appliedEvents++;
 			return;
 		}
@@ -1513,6 +1579,7 @@ public partial class TerrainTutorialReplay : Node
 						? $"Only {_appliedEvents} of {totalEvents} replay events were applied."
 						: string.Empty;
 			bool passed = string.IsNullOrEmpty(error);
+			double lastEventTime = _replay != null && _replay.Events.Count > 0 ? _replay.Events[_replay.Events.Count - 1].Time : 0.0;
 			var lines = new List<string>
 			{
 				$"start_map={_startMap}",
@@ -1523,6 +1590,25 @@ public partial class TerrainTutorialReplay : Node
 				$"apm={(_replay?.Apm ?? 0)}",
 				$"playback_speed={_playbackSpeed.ToString(CultureInfo.InvariantCulture)}",
 				$"camera framed={_cameraFramed}",
+				$"playback_real_seconds={_playbackStopwatch.Elapsed.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture)}",
+				$"authored_last_event_seconds={lastEventTime.ToString("0.###", CultureInfo.InvariantCulture)}",
+				$"measured_pointer_glide_seconds={_measuredPointerGlideSeconds.ToString("0.###", CultureInfo.InvariantCulture)}",
+				$"measured_camera_pan_seconds={_measuredCameraPanSeconds.ToString("0.###", CultureInfo.InvariantCulture)}",
+				$"measured_camera_zoom_wait_seconds={_measuredCameraZoomSeconds.ToString("0.###", CultureInfo.InvariantCulture)}",
+				$"applied_ux_adjustments={_appliedUxAdjustments}",
+				$"applied_hotkey_adjustments={_appliedHotkeyAdjustments}",
+				$"applied_module_switches={_appliedModuleSwitches}",
+				$"applied_patch_events={_appliedPatchEvents}",
+				$"applied_prop_events={_appliedPropEvents}",
+				$"applied_water_events={_appliedWaterEvents}",
+				$"planned_estimated_video_seconds={(_replay?.EstimatedVideoSeconds ?? 0.0).ToString("0.###", CultureInfo.InvariantCulture)}",
+				$"planned_estimated_schedule_seconds={(_replay?.EstimatedScheduleSeconds ?? 0.0).ToString("0.###", CultureInfo.InvariantCulture)}",
+				$"planned_estimated_cursor_glide_seconds={(_replay?.EstimatedCursorGlideSeconds ?? 0.0).ToString("0.###", CultureInfo.InvariantCulture)}",
+				$"planned_estimated_ux_pointer_seconds={(_replay?.EstimatedUxPointerSeconds ?? 0.0).ToString("0.###", CultureInfo.InvariantCulture)}",
+				$"planned_estimated_camera_pan_seconds={(_replay?.EstimatedCameraPanSeconds ?? 0.0).ToString("0.###", CultureInfo.InvariantCulture)}",
+				$"planned_estimated_camera_zoom_seconds={(_replay?.EstimatedCameraZoomSeconds ?? 0.0).ToString("0.###", CultureInfo.InvariantCulture)}",
+				$"planned_ux_adjustments={(_replay?.PlannedUxAdjustmentCount ?? 0)}",
+				$"planned_hotkey_adjustments={(_replay?.PlannedHotkeyAdjustmentCount ?? 0)}",
 				passed ? "result=PASS" : $"result=FAIL error={error}"
 			};
 			File.WriteAllLines(Path.Combine(_outputDirectory, "tutorial_report.txt"), lines);

@@ -643,9 +643,12 @@ public static class AssetFinalizeService
 		Directory.CreateDirectory(tempWorkingDirectory);
 		try
 		{
+			long finalizeStartTimestamp = WorkflowTiming.Start();
 			AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
+			long prepareCopyStartTimestamp = WorkflowTiming.Start();
 			string currentPath = Path.Combine(tempWorkingDirectory, Path.GetFileName(texturedVersion.OutputPath));
 			File.Copy(texturedVersion.OutputPath, currentPath, true);
+			WorkflowTiming.Record("finalize.prepare_copy", prepareCopyStartTimestamp);
 			log(string.Format(TranslationServer.Translate("Preparing {0} for finalization..."), assetName));
 
 			const int maxTextureResolution = 1024;
@@ -654,7 +657,9 @@ public static class AssetFinalizeService
 				AssetWorkflowQueue.WaitWhilePaused();
 				log(TranslationServer.Translate("Optimizing the base mesh before auto-rigging..."));
 				string baseMeshPath = Path.Combine(tempWorkingDirectory, $"{assetName}_base.glb");
+				long baseMeshStartTimestamp = WorkflowTiming.Start();
 				OptimizationResult optimizationResult = new GlbOptimizer().PrepareForAutoRiggingFile(currentPath, baseMeshPath, maxTextureResolution);
+				WorkflowTiming.Record("finalize.base_mesh_prepare", baseMeshStartTimestamp);
 				if (!optimizationResult.Success)
 				{
 					return FailFinalization($"Base mesh optimization failed: {optimizationResult.ErrorMessage}");
@@ -664,10 +669,12 @@ public static class AssetFinalizeService
 				AssetWorkflowQueue.WaitWhilePaused();
 				log(TranslationServer.Translate("Auto-rigging humanoid skeleton..."));
 				string riggedPath = Path.Combine(tempWorkingDirectory, $"{assetName}_rigged.glb");
+				long rigStartTimestamp = WorkflowTiming.Start();
 				GlbAutoRiggerResult rigResult = GlbAutoRigger.RigHumanoid(currentPath, riggedPath, new GlbAutoRiggerOptions
 				{
 					LogCallback = message => log(message)
 				});
+				WorkflowTiming.Record("finalize.auto_rig", rigStartTimestamp);
 				if (!rigResult.Success)
 				{
 					return FailFinalization($"Auto-rigging failed: {rigResult.ErrorMessage}");
@@ -681,11 +688,13 @@ public static class AssetFinalizeService
 				AssetWorkflowQueue.WaitWhilePaused();
 				log(string.Format(TranslationServer.Translate("Applying player color mask ({0})..."), maskColor));
 				string maskedPath = Path.Combine(tempWorkingDirectory, $"{assetName}_masked.glb");
+				long maskStartTimestamp = WorkflowTiming.Start();
 				GlbPlayerColorResult maskResult = GlbPlayerColorProcessor.ProcessFile(currentPath, maskedPath, new GlbPlayerColorOptions
 				{
 					ChromaKey = maskColor,
 					AutoCorrectChromaKey = true
 				});
+				WorkflowTiming.Record("finalize.player_color_mask", maskStartTimestamp);
 				if (!maskResult.Success)
 				{
 					return FailFinalization($"Player color mask failed: {maskResult.ErrorMessage}");
@@ -705,7 +714,10 @@ public static class AssetFinalizeService
 			string destinationPath = Path.Combine(destinationDirectory, destinationFileName);
 			string tempRmeshPath = Path.Combine(tempWorkingDirectory, destinationFileName);
 
+			long encodeReferenceStartTimestamp = WorkflowTiming.Start();
 			byte[]? sourceProfileImageWebp = EncodeReferenceImage(ResolveReferenceImagePath(sessionId, texturedVersion));
+			WorkflowTiming.Record("finalize.encode_reference_webp", encodeReferenceStartTimestamp);
+			long convertStartTimestamp = WorkflowTiming.Start();
 			ModelConversionResult conversionResult = ModelConverter.ConvertToRmesh(
 				currentPath,
 				tempRmeshPath,
@@ -720,27 +732,24 @@ public static class AssetFinalizeService
 				},
 				chromaKey: applyPlayerColor ? effectiveChromaKey : null,
 				sourceProfileImageWebp: sourceProfileImageWebp);
+			WorkflowTiming.Record("finalize.convert_to_rmesh", convertStartTimestamp);
 			if (!conversionResult.Success)
 			{
 				return FailFinalization($"Conversion failed: {conversionResult.ErrorMessage}");
 			}
 
+			long writeStartTimestamp = WorkflowTiming.Start();
 			byte[] finalRmeshBytes = conversionResult.OutputBytes != null && conversionResult.OutputBytes.Length > 0
 				? conversionResult.OutputBytes
 				: File.ReadAllBytes(tempRmeshPath);
 			File.WriteAllBytes(tempRmeshPath, finalRmeshBytes);
-			string[] tags = ResolveReferenceTags(sessionId, texturedVersion);
-			if (tags.Length > 0)
-			{
-				RealmMetadataHelper.SetTags(tempRmeshPath, tags);
-				finalRmeshBytes = File.ReadAllBytes(tempRmeshPath);
-			}
-
+			string[] tags = Array.Empty<string>();
 			File.WriteAllBytes(sessionFinalOutputPath, finalRmeshBytes);
 			byte[] copiedSessionBytes = File.ReadAllBytes(sessionFinalOutputPath);
 			File.WriteAllBytes(destinationPath, copiedSessionBytes);
 			string blake3Hash = RealmMetadataHelper.ComputeBlake3(copiedSessionBytes, ".rmesh");
 			MapAssetHelper.UpdateManifestAsset(workspacePath, canonicalAssetType, destinationFileName, blake3Hash);
+			WorkflowTiming.Record("finalize.write_and_manifest", writeStartTimestamp);
 
 			var version = new WorkflowVersion
 			{
@@ -749,7 +758,7 @@ public static class AssetFinalizeService
 				ParentVersionId = texturedVersion.VersionId,
 				OutputPath = destinationPath,
 				Prompt = texturedVersion.Prompt,
-				Tags = string.Join(", ", tags),
+				Tags = string.Empty,
 				CreatedUtc = DateTime.UtcNow.ToString("O"),
 				Metadata = new Dictionary<string, string>
 				{
@@ -764,7 +773,7 @@ public static class AssetFinalizeService
 					["PlayerColorMasked"] = applyPlayerColor.ToString(),
 					["ChromaKey"] = applyPlayerColor ? effectiveChromaKey : string.Empty,
 					["Blake3Hash"] = blake3Hash,
-					["Tags"] = string.Join(",", tags)
+					["Tags"] = string.Empty
 				}
 			};
 			AssetWorkflowSessionStore.Update(sessionId, session =>
@@ -788,6 +797,7 @@ public static class AssetFinalizeService
 				Tags = tags,
 				Blake3Hash = blake3Hash
 			};
+			WorkflowTiming.Record("stage.finalize", finalizeStartTimestamp, $"asset={assetName} kind={assetKind}");
 			log(string.Format(TranslationServer.Translate("Finalized asset saved to {0}"), destinationPath));
 			return outcome;
 		}
@@ -824,25 +834,6 @@ public static class AssetFinalizeService
 			? null
 			: session.Versions.FirstOrDefault(version => string.Equals(version.VersionId, referenceVersionId, StringComparison.Ordinal));
 		return referenceVersion != null && File.Exists(referenceVersion.OutputPath) ? referenceVersion.OutputPath : string.Empty;
-	}
-
-	private static string[] ResolveReferenceTags(string sessionId, WorkflowVersion texturedVersion)
-	{
-		AssetWorkflowSession? session = AssetWorkflowSessionStore.Load(sessionId);
-		if (session == null) return Array.Empty<string>();
-		string? referenceVersionId = texturedVersion.Metadata.TryGetValue("ReferenceVersionId", out string? storedReferenceId)
-			? storedReferenceId
-			: texturedVersion.ParentVersionId;
-		WorkflowVersion? referenceVersion = referenceVersionId == null
-			? null
-			: session.Versions.FirstOrDefault(version => string.Equals(version.VersionId, referenceVersionId, StringComparison.Ordinal));
-		string rawTags = referenceVersion?.Tags ?? string.Empty;
-		return rawTags
-			.Split(',', StringSplitOptions.RemoveEmptyEntries)
-			.Select(tag => tag.Trim())
-			.Where(tag => tag.Length > 0)
-			.Distinct(StringComparer.OrdinalIgnoreCase)
-			.ToArray();
 	}
 
 	private static byte[]? EncodeReferenceImage(string referenceImagePath)
@@ -897,6 +888,7 @@ public static class AssetFinalizeService
 		if (AssetWorkflowSessionStore.IsDeleted(outcome.SessionId)) return;
 		try
 		{
+			long importStartTimestamp = WorkflowTiming.Start();
 			float defaultScale = GetDefaultScale(outcome.AssetKind);
 			string fileName = Path.GetFileName(outcome.DestinationPath);
 			string templateBaseName = Path.GetFileNameWithoutExtension(fileName);
@@ -920,6 +912,7 @@ public static class AssetFinalizeService
 				GameContext.MapEditorHud?.ReadMetadataAndRefreshTextures();
 			}
 
+			WorkflowTiming.Record("finalize.import_metadata", importStartTimestamp, $"asset={fileName}", outcome.SessionId);
 			GameContext.MapEditorHud?.ShowFeedback(string.Format(TranslationServer.Translate("Finalized and imported asset '{0}'!"), fileName));
 			onImported?.Invoke(fileName);
 		}

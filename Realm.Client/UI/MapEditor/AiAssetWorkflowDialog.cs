@@ -114,6 +114,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	public void OpenWithWorkflow(string workflowKind)
 	{
 		AssetWorkflowQueue.UnreadAlerts = false;
+		ComfyUiRuntime.StartServerInBackground(GameLog.LogToConsole);
 		bool isNoiseWorkflow = string.Equals(workflowKind, GenerateNoiseWorkflowKind, StringComparison.Ordinal);
 		if (!isNoiseWorkflow && !AssetWorkflowDefinitions.TryGet(workflowKind, out _))
 		{
@@ -394,7 +395,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		promptActionsRow.AddThemeConstantOverride("separation", 8);
 		_workflowPanel3D.AddChild(promptActionsRow);
 
-		_btnGenerateImages = AddButton(promptActionsRow, TranslationServer.Translate("Generate Images"), OnGenerateImagesPressed, "Queue every listed prompt: FLUX.2 image, then BEN3 background removal, then Gemma auto-tags", 11, new Vector2(140, 26));
+		_btnGenerateImages = AddButton(promptActionsRow, TranslationServer.Translate("Generate Images"), OnGenerateImagesPressed, "Queue every listed prompt: FLUX.2 image, then BEN3 background removal", 11, new Vector2(140, 26));
 		_lblPromptStatus = AddLabel(promptActionsRow, string.Empty, 10, UIStyle.ColorCyanGlowDim);
 		_lblPromptStatus.Name = "LblPromptStatus_Label";
 		_lblPromptStatus.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -1051,7 +1052,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		string jobId = AssetWorkflowService.QueuePromptEnhancement(sessionId, prompts, WorkflowJobPriority.Foreground, enhancedPrompts =>
 		{
 			Callable.From(() => CompleteImageGeneration(sessionId, prompts, assetKind, enhancedPrompts)).CallDeferred();
-		}, SelectedAssetKind);
+		});
 		if (string.IsNullOrEmpty(jobId))
 		{
 			_generatingImages = false;
@@ -1711,7 +1712,6 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		if (_selectedWorkflowKind == AssetWorkflowKinds.Reference3D)
 		{
 			var lines = new List<string>();
-			AddStageStatusLine(lines, jobs, AssetWorkflowService.PoseStage, TranslationServer.Translate("Pose"));
 			AddStageStatusLine(lines, jobs, AssetWorkflowService.DelightStage, TranslationServer.Translate("Relight"));
 			AddStageStatusLine(lines, jobs, AssetWorkflowService.MeshStage, TranslationServer.Translate("Mesh"));
 			AddStageStatusLine(lines, jobs, AssetWorkflowService.TexturedMeshStage, TranslationServer.Translate("Texture"));

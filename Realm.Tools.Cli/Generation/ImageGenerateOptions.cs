@@ -2,7 +2,7 @@ using CommandLine;
 
 namespace Realm.Tools.Cli;
 
-[Verb("image_generate", HelpText = "Generate or edit an image with FLUX.2 klein 9B GGUF (stable-diffusion.cpp).")]
+[Verb("image_generate", HelpText = "Generate an image with FLUX.2 Klein 9B NVFP4 (ComfyUI).")]
 public class ImageGenerateOptions
 {
 	[Option('p', "prompt", Required = true, HelpText = "Text prompt describing the image.")]
@@ -14,10 +14,10 @@ public class ImageGenerateOptions
 	[Option('n', "negative", Required = false, HelpText = "Negative prompt.")]
 	public string? NegativePrompt { get; set; }
 
-	[Option("init-image", Required = false, HelpText = "Image for image-to-image generation.")]
+	[Option("init-image", Required = false, HelpText = "Unused; use --ref-image for FLUX.2 latent edit.")]
 	public string? InitImagePath { get; set; }
 
-	[Option("ref-image", Required = false, HelpText = "Reference image for editing.")]
+	[Option("ref-image", Required = false, HelpText = "Reference image for FLUX.2 latent edit.")]
 	public string? ReferenceImagePath { get; set; }
 
 	[Option('W', "width", Required = false, Default = 1024, HelpText = "Image width in pixels (default: 1024).")]
@@ -35,9 +35,9 @@ public class ImageGenerateOptions
 	[Option('s', "seed", Required = false, Default = -1L, HelpText = "Seed; negative means random (default: -1).")]
 	public long Seed { get; set; } = -1;
 
-	[Option("strength", Required = false, Default = 0.75, HelpText = "Image-to-image denoise strength (default: 0.75).")]
+	[Option("strength", Required = false, Default = 0.75, HelpText = "Unused; image-to-image is not supported.")]
 	public double Strength { get; set; } = 0.75;
 
-	[Option("backend", Required = false, HelpText = "Backend override, e.g. cuda0, vulkan0 (default: auto).")]
+	[Option("backend", Required = false, HelpText = "Unused; kept for command compatibility.")]
 	public string? Backend { get; set; }
 }

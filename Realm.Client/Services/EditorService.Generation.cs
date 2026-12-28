@@ -150,7 +150,7 @@ public partial class EditorService
 			{
 				AssetWorkflowService.QueueReferenceImageBatch(resolvedSessionId, finalPrompts, WorkflowJobPriority.Foreground, 1024, 1024, kind.ToString());
 			}
-		}, kind);
+		});
 
 		return new AiAssetGenerationLaunchResult(true, string.Empty, resolvedSessionId, jobId, prompts.ToArray());
 	}

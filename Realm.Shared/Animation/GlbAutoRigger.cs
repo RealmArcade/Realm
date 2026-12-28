@@ -102,6 +102,7 @@ public static class GlbAutoRigger
 		GlbAutoRiggerOptions options,
 		Action<string> log)
 	{
+		long setupStartTimestamp = WorkflowTiming.Start();
 		try
 		{
 			SkinTokensSetup.EnsureSetup(options.LogCallback);
@@ -114,6 +115,7 @@ public static class GlbAutoRigger
 				ErrorMessage = $"SkinTokens setup failed: {ex.Message}"
 			};
 		}
+		WorkflowTiming.Record("autorig.skintokens_setup", setupStartTimestamp);
 
 		EnsureDirectoryExists(fullOutputPath);
 
@@ -127,13 +129,17 @@ public static class GlbAutoRigger
 
 		try
 		{
+			long prepareStartTimestamp = WorkflowTiming.Start();
 			var prepResult = PrepareRigSource(fullInputPath, rigSourcePath, sourceBytes, wasOptimized, optimizer, log);
+			WorkflowTiming.Record("autorig.prepare_source", prepareStartTimestamp, $"wasOptimized={wasOptimized}");
 			if (!prepResult.Success)
 			{
 				return prepResult;
 			}
 
+			long runStartTimestamp = WorkflowTiming.Start();
 			var rigResult = RunRiggingProcess(fullInputPath, fullOutputPath, rigSourcePath, options, log);
+			WorkflowTiming.Record("autorig.skintokens_run", runStartTimestamp);
 			if (!rigResult.Success)
 			{
 				return rigResult;
@@ -144,7 +150,10 @@ public static class GlbAutoRigger
 			CleanupTempDir(tempJobDir);
 		}
 
-		return OptimizeRiggedBaseMesh(fullOutputPath, optimizer, log);
+		long optimizeStartTimestamp = WorkflowTiming.Start();
+		GlbAutoRiggerResult optimizeResult = OptimizeRiggedBaseMesh(fullOutputPath, optimizer, log);
+		WorkflowTiming.Record("autorig.optimize_rigged_base", optimizeStartTimestamp);
+		return optimizeResult;
 	}
 
 	private static void EnsureDirectoryExists(string filePath)

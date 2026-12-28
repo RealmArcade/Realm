@@ -2,7 +2,7 @@ using CommandLine;
 
 namespace Realm.Tools.Cli;
 
-[Verb("voice_generate", HelpText = "Generate speech with Qwen3-TTS 1.7B GGUF (audio.cpp).")]
+[Verb("voice_generate", HelpText = "Generate speech with Qwen3-TTS 1.7B (ComfyUI).")]
 public class VoiceGenerateOptions
 {
 	[Option('t', "text", Required = true, HelpText = "Text to speak.")]
@@ -29,6 +29,6 @@ public class VoiceGenerateOptions
 	[Option('s', "seed", Required = false, Default = -1L, HelpText = "Seed; negative means random (default: -1).")]
 	public long Seed { get; set; } = -1;
 
-	[Option("backend", Required = false, HelpText = "Backend override: cuda, vulkan, cpu or metal (default: platform default).")]
+	[Option("backend", Required = false, HelpText = "Unused; kept for command compatibility.")]
 	public string? Backend { get; set; }
 }

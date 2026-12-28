@@ -31,6 +31,7 @@ public partial class MapEditorHUD : Control
 		Realm.Client.Services.GameContext.EnsureServices();
 		AssetWorkflowQueue.SetPaused(false);
 		GameSettings.SetMapEditorOpen(true);
+		GameSettings.SetBackgroundGenerationActive(AssetWorkflowQueue.HasActiveJobs);
 
 		if (OperatingSystem.IsWindows())
 		{

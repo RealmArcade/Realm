@@ -17,9 +17,19 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 os.chdir(REPO_ROOT)
 
+_PROCESS_START = time.perf_counter()
+
+
+def _timing(label, started):
+    now = time.perf_counter()
+    print(f"[Timing] skintokens.{label} {(now - started) * 1000.0:.1f} ms", flush=True)
+    return now
+
 import numpy as np
 import requests
 import torch
+
+_TIMING = _timing("imports", _PROCESS_START)
 
 CHECKPOINT = "experiments/articulation_xl_quantization_256_token_4/grpo_1400.ckpt"
 BPY_PORT = 59876
@@ -273,12 +283,14 @@ def main():
     server_proc = start_bpy_server()
     try:
         wait_for_bpy_server(BPY_PORT, float(params.get("startup_timeout", 120)))
+        timing = _timing("bpy_server_start", _TIMING)
 
         model = get_model(str(REPO_ROOT / CHECKPOINT))
         tokenizer = get_tokenizer(**model.tokenizer_config)
         configure_joint_names(model, model.tokenizer)
         configure_joint_names(model, tokenizer)
         transform = Transform.parse(**model.transform_config["predict_transform"])
+        timing = _timing("model_load", timing)
 
         datapath = {
             "data_name": None,
@@ -300,6 +312,7 @@ def main():
             process_fn=model._process_fn,
         )
         dataloader = module.predict_dataloader()["articulation"]
+        timing = _timing("dataset_prepare", timing)
 
         for batch in dataloader:
             batch = {k: v.to("cuda") if isinstance(v, torch.Tensor) else v for k, v in batch.items()}
@@ -322,11 +335,13 @@ def main():
             else:
                 skeleton_tokens = None
 
+            predict_start = time.perf_counter()
             preds = model.predict_step(
                 batch,
                 skeleton_tokens=[skeleton_tokens] if skeleton_tokens is not None else None,
                 make_asset=True,
             )["results"]
+            timing = _timing("predict", predict_start)
             asset = preds[0].asset
             assert asset is not None
             assign_joint_names(asset, preds[0].detokenize_output)
@@ -348,6 +363,7 @@ def main():
             out_path = Path(args.output).resolve()
             out_path.parent.mkdir(parents=True, exist_ok=True)
             transfer_target = params.get("transfer_target")
+            export_start = time.perf_counter()
             if transfer_target:
                 payload = dict(
                     source_asset=asset,
@@ -358,13 +374,16 @@ def main():
                 result = post_bpy("transfer", payload, BPY_PORT)
                 if result != "ok":
                     raise RuntimeError(f"rig transfer failed: {result}")
+                _timing("transfer_export", export_start)
                 print(f"[OK] Rigged and transferred: {out_path}")
             else:
                 payload = dict(asset=asset, filepath=str(out_path), group_per_vertex=4)
                 result = post_bpy("export", payload, BPY_PORT)
                 if result != "ok":
                     raise RuntimeError(f"export failed: {result}")
+                _timing("export", export_start)
                 print(f"[OK] Exported: {out_path}")
+            _timing("total", _PROCESS_START)
             return 0
     except Exception:
         traceback.print_exc()

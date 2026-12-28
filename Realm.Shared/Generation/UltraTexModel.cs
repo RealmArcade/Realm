@@ -7,18 +7,14 @@ public record MeshTexturingRequest(
 	long Seed = -1,
 	int Steps = 4,
 	int Resolution = 1024,
-	int TextureSize = 1024);
+	int TextureSize = 1024,
+	string? RelightImagePath = null,
+	int PbrResolution = 512);
 
 public static class UltraTexTextureModel
 {
 	public const string ModelId = "ultratex";
 	public const int RecommendedVramMegabytes = 8192;
-
-	public static string ResolveModelsRoot()
-	{
-		string? overrideDirectory = ModelStore.ResolveExecutableOverride("REALM_MODELS_DIR");
-		return Path.Combine(string.IsNullOrWhiteSpace(overrideDirectory) ? ModelStore.Root : overrideDirectory, ModelId);
-	}
 
 	public static GenerationResult PaintTexture(MeshTexturingRequest request, Action<string>? log = null)
 	{
@@ -30,6 +26,11 @@ public static class UltraTexTextureModel
 		if (string.IsNullOrWhiteSpace(request.ReferenceImagePath) || !File.Exists(request.ReferenceImagePath))
 		{
 			return new GenerationResult(false, Error: $"Reference image not found: {request.ReferenceImagePath}");
+		}
+
+		if (string.IsNullOrWhiteSpace(request.RelightImagePath) || !File.Exists(request.RelightImagePath))
+		{
+			return new GenerationResult(false, Error: $"Relight reference image not found: {request.RelightImagePath}");
 		}
 
 		try
@@ -45,20 +46,16 @@ public static class UltraTexTextureModel
 			[
 				"--mesh", Path.GetFullPath(request.MeshPath),
 				"--reference-image", Path.GetFullPath(request.ReferenceImagePath),
+				"--relight-image", Path.GetFullPath(request.RelightImagePath),
 				"--output", fullOutputPath,
 				"--seed", seed.ToString(),
 				"--steps", request.Steps.ToString(),
 				"--resolution", request.Resolution.ToString(),
-				"--texture-size", request.TextureSize.ToString(),
-				"--models-root", ResolveModelsRoot()
+				"--pbr-resolution", request.PbrResolution.ToString(),
+				"--texture-size", request.TextureSize.ToString()
 			];
-			Dictionary<string, string> environmentVariables = new()
-			{
-				["REALM_MODELS_DIR"] = ModelStore.Root,
-				["REALM_ULTRATEX_ENV_DIR"] = PythonModelEnvironment.EnvironmentDirectory(PythonModelEnvironment.UltraTexEnvironmentId)
-			};
 
-			GenerationResult result = PythonModelEnvironment.RunPythonScript(PythonModelEnvironment.UltraTexEnvironmentId, "ultratex_texture.py", arguments, log, environmentVariables);
+			GenerationResult result = ComfyUiRuntime.RunTask("ultratex", arguments, log);
 			if (!result.Success) return result;
 			if (!ModelStore.IsFileReady(fullOutputPath))
 			{

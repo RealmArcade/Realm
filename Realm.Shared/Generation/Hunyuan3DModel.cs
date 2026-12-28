@@ -6,15 +6,15 @@ public record MeshGenerationRequest(
 	string InputImagePath,
 	string OutputMeshPath,
 	long Seed = -1,
-	int Steps = 5,
-	double GuidanceScale = 5.5,
-	int OctreeResolution = 512,
+	int Steps = 30,
+	double GuidanceScale = 5.0,
+	int OctreeResolution = 256,
 	int TargetFaceCount = 30000);
 
 public static class Hunyuan3DMeshModel
 {
-	public const string ModelId = "hunyuan3d-mini-turbo";
-	public const int RecommendedVramMegabytes = 6144;
+	public const string ModelId = "hunyuan3d-v2.1";
+	public const int RecommendedVramMegabytes = 10240;
 
 	public static GenerationResult GenerateMesh(MeshGenerationRequest request, Action<string>? log = null)
 	{
@@ -26,7 +26,7 @@ public static class Hunyuan3DMeshModel
 		try
 		{
 			ModelStore.EnsureModelPackage(ModelPackageCatalog.Hunyuan3DId, log);
-
+			string fullInputPath = Path.GetFullPath(request.InputImagePath);
 			string fullOutputPath = Path.GetFullPath(request.OutputMeshPath);
 			string? outputDirectory = Path.GetDirectoryName(fullOutputPath);
 			if (!string.IsNullOrEmpty(outputDirectory)) Directory.CreateDirectory(outputDirectory);
@@ -34,9 +34,8 @@ public static class Hunyuan3DMeshModel
 			long seed = request.Seed >= 0 ? request.Seed : Random.Shared.NextInt64(0, long.MaxValue);
 			List<string> arguments =
 			[
-				"--input", Path.GetFullPath(request.InputImagePath),
+				"--input", fullInputPath,
 				"--output", fullOutputPath,
-				"--model-dir", ModelStore.ModelDirectory(ModelId),
 				"--seed", seed.ToString(),
 				"--steps", request.Steps.ToString(),
 				"--guidance-scale", request.GuidanceScale.ToString(CultureInfo.InvariantCulture),
@@ -44,7 +43,7 @@ public static class Hunyuan3DMeshModel
 				"--target-face-count", request.TargetFaceCount.ToString()
 			];
 
-			GenerationResult result = PythonModelEnvironment.RunPythonScript(PythonModelEnvironment.Hunyuan3DEnvironmentId, "hunyuan3d_generate_mesh.py", arguments, log);
+			GenerationResult result = ComfyUiRuntime.RunTask("hunyuan3d", arguments, log);
 			if (!result.Success) return result;
 			if (!ModelStore.IsFileReady(fullOutputPath))
 			{

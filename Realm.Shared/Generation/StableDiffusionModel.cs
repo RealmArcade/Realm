@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Realm.Shared.Generation;
 
 public record ImageGenerationRequest(
@@ -18,15 +20,8 @@ public record GenerationResult(bool Success, string? OutputPath = null, string? 
 
 public static class Flux2KleinImageModel
 {
-	public const string ModelId = "flux2-klein-4b";
-	public const int RecommendedVramMegabytes = 7168;
-
-	public static string ResolveTool(Action<string>? log = null)
-	{
-		string? overridePath = ModelStore.ResolveExecutableOverride("SD_CLI_PATH");
-		if (!string.IsNullOrWhiteSpace(overridePath)) return overridePath;
-		return ModelStore.ResolveToolPath("sd-cli", ModelCatalog.StableDiffusionExecutableName);
-	}
+	public const string ModelId = "flux2-klein-9b";
+	public const int RecommendedVramMegabytes = 12288;
 
 	public static GenerationResult Generate(ImageGenerationRequest request, Action<string>? log = null)
 	{
@@ -35,59 +30,68 @@ public static class Flux2KleinImageModel
 			return new GenerationResult(false, Error: "Prompt is empty.");
 		}
 
+		if (!string.IsNullOrWhiteSpace(request.InitImagePath))
+		{
+			return new GenerationResult(false, Error: "Init image is not supported by the ComfyUI FLUX.2 workflow. Use ReferenceImagePath for latent edit.");
+		}
+
+		bool useReferenceImage = !string.IsNullOrWhiteSpace(request.ReferenceImagePath);
+		if (useReferenceImage && !File.Exists(request.ReferenceImagePath))
+		{
+			return new GenerationResult(false, Error: $"Reference image not found: {request.ReferenceImagePath}");
+		}
+
 		try
 		{
 			ModelStore.EnsureModelPackage(ModelPackageCatalog.Flux2KleinId, log);
-			string diffusionPath = ModelStore.ModelFilePath(ModelId, ModelCatalog.Flux2KleinDiffusion);
-			string textEncoderPath = ModelStore.ModelFilePath("qwen3-4b", ModelCatalog.Flux2KleinTextEncoder);
-			string vaePath = ModelStore.ModelFilePath("flux2-vae", ModelCatalog.Flux2Vae);
-			string toolPath = ResolveTool(log);
-
-			string? outputDirectory = Path.GetDirectoryName(Path.GetFullPath(request.OutputPath));
+			string fullOutputPath = Path.GetFullPath(request.OutputPath);
+			string? outputDirectory = Path.GetDirectoryName(fullOutputPath);
 			if (!string.IsNullOrEmpty(outputDirectory)) Directory.CreateDirectory(outputDirectory);
 
-			var psi = GenerationProcess.CreateInfo(toolPath);
-			void Add(string flag, string value)
+			long resolvedSeed = request.Seed >= 0 ? request.Seed : Random.Shared.NextInt64(0, long.MaxValue);
+			string task;
+			List<string> arguments;
+			if (useReferenceImage)
 			{
-				psi.ArgumentList.Add(flag);
-				psi.ArgumentList.Add(value);
+				task = "flux2_edit";
+				arguments =
+				[
+					"--input", Path.GetFullPath(request.ReferenceImagePath!),
+					"--prompt", request.Prompt,
+					"--output", fullOutputPath,
+					"--steps", request.Steps.ToString(),
+					"--cfg", request.CfgScale.ToString(CultureInfo.InvariantCulture),
+					"--seed", resolvedSeed.ToString()
+				];
+			}
+			else
+			{
+				task = "flux2";
+				arguments =
+				[
+					"--prompt", request.Prompt,
+					"--output", fullOutputPath,
+					"--width", request.Width.ToString(),
+					"--height", request.Height.ToString(),
+					"--steps", request.Steps.ToString(),
+					"--cfg", request.CfgScale.ToString(CultureInfo.InvariantCulture),
+					"--seed", resolvedSeed.ToString()
+				];
+			}
+			if (!string.IsNullOrWhiteSpace(request.NegativePrompt))
+			{
+				arguments.Add("--negative");
+				arguments.Add(request.NegativePrompt);
 			}
 
-			Add("--diffusion-model", diffusionPath);
-			Add("--llm", textEncoderPath);
-			Add("--vae", vaePath);
-			Add("-p", request.Prompt);
-			if (!string.IsNullOrWhiteSpace(request.NegativePrompt)) Add("-n", request.NegativePrompt);
-			Add("-W", request.Width.ToString());
-			Add("-H", request.Height.ToString());
-			Add("--steps", request.Steps.ToString());
-			Add("--cfg-scale", request.CfgScale.ToString(System.Globalization.CultureInfo.InvariantCulture));
-			Add("--sampling-method", "euler");
-			Add("-s", request.Seed.ToString());
-			Add("-o", Path.GetFullPath(request.OutputPath));
-			if (!string.IsNullOrWhiteSpace(request.InitImagePath))
+			GenerationResult result = ComfyUiRuntime.RunTask(task, arguments, log);
+			if (!result.Success) return result;
+			if (!ModelStore.IsFileReady(fullOutputPath))
 			{
-				Add("-i", Path.GetFullPath(request.InitImagePath));
-				Add("--strength", request.Strength.ToString(System.Globalization.CultureInfo.InvariantCulture));
-			}
-			if (!string.IsNullOrWhiteSpace(request.ReferenceImagePath))
-			{
-				Add("-r", Path.GetFullPath(request.ReferenceImagePath));
-			}
-			if (!string.IsNullOrWhiteSpace(request.Backend)) Add("--backend", request.Backend);
-
-			int exitCode = GenerationProcess.Run(psi, log);
-			if (exitCode != 0)
-			{
-				return new GenerationResult(false, Error: $"sd-cli exited with code {exitCode}.");
+				return new GenerationResult(false, Error: $"Output image was not created: {fullOutputPath}");
 			}
 
-			if (!ModelStore.IsFileReady(request.OutputPath))
-			{
-				return new GenerationResult(false, Error: $"Output image was not created: {request.OutputPath}");
-			}
-
-			return new GenerationResult(true, Path.GetFullPath(request.OutputPath));
+			return new GenerationResult(true, fullOutputPath);
 		}
 		catch (Exception ex)
 		{

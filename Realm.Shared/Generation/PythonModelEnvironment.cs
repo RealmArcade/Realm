@@ -7,22 +7,18 @@ namespace Realm.Shared.Generation;
 
 public static class PythonModelEnvironment
 {
-	public const string Ben3EnvironmentId = "ben3";
-	public const string Hunyuan3DEnvironmentId = "hunyuan3d";
-	public const string UltraTexEnvironmentId = "ultratex";
+	public const string ComfyUiEnvironmentId = "ultratex";
+	public const string UltraTexEnvironmentId = ComfyUiEnvironmentId;
 
-	private const string Ben3ReadyVersion = "ben3-v1";
-	private const string Hunyuan3DReadyVersion = "hunyuan3d-v1";
-	private const string UltraTexReadyVersion = "ultratex-v1";
+	private const string ComfyUiReadyVersion = "ultratex-v3";
 
-	private const string Ben3RepositoryUrl = "https://github.com/PramaLLC/BEN3.git";
-	private const string Ben3RepositoryCommit = "4187bdda0c63b1d294a1d695f226b1ef683c4c8f";
-	private const string Hunyuan3DRepositoryUrl = "https://github.com/Tencent-Hunyuan/Hunyuan3D-2.git";
-	private const string Hunyuan3DRepositoryCommit = "f8db63096c8282cb27354314d896feba5ba6ff8a";
 	private const string ComfyUiRepositoryUrl = "https://github.com/comfyanonymous/ComfyUI.git";
 	private const string ComfyUiRepositoryCommit = "42fcf290e59d10fc02f0ffeda9a2be8232402b88";
+	private const string Ben3RepositoryUrl = "https://github.com/T8mars/Comfyui-BEN3-T8.git";
+	private const string Ben3RepositoryCommit = "bd8991b9f22f19fe312fc5425d6bd8cf36a97b0e";
+	private const string QwenTtsRepositoryUrl = "https://github.com/jesse890423/ComfyUI-Qwen-TTS-5x.git";
+	private const string QwenTtsRepositoryCommit = "c159dc4eaf590165deace1a7c38a870a5cbdeb31";
 
-	private const string TorchCu128Index = "https://download.pytorch.org/whl/cu128";
 	private const string TorchCu130Index = "https://download.pytorch.org/whl/cu130";
 
 	private static readonly string DefaultAppDataRoot = Path.Combine(
@@ -75,14 +71,8 @@ public static class PythonModelEnvironment
 		Directory.CreateDirectory(environmentDirectory);
 		switch (environmentId)
 		{
-			case Ben3EnvironmentId:
-				SetupBen3(environmentDirectory, pythonPath, log);
-				break;
-			case Hunyuan3DEnvironmentId:
-				SetupHunyuan3D(environmentDirectory, pythonPath, log);
-				break;
-			case UltraTexEnvironmentId:
-				SetupUltraTex(environmentDirectory, pythonPath, log);
+			case ComfyUiEnvironmentId:
+				SetupComfyUi(environmentDirectory, pythonPath, log);
 				break;
 		}
 
@@ -95,9 +85,7 @@ public static class PythonModelEnvironment
 	{
 		return environmentId switch
 		{
-			Ben3EnvironmentId => Ben3ReadyVersion,
-			Hunyuan3DEnvironmentId => Hunyuan3DReadyVersion,
-			UltraTexEnvironmentId => UltraTexReadyVersion,
+			ComfyUiEnvironmentId => ComfyUiReadyVersion,
 			_ => throw new ArgumentException($"Unknown python model environment: {environmentId}", nameof(environmentId))
 		};
 	}
@@ -135,82 +123,55 @@ public static class PythonModelEnvironment
 		}
 	}
 
-	private static void SetupBen3(string environmentDirectory, string pythonPath, Action<string>? log)
-	{
-		CreateVenv(environmentDirectory, "3.12", log);
-		InstallTorchCu128(pythonPath, log);
-		InstallPackages(pythonPath, [$"git+{Ben3RepositoryUrl}@{Ben3RepositoryCommit}"], log);
-		InstallPackages(pythonPath, ["transformers==4.57.6"], log);
-	}
-
-	private static void SetupHunyuan3D(string environmentDirectory, string pythonPath, Action<string>? log)
-	{
-		string repositoryDirectory = Path.Combine(environmentDirectory, "repo");
-		ClonePinnedRepository(Hunyuan3DRepositoryUrl, Hunyuan3DRepositoryCommit, repositoryDirectory, log);
-		CreateVenv(environmentDirectory, "3.12", log);
-		InstallTorchCu128(pythonPath, log);
-		InstallPackages(pythonPath,
-		[
-			"diffusers==0.35.2",
-			"transformers==4.57.6",
-			"einops",
-			"opencv-python-headless",
-			"numpy==1.26.4",
-			"omegaconf",
-			"trimesh",
-			"pymeshlab",
-			"pygltflib",
-			"xatlas",
-			"accelerate",
-			"safetensors",
-			"PyYAML",
-			"tqdm",
-			"scipy",
-			"pillow",
-			"scikit-image",
-			"fast-simplification"
-		], log);
-		InstallPackages(pythonPath, ["--no-deps", "-e", repositoryDirectory], log);
-	}
-
-	private static void SetupUltraTex(string environmentDirectory, string pythonPath, Action<string>? log)
+	private static void SetupComfyUi(string environmentDirectory, string pythonPath, Action<string>? log)
 	{
 		string comfyDirectory = Path.Combine(environmentDirectory, "comfyui");
 		ClonePinnedRepository(ComfyUiRepositoryUrl, ComfyUiRepositoryCommit, comfyDirectory, log);
-		CreateVenv(environmentDirectory, "3.13", log);
-		if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
+		string customNodesDirectory = Path.Combine(comfyDirectory, "custom_nodes");
+		ClonePinnedRepository(Ben3RepositoryUrl, Ben3RepositoryCommit, Path.Combine(customNodesDirectory, "ben3-t8"), log);
+		ClonePinnedRepository(QwenTtsRepositoryUrl, QwenTtsRepositoryCommit, Path.Combine(customNodesDirectory, "ComfyUI-Qwen-TTS-5x"), log);
+
+		if (!File.Exists(pythonPath))
 		{
-			InstallPackages(pythonPath,
-			[
-				"--index-url", TorchCu130Index,
-				"torch==2.10.0+cu130",
-				"torchvision==0.25.0+cu130",
-				"torchaudio==2.10.0+cu130"
-			], log);
-		}
-		else
-		{
-			InstallPackages(pythonPath, ["torch", "torchvision", "torchaudio"], log);
+			CreateVenv(environmentDirectory, "3.13", log);
+			if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
+			{
+				InstallPackages(pythonPath,
+				[
+					"--index-url", TorchCu130Index,
+					"torch==2.10.0+cu130",
+					"torchvision==0.25.0+cu130",
+					"torchaudio==2.10.0+cu130"
+				], log);
+			}
+			else
+			{
+				InstallPackages(pythonPath, ["torch", "torchvision", "torchaudio"], log);
+			}
 		}
 
-		InstallPackages(pythonPath, ["-r", Path.Combine(comfyDirectory, "requirements.txt")], log);
-		InstallPackages(pythonPath, ["trimesh", "moderngl", "xatlas", "scipy", "pygltflib"], log);
+		InstallPackages(pythonPath,
+		[
+			"-r", Path.Combine(comfyDirectory, "requirements.txt"),
+			"trimesh",
+			"moderngl",
+			"xatlas",
+			"scipy",
+			"pygltflib",
+			"accelerate",
+			"librosa",
+			"soundfile",
+			"tiktoken",
+			"sox",
+			"onnxruntime",
+			"fast-simplification",
+			"transformers==5.14.1"
+		], log);
 	}
 
 	private static void CreateVenv(string environmentDirectory, string pythonVersion, Action<string>? log)
 	{
 		RunTool("uv", ["venv", "--python", pythonVersion, Path.Combine(environmentDirectory, "venv")], environmentDirectory, log);
-	}
-
-	private static void InstallTorchCu128(string pythonPath, Action<string>? log)
-	{
-		if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
-		{
-			InstallPackages(pythonPath, ["--index-url", TorchCu128Index, "torch", "torchvision"], log);
-			return;
-		}
-
-		InstallPackages(pythonPath, ["torch", "torchvision"], log);
 	}
 
 	private static void InstallPackages(string pythonPath, IReadOnlyList<string> packageArguments, Action<string>? log)
@@ -275,6 +236,7 @@ public static class PythonModelEnvironment
 		void AppendLine(string? line)
 		{
 			if (line == null) return;
+			WorkflowTiming.CaptureSubprocessLine(line);
 			lock (tail)
 			{
 				tail.AppendLine(line);

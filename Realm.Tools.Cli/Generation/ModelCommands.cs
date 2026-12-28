@@ -141,7 +141,7 @@ public static class TextureMeshCommand
 {
 	public static int Execute(TextureMeshOptions options)
 	{
-		var request = new MeshTexturingRequest(options.Mesh, options.Input, options.Output, options.Seed, options.Steps, options.Resolution, options.TextureSize);
+		var request = new MeshTexturingRequest(options.Mesh, options.Input, options.Output, options.Seed, options.Steps, options.Resolution, options.TextureSize, options.RelightImage, options.PbrResolution);
 		var result = UltraTexTextureModel.PaintTexture(request);
 		if (!result.Success)
 		{

@@ -4,7 +4,6 @@ public static class AssetWorkflowService
 {
 	public const string Reference3DWorkflowKind = AssetWorkflowKinds.Reference3D;
 	public const string ReferenceImageStage = "reference_image";
-	public const string PoseStage = "pose";
 	public const string MeshStage = "mesh";
 	public const string DelightStage = "delight";
 	public const string TexturedMeshStage = "textured_mesh";
@@ -391,8 +390,10 @@ public static class AssetWorkflowService
 			Stage = ReferenceImageStage,
 			Work = log =>
 			{
+				long jobStartTimestamp = WorkflowTiming.Start();
 				AssetWorkflowQueue.WaitWhilePaused();
 				AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
+				long imageStartTimestamp = WorkflowTiming.Start();
 				GenerationResult imageResult = Flux2KleinImageModel.Generate(
 					new ImageGenerationRequest(
 						Prompt: trimmedPrompt,
@@ -404,11 +405,41 @@ public static class AssetWorkflowService
 						CfgScale: 1.0,
 						Seed: seed),
 					log);
+				WorkflowTiming.Record("reference.flux_image", imageStartTimestamp, $"seed={seed}");
 				if (!imageResult.Success) return imageResult;
+
+				string rawImagePath = rawPath;
+				long outputSeed = seed;
+				if (IsCharacterAssetKind(assetKind))
+				{
+					AssetWorkflowQueue.WaitWhilePaused();
+					AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
+					string repairedRawPath = AssetWorkflowSessionStore.CreateStageOutputPath(sessionId, "reference_repair_raw", ".png");
+					long repairSeed = RandomSeed();
+					long repairStartTimestamp = WorkflowTiming.Start();
+					GenerationResult repairResult = Flux2KleinImageModel.Generate(
+						new ImageGenerationRequest(
+							Prompt: ReferencePromptBuilder.CharacterReferenceRepairPrompt,
+							OutputPath: repairedRawPath,
+							ReferenceImagePath: rawPath,
+							Width: width,
+							Height: height,
+							Steps: 4,
+							CfgScale: 1.0,
+							Seed: repairSeed),
+						log);
+					WorkflowTiming.Record("reference.flux_repair", repairStartTimestamp, $"seed={repairSeed}");
+					if (!repairResult.Success) return repairResult;
+					rawImagePath = repairedRawPath;
+					outputSeed = repairSeed;
+					DeleteFileIfExists(rawPath);
+				}
 
 				AssetWorkflowQueue.WaitWhilePaused();
 				AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
-				GenerationResult cutoutResult = Ben3BackgroundRemovalModel.RemoveBackground(new BackgroundRemovalRequest(rawPath, cutoutPath), log);
+				long cutoutStartTimestamp = WorkflowTiming.Start();
+				GenerationResult cutoutResult = Ben3BackgroundRemovalModel.RemoveBackground(new BackgroundRemovalRequest(rawImagePath, cutoutPath), log);
+				WorkflowTiming.Record("reference.ben3_cutout", cutoutStartTimestamp);
 				if (!cutoutResult.Success) return cutoutResult;
 
 				var version = new WorkflowVersion
@@ -417,11 +448,11 @@ public static class AssetWorkflowService
 					Stage = ReferenceImageStage,
 					OutputPath = cutoutPath,
 					Prompt = trimmedPrompt,
-					Seed = seed,
+					Seed = outputSeed,
 					CreatedUtc = DateTime.UtcNow.ToString("O"),
 					Metadata = new Dictionary<string, string>
 					{
-						["RawImagePath"] = rawPath,
+						["RawImagePath"] = rawImagePath,
 						["Width"] = width.ToString(),
 						["Height"] = height.ToString(),
 						["AssetKind"] = assetKind
@@ -432,14 +463,8 @@ public static class AssetWorkflowService
 					session.Versions.Add(version);
 					return true;
 				});
+				WorkflowTiming.Record("stage.reference_image", jobStartTimestamp, $"seed={outputSeed}");
 				return new GenerationResult(true, cutoutPath);
-			},
-			OnCompleted = result =>
-			{
-				if (result.Success && !string.IsNullOrEmpty(result.OutputPath))
-				{
-					QueueReferenceTagging(sessionId, versionId, result.OutputPath);
-				}
 			}
 		};
 	}
@@ -454,10 +479,6 @@ public static class AssetWorkflowService
 		string referencePath = reference.OutputPath;
 		ReferenceAssetKind assetKind = ResolveReferenceAssetKind(reference, fallbackAssetKind);
 		int targetFaceCount = ReferenceAssetRules.GetTargetFaceCount(assetKind);
-
-		string effectiveReferencePath = referencePath;
-		bool delightUsesReferenceFallback = false;
-		bool poseCorrectionFailed = false;
 
 		string delightVersionId = NewVersionId();
 		string delightRawPath = string.Empty;
@@ -478,7 +499,6 @@ public static class AssetWorkflowService
 			delightRawPath = AssetWorkflowSessionStore.CreateStageOutputPath(sessionId, "delight_raw", ".png");
 			delightCutoutPath = AssetWorkflowSessionStore.CreateStageOutputPath(sessionId, DelightStage, ".png");
 		}
-		delightUsesReferenceFallback = skipDelight && string.Equals(delightCutoutPath, referencePath, StringComparison.Ordinal);
 
 		string meshVersionId = NewVersionId();
 		string meshPath = AssetWorkflowSessionStore.CreateStageOutputPath(sessionId, MeshStage, ".glb");
@@ -489,81 +509,6 @@ public static class AssetWorkflowService
 		long textureSeed = RandomSeed();
 
 		var requests = new List<WorkflowJobRequest>();
-		if (assetKind == ReferenceAssetKind.Character)
-		{
-			requests.Add(new WorkflowJobRequest
-			{
-				Title = "Checking character pose (Gemma)",
-				Priority = priority,
-				SessionId = sessionId,
-				Stage = PoseStage,
-				Work = log =>
-				{
-					AssetWorkflowQueue.WaitWhilePaused();
-					AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
-
-					log("Checking character pose and empty hands (Gemma)");
-					TextModelResult checkResult = GemmaModel.Generate(new TextModelRequest(ReferencePromptBuilder.BuildCharacterPoseCheckRequest(), referencePath), log);
-					CharacterPoseCheckResult? poseCheck = checkResult.Success
-						? ReferencePromptBuilder.ParseCharacterPoseCheckResponse(checkResult.Text)
-						: null;
-					if (poseCheck?.IsValid == true) return new GenerationResult(true, referencePath);
-
-					string reason = poseCheck == null
-						? (checkResult.Success ? "the vision check gave no readable answer" : checkResult.Error ?? "the vision check failed")
-						: poseCheck.Issues.Count > 0 ? string.Join("; ", poseCheck.Issues) : "pose is not a T-pose with empty hands";
-					log($"Character pose check failed ({reason}). Redrawing the reference in a T-pose with Qwen-Image-2.1.");
-
-					AssetWorkflowQueue.WaitWhilePaused();
-					AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
-					string redrawRawPath = AssetWorkflowSessionStore.CreateStageOutputPath(sessionId, "pose_raw", ".png");
-					string redrawCutoutPath = AssetWorkflowSessionStore.CreateStageOutputPath(sessionId, PoseStage, ".png");
-					long redrawSeed = RandomSeed();
-					GenerationResult redrawResult = QwenImageDelightModel.RedrawPose(new ImagePoseFixRequest(referencePath, redrawRawPath, redrawSeed), log);
-					if (!redrawResult.Success)
-					{
-						poseCorrectionFailed = true;
-						return redrawResult;
-					}
-
-					AssetWorkflowQueue.WaitWhilePaused();
-					AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
-					GenerationResult cutoutResult = Ben3BackgroundRemovalModel.RemoveBackground(new BackgroundRemovalRequest(redrawRawPath, redrawCutoutPath), log);
-					if (!cutoutResult.Success)
-					{
-						poseCorrectionFailed = true;
-						return cutoutResult;
-					}
-
-					var version = new WorkflowVersion
-					{
-						VersionId = NewVersionId(),
-						Stage = PoseStage,
-						ParentVersionId = referenceVersionId,
-						OutputPath = redrawCutoutPath,
-						Prompt = "Redraw character reference in T-pose with empty hands",
-						Seed = redrawSeed,
-						CreatedUtc = DateTime.UtcNow.ToString("O"),
-						Metadata = new Dictionary<string, string>
-						{
-							["RawImagePath"] = redrawRawPath,
-							["ReferenceVersionId"] = referenceVersionId,
-							["PoseCheckIssues"] = reason
-						}
-					};
-					AssetWorkflowSessionStore.Update(sessionId, currentSession =>
-					{
-						currentSession.Versions.Add(version);
-						return true;
-					});
-
-					effectiveReferencePath = redrawCutoutPath;
-					if (delightUsesReferenceFallback) delightCutoutPath = redrawCutoutPath;
-					return new GenerationResult(true, redrawCutoutPath);
-				}
-			});
-		}
-
 		if (!skipDelight)
 		{
 			requests.Add(new WorkflowJobRequest
@@ -574,14 +519,19 @@ public static class AssetWorkflowService
 				Stage = DelightStage,
 				Work = log =>
 				{
+					long jobStartTimestamp = WorkflowTiming.Start();
 					AssetWorkflowQueue.WaitWhilePaused();
 					AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
-					GenerationResult delightResult = QwenImageDelightModel.Relight(new ImageDelightRequest(effectiveReferencePath, delightRawPath, delightSeed), log);
+					long relightStartTimestamp = WorkflowTiming.Start();
+					GenerationResult delightResult = QwenImageDelightModel.Relight(new ImageDelightRequest(referencePath, delightRawPath, delightSeed), log);
+					WorkflowTiming.Record("delight.qwen_relight", relightStartTimestamp, $"seed={delightSeed}");
 					if (!delightResult.Success) return delightResult;
 
 					AssetWorkflowQueue.WaitWhilePaused();
 					AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
+					long cutoutStartTimestamp = WorkflowTiming.Start();
 					GenerationResult cutoutResult = Ben3BackgroundRemovalModel.RemoveBackground(new BackgroundRemovalRequest(delightRawPath, delightCutoutPath), log);
+					WorkflowTiming.Record("delight.ben3_cutout", cutoutStartTimestamp);
 					if (!cutoutResult.Success) return cutoutResult;
 
 					var version = new WorkflowVersion
@@ -604,6 +554,7 @@ public static class AssetWorkflowService
 						currentSession.Versions.Add(version);
 						return true;
 					});
+					WorkflowTiming.Record("stage.delight", jobStartTimestamp, $"seed={delightSeed}");
 					return new GenerationResult(true, delightCutoutPath);
 				}
 			});
@@ -611,26 +562,25 @@ public static class AssetWorkflowService
 
 		requests.Add(new WorkflowJobRequest
 				{
-					Title = "Generating mesh (Hunyuan3D-2mini Turbo)",
+					Title = "Generating mesh (Hunyuan3D 2.1)",
 					Priority = priority,
 					SessionId = sessionId,
 					Stage = MeshStage,
 					Work = log =>
 					{
+						long jobStartTimestamp = WorkflowTiming.Start();
 						AssetWorkflowQueue.WaitWhilePaused();
 						AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
-						if (poseCorrectionFailed)
-						{
-							return new GenerationResult(false, Error: "Skipped mesh generation because the character pose correction failed.");
-						}
+						long meshStartTimestamp = WorkflowTiming.Start();
 						GenerationResult meshResult = Hunyuan3DMeshModel.GenerateMesh(
 							new MeshGenerationRequest(
-								effectiveReferencePath,
+								referencePath,
 								meshPath,
 								meshSeed,
 								OctreeResolution: ReferenceAssetRules.OctreeResolution,
 								TargetFaceCount: targetFaceCount),
 							log);
+						WorkflowTiming.Record("mesh.hunyuan", meshStartTimestamp, $"targetFaces={targetFaceCount}");
 						if (!meshResult.Success) return meshResult;
 
 						var version = new WorkflowVersion
@@ -652,6 +602,7 @@ public static class AssetWorkflowService
 							currentSession.Versions.Add(version);
 							return true;
 						});
+						WorkflowTiming.Record("stage.mesh", jobStartTimestamp, $"targetFaces={targetFaceCount}");
 						return new GenerationResult(true, meshPath);
 					}
 		});
@@ -664,18 +615,17 @@ public static class AssetWorkflowService
 			Stage = TexturedMeshStage,
 			Work = log =>
 			{
+				long jobStartTimestamp = WorkflowTiming.Start();
 				AssetWorkflowQueue.WaitWhilePaused();
 				AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
-				if (poseCorrectionFailed)
-				{
-					return new GenerationResult(false, Error: "Skipped texture painting because the character pose correction failed.");
-				}
-				if (!File.Exists(meshPath) || !File.Exists(delightCutoutPath))
+				if (!File.Exists(meshPath) || !File.Exists(referencePath) || !File.Exists(delightCutoutPath))
 				{
 					return new GenerationResult(false, Error: "Skipped texture painting because an earlier step failed.");
 				}
 
-				GenerationResult textureResult = UltraTexTextureModel.PaintTexture(new MeshTexturingRequest(meshPath, delightCutoutPath, texturedPath, textureSeed), log);
+				long textureStartTimestamp = WorkflowTiming.Start();
+				GenerationResult textureResult = UltraTexTextureModel.PaintTexture(new MeshTexturingRequest(meshPath, referencePath, texturedPath, textureSeed, RelightImagePath: delightCutoutPath), log);
+				WorkflowTiming.Record("texture.ultratex", textureStartTimestamp, $"seed={textureSeed}");
 				if (!textureResult.Success) return textureResult;
 
 				var version = new WorkflowVersion
@@ -698,6 +648,7 @@ public static class AssetWorkflowService
 					currentSession.Versions.Add(version);
 					return true;
 				});
+				WorkflowTiming.Record("stage.textured_mesh", jobStartTimestamp, $"seed={textureSeed}");
 				return new GenerationResult(true, texturedPath);
 			}
 		});
@@ -705,7 +656,7 @@ public static class AssetWorkflowService
 		return AssetWorkflowQueue.EnqueueBatch(requests, insertAtFront: true).Count > 0;
 	}
 
-	public static string QueuePromptEnhancement(string sessionId, IReadOnlyList<string> prompts, WorkflowJobPriority priority, Action<IReadOnlyList<string>?> onCompleted, ReferenceAssetKind assetKind = ReferenceAssetKind.Prop)
+	public static string QueuePromptEnhancement(string sessionId, IReadOnlyList<string> prompts, WorkflowJobPriority priority, Action<IReadOnlyList<string>?> onCompleted)
 	{
 		if (!AssetWorkflowSessionStore.EnsurePersisted(sessionId)) return string.Empty;
 		List<string> cleanedPrompts = prompts.Select(prompt => prompt.Trim()).Where(prompt => prompt.Length > 0).ToList();
@@ -717,69 +668,33 @@ public static class AssetWorkflowService
 			PromptEnhanceStage,
 			log =>
 			{
+				long jobStartTimestamp = WorkflowTiming.Start();
 				var results = new List<string>();
 				foreach (string prompt in cleanedPrompts)
 				{
 					AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
 					AssetWorkflowQueue.WaitWhilePaused();
+					long enhanceStartTimestamp = WorkflowTiming.Start();
 					TextModelResult result = GemmaModel.Generate(new TextModelRequest(ReferencePromptBuilder.BuildEnhancementRequest(prompt)), log);
+					WorkflowTiming.Record("gemma.prompt_enhance", enhanceStartTimestamp, $"success={result.Success}");
 					string enhancedPrompt = result.Success ? result.Text.Trim() : string.Empty;
 					if (enhancedPrompt.Length == 0)
 					{
 						enhancedPrompt = prompt;
 					}
-					else
-					{
-						string? contradictionRequest = ReferencePromptBuilder.BuildContradictionRemovalRequest(assetKind, enhancedPrompt);
-						if (contradictionRequest != null)
-						{
-							AssetWorkflowQueue.WaitWhilePaused();
-							TextModelResult refinementResult = GemmaModel.Generate(new TextModelRequest(contradictionRequest), log);
-							if (refinementResult.Success)
-							{
-								string? refinedPrompt = ReferencePromptBuilder.ParseFluxPromptResponse(refinementResult.Text);
-								if (!string.IsNullOrWhiteSpace(refinedPrompt))
-								{
-									enhancedPrompt = refinedPrompt.Trim();
-								}
-							}
-						}
-					}
-
 					results.Add(enhancedPrompt);
 				}
 				enhancedPrompts = results;
+				WorkflowTiming.Record("stage.prompt_enhance", jobStartTimestamp, $"prompts={cleanedPrompts.Count}");
 				return new GenerationResult(true);
 			},
 			result => onCompleted(result.Success ? enhancedPrompts : null),
 			insertAtFront: true);
 	}
 
-	private static void QueueReferenceTagging(string sessionId, string versionId, string imagePath)
+	private static bool IsCharacterAssetKind(string assetKind)
 	{
-		AssetWorkflowQueue.Enqueue(
-			"Auto-tag reference image (Gemma)",
-			WorkflowJobPriority.Background,
-			sessionId,
-			ReferenceImageStage,
-			log =>
-			{
-				AssetWorkflowQueue.WaitWhilePaused();
-				AssetWorkflowQueue.ThrowIfCurrentSessionCancelled();
-				TextModelResult taggingResult = GemmaModel.Generate(new TextModelRequest(ReferencePromptBuilder.TaggingInstruction, imagePath), log);
-				if (!taggingResult.Success) return new GenerationResult(false, Error: taggingResult.Error);
-				string normalizedTags = ReferencePromptBuilder.NormalizeTags(taggingResult.Text);
-				if (string.IsNullOrWhiteSpace(normalizedTags)) return new GenerationResult(false, Error: "Gemma returned no tags.");
-
-				AssetWorkflowSessionStore.Update(sessionId, session =>
-				{
-					WorkflowVersion? version = session.Versions.FirstOrDefault(candidate => string.Equals(candidate.VersionId, versionId, StringComparison.Ordinal));
-					if (version == null) return false;
-					version.Tags = normalizedTags;
-					return true;
-				});
-				return new GenerationResult(true, imagePath);
-			});
+		return Enum.TryParse(assetKind, true, out ReferenceAssetKind kind) && kind == ReferenceAssetKind.Character;
 	}
 
 	private static ReferenceAssetKind ResolveReferenceAssetKind(WorkflowVersion referenceVersion, ReferenceAssetKind? fallbackAssetKind)

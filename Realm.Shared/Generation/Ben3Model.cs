@@ -5,7 +5,7 @@ public record BackgroundRemovalRequest(string InputImagePath, string OutputImage
 public static class Ben3BackgroundRemovalModel
 {
 	public const string ModelId = "ben3";
-	public const int RecommendedVramMegabytes = 3072;
+	public const int RecommendedVramMegabytes = 4096;
 
 	public static GenerationResult RemoveBackground(BackgroundRemovalRequest request, Action<string>? log = null)
 	{
@@ -17,12 +17,16 @@ public static class Ben3BackgroundRemovalModel
 		try
 		{
 			ModelStore.EnsureModelPackage(ModelPackageCatalog.Ben3Id, log);
-			string weightsPath = ModelStore.ModelFilePath(ModelId, ModelCatalog.Ben3Weights);
+			string fullInputPath = Path.GetFullPath(request.InputImagePath);
 			string fullOutputPath = Path.GetFullPath(request.OutputImagePath);
 			string? outputDirectory = Path.GetDirectoryName(fullOutputPath);
 			if (!string.IsNullOrEmpty(outputDirectory)) Directory.CreateDirectory(outputDirectory);
 
-			List<string> arguments = ["--input", Path.GetFullPath(request.InputImagePath), "--output", fullOutputPath, "--weights", weightsPath];
+			List<string> arguments =
+			[
+				"--input", fullInputPath,
+				"--output", fullOutputPath
+			];
 			if (!string.IsNullOrWhiteSpace(request.MaskOutputPath))
 			{
 				string fullMaskPath = Path.GetFullPath(request.MaskOutputPath);
@@ -32,7 +36,7 @@ public static class Ben3BackgroundRemovalModel
 				arguments.Add(fullMaskPath);
 			}
 
-			GenerationResult result = PythonModelEnvironment.RunPythonScript(PythonModelEnvironment.Ben3EnvironmentId, "ben3_remove_background.py", arguments, log);
+			GenerationResult result = ComfyUiRuntime.RunTask("ben3", arguments, log);
 			if (!result.Success) return result;
 			if (!ModelStore.IsFileReady(fullOutputPath))
 			{

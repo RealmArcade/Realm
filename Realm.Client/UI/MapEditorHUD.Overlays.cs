@@ -14,6 +14,7 @@ using Realm.Ecs.Services;
 using Realm.EditorAPI;
 using Realm.Shared;
 using Realm.Shared.Distribution;
+using Realm.Shared.Generation;
 using Realm.Shared.Generation.Workflows;
 using Realm.Shared.Services;
 using Environment = System.Environment;
@@ -31,6 +32,7 @@ namespace Realm.Client.UI
 		{
 			StopEditorReplayRecording();
 			AssetWorkflowQueue.SetPaused(true);
+			GameSettings.SetBackgroundGenerationActive(false);
 
 			try
 			{
@@ -54,6 +56,7 @@ namespace Realm.Client.UI
 			GameContext.UnregisterMapEditorHud(this);
 			GameSettings.SetMapEditorOpen(false);
 			FloatingDialogBase.ResetLocalAiGenerationDialogState();
+			ComfyUiRuntime.StopServer();
 
 			if (_swatchGrid != null) _swatchGrid.ReleaseOrphanedHighlights();
 
@@ -81,6 +84,8 @@ namespace Realm.Client.UI
 			}
 
 			UpdateControllers();
+			MapAssetTaggingService.Update();
+			GameSettings.SetBackgroundGenerationActive(AssetWorkflowQueue.HasActiveJobs);
 
 			_mapNameUpdateTimer += delta;
 			if (_mapNameUpdateTimer >= 0.2)

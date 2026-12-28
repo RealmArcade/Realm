@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+using System.Globalization;
 
 namespace Realm.Shared.Generation;
 
@@ -42,13 +42,6 @@ public static class StableAudio3Model
 
 	public static int RecommendedVramMegabytes(AudioModelKind kind) => kind == AudioModelKind.Music ? 8192 : 4096;
 
-	public static string ResolveTool(Action<string>? log = null)
-	{
-		string? overridePath = ModelStore.ResolveExecutableOverride("AUDIOCPP_SERVER_PATH");
-		if (!string.IsNullOrWhiteSpace(overridePath)) return overridePath;
-		return ModelStore.ResolveToolPath("audio-cpp", ModelCatalog.AudioCppExecutableName);
-	}
-
 	public static GenerationResult Generate(AudioGenerationRequest request, Action<string>? log = null)
 	{
 		if (string.IsNullOrWhiteSpace(request.Prompt))
@@ -62,42 +55,35 @@ public static class StableAudio3Model
 				? ModelPackageCatalog.StableAudioMusicId
 				: ModelPackageCatalog.StableAudioSfxId;
 			ModelStore.EnsureModelPackage(packageId, log);
-			HuggingFaceFile modelFile = request.Kind == AudioModelKind.Music ? ModelCatalog.StableAudioMusic : ModelCatalog.StableAudioSfx;
-			string modelPath = ModelStore.ModelFilePath(ModelId, modelFile);
-			string toolPath = ResolveTool(log);
+			string fullOutputPath = Path.GetFullPath(request.OutputPath);
+			string? outputDirectory = Path.GetDirectoryName(fullOutputPath);
+			if (!string.IsNullOrEmpty(outputDirectory)) Directory.CreateDirectory(outputDirectory);
 
-			var fields = new JsonObject
-			{
-				["text"] = request.Prompt,
-				["duration_seconds"] = request.DurationSeconds,
-				["num_inference_steps"] = request.Steps,
-				["guidance_scale"] = request.GuidanceScale
-			};
-			if (request.Seed >= 0) fields["seed"] = request.Seed;
+			long seed = request.Seed >= 0 ? request.Seed : Random.Shared.NextInt64(0, long.MaxValue);
+			List<string> arguments =
+			[
+				"--kind", request.Kind == AudioModelKind.Music ? "music" : "sfx",
+				"--prompt", request.Prompt,
+				"--output", fullOutputPath,
+				"--duration", request.DurationSeconds.ToString(CultureInfo.InvariantCulture),
+				"--steps", request.Steps.ToString(),
+				"--cfg", request.GuidanceScale.ToString(CultureInfo.InvariantCulture),
+				"--seed", seed.ToString()
+			];
 			if (!string.IsNullOrWhiteSpace(request.NegativePrompt))
 			{
-				fields["options"] = new JsonObject
-				{
-					["negative_prompt"] = request.NegativePrompt
-				};
+				arguments.Add("--negative");
+				arguments.Add(request.NegativePrompt);
 			}
 
-			GenerationResult result = AudioCppServer.RunTask(
-				toolPath,
-				modelPath,
-				"stable_audio",
-				"gen",
-				"stable_audio",
-				request.Backend,
-				fields,
-				request.OutputPath,
-				log);
-			if (result.Success && !ModelStore.IsFileReady(request.OutputPath))
+			GenerationResult result = ComfyUiRuntime.RunTask("stable_audio", arguments, log);
+			if (!result.Success) return result;
+			if (!ModelStore.IsFileReady(fullOutputPath))
 			{
-				return new GenerationResult(false, Error: $"Output audio was not created: {request.OutputPath}");
+				return new GenerationResult(false, Error: $"Output audio was not created: {fullOutputPath}");
 			}
 
-			return result;
+			return new GenerationResult(true, fullOutputPath);
 		}
 		catch (Exception ex)
 		{
@@ -110,11 +96,6 @@ public static class Qwen3TtsModel
 {
 	public const string ModelId = "qwen3-tts";
 	public const int RecommendedVramMegabytes = 6144;
-
-	public static string ResolveTool(Action<string>? log = null)
-	{
-		return StableAudio3Model.ResolveTool(log);
-	}
 
 	public static GenerationResult GenerateSpeech(VoiceGenerationRequest request, Action<string>? log = null)
 	{
@@ -134,43 +115,44 @@ public static class Qwen3TtsModel
 				? ModelPackageCatalog.Qwen3TtsVoiceDesignId
 				: ModelPackageCatalog.Qwen3TtsBaseId;
 			ModelStore.EnsureModelPackage(packageId, log);
-			HuggingFaceFile modelFile = request.Kind == VoiceModelKind.VoiceDesign ? ModelCatalog.Qwen3TtsVoiceDesign : ModelCatalog.Qwen3TtsBase;
-			string modelPath = ModelStore.ModelFilePath(ModelId, modelFile);
-			string toolPath = ResolveTool(log);
+			string fullOutputPath = Path.GetFullPath(request.OutputPath);
+			string? outputDirectory = Path.GetDirectoryName(fullOutputPath);
+			if (!string.IsNullOrEmpty(outputDirectory)) Directory.CreateDirectory(outputDirectory);
 
-			var fields = new JsonObject
-			{
-				["text"] = request.Text,
-				["language"] = request.Language
-			};
+			long seed = request.Seed >= 0 ? request.Seed : Random.Shared.NextInt64(0, long.MaxValue);
+			List<string> arguments =
+			[
+				"--kind", request.Kind == VoiceModelKind.VoiceDesign ? "voicedesign" : "base",
+				"--text", request.Text,
+				"--output", fullOutputPath,
+				"--language", request.Language,
+				"--seed", seed.ToString()
+			];
 			if (request.Kind == VoiceModelKind.VoiceDesign)
 			{
-				fields["instruct"] = string.IsNullOrWhiteSpace(request.Instruction) ? "A clear, natural voice." : request.Instruction;
+				string instruction = string.IsNullOrWhiteSpace(request.Instruction) ? "A clear, natural voice." : request.Instruction;
+				arguments.Add("--instruction");
+				arguments.Add(instruction);
 			}
 			else
 			{
-				fields["voice_ref"] = Path.GetFullPath(request.VoiceReferencePath!);
-				if (!string.IsNullOrWhiteSpace(request.ReferenceText)) fields["reference_text"] = request.ReferenceText;
+				arguments.Add("--voice-ref");
+				arguments.Add(Path.GetFullPath(request.VoiceReferencePath!));
+				if (!string.IsNullOrWhiteSpace(request.ReferenceText))
+				{
+					arguments.Add("--reference-text");
+					arguments.Add(request.ReferenceText);
+				}
 			}
 
-			if (request.Seed >= 0) fields["seed"] = request.Seed;
-
-			GenerationResult result = AudioCppServer.RunTask(
-				toolPath,
-				modelPath,
-				"qwen3_tts",
-				request.Kind == VoiceModelKind.VoiceDesign ? "vdes" : "tts",
-				"qwen3_tts",
-				request.Backend,
-				fields,
-				request.OutputPath,
-				log);
-			if (result.Success && !ModelStore.IsFileReady(request.OutputPath))
+			GenerationResult result = ComfyUiRuntime.RunTask("qwen3_tts", arguments, log);
+			if (!result.Success) return result;
+			if (!ModelStore.IsFileReady(fullOutputPath))
 			{
-				return new GenerationResult(false, Error: $"Output speech was not created: {request.OutputPath}");
+				return new GenerationResult(false, Error: $"Output speech was not created: {fullOutputPath}");
 			}
 
-			return result;
+			return new GenerationResult(true, fullOutputPath);
 		}
 		catch (Exception ex)
 		{

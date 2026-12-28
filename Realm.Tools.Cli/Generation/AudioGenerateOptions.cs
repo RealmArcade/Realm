@@ -2,7 +2,7 @@ using CommandLine;
 
 namespace Realm.Tools.Cli;
 
-[Verb("audio_generate", HelpText = "Generate music or sound effects with Stable Audio 3 GGUF (audio.cpp).")]
+[Verb("audio_generate", HelpText = "Generate music or sound effects with Stable Audio 3 (ComfyUI).")]
 public class AudioGenerateOptions
 {
 	[Option('p', "prompt", Required = true, HelpText = "Text prompt describing the audio.")]
@@ -29,6 +29,6 @@ public class AudioGenerateOptions
 	[Option("negative", Required = false, HelpText = "Negative prompt.")]
 	public string? NegativePrompt { get; set; }
 
-	[Option("backend", Required = false, HelpText = "Backend override: cuda, vulkan, cpu or metal (default: platform default).")]
+	[Option("backend", Required = false, HelpText = "Unused; kept for command compatibility.")]
 	public string? Backend { get; set; }
 }

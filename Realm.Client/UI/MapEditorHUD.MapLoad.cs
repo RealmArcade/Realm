@@ -172,6 +172,7 @@ namespace Realm.Client.UI
 			RefreshSavedDirectoryHash();
 			PrimeMapHistory();
 			BeginEditorReplayRecording();
+			MapAssetTaggingService.InitializeForWorkspace(GameContext.EditorService._editingDirectory);
 		}
 
 		public async Task<bool> LoadMapFolderAsync(string selectedFolder)
@@ -312,6 +313,7 @@ namespace Realm.Client.UI
 				RefreshSavedDirectoryHash();
 				PrimeMapHistory();
 				BeginEditorReplayRecording();
+				MapAssetTaggingService.InitializeForWorkspace(GameContext.EditorService._editingDirectory);
 			}
 			else
 			{

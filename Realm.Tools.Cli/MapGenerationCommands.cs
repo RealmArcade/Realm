@@ -20,7 +20,7 @@ public static class MapGenerationCommands
 	{
 		if (arguments.Length < 2 || !Commands.Contains(arguments[1].ToLowerInvariant()))
 		{
-			Console.Error.WriteLine("Usage: mapgen <render|reconstruct|compare|benchmark|inspect|correlate|generate|styles|tutorial-prepare|tutorial-verify> <input> [target] [-o output] [-w width] [-d depth] [-r resolution] [-t template] [-s seed] [--pack dir] [--style name] [--layout name] [--name map] [--players 2|4] [--apm rate]");
+			Console.Error.WriteLine("Usage: mapgen <render|reconstruct|compare|benchmark|inspect|correlate|generate|styles|tutorial-prepare|tutorial-verify> <input> [target] [-o output] [-w width] [-d depth] [-r resolution] [-t template] [-s seed] [--pack dir] [--style name] [--layout name] [--name map] [--players 2|4] [--apm rate] [--playback-speed speed]");
 			return 1;
 		}
 
@@ -119,6 +119,8 @@ public static class MapGenerationCommands
 				return TryParseInteger(value, parsed => options.Players = parsed);
 			case "--apm":
 				return TryParseInteger(value, parsed => options.Apm = parsed);
+			case "--playback-speed":
+				return TryParseDouble(value, parsed => options.PlaybackSpeed = parsed);
 			default:
 				return false;
 		}
@@ -127,6 +129,17 @@ public static class MapGenerationCommands
 	private static bool TryParseInteger(string value, Action<int> assign)
 	{
 		if (!int.TryParse(value, out int parsed))
+		{
+			return false;
+		}
+
+		assign(parsed);
+		return true;
+	}
+
+	private static bool TryParseDouble(string value, Action<double> assign)
+	{
+		if (!double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double parsed))
 		{
 			return false;
 		}
@@ -260,7 +273,7 @@ public static class MapGenerationCommands
 			return 1;
 		}
 
-		TerrainTutorialPreparer.Prepare(options.Input, options.Output, options.Apm);
+		TerrainTutorialPreparer.Prepare(options.Input, options.Output, options.Apm, options.PlaybackSpeed);
 		string harnessOutput = Path.GetFullPath(options.Output);
 		Console.WriteLine($"tutorial_start_map={Path.Combine(harnessOutput, "start-map")}");
 		Console.WriteLine($"tutorial_target={Path.Combine(harnessOutput, "target")}");
