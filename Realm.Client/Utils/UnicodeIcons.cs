@@ -136,4 +136,7 @@ public static class UnicodeIcons
 	public static readonly string USER_PLUS = char.ConvertFromUtf32(0xF234);
 	public static readonly string USER_MINUS = char.ConvertFromUtf32(0xF503);
 	public static readonly string SYNC = char.ConvertFromUtf32(0xF2F1);
+	public static readonly string CHECK = char.ConvertFromUtf32(0xF00C);
+	public static readonly string CHECK_CIRCLE = char.ConvertFromUtf32(0xF058);
+	public static readonly string CHEVRON_RIGHT = char.ConvertFromUtf32(0xF054);
 }
