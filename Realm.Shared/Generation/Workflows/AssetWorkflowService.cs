@@ -88,7 +88,8 @@ public static class AssetWorkflowService
 		Action<string>? onImported = null,
 		int width = 1024,
 		int height = 1024,
-		WorkflowJobPriority priority = WorkflowJobPriority.Foreground)
+		WorkflowJobPriority priority = WorkflowJobPriority.Foreground,
+		bool improvePrompt = true)
 	{
 		bool sourceImageMode = !string.IsNullOrWhiteSpace(sourceImagePath) && File.Exists(sourceImagePath);
 		bool isCharacter = assetKind == ReferenceAssetKind.Character;
@@ -124,7 +125,10 @@ public static class AssetWorkflowService
 		}
 		else
 		{
-			steps.Add(CreateStep(PromptEnhanceStage, AssetWorkflowModelKeys.Gemma, "Enhance prompt (Gemma 4)"));
+			if (improvePrompt)
+			{
+				steps.Add(CreateStep(PromptEnhanceStage, AssetWorkflowModelKeys.Gemma, "Enhance prompt (Gemma 4)"));
+			}
 			steps.Add(CreateStep(GenerateImageStage, AssetWorkflowModelKeys.Flux2, "Generate reference image (FLUX.2)"));
 		}
 
@@ -136,7 +140,7 @@ public static class AssetWorkflowService
 		steps.Add(CreateStep(
 			RemoveBackgroundStage,
 			AssetWorkflowModelKeys.Ben3,
-			"Remove reference background (BEN3)",
+			"Remove Background",
 			("InputStages", $"{ReferenceReposedStage},{ReferenceRawStage},{ReferenceSourceStage}"),
 			("OutputStage", ReferenceImageStage)));
 		steps.Add(CreateStep(GenerateMeshStage, AssetWorkflowModelKeys.Hunyuan3D, "Generate mesh (Hunyuan3D 2.1)"));
@@ -144,7 +148,7 @@ public static class AssetWorkflowService
 		steps.Add(CreateStep(
 			RemoveBackgroundStage,
 			AssetWorkflowModelKeys.Ben3,
-			"Remove relight background (BEN3)",
+			"Remove Background",
 			("InputStage", DelightRawStage),
 			("OutputStage", DelightStage)));
 		steps.Add(CreateStep(PaintTextureStage, AssetWorkflowModelKeys.UltraTex, "Paint texture (UltraTex)"));
@@ -235,7 +239,7 @@ public static class AssetWorkflowService
 			steps.Add(CreateStep(
 				RemoveBackgroundStage,
 				AssetWorkflowModelKeys.Ben3,
-				"Remove reference background (BEN3)",
+				"Remove Background",
 				("InputStages", $"{ReferenceReposedStage},{ReferenceRawStage},{ReferenceSourceStage}"),
 				("OutputStage", ReferenceImageStage)));
 		}
@@ -304,7 +308,7 @@ public static class AssetWorkflowService
 			steps.Add(CreateStep(
 				RemoveBackgroundStage,
 				AssetWorkflowModelKeys.Ben3,
-				"Remove relight background (BEN3)",
+				"Remove Background",
 				("InputStage", DelightRawStage),
 				("OutputStage", DelightStage),
 				("ReferenceVersionId", referenceVersion.VersionId)));
@@ -377,7 +381,7 @@ public static class AssetWorkflowService
 				steps.Add(CreateStep(
 					RemoveBackgroundStage,
 					AssetWorkflowModelKeys.Ben3,
-					"Remove background (BEN3)",
+					"Remove Background",
 					("InputStage", backgroundInputStage),
 					("OutputStage", descriptor.OutputStage)));
 			}

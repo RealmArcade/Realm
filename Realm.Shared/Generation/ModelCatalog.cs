@@ -49,10 +49,10 @@ public static class ModelCatalog
 		"qwen_image_2.1_vae_bf16.safetensors");
 
 	public static readonly HuggingFaceFile Ben3Weights = new(
-		"t8star/BEN3-Comfy",
-		"695ec10da4bb4a829f722848f05f786cac24020f",
-		"background_removal/ben3.safetensors",
-		"ben3.safetensors");
+		"StudioYebisu-ship-it/BEN3-safetensors-ComfyUI",
+		"43fbcc33bf6ccca8a71b661d478b3319240a4f8b",
+		"ben3_fp16.safetensors",
+		"ben3_fp16.safetensors");
 
 	public static readonly HuggingFaceFile Hunyuan3DWeights = new(
 		"Comfy-Org/Hunyuan-3D-2.1",

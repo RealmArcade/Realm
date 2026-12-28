@@ -69,8 +69,7 @@ public static class ReferencePromptBuilder
 		]),
 		new PromptOptionGroup("gender", "Gender", [
 			new PromptOption("Male", "Male character."),
-			new PromptOption("Female", "Female character."),
-			new PromptOption("Random", string.Empty)
+			new PromptOption("Female", "Female character.")
 		])
 	];
 

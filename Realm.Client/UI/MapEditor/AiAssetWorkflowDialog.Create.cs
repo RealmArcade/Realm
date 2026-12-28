@@ -127,21 +127,27 @@ public partial class AiAssetWorkflowDialog
 	private void ApplyAssetKindOptions(ReferenceAssetKind assetKind, bool resetRiggedHumanoid)
 	{
 		bool isCharacter = assetKind == ReferenceAssetKind.Character;
-		bool usesStyle = assetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building;
 		bool usesTeamColorMask = assetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building;
-		if (_styleRow != null) _styleRow.Visible = usesStyle;
-		if (_genderRow != null) _genderRow.Visible = isCharacter;
-		if (_teamColorContainer != null) _teamColorContainer.Visible = usesTeamColorMask;
 		if (_chkTeamColorMask != null) _chkTeamColorMask.ButtonPressed = usesTeamColorMask;
-		if (_colorPickerRow != null) _colorPickerRow.Visible = usesTeamColorMask && _chkTeamColorMask != null && _chkTeamColorMask.ButtonPressed;
-		if (_chkRiggedHumanoid != null)
-		{
-			_chkRiggedHumanoid.Visible = isCharacter;
-			if (resetRiggedHumanoid) _chkRiggedHumanoid.ButtonPressed = isCharacter;
-		}
-		if (_riggedColumn != null) _riggedColumn.Visible = isCharacter;
-		if (_optionsCard != null) _optionsCard.Visible = usesStyle || usesTeamColorMask || isCharacter;
+		if (_chkRiggedHumanoid != null && resetRiggedHumanoid) _chkRiggedHumanoid.ButtonPressed = isCharacter;
+		UpdateOptionVisibility();
 		UpdateMaskDetectedInfo();
+	}
+
+	private void UpdateOptionVisibility()
+	{
+		bool isCharacter = _selectedAssetKind == ReferenceAssetKind.Character;
+		bool usesStyle = _selectedAssetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building;
+		bool usesTeamColorMask = _selectedAssetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building;
+		bool promptMode = _inputMode == 0;
+		if (_improvePromptRow != null) _improvePromptRow.Visible = promptMode;
+		if (_styleRow != null) _styleRow.Visible = promptMode && usesStyle;
+		if (_genderRow != null) _genderRow.Visible = promptMode && isCharacter;
+		if (_teamColorContainer != null) _teamColorContainer.Visible = usesTeamColorMask;
+		if (_colorPickerRow != null) _colorPickerRow.Visible = usesTeamColorMask && _chkTeamColorMask != null && _chkTeamColorMask.ButtonPressed;
+		if (_chkRiggedHumanoid != null) _chkRiggedHumanoid.Visible = isCharacter;
+		if (_riggedColumn != null) _riggedColumn.Visible = isCharacter;
+		if (_optionsCard != null) _optionsCard.Visible = promptMode || usesStyle || usesTeamColorMask || isCharacter;
 	}
 
 	private Dictionary<string, IReadOnlyList<string>> CollectSelectedOptionValues()
@@ -152,7 +158,7 @@ public partial class AiAssetWorkflowDialog
 		{
 			selections["style"] = [_selectedStyleValue];
 		}
-		if (_selectedAssetKind == ReferenceAssetKind.Character && !string.Equals(_selectedGenderValue, RandomGenderOption, StringComparison.Ordinal))
+		if (_selectedAssetKind == ReferenceAssetKind.Character && !string.IsNullOrEmpty(_selectedGenderValue))
 		{
 			selections["gender"] = [_selectedGenderValue];
 		}
@@ -196,7 +202,6 @@ public partial class AiAssetWorkflowDialog
 			"Gothic" => TranslationServer.Translate("Gothic"),
 			"Male" => TranslationServer.Translate("Male"),
 			"Female" => TranslationServer.Translate("Female"),
-			"Random" => TranslationServer.Translate("Random"),
 			_ => value
 		};
 	}
@@ -223,7 +228,7 @@ public partial class AiAssetWorkflowDialog
 
 	private void OnGenderChipPressed(string value)
 	{
-		_selectedGenderValue = value;
+		_selectedGenderValue = string.Equals(_selectedGenderValue, value, StringComparison.Ordinal) ? string.Empty : value;
 		ApplyGenderChipSelection();
 	}
 
@@ -238,14 +243,20 @@ public partial class AiAssetWorkflowDialog
 
 	private void ResetGenderSelection()
 	{
-		_selectedGenderValue = RandomGenderOption;
+		_selectedGenderValue = string.Empty;
 		if (_genderChipButtons.Count > 0) ApplyGenderChipSelection();
 	}
 
 	private void OnTeamColorMaskToggled(bool pressed)
 	{
-		if (_colorPickerRow != null) _colorPickerRow.Visible = pressed;
+		UpdateOptionVisibility();
 		UpdateMaskDetectedInfo();
+		UpdatePipelinePreview();
+	}
+
+	private void OnImprovePromptToggled(bool pressed)
+	{
+		_improvePrompt = pressed;
 		UpdatePipelinePreview();
 	}
 
@@ -258,7 +269,6 @@ public partial class AiAssetWorkflowDialog
 	{
 		if (_updatingMaskHex) return;
 		_maskColorHex = "#" + color.ToHtml(false).ToUpperInvariant();
-		_detectedMaskKey = string.Empty;
 		_updatingMaskHex = true;
 		_txtMaskColorHex.Text = _maskColorHex;
 		_updatingMaskHex = false;
@@ -299,18 +309,19 @@ public partial class AiAssetWorkflowDialog
 		_updatingMaskHex = true;
 		_txtMaskColorHex.Text = _maskColorHex;
 		_updatingMaskHex = false;
-		_detectedMaskKey = string.Empty;
 		UpdateMaskDetectedInfo();
 	}
 
 	private void UpdateMaskDetectedInfo()
 	{
 		if (_lblMaskDetectedInfo == null) return;
-		bool show = _chkTeamColorMask != null && _chkTeamColorMask.ButtonPressed
-			&& !string.IsNullOrEmpty(_detectedMaskKey)
-			&& string.Equals(_detectedMaskKey, _maskColorHex, StringComparison.OrdinalIgnoreCase);
+		bool sourceImageUploaded = _inputMode == 1
+			&& !string.IsNullOrWhiteSpace(_sourceImagePath)
+			&& File.Exists(_sourceImagePath)
+			&& IsSupportedSourceImage(_sourceImagePath);
+		bool show = sourceImageUploaded && !string.IsNullOrEmpty(_detectedMaskKey);
 		_lblMaskDetectedInfo.Visible = show;
-		_lblMaskDetectedInfo.Text = show ? string.Format(TranslationServer.Translate("Detected mask color: {0}"), _maskColorHex) : string.Empty;
+		_lblMaskDetectedInfo.Text = show ? string.Format(TranslationServer.Translate("Detected mask color: {0}"), _detectedMaskKey) : string.Empty;
 	}
 
 	private void SelectInputMode(int mode)
@@ -334,6 +345,8 @@ public partial class AiAssetWorkflowDialog
 		{
 			AutoDetectMaskColorFromSourceImage(_sourceImagePath);
 		}
+		UpdateOptionVisibility();
+		UpdateMaskDetectedInfo();
 		UpdatePipelinePreview();
 	}
 
@@ -405,26 +418,32 @@ public partial class AiAssetWorkflowDialog
 			_lblSourceFilePath.Text = string.Empty;
 			_sourceThumb.Texture = null;
 		}
+		UpdateMaskDetectedInfo();
 	}
 
 	private void AutoDetectMaskColorFromSourceImage(string sourcePath)
 	{
 		if (string.Equals(_lastDetectedSourceImagePath, sourcePath, StringComparison.OrdinalIgnoreCase)) return;
 		_lastDetectedSourceImagePath = sourcePath;
+		_detectedMaskKey = string.Empty;
 		string? detectedKey = GlbChromaKeyDetector.AutoDetectChromaKeyFromImage(sourcePath);
-		if (string.IsNullOrEmpty(detectedKey)) return;
+		if (string.IsNullOrEmpty(detectedKey))
+		{
+			UpdateMaskDetectedInfo();
+			return;
+		}
 		string normalized = detectedKey.StartsWith('#') ? detectedKey.ToUpperInvariant() : "#" + detectedKey.ToUpperInvariant();
-		if (!Color.HtmlIsValid(normalized)) return;
+		if (!Color.HtmlIsValid(normalized))
+		{
+			UpdateMaskDetectedInfo();
+			return;
+		}
 		Color color = Color.FromHtml(normalized);
 		_maskColorHex = "#" + color.ToHtml(false).ToUpperInvariant();
 		_updatingMaskHex = true;
 		_colorPicker.Color = color;
 		_txtMaskColorHex.Text = _maskColorHex;
 		_updatingMaskHex = false;
-		if (!_chkTeamColorMask.ButtonPressed)
-		{
-			_chkTeamColorMask.ButtonPressed = true;
-		}
 		_detectedMaskKey = _maskColorHex;
 		UpdateMaskDetectedInfo();
 	}
@@ -651,7 +670,8 @@ public partial class AiAssetWorkflowDialog
 			onImported,
 			ReferenceImageSize,
 			ReferenceImageSize,
-			WorkflowJobPriority.Foreground);
+			WorkflowJobPriority.Foreground,
+			improvePrompt: _improvePrompt);
 		if (string.IsNullOrEmpty(itemId))
 		{
 			SetPromptStatus(TranslationServer.Translate("Could not queue the workflow."), isError: true);

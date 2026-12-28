@@ -64,7 +64,7 @@ public static class ModelPackageCatalog
 		Ben3Id,
 		"BEN3 Background Removal",
 		"Background removal model used to create clean cutouts for 2D and 3D assets. Includes the BEN3 ComfyUI weights and the ComfyUI runtime.",
-		[new ModelPackageFile("ben3", ModelCatalog.Ben3Weights, Gigabytes(0.5))],
+		[new ModelPackageFile("ben3", ModelCatalog.Ben3Weights, 222 * Megabyte)],
 		null,
 		PythonModelEnvironment.ComfyUiEnvironmentId,
 		ComfyUiEnvironmentSize);

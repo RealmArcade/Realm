@@ -459,12 +459,27 @@ public partial class AiAssetWorkflowDialog
 		_lblSourceError.Visible = false;
 		_sourceImagePanel.AddChild(_lblSourceError);
 
+		_lblMaskDetectedInfo = MakeLabel(string.Empty, 10, ColorAccentText, "MaskColorDetected_Label");
+		_lblMaskDetectedInfo.Visible = false;
+		_sourceImagePanel.AddChild(_lblMaskDetectedInfo);
+
 		_optionsCard = CreatePanel("OptionsCard_PanelContainer", CreatePlate(ColorOptionsBackground, ColorSubtleBorder, 1, 8, 10, 10));
 		column.AddChild(_optionsCard);
 		var optionsColumn = new VBoxContainer { Name = "OptionsColumn_VBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		optionsColumn.AddThemeConstantOverride("separation", 8);
 		_optionsCard.AddChild(optionsColumn);
 		optionsColumn.AddChild(MakeLabel(TranslationServer.Translate("Options"), 12, ColorText, "OptionsGroupTitle_Label"));
+
+		_improvePromptRow = new HBoxContainer { Name = "ImprovePromptRow_HBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+		_improvePromptRow.AddThemeConstantOverride("separation", 8);
+		optionsColumn.AddChild(_improvePromptRow);
+		var improvePromptLabel = MakeLabel(TranslationServer.Translate("Improve Prompt"), 11, ColorTextSecondary, "ImprovePromptLabel_Label");
+		improvePromptLabel.CustomMinimumSize = new Vector2(92, 0);
+		_improvePromptRow.AddChild(improvePromptLabel);
+		_chkImprovePrompt = new CheckButton { Name = "ChkImprovePrompt_CheckButton", Text = string.Empty, ButtonPressed = _improvePrompt, FocusMode = FocusModeEnum.None };
+		_chkImprovePrompt.TooltipText = TranslationServer.Translate("Enhance the prompt with Gemma before generating the reference image.");
+		_chkImprovePrompt.Toggled += OnImprovePromptToggled;
+		_improvePromptRow.AddChild(_chkImprovePrompt);
 
 		_styleRow = new HBoxContainer { Name = "StyleRow_HBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		_styleRow.AddThemeConstantOverride("separation", 8);
@@ -551,10 +566,6 @@ public partial class AiAssetWorkflowDialog
 		_txtMaskColorHex.FocusExited += OnMaskHexFocusExited;
 		_colorPickerRow.AddChild(_txtMaskColorHex);
 
-		_lblMaskDetectedInfo = MakeLabel(string.Empty, 10, ColorAccentText, "MaskColorDetected_Label");
-		_lblMaskDetectedInfo.Visible = false;
-		_teamColorContainer.AddChild(_lblMaskDetectedInfo);
-
 		_riggedColumn = new VBoxContainer { Name = "RiggedHumanoid_VBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		_riggedColumn.AddThemeConstantOverride("separation", 2);
 		optionsColumn.AddChild(_riggedColumn);
@@ -590,7 +601,7 @@ public partial class AiAssetWorkflowDialog
 		_lblPipelinePreview.Name = "PipelinePreview_Label";
 		column.AddChild(_lblPipelinePreview);
 
-		_btnAddToAssetLibrary = CreatePrimaryButton("BtnAddToAssetLibrary_Button", TranslationServer.Translate("Add to Asset Library"), out _);
+		_btnAddToAssetLibrary = CreatePrimaryButton("BtnAddToAssetLibrary_Button", TranslationServer.Translate("Generate"), out _);
 		_btnAddToAssetLibrary.TooltipText = TranslationServer.Translate("Generate the reference image, build the 3D model, rig it when requested, and add the result to the asset library");
 		_btnAddToAssetLibrary.Pressed += OnAddToAssetLibraryPressed;
 		column.AddChild(_btnAddToAssetLibrary);

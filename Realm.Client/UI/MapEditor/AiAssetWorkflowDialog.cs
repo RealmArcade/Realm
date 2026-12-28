@@ -23,7 +23,6 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private const int ReferenceImageSize = 1024;
 	private const string GenerateNoiseWorkflowKind = "noise";
 	private const string NoStyleOption = "None";
-	private const string RandomGenderOption = "Random";
 	private const string DefaultMaskColorHex = "#FF00FF";
 	private const float RailCompactWidthThreshold = 1100f;
 	private const float RailFullWidth = 200f;
@@ -71,7 +70,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private string _maskColorHex = DefaultMaskColorHex;
 	private bool _updatingMaskHex;
 	private string _selectedStyleValue = NoStyleOption;
-	private string _selectedGenderValue = RandomGenderOption;
+	private string _selectedGenderValue = string.Empty;
 	private readonly List<string> _styleOptionValues = new();
 	private int _resultsTab;
 	private int _genericTab;
@@ -151,6 +150,9 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private Label _lblSourceFilePath = null!;
 	private Label _lblSourceError = null!;
 	private PanelContainer _optionsCard = null!;
+	private HBoxContainer _improvePromptRow = null!;
+	private CheckButton _chkImprovePrompt = null!;
+	private bool _improvePrompt = true;
 	private HBoxContainer _styleRow = null!;
 	private readonly List<OptionChip> _styleChipButtons = new();
 	private HBoxContainer _genderRow = null!;

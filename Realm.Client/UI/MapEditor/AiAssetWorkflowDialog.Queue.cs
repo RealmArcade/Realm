@@ -390,10 +390,10 @@ public partial class AiAssetWorkflowDialog
 			AssetWorkflowService.ReferenceSourceStage => TranslationServer.Translate("Source Image"),
 			AssetWorkflowService.ReferenceRawStage => TranslationServer.Translate("Raw Image"),
 			AssetWorkflowService.ReferenceReposedStage => TranslationServer.Translate("Re-posed Image"),
-			AssetWorkflowService.ReferenceImageStage => TranslationServer.Translate("Reference Image"),
+			AssetWorkflowService.ReferenceImageStage => TranslationServer.Translate("Background Removal"),
 			AssetWorkflowService.RemoveTextStage => TranslationServer.Translate("Text-Removed Image"),
 			AssetWorkflowService.DelightRawStage => TranslationServer.Translate("Relit Image"),
-			AssetWorkflowService.DelightStage => TranslationServer.Translate("Delight Image"),
+			AssetWorkflowService.DelightStage => TranslationServer.Translate("Remove Background"),
 			AssetWorkflowService.MeshStage => TranslationServer.Translate("Mesh"),
 			AssetWorkflowService.TexturedMeshStage => TranslationServer.Translate("Textured Mesh"),
 			AssetWorkflowService.FinalizeStage => TranslationServer.Translate("Finalized Asset"),
@@ -423,19 +423,39 @@ public partial class AiAssetWorkflowDialog
 		_lblQueueDetailProgress.Text = BuildQueueItemProgressText(item);
 
 		string assetSignature = string.Join("|", item.Versions.Select(version => $"{version.VersionId}:{version.Stage}:{version.OutputPath}"));
+		item.Options.TryGetValue("FinalPrompt", out string? storedFinalPrompt);
+		string finalPrompt = storedFinalPrompt ?? string.Empty;
+		assetSignature += $"#{finalPrompt}";
 		string stepSignature = string.Join("|", item.Steps.Where(step => step.State != AssetWorkflowStepState.Succeeded).Select(step => $"{step.StepId}:{step.DisplayName}:{step.State}:{step.Error}:{step.StatusText}"));
 		string detailSignature = $"{item.ItemId}##{item.IsCancelled}##{assetSignature}##{stepSignature}";
 		if (string.Equals(detailSignature, _lastQueueDetailSignature, StringComparison.Ordinal)) return;
 		_lastQueueDetailSignature = detailSignature;
 
 		ClearChildren(_queueDetailAssets);
-		if (item.Versions.Count == 0)
+		bool hasFinalPrompt = !string.IsNullOrWhiteSpace(finalPrompt);
+		if (item.Versions.Count == 0 && !hasFinalPrompt)
 		{
 			Label noneLabel = MakeLabel(TranslationServer.Translate("No assets generated yet."), 10, ColorTextMuted, "QueueDetailAssetsEmpty_Label");
 			_queueDetailAssets.AddChild(noneLabel);
 		}
 		else
 		{
+			if (hasFinalPrompt)
+			{
+				PanelContainer promptRow = CreatePanel("QueueAssetPrompt_Row_PanelContainer", CreatePlate(ColorOptionsBackground, ColorSubtleBorder, 1, 4, 6, 4));
+				promptRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+				_queueDetailAssets.AddChild(promptRow);
+				var promptRowBox = new HBoxContainer { Name = "QueueAssetPrompt_HBoxContainer" };
+				promptRowBox.AddThemeConstantOverride("separation", 6);
+				promptRow.AddChild(promptRowBox);
+				Label promptIcon = MakeIconLabel(UnicodeIcons.WAND_SPARKLES, 10, ColorAccentText, "QueueAssetPrompt_Icon_Label");
+				promptIcon.VerticalAlignment = VerticalAlignment.Center;
+				promptRowBox.AddChild(promptIcon);
+				Label promptLabel = MakeWrappedLabel(string.Format(TranslationServer.Translate("Upscaled Prompt: {0}"), finalPrompt), 10, ColorText, 0);
+				promptLabel.Name = "QueueAssetPrompt_Label";
+				promptLabel.TooltipText = finalPrompt;
+				promptRowBox.AddChild(promptLabel);
+			}
 			foreach (WorkflowVersion version in item.Versions)
 			{
 				string versionPath = version.OutputPath;

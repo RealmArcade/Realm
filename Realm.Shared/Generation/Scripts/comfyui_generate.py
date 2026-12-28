@@ -263,7 +263,7 @@ def task_ben3(args, context: dict) -> Path:
     prefix = f"realm_ben3/cut_{context['run_id']}"
     graph = {
         "load": {"class_type": "LoadImage", "inputs": {"image": input_name}},
-        "model": {"class_type": "BEN3ModelLoaderT8", "inputs": {"bg_removal_name": "ben3.safetensors"}},
+        "model": {"class_type": "BEN3ModelLoaderT8", "inputs": {"bg_removal_name": "ben3_fp16.safetensors"}},
         "remove": {"class_type": "RemoveBackground", "inputs": {"bg_removal_model": ["model", 0], "image": ["load", 0], "resolution": 1024}},
         "invert": {"class_type": "InvertMask", "inputs": {"mask": ["remove", 0]}},
         "join": {"class_type": "JoinImageWithAlpha", "inputs": {"image": ["load", 0], "alpha": ["invert", 0]}},
