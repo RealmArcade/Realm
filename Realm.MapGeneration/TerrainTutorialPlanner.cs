@@ -44,6 +44,7 @@ public static partial class TerrainTutorialPlanner
 		HeightMacroExact,
 		HeightSmoothExact,
 		HeightExact,
+		HeightFill,
 		PaintUniform,
 		PaintFloodFill,
 		Water,
@@ -64,6 +65,7 @@ public static partial class TerrainTutorialPlanner
 		public string Tool = "Height";
 		public string ToolFamily = "Height";
 		public bool BlockMode;
+		public bool HeightFillRaises = true;
 		public float BlockLevelHeight = 2f;
 		public float BrushRadius = 4f;
 		public float BrushStrength = 1f;
@@ -114,6 +116,7 @@ public static partial class TerrainTutorialPlanner
 	{
 		public string Tool;
 		public bool BlockMode;
+		public bool HeightFillRaises;
 		public float BlockLevelHeight;
 		public float ExactHeight;
 		public float BrushRadius;
@@ -134,6 +137,7 @@ public static partial class TerrainTutorialPlanner
 			{
 				Tool = "Raise",
 				BlockMode = false,
+				HeightFillRaises = true,
 				BlockLevelHeight = 2f,
 				ExactHeight = 0f,
 				BrushRadius = 2f,
@@ -155,6 +159,7 @@ public static partial class TerrainTutorialPlanner
 			return TerrainTutorialToolConfig.ComputeHashValue(
 				Tool,
 				BlockMode,
+				HeightFillRaises,
 				BlockLevelHeight,
 				ExactHeight,
 				BrushRadius,
@@ -284,8 +289,8 @@ public static partial class TerrainTutorialPlanner
 		double actionDuration = Math.Max(0.05, 60.0 / clampedApm);
 		double clampedPlaybackSpeed = Math.Clamp(playbackSpeed, 0.15, 20.0);
 		var context = new BuildContext(target, mapName, clampedApm, actionDuration, clampedPlaybackSpeed);
-		BuildPaint(context);
 		BuildHeightsWithRealTools(context);
+		BuildPaint(context);
 		BuildWaterWithRealTools(context);
 		BuildProps(context);
 		BuildPathing(context);
@@ -1309,6 +1314,7 @@ public static partial class TerrainTutorialPlanner
 			BrushStrength = edit.BrushStrength,
 			Square = edit.Square,
 			BlockMode = edit.BlockMode,
+			HeightFillRaises = edit.HeightFillRaises,
 			BlockLevelHeight = edit.BlockLevelHeight,
 			ExactHeight = edit.ExactHeight,
 			PropTemplate = edit.PropTemplate,
@@ -1455,6 +1461,15 @@ public static partial class TerrainTutorialPlanner
 				target.CliffSwatchIndex = rawEvent.CliffSwatchIndex;
 			}
 		}
+		else if (rawEvent.Tool == "HeightFill")
+		{
+			target.BlockMode = false;
+			target.BlockLevelHeight = 2f;
+			target.BrushRadius = rawEvent.BrushRadius;
+			target.BrushStrength = rawEvent.BrushStrength;
+			target.Square = rawEvent.Square;
+			target.HeightFillRaises = rawEvent.HeightFillRaises;
+		}
 		else if (rawEvent.Tool == "Water")
 		{
 			target.BlockMode = false;
@@ -1564,6 +1579,15 @@ public static partial class TerrainTutorialPlanner
 				target.CliffSwatchIndex = edit.MaterialSwatch;
 			}
 		}
+		else if (edit.Tool == "HeightFill")
+		{
+			target.BlockMode = false;
+			target.BlockLevelHeight = 2f;
+			target.BrushRadius = edit.BrushRadius;
+			target.BrushStrength = edit.BrushStrength;
+			target.Square = edit.Square;
+			target.HeightFillRaises = edit.HeightFillRaises;
+		}
 		else if (edit.Tool == "Water")
 		{
 			target.BlockMode = false;
@@ -1670,6 +1694,13 @@ public static partial class TerrainTutorialPlanner
 			ToolConfigState next = timeline.Config;
 			next.BlockMode = target.BlockMode;
 			CommitTransitionField(context, ref timeline, next, "blockMode", null, events, ref metrics);
+		}
+
+		if (timeline.Config.HeightFillRaises != target.HeightFillRaises)
+		{
+			ToolConfigState next = timeline.Config;
+			next.HeightFillRaises = target.HeightFillRaises;
+			CommitTransitionField(context, ref timeline, next, "heightFillRaises", null, events, ref metrics);
 		}
 
 		if (MathF.Abs(timeline.Config.BlockLevelHeight - target.BlockLevelHeight) > 0.0001f)
@@ -1824,6 +1855,7 @@ public static partial class TerrainTutorialPlanner
 				BrushStrength = nextConfig.BrushStrength,
 				Square = nextConfig.Square,
 				BlockMode = nextConfig.BlockMode,
+				HeightFillRaises = nextConfig.HeightFillRaises,
 				BlockLevelHeight = nextConfig.BlockLevelHeight,
 				ExactHeight = nextConfig.ExactHeight,
 				PropTemplate = nextConfig.PropTemplate,
@@ -1901,6 +1933,12 @@ public static partial class TerrainTutorialPlanner
 				uxControlName = "ChkBlockMode";
 				uxAction = "toggle";
 				uxValue = nextConfig.BlockMode ? 1f : 0f;
+				break;
+			case "heightFillRaises":
+				uxControlName = "OptHeightFillDirection";
+				uxAction = "option";
+				uxIndex = nextConfig.HeightFillRaises ? 0 : 1;
+				uxValue = nextConfig.HeightFillRaises ? 1f : 0f;
 				break;
 			case "blockLevelHeight":
 				hotkeyLabel = $"Alt + MouseWheel  Block step: {FormatDisplayNumber(nextConfig.BlockLevelHeight)}m";
@@ -1985,6 +2023,7 @@ public static partial class TerrainTutorialPlanner
 			"Noise" => "7  Noise",
 			"PaintTexture" => "8  Paint Texture",
 			"FloodFill" => string.Empty,
+			"HeightFill" => string.Empty,
 			"Water" => "0  Water",
 			"PlaceProp" => "9  Place Object",
 			"PaintPathing" => "F3  Paint Pathing",
@@ -2005,6 +2044,7 @@ public static partial class TerrainTutorialPlanner
 			"Noise" => "BtnNoise",
 			"PaintTexture" => "BtnTextureBrush",
 			"FloodFill" => "BtnFloodFill",
+			"HeightFill" => "BtnHeightFill",
 			"Water" => "BtnWater",
 			"PlaceProp" => "BtnAddObject",
 			"PaintPathing" => "BtnPathingBrush",

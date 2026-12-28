@@ -99,6 +99,8 @@ public class TerrainTutorialEvent
 
 	public bool BlockMode { get; set; }
 
+	public bool HeightFillRaises { get; set; } = true;
+
 	public float BlockLevelHeight { get; set; } = 3f;
 
 	public float ExactHeight { get; set; }

@@ -9,6 +9,8 @@ public class TerrainTutorialToolConfig
 
 	public bool BlockMode { get; set; }
 
+	public bool HeightFillRaises { get; set; } = true;
+
 	public float BlockLevelHeight { get; set; } = 2f;
 
 	public float ExactHeight { get; set; }
@@ -41,6 +43,7 @@ public class TerrainTutorialToolConfig
 		{
 			Tool = Tool,
 			BlockMode = BlockMode,
+			HeightFillRaises = HeightFillRaises,
 			BlockLevelHeight = BlockLevelHeight,
 			ExactHeight = ExactHeight,
 			BrushRadius = BrushRadius,
@@ -62,6 +65,7 @@ public class TerrainTutorialToolConfig
 		return ComputeHashValue(
 			Tool,
 			BlockMode,
+			HeightFillRaises,
 			BlockLevelHeight,
 			ExactHeight,
 			BrushRadius,
@@ -80,6 +84,7 @@ public class TerrainTutorialToolConfig
 	public static ulong ComputeHashValue(
 		string tool,
 		bool blockMode,
+		bool heightFillRaises,
 		float blockLevelHeight,
 		float exactHeight,
 		float brushRadius,
@@ -98,6 +103,8 @@ public class TerrainTutorialToolConfig
 		MixString(ref hash, tool);
 		MixCharacter(ref hash, '|');
 		MixCharacter(ref hash, blockMode ? '1' : '0');
+		MixCharacter(ref hash, '|');
+		MixCharacter(ref hash, heightFillRaises ? '1' : '0');
 		MixCharacter(ref hash, '|');
 		MixSlider(ref hash, blockLevelHeight, 2f);
 		MixCharacter(ref hash, '|');

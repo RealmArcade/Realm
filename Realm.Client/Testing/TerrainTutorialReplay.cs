@@ -398,6 +398,7 @@ public partial class TerrainTutorialReplay : Node
 			GameContext.EditorService.Tools.PaintTextureIndex = 0;
 			GameContext.EditorService.Tools.CliffPaintTextureIndex = _defaultCliffIndex;
 			GameContext.EditorService.Tools.WaterHeight = 0.9f;
+			GameContext.EditorService.Tools.HeightFillRaises = true;
 		}
 
 		hud?.SetPaintSurfaceModeExternal(EditorPaintSurfaceMode.GroundAndCliff);
@@ -407,6 +408,7 @@ public partial class TerrainTutorialReplay : Node
 		hud?.UpdateBlockModeExternal(false);
 		hud?.UpdateBlockLevelHeightExternal(2f);
 		hud?.UpdateExactHeightExternal(0f);
+		hud?.UpdateHeightFillRaisesExternal(true);
 		hud?.UpdateTextureLabels();
 		_activeTool = "Raise";
 	}
@@ -1191,7 +1193,10 @@ public partial class TerrainTutorialReplay : Node
 		if (GameContext.EditorService != null)
 		{
 			GameContext.EditorService.Tools.WaterHeight = tutorialEvent.WaterHeight;
+			GameContext.EditorService.Tools.HeightFillRaises = tutorialEvent.HeightFillRaises;
 		}
+
+		hud?.UpdateHeightFillRaisesExternal(tutorialEvent.HeightFillRaises);
 
 		if (!string.IsNullOrEmpty(tutorialEvent.PropTemplate))
 		{
@@ -1232,6 +1237,16 @@ public partial class TerrainTutorialReplay : Node
 		if (tutorialEvent.Tool == "Height")
 		{
 			hud?.UpdateExactHeightExternal(editor.EditorExactHeight);
+		}
+
+		if (tutorialEvent.Tool == "HeightFill")
+		{
+			if (GameContext.EditorService != null)
+			{
+				GameContext.EditorService.Tools.HeightFillRaises = tutorialEvent.HeightFillRaises;
+			}
+
+			hud?.UpdateHeightFillRaisesExternal(tutorialEvent.HeightFillRaises);
 		}
 
 		UpdateCursorCameraZoom(editor.EditorBrushRadius);
@@ -1310,6 +1325,7 @@ public partial class TerrainTutorialReplay : Node
 			"Noise" => EditorTool.Noise,
 			"PaintTexture" => EditorTool.PaintTexture,
 			"FloodFill" => EditorTool.FloodFill,
+			"HeightFill" => EditorTool.HeightFill,
 			"Water" => EditorTool.Water,
 			"PlaceProp" => EditorTool.PlaceProp,
 			"PaintPathing" => EditorTool.PaintPathing,
@@ -1330,6 +1346,7 @@ public partial class TerrainTutorialReplay : Node
 			"Noise" => "7  Noise",
 			"PaintTexture" => "8  Paint Texture",
 			"FloodFill" => "Flood Fill",
+			"HeightFill" => "Height Fill",
 			"Water" => "0  Water",
 			"PlaceProp" => "9  Place Object",
 			"PaintPathing" => "F3  Paint Pathing",
