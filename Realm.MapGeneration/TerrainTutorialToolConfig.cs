@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using System.Text;
 
 namespace Realm.MapGeneration;
 
@@ -60,34 +59,106 @@ public class TerrainTutorialToolConfig
 
 	public string ComputeHash()
 	{
-		var builder = new StringBuilder(160);
-		builder.Append(Tool).Append('|');
-		builder.Append(BlockMode ? '1' : '0').Append('|');
-		builder.Append(FormatSlider(BlockLevelHeight, 2f)).Append('|');
-		builder.Append(FormatSlider(ExactHeight, 0f)).Append('|');
-		builder.Append(FormatSlider(BrushRadius, 2f)).Append('|');
-		builder.Append(FormatSlider(BrushStrength, 0.5f)).Append('|');
-		builder.Append(Square ? '1' : '0').Append('|');
-		builder.Append(GroundSwatchIndex.ToString(CultureInfo.InvariantCulture)).Append('|');
-		builder.Append(CliffSwatchIndex.ToString(CultureInfo.InvariantCulture)).Append('|');
-		builder.Append(WaterProfileIndex.ToString(CultureInfo.InvariantCulture)).Append('|');
-		builder.Append(FormatSlider(WaterHeight, 0.9f)).Append('|');
-		builder.Append(PaintChannel).Append('|');
-		builder.Append(PropTemplate).Append('|');
-		builder.Append(FormatSlider(PropRotation, 0f)).Append('|');
-		builder.Append(FormatSlider(PropScale, 1f));
-		ulong hash = 14695981039346656037UL;
-		foreach (char character in builder.ToString())
-		{
-			hash ^= character;
-			hash *= 1099511628211UL;
-		}
-
-		return hash.ToString("X16", CultureInfo.InvariantCulture);
+		return ComputeHashValue(
+			Tool,
+			BlockMode,
+			BlockLevelHeight,
+			ExactHeight,
+			BrushRadius,
+			BrushStrength,
+			Square,
+			GroundSwatchIndex,
+			CliffSwatchIndex,
+			WaterProfileIndex,
+			WaterHeight,
+			PaintChannel,
+			PropTemplate,
+			PropRotation,
+			PropScale).ToString("X16", CultureInfo.InvariantCulture);
 	}
 
-	private static string FormatSlider(float value, float defaultValue)
+	public static ulong ComputeHashValue(
+		string tool,
+		bool blockMode,
+		float blockLevelHeight,
+		float exactHeight,
+		float brushRadius,
+		float brushStrength,
+		bool square,
+		int groundSwatchIndex,
+		int cliffSwatchIndex,
+		int waterProfileIndex,
+		float waterHeight,
+		string paintChannel,
+		string propTemplate,
+		float propRotation,
+		float propScale)
 	{
-		return MathF.Abs(value - defaultValue) <= 0.0001f ? "0" : "1";
+		ulong hash = 14695981039346656037UL;
+		MixString(ref hash, tool);
+		MixCharacter(ref hash, '|');
+		MixCharacter(ref hash, blockMode ? '1' : '0');
+		MixCharacter(ref hash, '|');
+		MixSlider(ref hash, blockLevelHeight, 2f);
+		MixCharacter(ref hash, '|');
+		MixSlider(ref hash, exactHeight, 0f);
+		MixCharacter(ref hash, '|');
+		MixSlider(ref hash, brushRadius, 2f);
+		MixCharacter(ref hash, '|');
+		MixSlider(ref hash, brushStrength, 0.5f);
+		MixCharacter(ref hash, '|');
+		MixCharacter(ref hash, square ? '1' : '0');
+		MixCharacter(ref hash, '|');
+		MixInteger(ref hash, groundSwatchIndex);
+		MixCharacter(ref hash, '|');
+		MixInteger(ref hash, cliffSwatchIndex);
+		MixCharacter(ref hash, '|');
+		MixInteger(ref hash, waterProfileIndex);
+		MixCharacter(ref hash, '|');
+		MixSlider(ref hash, waterHeight, 0.9f);
+		MixCharacter(ref hash, '|');
+		MixString(ref hash, paintChannel);
+		MixCharacter(ref hash, '|');
+		MixString(ref hash, propTemplate);
+		MixCharacter(ref hash, '|');
+		MixSlider(ref hash, propRotation, 0f);
+		MixCharacter(ref hash, '|');
+		MixSlider(ref hash, propScale, 1f);
+		return hash;
+	}
+
+	private static void MixString(ref ulong hash, string value)
+	{
+		foreach (char character in value)
+		{
+			MixCharacter(ref hash, character);
+		}
+	}
+
+	private static void MixInteger(ref ulong hash, int value)
+	{
+		Span<char> characters = stackalloc char[16];
+		if (value.TryFormat(characters, out int written, default, CultureInfo.InvariantCulture))
+		{
+			for (int index = 0; index < written; index++)
+			{
+				MixCharacter(ref hash, characters[index]);
+			}
+		}
+		else
+		{
+			MixString(ref hash, value.ToString(CultureInfo.InvariantCulture));
+		}
+	}
+
+	private static void MixSlider(ref ulong hash, float value, float defaultValue)
+	{
+		MixCharacter(ref hash, MathF.Abs(value - defaultValue) <= 0.0001f ? '0' : '1');
+	}
+
+	private static void MixCharacter(ref ulong hash, char character)
+	{
+		hash ^= character;
+		hash *= 1099511628211UL;
 	}
 }

@@ -20,11 +20,29 @@ public static class TerrainTutorialPlanner
 	private const int FloodFillMinimumVertices = 64;
 	private const float FloodFillMaxCorruptionToCorrectRatio = 0.25f;
 	private const float FloodFillMaxCursorFitIoU = 0.75f;
+	private const double EstimatedUxPointerOverheadSeconds = 0.9;
+	private const double EstimatedUxPointerStepSeconds = 0.15;
+	private const float ViewportWidth = 1920f;
+	private const float ViewportHeight = 1080f;
+	private const float CameraPitchDegrees = 55f;
+	private const float CameraFieldOfViewDegrees = 75f;
+	private const float PointerGlidePixelsPerSecond = 1200f;
+	private const float SmallCursorBrushRadius = 4f;
+	private const float LargeCursorBrushRadius = 20f;
+	private const float SmallCursorZoomScale = 0.5f;
+	private const float CameraHeightSettleToleranceFraction = 0.005f;
+	private const float ReplayCameraZoomSpeed = 15f;
+	private const float CameraPanMarginFraction = 0.15f;
+	private const float CameraPanMaxMarginX = 280f;
+	private const float CameraPanMaxMarginY = 140f;
+	private const float CameraMoveSpeed = 35f;
+	private const float ReplayCameraPanSpeedMultiplier = 8f;
 
 	private enum EditKind
 	{
 		HeightUniform,
 		HeightMacroExact,
+		HeightSmoothExact,
 		HeightExact,
 		PaintUniform,
 		PaintFloodFill,
@@ -59,6 +77,7 @@ public static class TerrainTutorialPlanner
 		public float UniformHeight;
 		public float ExactHeight;
 		public bool Macro;
+		public int Gain;
 		public PaintChannel Channel;
 		public int MaterialSwatch;
 		public TerrainTutorialPatch? RawPatch;
@@ -92,15 +111,99 @@ public static class TerrainTutorialPlanner
 		public float WorldZ;
 	}
 
-	private class TimelineState
+	private struct ToolConfigState
 	{
-		public BuildContext Context = null!;
-		public TerrainTutorialToolConfig CurrentConfig = new();
-		public List<TerrainTutorialEvent> Events = new();
-		public Dictionary<string, double> LastConfigUseTimeByHash = new();
-		public string CurrentModule = "Terrain";
+		public string Tool;
+		public bool BlockMode;
+		public float BlockLevelHeight;
+		public float ExactHeight;
+		public float BrushRadius;
+		public float BrushStrength;
+		public bool Square;
+		public int GroundSwatchIndex;
+		public int CliffSwatchIndex;
+		public int WaterProfileIndex;
+		public float WaterHeight;
+		public string PaintChannel;
+		public string PropTemplate;
+		public float PropRotation;
+		public float PropScale;
+
+		public static ToolConfigState CreateInitial(int defaultCliff)
+		{
+			return new ToolConfigState
+			{
+				Tool = "Raise",
+				BlockMode = false,
+				BlockLevelHeight = 2f,
+				ExactHeight = 0f,
+				BrushRadius = 2f,
+				BrushStrength = 0.5f,
+				Square = true,
+				GroundSwatchIndex = 0,
+				CliffSwatchIndex = defaultCliff,
+				WaterProfileIndex = 0,
+				WaterHeight = 0.9f,
+				PaintChannel = "Both",
+				PropTemplate = string.Empty,
+				PropRotation = 0f,
+				PropScale = 1f
+			};
+		}
+
+		public ulong ComputeHashValue()
+		{
+			return TerrainTutorialToolConfig.ComputeHashValue(
+				Tool,
+				BlockMode,
+				BlockLevelHeight,
+				ExactHeight,
+				BrushRadius,
+				BrushStrength,
+				Square,
+				GroundSwatchIndex,
+				CliffSwatchIndex,
+				WaterProfileIndex,
+				WaterHeight,
+				PaintChannel,
+				PropTemplate,
+				PropRotation,
+				PropScale);
+		}
+
+		public string ComputeHashString()
+		{
+			return ComputeHashValue().ToString("X16", CultureInfo.InvariantCulture);
+		}
+	}
+
+	private struct TimelineSimulation
+	{
+		public ToolConfigState Config;
+		public string CurrentModule;
 		public double Time;
-		public double LastHotkeyTime = double.NegativeInfinity;
+		public double LastHotkeyTime;
+		public double LastConfigAdjustmentTime;
+	}
+
+	private struct TransitionMetrics
+	{
+		public int UxAdjustmentCount;
+		public int HotkeyAdjustmentCount;
+		public bool BrushRadiusChanged;
+	}
+
+	private struct ActionCostBreakdown
+	{
+		public double ScheduleSeconds;
+		public double CursorGlideSeconds;
+		public double UxPointerSeconds;
+		public double CameraPanSeconds;
+		public double CameraZoomSeconds;
+		public int UxAdjustments;
+		public int HotkeyAdjustments;
+
+		public double TotalSeconds => Math.Max(ScheduleSeconds, CursorGlideSeconds + UxPointerSeconds) + CameraPanSeconds + CameraZoomSeconds;
 	}
 
 	private class BuildContext
@@ -121,11 +224,23 @@ public static class TerrainTutorialPlanner
 		public bool[] CliffVisible;
 		public float MapSpan;
 		public double ActionDuration;
+		public double PlaybackSpeed;
 		public TerrainTutorialReplay Replay;
+		public TimelineSimulation Timeline;
 		public CursorState Cursor = new();
 		public int SequenceCounter;
+		public double EstimatedVideoSeconds;
+		public double EstimatedScheduleSeconds;
+		public double EstimatedCursorGlideSeconds;
+		public double EstimatedUxPointerSeconds;
+		public double EstimatedCameraPanSeconds;
+		public double EstimatedCameraZoomSeconds;
+		public int PlannedUxAdjustmentCount;
+		public int PlannedHotkeyAdjustmentCount;
+		public int GroundMatchCount;
+		public int CliffMatchCount;
 
-		public BuildContext(MapFolderTerrain target, string mapName, int apm, double actionDuration)
+		public BuildContext(MapFolderTerrain target, string mapName, int apm, double actionDuration, double playbackSpeed)
 		{
 			Target = target;
 			Width = target.Width;
@@ -134,6 +249,7 @@ public static class TerrainTutorialPlanner
 			VertexCount = Stride * (Depth + 1);
 			DefaultCliff = target.Textures.Count > 1 ? 1 : 0;
 			ActionDuration = actionDuration;
+			PlaybackSpeed = playbackSpeed;
 			TargetHeights = FitFloatArray(target.VertexHeights, VertexCount, 0f);
 			TargetGround = FitIntArray(target.SplatIndices, VertexCount, 0);
 			TargetCliff = FitIntArray(target.CliffSplatIndices, VertexCount, DefaultCliff);
@@ -152,21 +268,38 @@ public static class TerrainTutorialPlanner
 				QuadSize = QuadSize,
 				Apm = apm
 			};
+			Timeline = new TimelineSimulation
+			{
+				Config = ToolConfigState.CreateInitial(DefaultCliff),
+				CurrentModule = "Terrain",
+				Time = actionDuration,
+				LastHotkeyTime = double.NegativeInfinity,
+				LastConfigAdjustmentTime = double.NegativeInfinity
+			};
 		}
 	}
 
-	public static TerrainTutorialReplay Build(MapFolderTerrain target, string mapName, int apm)
+	public static TerrainTutorialReplay Build(MapFolderTerrain target, string mapName, int apm, double playbackSpeed = 1.0)
 	{
 		int clampedApm = Math.Clamp(apm, 30, 400);
 		double actionDuration = Math.Max(0.05, 60.0 / clampedApm);
-		var context = new BuildContext(target, mapName, clampedApm, actionDuration);
+		double clampedPlaybackSpeed = Math.Clamp(playbackSpeed, 0.15, 20.0);
+		var context = new BuildContext(target, mapName, clampedApm, actionDuration, clampedPlaybackSpeed);
 		BuildHeightMacro(context);
 		BuildHeightMicro(context);
 		BuildPaint(context);
 		BuildWater(context);
 		BuildProps(context);
 		BuildPathing(context);
-		FinalizeTimeline(context);
+		MarkHeightDrags(context.Replay.Events);
+		context.Replay.EstimatedScheduleSeconds = context.EstimatedScheduleSeconds;
+		context.Replay.EstimatedCursorGlideSeconds = context.EstimatedCursorGlideSeconds;
+		context.Replay.EstimatedUxPointerSeconds = context.EstimatedUxPointerSeconds;
+		context.Replay.EstimatedCameraPanSeconds = context.EstimatedCameraPanSeconds;
+		context.Replay.EstimatedCameraZoomSeconds = context.EstimatedCameraZoomSeconds;
+		context.Replay.EstimatedVideoSeconds = context.EstimatedVideoSeconds;
+		context.Replay.PlannedUxAdjustmentCount = context.PlannedUxAdjustmentCount;
+		context.Replay.PlannedHotkeyAdjustmentCount = context.PlannedHotkeyAdjustmentCount;
 		return context.Replay;
 	}
 
@@ -235,16 +368,14 @@ public static class TerrainTutorialPlanner
 
 	private static int ChooseCoarseSpan(BuildContext context)
 	{
-		return Math.Clamp(Math.Min(context.Width, context.Depth) / 8, 4, 16);
+		return Math.Clamp(Math.Min(context.Width, context.Depth) / 8, 4, 20);
 	}
 
 	private static void BuildHeightMacro(BuildContext context)
 	{
 		int coarseSpan = ChooseCoarseSpan(context);
-		int mediumSpan = Math.Max(4, coarseSpan / 2);
 		BuildHeightMacroBlocks(context, coarseSpan);
-		BuildHeightMacroBlocks(context, mediumSpan);
-		BuildHeightMacroFine(context, mediumSpan);
+		BuildHeightSmoothCarve(context);
 	}
 
 	private static void BuildHeightMacroBlocks(BuildContext context, int span)
@@ -329,7 +460,8 @@ public static class TerrainTutorialPlanner
 			WorldZ = worldZ,
 			Sequence = NextSequence(context)
 		};
-		AssignDominantMaterials(context, edit);
+		edit.SwatchIndex = 0;
+		edit.CliffSwatchIndex = context.DefaultCliff;
 		return edit;
 	}
 
@@ -421,7 +553,8 @@ public static class TerrainTutorialPlanner
 						WorldZ = worldZ,
 						Sequence = NextSequence(context)
 					};
-					AssignDominantMaterials(context, edit);
+					edit.SwatchIndex = 0;
+		edit.CliffSwatchIndex = context.DefaultCliff;
 					edits.Add(edit);
 					for (int localZ = 0; localZ < nodeHeight; localZ++)
 					{
@@ -511,7 +644,8 @@ public static class TerrainTutorialPlanner
 			WorldZ = worldZ,
 			Sequence = NextSequence(context)
 		};
-		AssignDominantMaterials(context, edit);
+		edit.SwatchIndex = 0;
+		edit.CliffSwatchIndex = context.DefaultCliff;
 		return edit;
 	}
 
@@ -783,13 +917,14 @@ public static class TerrainTutorialPlanner
 			return;
 		}
 
-		List<PlannedEdit> sorted = SortEdits(edits, context.Cursor, context.MapSpan);
+		List<PlannedEdit> sorted = SortEdits(context, edits);
 		foreach (PlannedEdit edit in sorted)
 		{
 			TerrainTutorialPatch? patch = edit.Kind switch
 			{
 				EditKind.HeightUniform => ApplyHeightUniform(context, edit),
 				EditKind.HeightMacroExact => ApplyHeightMacroExact(context, edit),
+				EditKind.HeightSmoothExact => ApplyHeightSmoothExact(context, edit),
 				EditKind.HeightExact => ApplyHeightExact(context, edit),
 				_ => null
 			};
@@ -809,8 +944,6 @@ public static class TerrainTutorialPlanner
 		int nodeHeight = edit.CellDepth + 1;
 		bool[] mask = BuildNodeMask(edit);
 		var heightValues = new float[nodeWidth * nodeHeight];
-		var groundValues = new int[nodeWidth * nodeHeight];
-		var cliffValues = new int[nodeWidth * nodeHeight];
 		bool changed = false;
 		for (int localZ = 0; localZ < nodeHeight; localZ++)
 		{
@@ -821,28 +954,18 @@ public static class TerrainTutorialPlanner
 				int globalVertex = globalZ * context.Stride + globalX;
 				int localVertex = localZ * nodeWidth + localX;
 				heightValues[localVertex] = context.CurrentHeights[globalVertex];
-				groundValues[localVertex] = context.CurrentGround[globalVertex];
-				cliffValues[localVertex] = context.CurrentCliff[globalVertex];
 				if (!mask[localVertex])
 				{
 					continue;
 				}
 
-				int nextGround = context.GroundVisible[globalVertex] ? edit.SwatchIndex : context.CurrentGround[globalVertex];
-				int nextCliff = context.CliffVisible[globalVertex] ? edit.CliffSwatchIndex : context.CurrentCliff[globalVertex];
-				if (MathF.Abs(context.CurrentHeights[globalVertex] - edit.UniformHeight) > 0.0001f
-				    || context.CurrentGround[globalVertex] != nextGround
-				    || context.CurrentCliff[globalVertex] != nextCliff)
+				if (MathF.Abs(context.CurrentHeights[globalVertex] - edit.UniformHeight) > 0.0001f)
 				{
 					changed = true;
 				}
 
 				context.CurrentHeights[globalVertex] = edit.UniformHeight;
-				context.CurrentGround[globalVertex] = nextGround;
-				context.CurrentCliff[globalVertex] = nextCliff;
 				heightValues[localVertex] = edit.UniformHeight;
-				groundValues[localVertex] = nextGround;
-				cliffValues[localVertex] = nextCliff;
 			}
 		}
 
@@ -857,9 +980,7 @@ public static class TerrainTutorialPlanner
 			CellZ = edit.CellZ,
 			CellWidth = edit.CellWidth,
 			CellDepth = edit.CellDepth,
-			VertexHeights = heightValues,
-			GroundMaterials = groundValues,
-			CliffMaterials = cliffValues
+			VertexHeights = heightValues
 		};
 	}
 
@@ -869,8 +990,6 @@ public static class TerrainTutorialPlanner
 		int nodeHeight = edit.CellDepth + 1;
 		bool[] mask = BuildNodeMask(edit);
 		var heightValues = new float[nodeWidth * nodeHeight];
-		var groundValues = new int[nodeWidth * nodeHeight];
-		var cliffValues = new int[nodeWidth * nodeHeight];
 		bool changed = false;
 		for (int localZ = 0; localZ < nodeHeight; localZ++)
 		{
@@ -881,29 +1000,19 @@ public static class TerrainTutorialPlanner
 				int globalVertex = globalZ * context.Stride + globalX;
 				int localVertex = localZ * nodeWidth + localX;
 				heightValues[localVertex] = context.CurrentHeights[globalVertex];
-				groundValues[localVertex] = context.CurrentGround[globalVertex];
-				cliffValues[localVertex] = context.CurrentCliff[globalVertex];
 				if (!mask[localVertex])
 				{
 					continue;
 				}
 
 				float targetHeight = RoundToStep(context.TargetHeights[globalVertex], MacroHeightStep);
-				int nextGround = context.GroundVisible[globalVertex] ? edit.SwatchIndex : context.CurrentGround[globalVertex];
-				int nextCliff = context.CliffVisible[globalVertex] ? edit.CliffSwatchIndex : context.CurrentCliff[globalVertex];
-				if (MathF.Abs(context.CurrentHeights[globalVertex] - targetHeight) > 0.0001f
-				    || context.CurrentGround[globalVertex] != nextGround
-				    || context.CurrentCliff[globalVertex] != nextCliff)
+				if (MathF.Abs(context.CurrentHeights[globalVertex] - targetHeight) > 0.0001f)
 				{
 					changed = true;
 				}
 
 				context.CurrentHeights[globalVertex] = targetHeight;
-				context.CurrentGround[globalVertex] = nextGround;
-				context.CurrentCliff[globalVertex] = nextCliff;
 				heightValues[localVertex] = targetHeight;
-				groundValues[localVertex] = nextGround;
-				cliffValues[localVertex] = nextCliff;
 			}
 		}
 
@@ -918,9 +1027,247 @@ public static class TerrainTutorialPlanner
 			CellZ = edit.CellZ,
 			CellWidth = edit.CellWidth,
 			CellDepth = edit.CellDepth,
-			VertexHeights = heightValues,
-			GroundMaterials = groundValues,
-			CliffMaterials = cliffValues
+			VertexHeights = heightValues
+		};
+	}
+
+	private static void BuildHeightSmoothCarve(BuildContext context)
+	{
+		int maximumSize = Math.Min(20, Math.Min(context.Width, context.Depth));
+		int[] sizes = { maximumSize, Math.Min(16, maximumSize), Math.Min(12, maximumSize), Math.Min(8, maximumSize), Math.Min(6, maximumSize), Math.Min(4, maximumSize), 2, 1 };
+		var rowPrefix = new int[(context.Depth + 1) * (context.Stride + 1)];
+		int lastCenterX = 0;
+		int lastCenterZ = 0;
+		bool hasLastCenter = false;
+		for (int sizeIndex = 0; sizeIndex < sizes.Length; sizeIndex++)
+		{
+			int size = sizes[sizeIndex];
+			if (size < 1 || size > context.Width || size > context.Depth)
+			{
+				continue;
+			}
+
+			if (sizeIndex > 0 && size == sizes[sizeIndex - 1])
+			{
+				continue;
+			}
+
+			bool[] footprintMask = BuildNodeMask(new PlannedEdit
+			{
+				CellX = 0,
+				CellZ = 0,
+				CellWidth = size,
+				CellDepth = size,
+				Square = false
+			});
+			int nodeWidth = size + 1;
+			int nodeHeight = size + 1;
+			int[] rowMinX = new int[nodeHeight];
+			int[] rowMaxX = new int[nodeHeight];
+			for (int localZ = 0; localZ < nodeHeight; localZ++)
+			{
+				rowMinX[localZ] = int.MaxValue;
+				rowMaxX[localZ] = -1;
+				for (int localX = 0; localX < nodeWidth; localX++)
+				{
+					if (!footprintMask[localZ * nodeWidth + localX])
+					{
+						continue;
+					}
+
+					rowMinX[localZ] = Math.Min(rowMinX[localZ], localX);
+					rowMaxX[localZ] = Math.Max(rowMaxX[localZ], localX);
+				}
+			}
+
+			int minimumMismatchCount = size <= 4 ? 1 : Math.Max(2, (size * size) / 12);
+			int candidateStep = size >= 12 ? Math.Max(1, size / 4) : (size >= 6 ? Math.Max(1, size / 3) : 1);
+			int maxCellX = context.Width - size;
+			int maxCellZ = context.Depth - size;
+			int safety = context.VertexCount + 1;
+			while (safety-- > 0)
+			{
+				BuildHeightResidualRowPrefix(context, rowPrefix);
+				int bestCount = 0;
+				int bestCellX = -1;
+				int bestCellZ = -1;
+				long bestDistance = long.MaxValue;
+				for (int cellZ = 0; cellZ <= maxCellZ; cellZ += candidateStep)
+				{
+					int effectiveCellZ = cellZ + candidateStep > maxCellZ ? maxCellZ : cellZ;
+					for (int cellX = 0; cellX <= maxCellX; cellX += candidateStep)
+					{
+						int effectiveCellX = cellX + candidateStep > maxCellX ? maxCellX : cellX;
+						int mismatchCount = CountHeightMismatchInFootprint(rowPrefix, context.Stride + 1, effectiveCellX, effectiveCellZ, rowMinX, rowMaxX);
+						if (mismatchCount <= 0)
+						{
+							continue;
+						}
+
+						long dx = effectiveCellX - lastCenterX;
+						long dz = effectiveCellZ - lastCenterZ;
+						long distance = hasLastCenter ? dx * dx + dz * dz : 0;
+						if (mismatchCount > bestCount || (mismatchCount == bestCount && distance < bestDistance))
+						{
+							bestCount = mismatchCount;
+							bestCellX = effectiveCellX;
+							bestCellZ = effectiveCellZ;
+							bestDistance = distance;
+						}
+					}
+
+					if (effectiveCellZ == maxCellZ)
+					{
+						break;
+					}
+				}
+
+				if (bestCellX < 0 || bestCount < minimumMismatchCount)
+				{
+					break;
+				}
+
+				PlannedEdit edit = CreateHeightSmoothEdit(context, bestCellX, bestCellZ, size, footprintMask);
+				TerrainTutorialPatch? patch = ApplyHeightSmoothExact(context, edit, footprintMask);
+				if (patch == null)
+				{
+					break;
+				}
+
+				EmitPatch(context, edit, patch);
+				UpdateCursor(context.Cursor, edit);
+				lastCenterX = bestCellX + size / 2;
+				lastCenterZ = bestCellZ + size / 2;
+				hasLastCenter = true;
+			}
+		}
+	}
+
+	private static void BuildHeightResidualRowPrefix(BuildContext context, int[] rowPrefix)
+	{
+		int prefixStride = context.Stride + 1;
+		for (int globalZ = 0; globalZ <= context.Depth; globalZ++)
+		{
+			int vertexRow = globalZ * context.Stride;
+			int prefixRow = globalZ * prefixStride;
+			rowPrefix[prefixRow] = 0;
+			for (int globalX = 0; globalX <= context.Width; globalX++)
+			{
+				int vertex = vertexRow + globalX;
+				bool mismatch = MathF.Abs(context.TargetHeights[vertex] - context.CurrentHeights[vertex]) > HeightTolerance;
+				rowPrefix[prefixRow + globalX + 1] = rowPrefix[prefixRow + globalX] + (mismatch ? 1 : 0);
+			}
+		}
+	}
+
+	private static int CountHeightMismatchInFootprint(int[] rowPrefix, int prefixStride, int cellX, int cellZ, int[] rowMinX, int[] rowMaxX)
+	{
+		int count = 0;
+		for (int localZ = 0; localZ < rowMinX.Length; localZ++)
+		{
+			int minX = rowMinX[localZ];
+			if (minX > rowMaxX[localZ])
+			{
+				continue;
+			}
+
+			int prefixRow = (cellZ + localZ) * prefixStride;
+			count += rowPrefix[prefixRow + cellX + rowMaxX[localZ] + 1] - rowPrefix[prefixRow + cellX + minX];
+		}
+
+		return count;
+	}
+
+	private static PlannedEdit CreateHeightSmoothEdit(BuildContext context, int cellX, int cellZ, int size, bool[] footprintMask)
+	{
+		int nodeWidth = size + 1;
+		int nodeHeight = size + 1;
+		float targetSum = 0f;
+		int targetCount = 0;
+		for (int localZ = 0; localZ < nodeHeight; localZ++)
+		{
+			int globalZ = cellZ + localZ;
+			for (int localX = 0; localX < nodeWidth; localX++)
+			{
+				if (!footprintMask[localZ * nodeWidth + localX])
+				{
+					continue;
+				}
+
+				int globalVertex = globalZ * context.Stride + cellX + localX;
+				targetSum += context.TargetHeights[globalVertex];
+				targetCount++;
+			}
+		}
+
+		GetFootprintWorldCenter(context, cellX, cellZ, size, size, out float worldX, out float worldZ);
+		return new PlannedEdit
+		{
+			Kind = EditKind.HeightSmoothExact,
+			Tool = "Smooth",
+			ToolFamily = "Height",
+			BlockMode = false,
+			BlockLevelHeight = 2f,
+			BrushRadius = size,
+			BrushStrength = 0.5f,
+			Square = false,
+			SwatchIndex = -1,
+			CliffSwatchIndex = -1,
+			CellX = cellX,
+			CellZ = cellZ,
+			CellWidth = size,
+			CellDepth = size,
+			WorldX = worldX,
+			WorldY = targetCount > 0 ? targetSum / targetCount : 0f,
+			WorldZ = worldZ,
+			Sequence = NextSequence(context)
+		};
+	}
+
+	private static TerrainTutorialPatch? ApplyHeightSmoothExact(BuildContext context, PlannedEdit edit, bool[]? precomputedMask = null)
+	{
+		int nodeWidth = edit.CellWidth + 1;
+		int nodeHeight = edit.CellDepth + 1;
+		bool[] mask = precomputedMask ?? BuildNodeMask(edit);
+		var values = new float[nodeWidth * nodeHeight];
+		bool changed = false;
+		for (int localZ = 0; localZ < nodeHeight; localZ++)
+		{
+			int globalZ = edit.CellZ + localZ;
+			for (int localX = 0; localX < nodeWidth; localX++)
+			{
+				int globalX = edit.CellX + localX;
+				int globalVertex = globalZ * context.Stride + globalX;
+				int localVertex = localZ * nodeWidth + localX;
+				values[localVertex] = context.CurrentHeights[globalVertex];
+				if (!mask[localVertex])
+				{
+					continue;
+				}
+
+				float targetHeight = context.TargetHeights[globalVertex];
+				if (MathF.Abs(context.CurrentHeights[globalVertex] - targetHeight) > 0.0001f)
+				{
+					changed = true;
+				}
+
+				context.CurrentHeights[globalVertex] = targetHeight;
+				values[localVertex] = targetHeight;
+			}
+		}
+
+		if (!changed)
+		{
+			return null;
+		}
+
+		return new TerrainTutorialPatch
+		{
+			CellX = edit.CellX,
+			CellZ = edit.CellZ,
+			CellWidth = edit.CellWidth,
+			CellDepth = edit.CellDepth,
+			VertexHeights = values
 		};
 	}
 
@@ -981,44 +1328,80 @@ public static class TerrainTutorialPlanner
 		int fineSpan = Math.Max(2, mediumSpan / 2);
 		int[] sizes = { coarseSpan, mediumSpan, fineSpan, 2, 1 };
 		bool[] squareShapes = { true, false, false, true, true };
-		float[] thresholds = { 0.85f, 0.82f, 0.75f, 0.6f, 0.55f };
+		float[] thresholds = { 0.6f, 0.6f, 0.55f, 0.5f, 0.5f };
 		var groundCovered = new bool[context.VertexCount];
 		var cliffCovered = new bool[context.VertexCount];
+		context.GroundMatchCount = 0;
+		context.CliffMatchCount = 0;
 		for (int vertex = 0; vertex < context.VertexCount; vertex++)
 		{
-			groundCovered[vertex] = !context.GroundVisible[vertex] || context.CurrentGround[vertex] == context.TargetGround[vertex];
-			cliffCovered[vertex] = !context.CliffVisible[vertex] || context.CurrentCliff[vertex] == context.TargetCliff[vertex];
+			bool groundMatches = context.CurrentGround[vertex] == context.TargetGround[vertex];
+			bool cliffMatches = context.CurrentCliff[vertex] == context.TargetCliff[vertex];
+			if (groundMatches) context.GroundMatchCount++;
+			if (cliffMatches) context.CliffMatchCount++;
+			groundCovered[vertex] = !context.GroundVisible[vertex] || groundMatches;
+			cliffCovered[vertex] = !context.CliffVisible[vertex] || cliffMatches;
 		}
 
 		int minimumFloodVertices = Math.Max(FloodFillMinimumVertices, coarseSpan * coarseSpan);
 		int[] cursorSizes = { coarseSpan, mediumSpan, fineSpan, 2, 1 };
 		for (int scaleIndex = 0; scaleIndex < sizes.Length; scaleIndex++)
 		{
-			TryApplyFloodFillCandidates(context, PaintChannel.Ground, groundCovered, cursorSizes, minimumFloodVertices);
-			TryApplyFloodFillCandidates(context, PaintChannel.Cliff, cliffCovered, cursorSizes, minimumFloodVertices);
+			if (IsPaintMatchSufficient(context, PaintChannel.Ground) && IsPaintMatchSufficient(context, PaintChannel.Cliff))
+			{
+				break;
+			}
+
+			if (!IsPaintMatchSufficient(context, PaintChannel.Ground))
+			{
+				TryApplyFloodFillCandidates(context, PaintChannel.Ground, groundCovered, cursorSizes, minimumFloodVertices);
+			}
+			if (!IsPaintMatchSufficient(context, PaintChannel.Cliff))
+			{
+				TryApplyFloodFillCandidates(context, PaintChannel.Cliff, cliffCovered, cursorSizes, minimumFloodVertices);
+			}
 			var edits = new List<PlannedEdit>();
-			CollectPaintScaleOps(
-				context,
-				PaintChannel.Ground,
-				sizes[scaleIndex],
-				squareShapes[scaleIndex],
-				thresholds[scaleIndex],
-				groundCovered,
-				edits);
-			CollectPaintScaleOps(
-				context,
-				PaintChannel.Cliff,
-				sizes[scaleIndex],
-				squareShapes[scaleIndex],
-				thresholds[scaleIndex],
-				cliffCovered,
-				edits);
+			if (!IsPaintMatchSufficient(context, PaintChannel.Ground))
+			{
+				CollectPaintScaleOps(
+					context,
+					PaintChannel.Ground,
+					sizes[scaleIndex],
+					squareShapes[scaleIndex],
+					thresholds[scaleIndex],
+					groundCovered,
+					edits);
+			}
+			if (!IsPaintMatchSufficient(context, PaintChannel.Cliff))
+			{
+				CollectPaintScaleOps(
+					context,
+					PaintChannel.Cliff,
+					sizes[scaleIndex],
+					squareShapes[scaleIndex],
+					thresholds[scaleIndex],
+					cliffCovered,
+					edits);
+			}
 			SortAndExecutePaintUniform(context, edits, groundCovered, cliffCovered);
 		}
 
-		TryApplyFloodFillCandidates(context, PaintChannel.Ground, groundCovered, cursorSizes, minimumFloodVertices);
-		TryApplyFloodFillCandidates(context, PaintChannel.Cliff, cliffCovered, cursorSizes, minimumFloodVertices);
+		if (!IsPaintMatchSufficient(context, PaintChannel.Ground))
+		{
+			TryApplyFloodFillCandidates(context, PaintChannel.Ground, groundCovered, cursorSizes, minimumFloodVertices);
+		}
+		if (!IsPaintMatchSufficient(context, PaintChannel.Cliff))
+		{
+			TryApplyFloodFillCandidates(context, PaintChannel.Cliff, cliffCovered, cursorSizes, minimumFloodVertices);
+		}
 		BuildPaintRepair(context, fineSpan, groundCovered, cliffCovered);
+	}
+
+	private static bool IsPaintMatchSufficient(BuildContext context, PaintChannel channel)
+	{
+		int matched = channel == PaintChannel.Ground ? context.GroundMatchCount : context.CliffMatchCount;
+		int threshold = (int)Math.Ceiling(context.VertexCount * 0.985f);
+		return matched >= threshold;
 	}
 
 	private static void TryApplyFloodFillCandidates(
@@ -1037,7 +1420,7 @@ public static class TerrainTutorialPlanner
 		{
 			PlannedEdit? bestEdit = null;
 			List<int>? bestComponent = null;
-			float bestCost = float.MaxValue;
+			double bestCost = double.MaxValue;
 			int bestSequence = int.MaxValue;
 			var visited = new bool[context.VertexCount];
 			for (int startVertex = 0; startVertex < context.VertexCount; startVertex++)
@@ -1136,8 +1519,8 @@ public static class TerrainTutorialPlanner
 					WorldZ = worldZ,
 					Sequence = NextSequence(context)
 				};
-				float cost = CalculateCognitiveCost(edit, context.Cursor, context.MapSpan);
-				if (cost < bestCost - 0.0001f || (MathF.Abs(cost - bestCost) <= 0.0001f && edit.Sequence < bestSequence))
+				double cost = EstimateActionCostSeconds(context, context.Cursor, context.Timeline, edit, out _, out _);
+				if (cost < bestCost - 0.0001 || (Math.Abs(cost - bestCost) <= 0.0001 && edit.Sequence < bestSequence))
 				{
 					bestCost = cost;
 					bestSequence = edit.Sequence;
@@ -1304,8 +1687,22 @@ public static class TerrainTutorialPlanner
 				continue;
 			}
 
+			bool matchedBefore = currentMaterials[vertex] == targetMaterials[vertex];
 			currentMaterials[vertex] = edit.MaterialSwatch;
-			covered[vertex] = targetMaterials[vertex] == edit.MaterialSwatch;
+			bool matchedAfter = currentMaterials[vertex] == targetMaterials[vertex];
+			if (matchedBefore != matchedAfter)
+			{
+				if (edit.Channel == PaintChannel.Ground)
+				{
+					context.GroundMatchCount += matchedAfter ? 1 : -1;
+				}
+				else
+				{
+					context.CliffMatchCount += matchedAfter ? 1 : -1;
+				}
+			}
+
+			covered[vertex] = matchedAfter;
 			changed = true;
 		}
 
@@ -1351,14 +1748,33 @@ public static class TerrainTutorialPlanner
 		int[] repairSizes = { Math.Max(2, fineSpan), 2, 1 };
 		for (int sizeIndex = 0; sizeIndex < repairSizes.Length; sizeIndex++)
 		{
+			bool groundDone = IsPaintMatchSufficient(context, PaintChannel.Ground);
+			bool cliffDone = IsPaintMatchSufficient(context, PaintChannel.Cliff);
+			if (groundDone && cliffDone)
+			{
+				return;
+			}
+
 			int size = repairSizes[sizeIndex];
 			var edits = new List<PlannedEdit>();
-			CollectPaintRepairOps(context, PaintChannel.Ground, size, 0, edits);
-			CollectPaintRepairOps(context, PaintChannel.Cliff, size, context.DefaultCliff, edits);
+			if (!groundDone)
+			{
+				CollectPaintRepairOps(context, PaintChannel.Ground, size, 0, edits);
+			}
+			if (!cliffDone)
+			{
+				CollectPaintRepairOps(context, PaintChannel.Cliff, size, context.DefaultCliff, edits);
+			}
 			SortAndExecutePaintUniform(context, edits, groundCovered, cliffCovered);
 			edits.Clear();
-			CollectPaintRepairOps(context, PaintChannel.Ground, size, -1, edits);
-			CollectPaintRepairOps(context, PaintChannel.Cliff, size, -1, edits);
+			if (!IsPaintMatchSufficient(context, PaintChannel.Ground))
+			{
+				CollectPaintRepairOps(context, PaintChannel.Ground, size, -1, edits);
+			}
+			if (!IsPaintMatchSufficient(context, PaintChannel.Cliff))
+			{
+				CollectPaintRepairOps(context, PaintChannel.Cliff, size, -1, edits);
+			}
 			SortAndExecutePaintUniform(context, edits, groundCovered, cliffCovered);
 		}
 	}
@@ -1599,6 +2015,41 @@ public static class TerrainTutorialPlanner
 					continue;
 				}
 
+				int candidateGain = 0;
+				for (int localZ = 0; localZ < nodeHeight; localZ++)
+				{
+					int globalZ = cellZ + localZ;
+					for (int localX = 0; localX < nodeWidth; localX++)
+					{
+						if (!mask[localZ * nodeWidth + localX])
+						{
+							continue;
+						}
+
+						int globalVertex = globalZ * context.Stride + cellX + localX;
+						if (!IsVertexVisible(context, channel, globalVertex))
+						{
+							continue;
+						}
+
+						int targetMaterial = targetMaterials[globalVertex];
+						int currentMaterial = currentMaterials[globalVertex];
+						if (targetMaterial == dominantMaterial)
+						{
+							if (currentMaterial != dominantMaterial) candidateGain++;
+						}
+						else if (currentMaterial == targetMaterial)
+						{
+							candidateGain--;
+						}
+					}
+				}
+
+				if (candidateGain <= 0)
+				{
+					continue;
+				}
+
 				GetFootprintWorldCenter(context, cellX, cellZ, spanX, spanZ, out float worldX, out float worldZ);
 				var edit = new PlannedEdit
 				{
@@ -1613,6 +2064,7 @@ public static class TerrainTutorialPlanner
 					MaterialSwatch = dominantMaterial,
 					SwatchIndex = dominantMaterial,
 					CliffSwatchIndex = channel == PaintChannel.Cliff ? dominantMaterial : 0,
+					Gain = candidateGain,
 					CellX = cellX,
 					CellZ = cellZ,
 					CellWidth = spanX,
@@ -1651,9 +2103,14 @@ public static class TerrainTutorialPlanner
 			return;
 		}
 
-		List<PlannedEdit> sorted = SortEdits(edits, context.Cursor, context.MapSpan);
+		List<PlannedEdit> sorted = SortEdits(context, edits);
 		foreach (PlannedEdit edit in sorted)
 		{
+			if (IsPaintMatchSufficient(context, edit.Channel))
+			{
+				continue;
+			}
+
 			bool[] covered = edit.Channel == PaintChannel.Ground ? groundCovered : cliffCovered;
 			TerrainTutorialPatch? patch = ApplyPaintUniform(context, edit, covered);
 			if (patch == null)
@@ -1674,8 +2131,9 @@ public static class TerrainTutorialPlanner
 		int nodeWidth = edit.CellWidth + 1;
 		int nodeHeight = edit.CellDepth + 1;
 		bool[] mask = BuildNodeMask(edit);
-		bool canApply = false;
-		for (int localZ = 0; localZ < nodeHeight && !canApply; localZ++)
+		int gained = 0;
+		int lost = 0;
+		for (int localZ = 0; localZ < nodeHeight; localZ++)
 		{
 			int globalZ = edit.CellZ + localZ;
 			for (int localX = 0; localX < nodeWidth; localX++)
@@ -1686,17 +2144,24 @@ public static class TerrainTutorialPlanner
 				}
 
 				int globalVertex = globalZ * context.Stride + edit.CellX + localX;
-				if (IsVertexVisible(context, edit.Channel, globalVertex)
-				    && targetMaterials[globalVertex] == edit.MaterialSwatch
-				    && currentMaterials[globalVertex] != edit.MaterialSwatch)
+				if (!IsVertexVisible(context, edit.Channel, globalVertex))
 				{
-					canApply = true;
-					break;
+					continue;
+				}
+
+				int targetMaterial = targetMaterials[globalVertex];
+				if (targetMaterial == edit.MaterialSwatch)
+				{
+					if (currentMaterials[globalVertex] != edit.MaterialSwatch) gained++;
+				}
+				else if (currentMaterials[globalVertex] == targetMaterial)
+				{
+					lost++;
 				}
 			}
 		}
 
-		if (!canApply)
+		if (gained <= lost)
 		{
 			return null;
 		}
@@ -1716,13 +2181,23 @@ public static class TerrainTutorialPlanner
 					continue;
 				}
 
+				bool matchedBefore = currentMaterials[globalVertex] == targetMaterials[globalVertex];
 				int newMaterial = edit.MaterialSwatch;
-				if (targetMaterials[globalVertex] == newMaterial)
+				currentMaterials[globalVertex] = newMaterial;
+				bool matchedAfter = newMaterial == targetMaterials[globalVertex];
+				if (matchedBefore != matchedAfter)
 				{
-					covered[globalVertex] = true;
+					if (edit.Channel == PaintChannel.Ground)
+					{
+						context.GroundMatchCount += matchedAfter ? 1 : -1;
+					}
+					else
+					{
+						context.CliffMatchCount += matchedAfter ? 1 : -1;
+					}
 				}
 
-				currentMaterials[globalVertex] = newMaterial;
+				covered[globalVertex] = matchedAfter;
 				values[localVertex] = newMaterial;
 			}
 		}
@@ -1838,7 +2313,7 @@ public static class TerrainTutorialPlanner
 			return;
 		}
 
-		List<PlannedEdit> sorted = SortEdits(edits, context.Cursor, context.MapSpan);
+		List<PlannedEdit> sorted = SortEdits(context, edits);
 		foreach (PlannedEdit edit in sorted)
 		{
 			EmitPatch(context, edit, edit.RawPatch);
@@ -1913,10 +2388,10 @@ public static class TerrainTutorialPlanner
 			return;
 		}
 
-		List<PlannedEdit> sorted = SortEdits(edits, context.Cursor, context.MapSpan);
+		List<PlannedEdit> sorted = SortEdits(context, edits);
 		foreach (PlannedEdit edit in sorted)
 		{
-			context.Replay.Events.Add(new TerrainTutorialEvent
+			var rawEvent = new TerrainTutorialEvent
 			{
 				Kind = "prop",
 				Tool = edit.Tool,
@@ -1936,7 +2411,8 @@ public static class TerrainTutorialPlanner
 				WorldY = edit.WorldY,
 				WorldZ = edit.WorldZ,
 				Prop = edit.Prop
-			});
+			};
+			EmitRawEvent(context, rawEvent, edit);
 			UpdateCursor(context.Cursor, edit);
 		}
 	}
@@ -1982,11 +2458,11 @@ public static class TerrainTutorialPlanner
 			UpdateCursor(context.Cursor, edit);
 		}
 
-		context.Replay.Events.Add(new TerrainTutorialEvent
+		EmitRawEvent(context, new TerrainTutorialEvent
 		{
 			Kind = "mode",
 			Tool = "Raise"
-		});
+		}, null);
 	}
 
 	private static void EmitPatch(BuildContext context, PlannedEdit edit, TerrainTutorialPatch? patch)
@@ -2000,13 +2476,7 @@ public static class TerrainTutorialPlanner
 		int cliffSwatchIndex = -1;
 		int waterProfileIndex = -1;
 		string paintChannel = string.Empty;
-		if (edit.Kind == EditKind.HeightUniform || edit.Kind == EditKind.HeightMacroExact)
-		{
-			groundSwatchIndex = edit.SwatchIndex;
-			cliffSwatchIndex = edit.CliffSwatchIndex;
-			paintChannel = "Both";
-		}
-		else if (edit.Tool == "PaintTexture" || edit.Tool == "FloodFill")
+		if (edit.Tool == "PaintTexture" || edit.Tool == "FloodFill")
 		{
 			if (edit.Channel == PaintChannel.Ground)
 			{
@@ -2024,7 +2494,7 @@ public static class TerrainTutorialPlanner
 			waterProfileIndex = edit.SwatchIndex;
 		}
 
-		context.Replay.Events.Add(new TerrainTutorialEvent
+		var rawEvent = new TerrainTutorialEvent
 		{
 			Kind = "patch",
 			Tool = edit.Tool,
@@ -2047,65 +2517,47 @@ public static class TerrainTutorialPlanner
 			WorldY = edit.WorldY,
 			WorldZ = edit.WorldZ,
 			Patch = patch
-		});
+		};
+		EmitRawEvent(context, rawEvent, edit);
 	}
 
-	private static void FinalizeTimeline(BuildContext context)
+	private static void EmitRawEvent(BuildContext context, TerrainTutorialEvent rawEvent, PlannedEdit? edit)
 	{
-		var state = new TimelineState
+		if (edit != null)
 		{
-			Context = context,
-			Time = context.ActionDuration,
-			CurrentConfig = new TerrainTutorialToolConfig
-			{
-				Tool = "Raise",
-				BlockMode = false,
-				BlockLevelHeight = 2f,
-				ExactHeight = 0f,
-				BrushRadius = 2f,
-				BrushStrength = 0.5f,
-				Square = true,
-				GroundSwatchIndex = 0,
-				CliffSwatchIndex = context.DefaultCliff,
-				WaterProfileIndex = 0,
-				WaterHeight = 0.9f,
-				PaintChannel = "Both",
-				PropTemplate = string.Empty,
-				PropRotation = 0f,
-				PropScale = 1f
-			}
-		};
-
-		var rawEvents = new List<TerrainTutorialEvent>(context.Replay.Events);
-		foreach (TerrainTutorialEvent rawEvent in rawEvents)
-		{
-			TerrainTutorialToolConfig targetConfig;
-			if (rawEvent.Kind == "mode")
-			{
-				targetConfig = state.CurrentConfig.Clone();
-				targetConfig.Tool = rawEvent.Tool;
-				TransitionConfig(state, targetConfig);
-				continue;
-			}
-
-			targetConfig = BuildTargetConfig(state.CurrentConfig, rawEvent);
-			TransitionConfig(state, targetConfig);
-			rawEvent.Time = state.Time;
-			rawEvent.ToolConfigHash = state.CurrentConfig.ComputeHash();
-			state.Events.Add(rawEvent);
-			double eventTime = state.Time;
-			if (rawEvent.Tool == "Water")
-			{
-				state.Time = eventTime + Math.Max(state.Context.ActionDuration, WaterBasinDelaySeconds);
-			}
-			else
-			{
-				state.Time = eventTime + state.Context.ActionDuration;
-			}
+			EstimateActionCostSeconds(context, context.Cursor, context.Timeline, edit, out _, out ActionCostBreakdown breakdown);
+			context.EstimatedVideoSeconds += breakdown.TotalSeconds;
+			context.EstimatedScheduleSeconds += breakdown.ScheduleSeconds;
+			context.EstimatedCursorGlideSeconds += breakdown.CursorGlideSeconds;
+			context.EstimatedUxPointerSeconds += breakdown.UxPointerSeconds;
+			context.EstimatedCameraPanSeconds += breakdown.CameraPanSeconds;
+			context.EstimatedCameraZoomSeconds += breakdown.CameraZoomSeconds;
+			context.PlannedUxAdjustmentCount += breakdown.UxAdjustments;
+			context.PlannedHotkeyAdjustmentCount += breakdown.HotkeyAdjustments;
 		}
 
-		context.Replay.Events = state.Events;
-		MarkHeightDrags(context.Replay.Events);
+		if (rawEvent.Kind == "mode")
+		{
+			ToolConfigState targetConfig = context.Timeline.Config;
+			targetConfig.Tool = rawEvent.Tool;
+			RunConfigTransition(context, ref context.Timeline, targetConfig, context.Replay.Events, out _);
+			return;
+		}
+
+		ToolConfigState eventTargetConfig = BuildTargetConfigState(context.Timeline.Config, rawEvent);
+		RunConfigTransition(context, ref context.Timeline, eventTargetConfig, context.Replay.Events, out _);
+		rawEvent.Time = context.Timeline.Time;
+		rawEvent.ToolConfigHash = context.Timeline.Config.ComputeHashString();
+		context.Replay.Events.Add(rawEvent);
+		double eventTime = context.Timeline.Time;
+		if (rawEvent.Tool == "Water")
+		{
+			context.Timeline.Time = eventTime + Math.Max(context.ActionDuration, WaterBasinDelaySeconds);
+		}
+		else
+		{
+			context.Timeline.Time = eventTime + context.ActionDuration;
+		}
 	}
 
 	private static void MarkHeightDrags(List<TerrainTutorialEvent> events)
@@ -2115,7 +2567,7 @@ public static class TerrainTutorialPlanner
 		{
 			TerrainTutorialEvent tutorialEvent = events[index];
 			bool isHeightPatch = tutorialEvent.Kind == "patch"
-				&& tutorialEvent.Tool == "Height"
+				&& (tutorialEvent.Tool == "Height" || tutorialEvent.Tool == "Smooth")
 				&& tutorialEvent.Patch != null;
 			if (!isHeightPatch)
 			{
@@ -2127,7 +2579,7 @@ public static class TerrainTutorialPlanner
 			{
 				TerrainTutorialEvent previous = events[chainLastIndex];
 				bool sameConfig = string.Equals(previous.ToolConfigHash, tutorialEvent.ToolConfigHash, StringComparison.Ordinal);
-				bool sameHeight = MathF.Abs(previous.ExactHeight - tutorialEvent.ExactHeight) <= 0.0001f;
+				bool sameHeight = tutorialEvent.Tool == "Smooth" || MathF.Abs(previous.ExactHeight - tutorialEvent.ExactHeight) <= 0.0001f;
 				bool touching = previous.Patch != null && tutorialEvent.Patch != null && FootprintsTouch(previous.Patch, tutorialEvent.Patch);
 				if (sameConfig && sameHeight && touching)
 				{
@@ -2169,9 +2621,9 @@ public static class TerrainTutorialPlanner
 		return touchesX && touchesZ;
 	}
 
-	private static TerrainTutorialToolConfig BuildTargetConfig(TerrainTutorialToolConfig currentConfig, TerrainTutorialEvent rawEvent)
+	private static ToolConfigState BuildTargetConfigState(ToolConfigState currentConfig, TerrainTutorialEvent rawEvent)
 	{
-		TerrainTutorialToolConfig target = currentConfig.Clone();
+		ToolConfigState target = currentConfig;
 		if (rawEvent.Kind == "prop" || rawEvent.Tool == "PlaceProp")
 		{
 			target.Tool = "PlaceProp";
@@ -2210,7 +2662,6 @@ public static class TerrainTutorialPlanner
 			target.BrushStrength = rawEvent.BrushStrength;
 			target.Square = rawEvent.Square;
 			target.ExactHeight = rawEvent.ExactHeight;
-			target.PaintChannel = "Both";
 			if (rawEvent.GroundSwatchIndex >= 0)
 			{
 				target.GroundSwatchIndex = rawEvent.GroundSwatchIndex;
@@ -2295,337 +2746,445 @@ public static class TerrainTutorialPlanner
 		return target;
 	}
 
-	private static void TransitionConfig(TimelineState state, TerrainTutorialToolConfig target)
+	private static ToolConfigState BuildTargetConfigStateForEdit(ToolConfigState currentConfig, PlannedEdit edit)
 	{
-		if (state.CurrentConfig.Tool != target.Tool)
+		ToolConfigState target = currentConfig;
+		if (edit.Kind == EditKind.Prop || edit.Tool == "PlaceProp")
 		{
-			TerrainTutorialToolConfig next = state.CurrentConfig.Clone();
-			next.Tool = target.Tool;
-			string targetModule = GetToolModule(target.Tool);
-			if (!string.Equals(state.CurrentModule, targetModule, StringComparison.Ordinal)
-			    && ShouldUseUxRoute(state, next, "tool"))
+			target.Tool = "PlaceProp";
+			if (edit.Prop != null)
 			{
-				EmitModuleSwitch(state, targetModule);
+				target.PropTemplate = edit.Prop.TemplateId;
+				target.PropRotation = edit.Prop.RotationY;
+				target.PropScale = edit.Prop.Scale;
+			}
+			else
+			{
+				target.PropTemplate = edit.PropTemplate;
+				target.PropRotation = edit.PropRotation;
+				target.PropScale = edit.PropScale;
 			}
 
-			CommitConfigAdjustment(
-				state,
-				next,
-				"tool",
-				DescribeToolShortcut(target.Tool),
-				GetToolButtonName(target.Tool),
-				"tool",
-				0,
-				0f);
-			state.CurrentModule = targetModule;
+			target.BlockMode = false;
+			target.BlockLevelHeight = 2f;
+			target.BrushRadius = edit.BrushRadius;
+			target.BrushStrength = edit.BrushStrength;
+			target.Square = edit.Square;
+			return target;
 		}
 
-		if (state.CurrentConfig.PaintChannel != target.PaintChannel)
+		target.Tool = edit.Tool;
+		if (edit.Tool == "Height")
 		{
-			TerrainTutorialToolConfig next = state.CurrentConfig.Clone();
-			next.PaintChannel = target.PaintChannel;
-			CommitConfigAdjustment(
-				state,
-				next,
-				"paintChannel",
-				$"Q  Paint surface: {target.PaintChannel}",
-				target.PaintChannel == "Cliff" ? "ChkApplyCliffTexture" : "ChkApplyGroundTexture",
-				"paint_channel",
-				target.PaintChannel == "Cliff" ? 2 : target.PaintChannel == "Both" ? 1 : 0,
-				0f);
+			target.BlockMode = false;
+			target.BlockLevelHeight = 2f;
+			target.BrushRadius = edit.BrushRadius;
+			target.BrushStrength = edit.BrushStrength;
+			target.Square = edit.Square;
+			target.ExactHeight = edit.ExactHeight;
+			target.PaintChannel = "Both";
 		}
-
-		if (state.CurrentConfig.GroundSwatchIndex != target.GroundSwatchIndex)
+		else if (edit.Tool == "Raise" || edit.Tool == "Lower")
 		{
-			TerrainTutorialToolConfig next = state.CurrentConfig.Clone();
-			next.GroundSwatchIndex = target.GroundSwatchIndex;
-			CommitConfigAdjustment(
-				state,
-				next,
-				"groundSwatch",
-				string.Empty,
-				$"Swatch{target.GroundSwatchIndex + 1}",
-				"swatch",
-				target.GroundSwatchIndex,
-				0f);
+			target.BlockMode = false;
+			target.BlockLevelHeight = 2f;
+			target.BrushRadius = edit.BrushRadius;
+			target.BrushStrength = edit.BrushStrength;
+			target.Square = edit.Square;
 		}
-
-		if (state.CurrentConfig.CliffSwatchIndex != target.CliffSwatchIndex)
+		else if (edit.Tool == "PaintTexture")
 		{
-			TerrainTutorialToolConfig next = state.CurrentConfig.Clone();
-			next.CliffSwatchIndex = target.CliffSwatchIndex;
-			CommitConfigAdjustment(
-				state,
-				next,
-				"cliffSwatch",
-				string.Empty,
-				$"Swatch{target.CliffSwatchIndex + 1}",
-				"swatch",
-				target.CliffSwatchIndex,
-				0f);
+			target.BlockMode = false;
+			target.BlockLevelHeight = 2f;
+			target.BrushRadius = edit.BrushRadius;
+			target.BrushStrength = edit.BrushStrength;
+			target.Square = edit.Square;
+			if (edit.Channel == PaintChannel.Ground)
+			{
+				target.GroundSwatchIndex = edit.MaterialSwatch;
+				target.PaintChannel = "Ground";
+			}
+			else
+			{
+				target.CliffSwatchIndex = edit.MaterialSwatch;
+				target.PaintChannel = "Cliff";
+			}
 		}
-
-		if (MathF.Abs(state.CurrentConfig.BrushRadius - target.BrushRadius) > 0.0001f)
+		else if (edit.Tool == "FloodFill")
 		{
-			TerrainTutorialToolConfig next = state.CurrentConfig.Clone();
-			next.BrushRadius = target.BrushRadius;
-			CommitConfigAdjustment(
-				state,
-				next,
-				"brushRadius",
-				$"Shift + MouseWheel / [ ]  Brush size: {FormatDisplayNumber(target.BrushRadius)}",
-				"SldBrushSize",
-				"slider",
-				-1,
-				target.BrushRadius);
+			if (edit.Channel == PaintChannel.Ground)
+			{
+				target.GroundSwatchIndex = edit.MaterialSwatch;
+			}
+			else
+			{
+				target.CliffSwatchIndex = edit.MaterialSwatch;
+			}
 		}
-
-		if (MathF.Abs(state.CurrentConfig.BrushStrength - target.BrushStrength) > 0.0001f)
+		else if (edit.Tool == "Water")
 		{
-			TerrainTutorialToolConfig next = state.CurrentConfig.Clone();
-			next.BrushStrength = target.BrushStrength;
-			CommitConfigAdjustment(
-				state,
-				next,
-				"brushStrength",
-				$"Ctrl + MouseWheel / - =  Brush strength: {FormatDisplayNumber(target.BrushStrength)}",
-				"SldBrushStrength",
-				"slider",
-				-1,
-				target.BrushStrength);
+			target.BlockMode = false;
+			target.BlockLevelHeight = 2f;
+			target.BrushRadius = edit.BrushRadius;
+			target.BrushStrength = edit.BrushStrength;
+			target.Square = edit.Square;
+			if (edit.SwatchIndex >= 0)
+			{
+				target.WaterProfileIndex = edit.SwatchIndex;
+			}
 		}
-
-		if (state.CurrentConfig.Square != target.Square)
+		else if (edit.Tool == "PaintPathing")
 		{
-			TerrainTutorialToolConfig next = state.CurrentConfig.Clone();
-			next.Square = target.Square;
-			CommitConfigAdjustment(
-				state,
-				next,
-				"square",
-				$"B  Brush shape: {(target.Square ? "Square" : "Circle")}",
-				"BtnBrushShape",
-				"brush_shape",
-				-1,
-				target.Square ? 1f : 0f);
-		}
-
-		if (state.CurrentConfig.BlockMode != target.BlockMode)
-		{
-			TerrainTutorialToolConfig next = state.CurrentConfig.Clone();
-			next.BlockMode = target.BlockMode;
-			CommitConfigAdjustment(
-				state,
-				next,
-				"blockMode",
-				$"M  Block mode: {(target.BlockMode ? "On" : "Off")}",
-				"ChkBlockMode",
-				"toggle",
-				-1,
-				target.BlockMode ? 1f : 0f);
-		}
-
-		if (MathF.Abs(state.CurrentConfig.BlockLevelHeight - target.BlockLevelHeight) > 0.0001f)
-		{
-			TerrainTutorialToolConfig next = state.CurrentConfig.Clone();
-			next.BlockLevelHeight = target.BlockLevelHeight;
-			CommitConfigAdjustment(
-				state,
-				next,
-				"blockLevelHeight",
-				$"Alt + MouseWheel  Block step: {FormatDisplayNumber(target.BlockLevelHeight)}m",
-				"SldBlockStep",
-				"slider",
-				-1,
-				target.BlockLevelHeight);
-		}
-
-		if (MathF.Abs(state.CurrentConfig.ExactHeight - target.ExactHeight) > 0.0001f)
-		{
-			TerrainTutorialToolConfig next = state.CurrentConfig.Clone();
-			next.ExactHeight = target.ExactHeight;
-			CommitConfigAdjustment(
-				state,
-				next,
-				"exactHeight",
-				$"Alt + MouseWheel  Height: {FormatDisplayNumber(target.ExactHeight)}m",
-				"SldHeight",
-				"slider",
-				-1,
-				target.ExactHeight);
-		}
-
-		if (state.CurrentConfig.WaterProfileIndex != target.WaterProfileIndex)
-		{
-			TerrainTutorialToolConfig next = state.CurrentConfig.Clone();
-			next.WaterProfileIndex = target.WaterProfileIndex;
-			CommitConfigAdjustment(
-				state,
-				next,
-				"waterProfile",
-				string.Empty,
-				"OptWaterMode",
-				"water_profile",
-				target.WaterProfileIndex,
-				0f);
-		}
-
-		if (!string.Equals(state.CurrentConfig.PropTemplate, target.PropTemplate, StringComparison.Ordinal))
-		{
-			TerrainTutorialToolConfig next = state.CurrentConfig.Clone();
-			next.PropTemplate = target.PropTemplate;
-			CommitConfigAdjustment(
-				state,
-				next,
-				"propTemplate",
-				string.Empty,
-				"OptCategoryItems",
-				"prop_template",
-				0,
-				0f);
-		}
-
-		if (MathF.Abs(state.CurrentConfig.PropRotation - target.PropRotation) > 0.0001f)
-		{
-			TerrainTutorialToolConfig next = state.CurrentConfig.Clone();
-			next.PropRotation = target.PropRotation;
-			CommitConfigAdjustment(
-				state,
-				next,
-				"propRotation",
-				$"Shift + MouseWheel  Rotation: {FormatDisplayNumber(target.PropRotation)} deg",
-				"SldPlacementRotate",
-				"slider",
-				-1,
-				target.PropRotation);
-		}
-
-		if (MathF.Abs(state.CurrentConfig.PropScale - target.PropScale) > 0.0001f)
-		{
-			TerrainTutorialToolConfig next = state.CurrentConfig.Clone();
-			next.PropScale = target.PropScale;
-			CommitConfigAdjustment(
-				state,
-				next,
-				"propScale",
-				$"Alt + MouseWheel  Scale: {FormatDisplayNumber(target.PropScale)}x",
-				"SldPlacementScale",
-				"slider",
-				-1,
-				target.PropScale);
-		}
-	}
-
-	private static void EmitModuleSwitch(TimelineState state, string module)
-	{
-		double actionTime = state.Time + UxAdjustmentDuration;
-		state.Events.Add(new TerrainTutorialEvent
-		{
-			Kind = "module",
-			Time = actionTime,
-			ToolConfigHash = state.CurrentConfig.ComputeHash(),
-			Module = module,
-			AdjustmentField = "module",
-			AdjustmentRoute = "ux",
-			UxControlName = "OptModule",
-			UxAction = "module",
-			SwatchIndex = -1,
-			GroundSwatchIndex = -1,
-			CliffSwatchIndex = -1,
-			WaterProfileIndex = -1,
-			PaintChannel = string.Empty
-		});
-		state.Time = actionTime + state.Context.ActionDuration;
-		state.CurrentModule = module;
-	}
-
-	private static bool ShouldUseUxRoute(
-		TimelineState state,
-		TerrainTutorialToolConfig nextConfig,
-		string field)
-	{
-		if (!FieldHasHotkey(field))
-		{
-			return true;
-		}
-
-		if (field == "tool" && string.IsNullOrEmpty(DescribeToolShortcut(nextConfig.Tool)))
-		{
-			return true;
-		}
-
-		string hash = nextConfig.ComputeHash();
-		if (!state.LastConfigUseTimeByHash.TryGetValue(hash, out double lastUseTime))
-		{
-			return true;
-		}
-
-		return state.Time - lastUseTime > ToolConfigUxDebounceSeconds;
-	}
-
-	private static void CommitConfigAdjustment(
-		TimelineState state,
-		TerrainTutorialToolConfig nextConfig,
-		string field,
-		string hotkeyLabel,
-		string uxControlName,
-		string uxAction,
-		int uxIndex,
-		float uxValue)
-	{
-		string hash = nextConfig.ComputeHash();
-		bool hasHotkey = FieldHasHotkey(field) && (field != "tool" || !string.IsNullOrEmpty(hotkeyLabel));
-		bool useUx = ShouldUseUxRoute(state, nextConfig, field);
-
-		double actionTime;
-		var adjustmentEvent = new TerrainTutorialEvent
-		{
-			Kind = "tool_adjust",
-			Tool = nextConfig.Tool,
-			ToolConfigHash = hash,
-			AdjustmentField = field,
-			AdjustmentRoute = useUx ? "ux" : "hotkey",
-			HotkeyLabel = hasHotkey ? hotkeyLabel : string.Empty,
-			UxControlName = useUx ? uxControlName : string.Empty,
-			UxAction = useUx ? uxAction : string.Empty,
-			UxIndex = useUx ? uxIndex : -1,
-			UxValue = uxValue,
-			SwatchIndex = -1,
-			GroundSwatchIndex = nextConfig.GroundSwatchIndex,
-			CliffSwatchIndex = nextConfig.CliffSwatchIndex,
-			WaterProfileIndex = nextConfig.WaterProfileIndex,
-			WaterHeight = nextConfig.WaterHeight,
-			PaintChannel = nextConfig.PaintChannel,
-			BrushRadius = nextConfig.BrushRadius,
-			BrushStrength = nextConfig.BrushStrength,
-			Square = nextConfig.Square,
-			BlockMode = nextConfig.BlockMode,
-			BlockLevelHeight = nextConfig.BlockLevelHeight,
-			ExactHeight = nextConfig.ExactHeight,
-			PropTemplate = nextConfig.PropTemplate,
-			PropRotation = nextConfig.PropRotation,
-			PropScale = nextConfig.PropScale
-		};
-		if (useUx)
-		{
-			actionTime = state.Time + UxAdjustmentDuration;
-			adjustmentEvent.Time = actionTime;
-			state.Events.Add(adjustmentEvent);
-			state.LastConfigUseTimeByHash[hash] = actionTime;
-			state.Time = actionTime + state.Context.ActionDuration;
+			target.BlockMode = false;
+			target.BlockLevelHeight = 2f;
+			target.BrushRadius = edit.BrushRadius;
+			target.BrushStrength = edit.BrushStrength;
+			target.Square = edit.Square;
 		}
 		else
 		{
-			double earliestHotkeyTime = state.LastHotkeyTime + HotkeyLabelThrottleSeconds;
-			actionTime = Math.Max(state.Time, earliestHotkeyTime);
-			adjustmentEvent.Time = actionTime;
-			state.Events.Add(adjustmentEvent);
-			state.LastHotkeyTime = actionTime;
-			state.LastConfigUseTimeByHash[hash] = actionTime;
-			state.Time = actionTime + state.Context.ActionDuration;
+			target.BlockMode = edit.BlockMode;
+			target.BlockLevelHeight = edit.BlockLevelHeight;
+			target.BrushRadius = edit.BrushRadius;
+			target.BrushStrength = edit.BrushStrength;
+			target.Square = edit.Square;
 		}
 
-		state.CurrentConfig = nextConfig;
+		return target;
+	}
+
+	private static TransitionMetrics RunConfigTransition(
+		BuildContext context,
+		ref TimelineSimulation timeline,
+		ToolConfigState target,
+		List<TerrainTutorialEvent>? events,
+		out TransitionMetrics metrics)
+	{
+		metrics = default;
+		if (timeline.Config.Tool != target.Tool)
+		{
+			string hotkeyLabel = DescribeToolShortcut(target.Tool);
+			bool hasHotkey = FieldHasHotkey("tool") && !string.IsNullOrEmpty(hotkeyLabel);
+			bool useUx = ShouldUseUxRoute(timeline.Time, timeline.LastConfigAdjustmentTime, hasHotkey);
+			string targetModule = GetToolModule(target.Tool);
+			if (!string.Equals(timeline.CurrentModule, targetModule, StringComparison.Ordinal) && useUx)
+			{
+				EmitModuleSwitch(context, ref timeline, targetModule, events, ref metrics);
+			}
+
+			ToolConfigState next = timeline.Config;
+			next.Tool = target.Tool;
+			CommitTransitionField(context, ref timeline, next, "tool", useUx, events, ref metrics);
+			timeline.CurrentModule = targetModule;
+		}
+
+		if (timeline.Config.PaintChannel != target.PaintChannel)
+		{
+			ToolConfigState next = timeline.Config;
+			next.PaintChannel = target.PaintChannel;
+			CommitTransitionField(context, ref timeline, next, "paintChannel", null, events, ref metrics);
+		}
+
+		if (timeline.Config.GroundSwatchIndex != target.GroundSwatchIndex)
+		{
+			ToolConfigState next = timeline.Config;
+			next.GroundSwatchIndex = target.GroundSwatchIndex;
+			CommitTransitionField(context, ref timeline, next, "groundSwatch", null, events, ref metrics);
+		}
+
+		if (timeline.Config.CliffSwatchIndex != target.CliffSwatchIndex)
+		{
+			ToolConfigState next = timeline.Config;
+			next.CliffSwatchIndex = target.CliffSwatchIndex;
+			CommitTransitionField(context, ref timeline, next, "cliffSwatch", null, events, ref metrics);
+		}
+
+		if (MathF.Abs(timeline.Config.BrushRadius - target.BrushRadius) > 0.0001f)
+		{
+			ToolConfigState next = timeline.Config;
+			next.BrushRadius = target.BrushRadius;
+			CommitTransitionField(context, ref timeline, next, "brushRadius", null, events, ref metrics);
+		}
+
+		if (MathF.Abs(timeline.Config.BrushStrength - target.BrushStrength) > 0.0001f)
+		{
+			ToolConfigState next = timeline.Config;
+			next.BrushStrength = target.BrushStrength;
+			CommitTransitionField(context, ref timeline, next, "brushStrength", null, events, ref metrics);
+		}
+
+		if (timeline.Config.Square != target.Square)
+		{
+			ToolConfigState next = timeline.Config;
+			next.Square = target.Square;
+			CommitTransitionField(context, ref timeline, next, "square", null, events, ref metrics);
+		}
+
+		if (timeline.Config.BlockMode != target.BlockMode)
+		{
+			ToolConfigState next = timeline.Config;
+			next.BlockMode = target.BlockMode;
+			CommitTransitionField(context, ref timeline, next, "blockMode", null, events, ref metrics);
+		}
+
+		if (MathF.Abs(timeline.Config.BlockLevelHeight - target.BlockLevelHeight) > 0.0001f)
+		{
+			ToolConfigState next = timeline.Config;
+			next.BlockLevelHeight = target.BlockLevelHeight;
+			CommitTransitionField(context, ref timeline, next, "blockLevelHeight", null, events, ref metrics);
+		}
+
+		if (MathF.Abs(timeline.Config.ExactHeight - target.ExactHeight) > 0.0001f)
+		{
+			ToolConfigState next = timeline.Config;
+			next.ExactHeight = target.ExactHeight;
+			CommitTransitionField(context, ref timeline, next, "exactHeight", null, events, ref metrics);
+		}
+
+		if (timeline.Config.WaterProfileIndex != target.WaterProfileIndex)
+		{
+			ToolConfigState next = timeline.Config;
+			next.WaterProfileIndex = target.WaterProfileIndex;
+			CommitTransitionField(context, ref timeline, next, "waterProfile", null, events, ref metrics);
+		}
+
+		if (!string.Equals(timeline.Config.PropTemplate, target.PropTemplate, StringComparison.Ordinal))
+		{
+			ToolConfigState next = timeline.Config;
+			next.PropTemplate = target.PropTemplate;
+			CommitTransitionField(context, ref timeline, next, "propTemplate", null, events, ref metrics);
+		}
+
+		if (MathF.Abs(timeline.Config.PropRotation - target.PropRotation) > 0.0001f)
+		{
+			ToolConfigState next = timeline.Config;
+			next.PropRotation = target.PropRotation;
+			CommitTransitionField(context, ref timeline, next, "propRotation", null, events, ref metrics);
+		}
+
+		if (MathF.Abs(timeline.Config.PropScale - target.PropScale) > 0.0001f)
+		{
+			ToolConfigState next = timeline.Config;
+			next.PropScale = target.PropScale;
+			CommitTransitionField(context, ref timeline, next, "propScale", null, events, ref metrics);
+		}
+
+		return metrics;
+	}
+
+	private static void EmitModuleSwitch(
+		BuildContext context,
+		ref TimelineSimulation timeline,
+		string module,
+		List<TerrainTutorialEvent>? events,
+		ref TransitionMetrics metrics)
+	{
+		double actionTime = timeline.Time + UxAdjustmentDuration;
+		if (events != null)
+		{
+			events.Add(new TerrainTutorialEvent
+			{
+				Kind = "module",
+				Time = actionTime,
+				ToolConfigHash = timeline.Config.ComputeHashString(),
+				Module = module,
+				AdjustmentField = "module",
+				AdjustmentRoute = "ux",
+				UxControlName = "OptModule",
+				UxAction = "module",
+				SwatchIndex = -1,
+				GroundSwatchIndex = -1,
+				CliffSwatchIndex = -1,
+				WaterProfileIndex = -1,
+				PaintChannel = string.Empty
+			});
+		}
+
+		timeline.LastConfigAdjustmentTime = actionTime;
+		timeline.Time = actionTime + context.ActionDuration;
+		timeline.CurrentModule = module;
+		metrics.UxAdjustmentCount++;
+	}
+
+	private static bool ShouldUseUxRoute(double currentTime, double lastConfigAdjustmentTime, bool hasHotkey)
+	{
+		if (!hasHotkey)
+		{
+			return true;
+		}
+
+		return currentTime - lastConfigAdjustmentTime > ToolConfigUxDebounceSeconds;
+	}
+
+	private static void CommitTransitionField(
+		BuildContext context,
+		ref TimelineSimulation timeline,
+		ToolConfigState nextConfig,
+		string field,
+		bool? forcedUseUx,
+		List<TerrainTutorialEvent>? events,
+		ref TransitionMetrics metrics)
+	{
+		string toolShortcut = field == "tool" ? DescribeToolShortcut(nextConfig.Tool) : string.Empty;
+		bool hasHotkey = FieldHasHotkey(field) && (field != "tool" || !string.IsNullOrEmpty(toolShortcut));
+		bool useUx = forcedUseUx ?? ShouldUseUxRoute(timeline.Time, timeline.LastConfigAdjustmentTime, hasHotkey);
+		double actionTime;
+		if (useUx)
+		{
+			actionTime = timeline.Time + UxAdjustmentDuration;
+			timeline.LastConfigAdjustmentTime = actionTime;
+			timeline.Time = actionTime + context.ActionDuration;
+			metrics.UxAdjustmentCount++;
+		}
+		else
+		{
+			double earliestHotkeyTime = timeline.LastHotkeyTime + HotkeyLabelThrottleSeconds;
+			actionTime = Math.Max(timeline.Time, earliestHotkeyTime);
+			timeline.LastHotkeyTime = actionTime;
+			timeline.LastConfigAdjustmentTime = actionTime;
+			timeline.Time = actionTime + context.ActionDuration;
+			metrics.HotkeyAdjustmentCount++;
+		}
+
+		if (events != null)
+		{
+			GetTransitionMetadata(field, nextConfig, out string hotkeyLabel, out string uxControlName, out string uxAction, out int uxIndex, out float uxValue);
+			events.Add(new TerrainTutorialEvent
+			{
+				Kind = "tool_adjust",
+				Time = actionTime,
+				Tool = nextConfig.Tool,
+				ToolConfigHash = nextConfig.ComputeHashString(),
+				AdjustmentField = field,
+				AdjustmentRoute = useUx ? "ux" : "hotkey",
+				HotkeyLabel = hasHotkey ? hotkeyLabel : string.Empty,
+				UxControlName = useUx ? uxControlName : string.Empty,
+				UxAction = useUx ? uxAction : string.Empty,
+				UxIndex = useUx ? uxIndex : -1,
+				UxValue = uxValue,
+				SwatchIndex = -1,
+				GroundSwatchIndex = nextConfig.GroundSwatchIndex,
+				CliffSwatchIndex = nextConfig.CliffSwatchIndex,
+				WaterProfileIndex = nextConfig.WaterProfileIndex,
+				WaterHeight = nextConfig.WaterHeight,
+				PaintChannel = nextConfig.PaintChannel,
+				BrushRadius = nextConfig.BrushRadius,
+				BrushStrength = nextConfig.BrushStrength,
+				Square = nextConfig.Square,
+				BlockMode = nextConfig.BlockMode,
+				BlockLevelHeight = nextConfig.BlockLevelHeight,
+				ExactHeight = nextConfig.ExactHeight,
+				PropTemplate = nextConfig.PropTemplate,
+				PropRotation = nextConfig.PropRotation,
+				PropScale = nextConfig.PropScale
+			});
+		}
+
+		if (field == "brushRadius")
+		{
+			metrics.BrushRadiusChanged = true;
+		}
+
+		timeline.Config = nextConfig;
+	}
+
+	private static void GetTransitionMetadata(
+		string field,
+		ToolConfigState nextConfig,
+		out string hotkeyLabel,
+		out string uxControlName,
+		out string uxAction,
+		out int uxIndex,
+		out float uxValue)
+	{
+		hotkeyLabel = string.Empty;
+		uxControlName = string.Empty;
+		uxAction = string.Empty;
+		uxIndex = -1;
+		uxValue = 0f;
+		switch (field)
+		{
+			case "tool":
+				hotkeyLabel = DescribeToolShortcut(nextConfig.Tool);
+				uxControlName = GetToolButtonName(nextConfig.Tool);
+				uxAction = "tool";
+				uxIndex = 0;
+				break;
+			case "paintChannel":
+				hotkeyLabel = $"Q  Paint surface: {nextConfig.PaintChannel}";
+				uxControlName = nextConfig.PaintChannel == "Cliff" ? "ChkApplyCliffTexture" : "ChkApplyGroundTexture";
+				uxAction = "paint_channel";
+				uxIndex = nextConfig.PaintChannel == "Cliff" ? 2 : nextConfig.PaintChannel == "Both" ? 1 : 0;
+				break;
+			case "groundSwatch":
+				uxControlName = $"Swatch{nextConfig.GroundSwatchIndex + 1}";
+				uxAction = "swatch";
+				uxIndex = nextConfig.GroundSwatchIndex;
+				break;
+			case "cliffSwatch":
+				uxControlName = $"Swatch{nextConfig.CliffSwatchIndex + 1}";
+				uxAction = "swatch";
+				uxIndex = nextConfig.CliffSwatchIndex;
+				break;
+			case "brushRadius":
+				hotkeyLabel = $"Shift + MouseWheel / [ ]  Brush size: {FormatDisplayNumber(nextConfig.BrushRadius)}";
+				uxControlName = "SldBrushSize";
+				uxAction = "slider";
+				uxValue = nextConfig.BrushRadius;
+				break;
+			case "brushStrength":
+				hotkeyLabel = $"Ctrl + MouseWheel / - =  Brush strength: {FormatDisplayNumber(nextConfig.BrushStrength)}";
+				uxControlName = "SldBrushStrength";
+				uxAction = "slider";
+				uxValue = nextConfig.BrushStrength;
+				break;
+			case "square":
+				hotkeyLabel = $"B  Brush shape: {(nextConfig.Square ? "Square" : "Circle")}";
+				uxControlName = "BtnBrushShape";
+				uxAction = "brush_shape";
+				uxValue = nextConfig.Square ? 1f : 0f;
+				break;
+			case "blockMode":
+				hotkeyLabel = $"M  Block mode: {(nextConfig.BlockMode ? "On" : "Off")}";
+				uxControlName = "ChkBlockMode";
+				uxAction = "toggle";
+				uxValue = nextConfig.BlockMode ? 1f : 0f;
+				break;
+			case "blockLevelHeight":
+				hotkeyLabel = $"Alt + MouseWheel  Block step: {FormatDisplayNumber(nextConfig.BlockLevelHeight)}m";
+				uxControlName = "SldBlockStep";
+				uxAction = "slider";
+				uxValue = nextConfig.BlockLevelHeight;
+				break;
+			case "exactHeight":
+				hotkeyLabel = $"Alt + MouseWheel  Height: {FormatDisplayNumber(nextConfig.ExactHeight)}m";
+				uxControlName = "SldHeight";
+				uxAction = "slider";
+				uxValue = nextConfig.ExactHeight;
+				break;
+			case "waterProfile":
+				uxControlName = "OptWaterMode";
+				uxAction = "water_profile";
+				uxIndex = nextConfig.WaterProfileIndex;
+				break;
+			case "propTemplate":
+				uxControlName = "OptCategoryItems";
+				uxAction = "prop_template";
+				uxIndex = 0;
+				break;
+			case "propRotation":
+				hotkeyLabel = $"Shift + MouseWheel  Rotation: {FormatDisplayNumber(nextConfig.PropRotation)} deg";
+				uxControlName = "SldPlacementRotate";
+				uxAction = "slider";
+				uxValue = nextConfig.PropRotation;
+				break;
+			case "propScale":
+				hotkeyLabel = $"Alt + MouseWheel  Scale: {FormatDisplayNumber(nextConfig.PropScale)}x";
+				uxControlName = "SldPlacementScale";
+				uxAction = "slider";
+				uxValue = nextConfig.PropScale;
+				break;
+		}
 	}
 
 	private static string GetToolModule(string tool)
@@ -2696,7 +3255,7 @@ public static class TerrainTutorialPlanner
 		};
 	}
 
-	private static List<PlannedEdit> SortEdits(List<PlannedEdit> edits, CursorState cursor, float mapSpan)
+	private static List<PlannedEdit> SortEdits(BuildContext context, List<PlannedEdit> edits)
 	{
 		var result = new List<PlannedEdit>(edits.Count);
 		if (edits.Count == 0)
@@ -2704,13 +3263,15 @@ public static class TerrainTutorialPlanner
 			return result;
 		}
 
-		CursorState working = CloneCursor(cursor);
+		CursorState workingCursor = CloneCursor(context.Cursor);
+		TimelineSimulation workingTimeline = context.Timeline;
 		var used = new bool[edits.Count];
 		for (int step = 0; step < edits.Count; step++)
 		{
 			int bestIndex = -1;
-			float bestCost = float.MaxValue;
+			double bestCost = double.MaxValue;
 			int bestSequence = int.MaxValue;
+			TimelineSimulation bestTimeline = workingTimeline;
 			for (int index = 0; index < edits.Count; index++)
 			{
 				if (used[index])
@@ -2718,18 +3279,20 @@ public static class TerrainTutorialPlanner
 					continue;
 				}
 
-				float cost = CalculateCognitiveCost(edits[index], working, mapSpan);
-				if (cost < bestCost - 0.0001f || (MathF.Abs(cost - bestCost) <= 0.0001f && edits[index].Sequence < bestSequence))
+				double cost = EstimateActionCostSeconds(context, workingCursor, workingTimeline, edits[index], out TimelineSimulation candidateTimeline, out _);
+				if (cost < bestCost - 0.0001 || (Math.Abs(cost - bestCost) <= 0.0001 && edits[index].Sequence < bestSequence))
 				{
 					bestIndex = index;
 					bestCost = cost;
 					bestSequence = edits[index].Sequence;
+					bestTimeline = candidateTimeline;
 				}
 			}
 
 			used[bestIndex] = true;
 			result.Add(edits[bestIndex]);
-			UpdateCursor(working, edits[bestIndex]);
+			UpdateCursor(workingCursor, edits[bestIndex]);
+			workingTimeline = bestTimeline;
 		}
 
 		return result;
@@ -2776,12 +3339,6 @@ public static class TerrainTutorialPlanner
 		}
 		else if (edit.ToolFamily == "Height")
 		{
-			if (edit.Kind == EditKind.HeightUniform || edit.Kind == EditKind.HeightMacroExact)
-			{
-				cursor.SwatchIndex = edit.SwatchIndex;
-				cursor.CliffSwatchIndex = edit.CliffSwatchIndex;
-				cursor.Channel = PaintChannel.Both;
-			}
 		}
 		else if (edit.ToolFamily == "Water")
 		{
@@ -2798,101 +3355,143 @@ public static class TerrainTutorialPlanner
 		cursor.WorldZ = edit.WorldZ;
 	}
 
-	private static float CalculateCognitiveCost(PlannedEdit edit, CursorState cursor, float mapSpan)
+	private static double EstimateActionCostSeconds(
+		BuildContext context,
+		CursorState cursor,
+		in TimelineSimulation timelineBefore,
+		PlannedEdit edit,
+		out TimelineSimulation timelineAfter,
+		out ActionCostBreakdown breakdown)
 	{
-		float dx = edit.WorldX - cursor.WorldX;
-		float dz = edit.WorldZ - cursor.WorldZ;
-		float normalizedDistance = MathF.Sqrt(dx * dx + dz * dz) / MathF.Max(1f, mapSpan);
-		normalizedDistance = MathF.Min(normalizedDistance, 1.5f);
-		float cost = MathF.Pow(normalizedDistance, 0.75f) * 9f;
-		if (!cursor.HasState)
+		TimelineSimulation simulation = timelineBefore;
+		ToolConfigState targetConfig = BuildTargetConfigStateForEdit(simulation.Config, edit);
+		double transitionStartTime = simulation.Time;
+		RunConfigTransition(context, ref simulation, targetConfig, null, out TransitionMetrics transitionMetrics);
+		timelineAfter = simulation;
+		double rawEventDuration = edit.Kind == EditKind.Water
+			? Math.Max(context.ActionDuration, WaterBasinDelaySeconds)
+			: context.ActionDuration;
+		double authoredSeconds = simulation.Time - transitionStartTime + rawEventDuration;
+		double scheduleSeconds = authoredSeconds / context.PlaybackSpeed;
+		float startZoomHeight = ComputeCursorZoomHeight(context, timelineBefore.Config.BrushRadius);
+		float endZoomHeight = ComputeCursorZoomHeight(context, simulation.Config.BrushRadius);
+		double zoomSeconds = EstimateCameraZoomSeconds(startZoomHeight, endZoomHeight);
+		float referenceX = cursor.HasState ? cursor.WorldX : 0f;
+		float referenceZ = cursor.HasState ? cursor.WorldZ : 0f;
+		double dx = edit.WorldX - referenceX;
+		double dz = edit.WorldZ - referenceZ;
+		double cursorGlideSeconds = EstimateCursorGlideSeconds(dx, dz, endZoomHeight);
+		double panSeconds = EstimateCameraPanSeconds(context, dx, dz, endZoomHeight);
+		double uxPointerSeconds = transitionMetrics.UxAdjustmentCount > 0
+			? EstimatedUxPointerOverheadSeconds + EstimatedUxPointerStepSeconds * (transitionMetrics.UxAdjustmentCount - 1)
+			: 0.0;
+		breakdown = new ActionCostBreakdown
 		{
-			return cost;
+			ScheduleSeconds = scheduleSeconds,
+			CursorGlideSeconds = cursorGlideSeconds,
+			UxPointerSeconds = uxPointerSeconds,
+			CameraPanSeconds = panSeconds,
+			CameraZoomSeconds = zoomSeconds,
+			UxAdjustments = transitionMetrics.UxAdjustmentCount,
+			HotkeyAdjustments = transitionMetrics.HotkeyAdjustmentCount
+		};
+		return breakdown.TotalSeconds;
+	}
+
+	private static float ComputeCursorZoomHeight(BuildContext context, float brushRadius)
+	{
+		float baseCameraHeight = MathF.Max(40f, context.MapSpan * 0.85f * 0.5f);
+		float normalized = Math.Clamp((brushRadius - SmallCursorBrushRadius) / (LargeCursorBrushRadius - SmallCursorBrushRadius), 0f, 1f);
+		float zoomScale = SmallCursorZoomScale + (1f - SmallCursorZoomScale) * normalized;
+		return MathF.Max(20f, baseCameraHeight * zoomScale);
+	}
+
+	private static double EstimateCameraZoomSeconds(float startHeight, float targetHeight)
+	{
+		if (MathF.Abs(startHeight - targetHeight) <= 0.001f)
+		{
+			return 0.0;
 		}
 
-		if (!string.Equals(cursor.ToolFamily, edit.ToolFamily, StringComparison.Ordinal))
+		float tolerance = MathF.Max(0.05f, targetHeight * CameraHeightSettleToleranceFraction);
+		float referenceRate = ReplayCameraZoomSpeed * 0.55f;
+		double duration = MathF.Log(1f + MathF.Abs(targetHeight - startHeight) / tolerance) / referenceRate;
+		return Math.Max(0.2, duration);
+	}
+
+	private static double EstimateCursorGlideSeconds(double dx, double dz, float cameraHeight)
+	{
+		float pitchRadians = CameraPitchDegrees * MathF.PI / 180f;
+		float halfFovRadians = CameraFieldOfViewDegrees * MathF.PI / 360f;
+		float focalPixels = (ViewportHeight * 0.5f) / MathF.Tan(halfFovRadians);
+		float xPixelsPerWorld = focalPixels * MathF.Sin(pitchRadians) / MathF.Max(1f, cameraHeight);
+		float zPixelsPerWorld = xPixelsPerWorld * MathF.Sin(pitchRadians);
+		double pixelDx = dx * xPixelsPerWorld;
+		double pixelDz = dz * zPixelsPerWorld;
+		double distancePixels = Math.Sqrt(pixelDx * pixelDx + pixelDz * pixelDz);
+		return distancePixels / PointerGlidePixelsPerSecond;
+	}
+
+	private static double EstimateCameraPanSeconds(BuildContext context, double dx, double dz, float cameraHeight)
+	{
+		float pitchRadians = CameraPitchDegrees * MathF.PI / 180f;
+		float halfFovRadians = CameraFieldOfViewDegrees * MathF.PI / 360f;
+		float focalPixels = (ViewportHeight * 0.5f) / MathF.Tan(halfFovRadians);
+		float xPixelsPerWorld = focalPixels * MathF.Sin(pitchRadians) / MathF.Max(1f, cameraHeight);
+		float zPixelsPerWorld = xPixelsPerWorld * MathF.Sin(pitchRadians);
+		float marginX = MathF.Min(ViewportWidth * CameraPanMarginFraction, CameraPanMaxMarginX);
+		float marginY = MathF.Min(ViewportHeight * CameraPanMarginFraction, CameraPanMaxMarginY);
+		double safeHalfPixelsX = ViewportWidth * 0.5 - marginX;
+		double safeHalfPixelsZ = ViewportHeight * 0.5 - marginY;
+		double pixelDx = Math.Abs(dx) * xPixelsPerWorld;
+		double pixelDz = Math.Abs(dz) * zPixelsPerWorld;
+		if (pixelDx <= safeHalfPixelsX && pixelDz <= safeHalfPixelsZ)
 		{
-			cost += 16f;
-		}
-		else if (!string.Equals(cursor.Tool, edit.Tool, StringComparison.Ordinal))
-		{
-			cost += 1.2f;
-		}
-
-		bool isBrushTool = edit.ToolFamily == "Height" || edit.ToolFamily == "PaintTexture";
-		if (isBrushTool)
-		{
-			if (cursor.Square != edit.Square)
-			{
-				cost += 0.35f;
-			}
-
-			if (cursor.BlockMode != edit.BlockMode)
-			{
-				cost += 1.0f;
-			}
-
-			cost += MathF.Min(1.5f, MathF.Abs(cursor.BrushRadius - edit.BrushRadius) * 0.08f);
-			cost += MathF.Min(0.4f, MathF.Abs(cursor.BrushStrength - edit.BrushStrength) * 0.08f);
-			if (cursor.BlockMode && edit.BlockMode)
-			{
-				cost += MathF.Min(0.8f, MathF.Abs(cursor.BlockLevelHeight - edit.BlockLevelHeight) * 0.12f);
-			}
-
-		}
-
-		if ((edit.ToolFamily == "PaintTexture" || edit.ToolFamily == "FloodFill")
-		    && (cursor.ToolFamily == "PaintTexture" || cursor.ToolFamily == "FloodFill"))
-		{
-			if (cursor.SwatchIndex != edit.SwatchIndex)
-			{
-				cost += 1.1f;
-			}
-
-			if (cursor.Channel != edit.Channel)
-			{
-				cost += 0.45f;
-			}
+			return 0.0;
 		}
 
-		if ((edit.Kind == EditKind.HeightUniform || edit.Kind == EditKind.HeightMacroExact) && cursor.ToolFamily == "Height")
+		double worldDistance = Math.Sqrt(dx * dx + dz * dz);
+		if (worldDistance < 0.01)
 		{
-			if (cursor.SwatchIndex != edit.SwatchIndex)
-			{
-				cost += 0.9f;
-			}
-
-			if (cursor.CliffSwatchIndex != edit.CliffSwatchIndex)
-			{
-				cost += 0.5f;
-			}
-
-			if (cursor.Channel != PaintChannel.Both)
-			{
-				cost += 0.3f;
-			}
+			return 0.0;
 		}
 
-		if (edit.ToolFamily == "Water" && cursor.ToolFamily == "Water" && cursor.SwatchIndex != edit.SwatchIndex)
+		float baseCameraHeight = MathF.Max(40f, context.MapSpan * 0.85f * 0.5f);
+		float overviewHeight = MathF.Max(baseCameraHeight, context.MapSpan * 0.85f);
+		float maxZoom = MathF.Max(90f, baseCameraHeight);
+		double directPanSpeed = ComputeTutorialPanSpeed(cameraHeight, maxZoom);
+		double directPanSeconds = worldDistance / directPanSpeed;
+		double overviewPanSpeed = ComputeTutorialPanSpeed(overviewHeight, maxZoom);
+		double overviewPanSeconds = EstimateCameraZoomSeconds(cameraHeight, overviewHeight)
+			+ worldDistance / overviewPanSpeed
+			+ EstimateCameraZoomSeconds(overviewHeight, cameraHeight);
+		if (worldDistance > 30.0 && overviewPanSeconds < directPanSeconds)
 		{
-			cost += 1.0f;
+			return overviewPanSeconds;
 		}
 
-		if (edit.ToolFamily == "PlaceProp" && cursor.ToolFamily == "PlaceProp")
+		double excessWorldX = Math.Max(0.0, Math.Abs(dx) - safeHalfPixelsX / xPixelsPerWorld);
+		double excessWorldZ = Math.Max(0.0, Math.Abs(dz) - safeHalfPixelsZ / zPixelsPerWorld);
+		double requiredPanDistance = 0.0;
+		if (excessWorldX > 0.0 && Math.Abs(dx) > 0.0001)
 		{
-			if (!string.Equals(cursor.PropTemplate, edit.PropTemplate, StringComparison.Ordinal))
-			{
-				cost += 1.2f;
-			}
-			else
-			{
-				float rotationDelta = MathF.Abs(MathF.IEEERemainder(cursor.PropRotation - edit.PropRotation, MathF.Tau));
-				cost += MathF.Min(0.35f, rotationDelta / MathF.PI * 0.35f);
-				cost += MathF.Min(0.2f, MathF.Abs(cursor.PropScale - edit.PropScale));
-			}
+			requiredPanDistance = Math.Max(requiredPanDistance, excessWorldX * worldDistance / Math.Abs(dx));
 		}
 
-		return cost;
+		if (excessWorldZ > 0.0 && Math.Abs(dz) > 0.0001)
+		{
+			requiredPanDistance = Math.Max(requiredPanDistance, excessWorldZ * worldDistance / Math.Abs(dz));
+		}
+
+		requiredPanDistance = Math.Min(requiredPanDistance, worldDistance);
+		return requiredPanDistance / directPanSpeed;
+	}
+
+	private static double ComputeTutorialPanSpeed(float cameraHeight, float maxZoom)
+	{
+		float zoomFactor = Math.Clamp(cameraHeight / (maxZoom * 5f), 0.2f, 3f);
+		float speed = CameraMoveSpeed * (0.5f + zoomFactor) * ReplayCameraPanSpeedMultiplier;
+		return Math.Max(1.0, speed);
 	}
 
 	private static bool[] BuildNodeMask(PlannedEdit edit)

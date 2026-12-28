@@ -69,7 +69,8 @@ if ($Build) {
 }
 
 Write-Host "Preparing tutorial harness..."
-& $CliExe mapgen tutorial-prepare $MapFolder -o $harness --apm $Apm
+$speedText = $PlaybackSpeed.ToString([System.Globalization.CultureInfo]::InvariantCulture)
+& $CliExe mapgen tutorial-prepare $MapFolder -o $harness --apm $Apm --playback-speed $speedText
 if ($LASTEXITCODE -ne 0) { throw "mapgen tutorial-prepare failed with exit code $LASTEXITCODE." }
 $startMap = Join-Path $harness "start-map"
 $target = Join-Path $harness "target"

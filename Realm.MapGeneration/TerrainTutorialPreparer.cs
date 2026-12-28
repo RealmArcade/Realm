@@ -13,7 +13,7 @@ public static class TerrainTutorialPreparer
 	private static readonly string[] SkippedDirectories = { "bin", "obj", ".git", ".godot", ".sidecarcache", ".vs" };
 	private const int BlankPathingCode = 44;
 
-	public static void Prepare(string sourceMapFolder, string harnessFolder, int apm)
+	public static void Prepare(string sourceMapFolder, string harnessFolder, int apm, double playbackSpeed = 1.0)
 	{
 		string sourceFullPath = Path.GetFullPath(sourceMapFolder);
 		string harnessFullPath = Path.GetFullPath(harnessFolder);
@@ -44,14 +44,14 @@ public static class TerrainTutorialPreparer
 		WriteBlankTerrainJson(startMap, sourceFullPath, targetTerrain.Width, targetTerrain.Depth);
 
 		string mapName = Path.GetFileName(Path.TrimEndingDirectorySeparator(sourceFullPath));
-		TerrainTutorialReplay replay = BuildReplay(targetTerrain, mapName, apm);
+		TerrainTutorialReplay replay = BuildReplay(targetTerrain, mapName, apm, playbackSpeed);
 		TerrainTutorialReplayStore.Save(Path.Combine(harnessFullPath, "replay.json"), replay);
-		WriteHarnessManifest(harnessFullPath, apm, targetTerrain.Width, targetTerrain.Depth);
+		WriteHarnessManifest(harnessFullPath, apm, playbackSpeed, targetTerrain.Width, targetTerrain.Depth, replay);
 	}
 
-	public static TerrainTutorialReplay BuildReplay(MapFolderTerrain target, string mapName, int apm)
+	public static TerrainTutorialReplay BuildReplay(MapFolderTerrain target, string mapName, int apm, double playbackSpeed = 1.0)
 	{
-		return TerrainTutorialPlanner.Build(target, mapName, apm);
+		return TerrainTutorialPlanner.Build(target, mapName, apm, playbackSpeed);
 	}
 
 	private static void WriteBlankTerrainFiles(string startMapFolder, MapFolderTerrain target)
@@ -122,13 +122,22 @@ public static class TerrainTutorialPreparer
 		MapFileService.SaveTerrain(startMapFolder, saveData);
 	}
 
-	private static void WriteHarnessManifest(string harnessFolder, int apm, int width, int depth)
+	private static void WriteHarnessManifest(string harnessFolder, int apm, double playbackSpeed, int width, int depth, TerrainTutorialReplay replay)
 	{
 		var manifest = new
 		{
 			apm,
+			playbackSpeed,
 			width,
 			depth,
+			estimatedVideoSeconds = replay.EstimatedVideoSeconds,
+			estimatedScheduleSeconds = replay.EstimatedScheduleSeconds,
+			estimatedCursorGlideSeconds = replay.EstimatedCursorGlideSeconds,
+			estimatedUxPointerSeconds = replay.EstimatedUxPointerSeconds,
+			estimatedCameraPanSeconds = replay.EstimatedCameraPanSeconds,
+			estimatedCameraZoomSeconds = replay.EstimatedCameraZoomSeconds,
+			plannedUxAdjustmentCount = replay.PlannedUxAdjustmentCount,
+			plannedHotkeyAdjustmentCount = replay.PlannedHotkeyAdjustmentCount,
 			replay = Path.Combine(harnessFolder, "replay.json"),
 			startMap = Path.Combine(harnessFolder, "start-map"),
 			target = Path.Combine(harnessFolder, "target"),

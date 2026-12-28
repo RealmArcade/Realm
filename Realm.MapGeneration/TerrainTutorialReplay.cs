@@ -26,6 +26,22 @@ public class TerrainTutorialReplay
 
 	public TerrainTutorialEditorState? EditorState { get; set; }
 
+	public double EstimatedVideoSeconds { get; set; }
+
+	public double EstimatedScheduleSeconds { get; set; }
+
+	public double EstimatedCursorGlideSeconds { get; set; }
+
+	public double EstimatedUxPointerSeconds { get; set; }
+
+	public double EstimatedCameraPanSeconds { get; set; }
+
+	public double EstimatedCameraZoomSeconds { get; set; }
+
+	public int PlannedUxAdjustmentCount { get; set; }
+
+	public int PlannedHotkeyAdjustmentCount { get; set; }
+
 	public List<TerrainTutorialEvent> Events { get; set; } = new();
 }
 
