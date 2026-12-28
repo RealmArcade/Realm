@@ -5,7 +5,7 @@ using Realm.Shared.Maps;
 
 namespace Realm.MapGeneration;
 
-public static class TerrainTutorialPlanner
+public static partial class TerrainTutorialPlanner
 {
 	private const int BlankPathingCode = 44;
 	private const float QuadSize = 2f;
@@ -74,13 +74,11 @@ public static class TerrainTutorialPlanner
 		public int CellZ;
 		public int CellWidth;
 		public int CellDepth;
-		public float UniformHeight;
 		public float ExactHeight;
-		public bool Macro;
+		public float WaterHeight = 0.9f;
 		public int Gain;
 		public PaintChannel Channel;
 		public int MaterialSwatch;
-		public TerrainTutorialPatch? RawPatch;
 		public TerrainTutorialPropPlacement? Prop;
 		public string PropTemplate = string.Empty;
 		public float PropRotation;
@@ -89,6 +87,7 @@ public static class TerrainTutorialPlanner
 		public float WorldY;
 		public float WorldZ;
 		public int Sequence;
+		public string DragPhase = string.Empty;
 	}
 
 	private class CursorState
@@ -285,13 +284,11 @@ public static class TerrainTutorialPlanner
 		double actionDuration = Math.Max(0.05, 60.0 / clampedApm);
 		double clampedPlaybackSpeed = Math.Clamp(playbackSpeed, 0.15, 20.0);
 		var context = new BuildContext(target, mapName, clampedApm, actionDuration, clampedPlaybackSpeed);
-		BuildHeightMacro(context);
-		BuildHeightMicro(context);
 		BuildPaint(context);
-		BuildWater(context);
+		BuildHeightsWithRealTools(context);
+		BuildWaterWithRealTools(context);
 		BuildProps(context);
 		BuildPathing(context);
-		MarkHeightDrags(context.Replay.Events);
 		context.Replay.EstimatedScheduleSeconds = context.EstimatedScheduleSeconds;
 		context.Replay.EstimatedCursorGlideSeconds = context.EstimatedCursorGlideSeconds;
 		context.Replay.EstimatedUxPointerSeconds = context.EstimatedUxPointerSeconds;
@@ -371,318 +368,6 @@ public static class TerrainTutorialPlanner
 		return Math.Clamp(Math.Min(context.Width, context.Depth) / 8, 4, 20);
 	}
 
-	private static void BuildHeightMacro(BuildContext context)
-	{
-		int coarseSpan = ChooseCoarseSpan(context);
-		BuildHeightMacroBlocks(context, coarseSpan);
-		BuildHeightSmoothCarve(context);
-	}
-
-	private static void BuildHeightMacroBlocks(BuildContext context, int span)
-	{
-		var edits = new List<PlannedEdit>();
-		for (int blockZ = 0; blockZ < context.Depth; blockZ += span)
-		{
-			int blockDepth = Math.Min(span, context.Depth - blockZ);
-			for (int blockX = 0; blockX < context.Width; blockX += span)
-			{
-				int blockWidth = Math.Min(span, context.Width - blockX);
-				float targetSum = 0f;
-				float currentSum = 0f;
-				int count = 0;
-				for (int localZ = 0; localZ <= blockDepth; localZ++)
-				{
-					int globalZ = blockZ + localZ;
-					for (int localX = 0; localX <= blockWidth; localX++)
-					{
-						int globalX = blockX + localX;
-						int vertex = globalZ * context.Stride + globalX;
-						targetSum += context.TargetHeights[vertex];
-						currentSum += context.CurrentHeights[vertex];
-						count++;
-					}
-				}
-
-				float averageTarget = targetSum / Math.Max(1, count);
-				float averageCurrent = currentSum / Math.Max(1, count);
-				float desiredLevel = RoundToStep(averageTarget, MacroHeightStep);
-				if (MathF.Abs(desiredLevel - averageCurrent) < MacroHeightStep - 0.001f)
-				{
-					continue;
-				}
-
-				PlannedEdit edit = CreateHeightUniformEdit(
-					context,
-					blockX,
-					blockZ,
-					blockWidth,
-					blockDepth,
-					desiredLevel,
-					span,
-					true);
-				edits.Add(edit);
-			}
-		}
-
-		SortAndExecuteHeight(context, edits);
-	}
-
-	private static PlannedEdit CreateHeightUniformEdit(
-		BuildContext context,
-		int cellX,
-		int cellZ,
-		int cellWidth,
-		int cellDepth,
-		float uniformHeight,
-		float brushRadius,
-		bool square)
-	{
-		GetFootprintWorldCenter(context, cellX, cellZ, cellWidth, cellDepth, out float worldX, out float worldZ);
-		var edit = new PlannedEdit
-		{
-			Kind = EditKind.HeightUniform,
-			Tool = "Height",
-			ToolFamily = "Height",
-			BlockMode = false,
-			BlockLevelHeight = 2f,
-			BrushRadius = brushRadius,
-			BrushStrength = 0.5f,
-			Square = square,
-			CellX = cellX,
-			CellZ = cellZ,
-			CellWidth = cellWidth,
-			CellDepth = cellDepth,
-			UniformHeight = uniformHeight,
-			ExactHeight = uniformHeight,
-			Macro = true,
-			WorldX = worldX,
-			WorldY = uniformHeight,
-			WorldZ = worldZ,
-			Sequence = NextSequence(context)
-		};
-		edit.SwatchIndex = 0;
-		edit.CliffSwatchIndex = context.DefaultCliff;
-		return edit;
-	}
-
-	private static void BuildHeightMacroFine(BuildContext context, int mediumSpan)
-	{
-		int[] fineSizes =
-		{
-			Math.Max(3, (mediumSpan * 3) / 4),
-			Math.Max(2, mediumSpan / 2),
-			2,
-			1
-		};
-		var covered = new bool[context.VertexCount];
-		for (int sizeIndex = 0; sizeIndex < fineSizes.Length; sizeIndex++)
-		{
-			int size = fineSizes[sizeIndex];
-			int spanX = Math.Min(size, context.Width);
-			int spanZ = Math.Min(size, context.Depth);
-			int step = Math.Max(1, size / 2);
-			var edits = new List<PlannedEdit>();
-			for (int rawZ = 0; rawZ < context.Depth; rawZ += step)
-			{
-				int cellZ = Math.Min(rawZ, context.Depth - spanZ);
-				for (int rawX = 0; rawX < context.Width; rawX += step)
-				{
-					int cellX = Math.Min(rawX, context.Width - spanX);
-					var candidate = new PlannedEdit
-					{
-						CellX = cellX,
-						CellZ = cellZ,
-						CellWidth = spanX,
-						CellDepth = spanZ,
-						Square = true
-					};
-					bool[] mask = BuildNodeMask(candidate);
-					int nodeWidth = spanX + 1;
-					int nodeHeight = spanZ + 1;
-					bool hasMacroMismatch = false;
-					float targetHeightSum = 0f;
-					int targetHeightCount = 0;
-					for (int localZ = 0; localZ < nodeHeight && !hasMacroMismatch; localZ++)
-					{
-						int globalZ = cellZ + localZ;
-						for (int localX = 0; localX < nodeWidth; localX++)
-						{
-							if (!mask[localZ * nodeWidth + localX])
-							{
-								continue;
-							}
-
-							int globalVertex = globalZ * context.Stride + cellX + localX;
-							targetHeightSum += context.TargetHeights[globalVertex];
-							targetHeightCount++;
-							if (!covered[globalVertex] && MathF.Abs(context.TargetHeights[globalVertex] - context.CurrentHeights[globalVertex]) > MaxMicroHeightDelta + HeightTolerance)
-							{
-								hasMacroMismatch = true;
-								break;
-							}
-						}
-					}
-
-					if (!hasMacroMismatch)
-					{
-						continue;
-					}
-
-					float averageTarget = targetHeightSum / Math.Max(1, targetHeightCount);
-					float exactHeight = RoundToStep(averageTarget, MacroHeightStep);
-					GetFootprintWorldCenter(context, cellX, cellZ, spanX, spanZ, out float worldX, out float worldZ);
-					var edit = new PlannedEdit
-					{
-						Kind = EditKind.HeightMacroExact,
-						Tool = "Height",
-						ToolFamily = "Height",
-						BlockMode = false,
-						BlockLevelHeight = 2f,
-						BrushRadius = size,
-						BrushStrength = 0.5f,
-						Square = true,
-						CellX = cellX,
-						CellZ = cellZ,
-						CellWidth = spanX,
-						CellDepth = spanZ,
-						UniformHeight = exactHeight,
-						ExactHeight = exactHeight,
-						Macro = true,
-						WorldX = worldX,
-						WorldY = exactHeight,
-						WorldZ = worldZ,
-						Sequence = NextSequence(context)
-					};
-					edit.SwatchIndex = 0;
-		edit.CliffSwatchIndex = context.DefaultCliff;
-					edits.Add(edit);
-					for (int localZ = 0; localZ < nodeHeight; localZ++)
-					{
-						int globalZ = cellZ + localZ;
-						for (int localX = 0; localX < nodeWidth; localX++)
-						{
-							if (mask[localZ * nodeWidth + localX])
-							{
-								covered[globalZ * context.Stride + cellX + localX] = true;
-							}
-						}
-					}
-				}
-			}
-
-			SortAndExecuteHeight(context, edits);
-		}
-
-		EnsureMacroHeightLimit(context);
-	}
-
-	private static void EnsureMacroHeightLimit(BuildContext context)
-	{
-		int safety = context.VertexCount + 1;
-		while (safety-- > 0)
-		{
-			bool foundMismatch = false;
-			for (int globalZ = 0; globalZ <= context.Depth && !foundMismatch; globalZ++)
-			{
-				for (int globalX = 0; globalX <= context.Width; globalX++)
-				{
-					int globalVertex = globalZ * context.Stride + globalX;
-					if (MathF.Abs(context.TargetHeights[globalVertex] - context.CurrentHeights[globalVertex]) <= MaxMicroHeightDelta + HeightTolerance)
-					{
-						continue;
-					}
-
-					int cellX = globalX >= context.Width ? context.Width - 1 : globalX;
-					int cellZ = globalZ >= context.Depth ? context.Depth - 1 : globalZ;
-					PlannedEdit edit = CreateHeightMacroExactCellEdit(context, cellX, cellZ);
-					TerrainTutorialPatch? patch = ApplyHeightMacroExact(context, edit);
-					if (patch != null)
-					{
-						EmitPatch(context, edit, patch);
-						UpdateCursor(context.Cursor, edit);
-					}
-
-					foundMismatch = true;
-					break;
-				}
-			}
-
-			if (!foundMismatch)
-			{
-				return;
-			}
-		}
-	}
-
-	private static PlannedEdit CreateHeightMacroExactCellEdit(BuildContext context, int cellX, int cellZ)
-	{
-		float targetSum = context.TargetHeights[cellZ * context.Stride + cellX]
-			+ context.TargetHeights[cellZ * context.Stride + cellX + 1]
-			+ context.TargetHeights[(cellZ + 1) * context.Stride + cellX]
-			+ context.TargetHeights[(cellZ + 1) * context.Stride + cellX + 1];
-		float exactHeight = RoundToStep(targetSum * 0.25f, MacroHeightStep);
-		GetFootprintWorldCenter(context, cellX, cellZ, 1, 1, out float worldX, out float worldZ);
-		var edit = new PlannedEdit
-		{
-			Kind = EditKind.HeightMacroExact,
-			Tool = "Height",
-			ToolFamily = "Height",
-			BlockMode = false,
-			BlockLevelHeight = 2f,
-			BrushRadius = 1f,
-			BrushStrength = 0.5f,
-			Square = true,
-			CellX = cellX,
-			CellZ = cellZ,
-			CellWidth = 1,
-			CellDepth = 1,
-			UniformHeight = exactHeight,
-			ExactHeight = exactHeight,
-			Macro = true,
-			WorldX = worldX,
-			WorldY = exactHeight,
-			WorldZ = worldZ,
-			Sequence = NextSequence(context)
-		};
-		edit.SwatchIndex = 0;
-		edit.CliffSwatchIndex = context.DefaultCliff;
-		return edit;
-	}
-
-	private static void AssignDominantMaterials(BuildContext context, PlannedEdit edit)
-	{
-		bool[] mask = BuildNodeMask(edit);
-		int nodeWidth = edit.CellWidth + 1;
-		int nodeHeight = edit.CellDepth + 1;
-		var groundCounts = new Dictionary<int, int>();
-		var cliffCounts = new Dictionary<int, int>();
-		for (int localZ = 0; localZ < nodeHeight; localZ++)
-		{
-			int globalZ = edit.CellZ + localZ;
-			for (int localX = 0; localX < nodeWidth; localX++)
-			{
-				if (!mask[localZ * nodeWidth + localX])
-				{
-					continue;
-				}
-
-				int vertex = globalZ * context.Stride + edit.CellX + localX;
-				if (context.GroundVisible[vertex])
-				{
-					IncrementCount(groundCounts, context.TargetGround[vertex]);
-				}
-
-				if (context.CliffVisible[vertex])
-				{
-					IncrementCount(cliffCounts, context.TargetCliff[vertex]);
-				}
-			}
-		}
-
-		edit.SwatchIndex = groundCounts.Count > 0 ? GetMajorityKey(groundCounts) : context.CurrentGround[edit.CellZ * context.Stride + edit.CellX];
-		edit.CliffSwatchIndex = cliffCounts.Count > 0 ? GetMajorityKey(cliffCounts) : context.CurrentCliff[edit.CellZ * context.Stride + edit.CellX];
-	}
-
 	private static void IncrementCount(Dictionary<int, int> counts, int key)
 	{
 		if (counts.TryGetValue(key, out int count))
@@ -693,632 +378,6 @@ public static class TerrainTutorialPlanner
 		{
 			counts[key] = 1;
 		}
-	}
-
-	private static void BuildHeightMicro(BuildContext context)
-	{
-		int coarseSpan = ChooseCoarseSpan(context);
-		int mediumSpan = Math.Max(4, coarseSpan / 2);
-		int[] fineSizes = { Math.Max(3, (mediumSpan * 3) / 4), Math.Max(2, mediumSpan / 2), 2 };
-		var covered = new bool[context.VertexCount];
-		var edits = new List<PlannedEdit>();
-		for (int sizeIndex = 0; sizeIndex < fineSizes.Length; sizeIndex++)
-		{
-			int size = fineSizes[sizeIndex];
-			bool square = size <= 2;
-			int spanX = Math.Min(size, context.Width);
-			int spanZ = Math.Min(size, context.Depth);
-			int step = Math.Max(1, size / 2);
-			for (int rawZ = 0; rawZ < context.Depth; rawZ += step)
-			{
-				int cellZ = Math.Min(rawZ, context.Depth - spanZ);
-				for (int rawX = 0; rawX < context.Width; rawX += step)
-				{
-					int cellX = Math.Min(rawX, context.Width - spanX);
-					var candidate = new PlannedEdit
-					{
-						CellX = cellX,
-						CellZ = cellZ,
-						CellWidth = spanX,
-						CellDepth = spanZ,
-						Square = square
-					};
-					bool[] mask = BuildNodeMask(candidate);
-					int nodeWidth = spanX + 1;
-					int nodeHeight = spanZ + 1;
-					bool hasUncoveredMismatch = false;
-					float deltaSum = 0f;
-					float targetHeightSum = 0f;
-					int targetHeightCount = 0;
-					for (int localZ = 0; localZ < nodeHeight; localZ++)
-					{
-						int globalZ = cellZ + localZ;
-						for (int localX = 0; localX < nodeWidth; localX++)
-						{
-							if (!mask[localZ * nodeWidth + localX])
-							{
-								continue;
-							}
-
-							int globalX = cellX + localX;
-							int globalVertex = globalZ * context.Stride + globalX;
-							float delta = context.TargetHeights[globalVertex] - context.CurrentHeights[globalVertex];
-							if (MathF.Abs(delta) > HeightTolerance && !covered[globalVertex])
-							{
-								hasUncoveredMismatch = true;
-							}
-
-							if (MathF.Abs(delta) > HeightTolerance)
-							{
-								deltaSum += delta;
-							}
-
-							targetHeightSum += context.TargetHeights[globalVertex];
-							targetHeightCount++;
-						}
-					}
-
-					if (!hasUncoveredMismatch)
-					{
-						continue;
-					}
-
-					GetFootprintWorldCenter(context, cellX, cellZ, spanX, spanZ, out float worldX, out float worldZ);
-					var edit = new PlannedEdit
-					{
-						Kind = EditKind.HeightExact,
-						Tool = deltaSum >= 0f ? "Raise" : "Lower",
-						ToolFamily = "Height",
-						BlockMode = false,
-						BlockLevelHeight = 2f,
-						BrushRadius = size,
-						BrushStrength = 5f,
-						Square = square,
-						SwatchIndex = -1,
-						CliffSwatchIndex = -1,
-						CellX = cellX,
-						CellZ = cellZ,
-						CellWidth = spanX,
-						CellDepth = spanZ,
-						WorldX = worldX,
-						WorldY = targetHeightCount > 0 ? targetHeightSum / targetHeightCount : 0f,
-						WorldZ = worldZ,
-						Sequence = NextSequence(context)
-					};
-					edits.Add(edit);
-					for (int localZ = 0; localZ < nodeHeight; localZ++)
-					{
-						int globalZ = cellZ + localZ;
-						for (int localX = 0; localX < nodeWidth; localX++)
-						{
-							if (mask[localZ * nodeWidth + localX])
-							{
-								covered[globalZ * context.Stride + cellX + localX] = true;
-							}
-						}
-					}
-				}
-			}
-		}
-
-		for (int globalZ = 0; globalZ <= context.Depth; globalZ++)
-		{
-			for (int globalX = 0; globalX <= context.Width; globalX++)
-			{
-				int globalVertex = globalZ * context.Stride + globalX;
-				if (covered[globalVertex] || MathF.Abs(context.TargetHeights[globalVertex] - context.CurrentHeights[globalVertex]) <= HeightTolerance)
-				{
-					continue;
-				}
-
-				int cellX = globalX >= context.Width ? context.Width - 1 : globalX;
-				int cellZ = globalZ >= context.Depth ? context.Depth - 1 : globalZ;
-				edits.Add(CreateHeightExactCellEdit(context, cellX, cellZ));
-				var candidate = new PlannedEdit
-				{
-					CellX = cellX,
-					CellZ = cellZ,
-					CellWidth = 1,
-					CellDepth = 1,
-					Square = true
-				};
-				bool[] mask = BuildNodeMask(candidate);
-				for (int localZ = 0; localZ <= 1; localZ++)
-				{
-					for (int localX = 0; localX <= 1; localX++)
-					{
-						if (mask[localZ * 2 + localX])
-						{
-							covered[(cellZ + localZ) * context.Stride + cellX + localX] = true;
-						}
-					}
-				}
-			}
-		}
-
-		SortAndExecuteHeight(context, edits);
-		EnsureHeightExact(context);
-	}
-
-	private static PlannedEdit CreateHeightExactCellEdit(BuildContext context, int cellX, int cellZ)
-	{
-		GetFootprintWorldCenter(context, cellX, cellZ, 1, 1, out float worldX, out float worldZ);
-		int vertexIndex = cellZ * context.Stride + cellX;
-		float delta = context.TargetHeights[vertexIndex] - context.CurrentHeights[vertexIndex];
-		float targetHeightSum = context.TargetHeights[vertexIndex]
-			+ context.TargetHeights[vertexIndex + 1]
-			+ context.TargetHeights[vertexIndex + context.Stride]
-			+ context.TargetHeights[vertexIndex + context.Stride + 1];
-		return new PlannedEdit
-		{
-			Kind = EditKind.HeightExact,
-			Tool = delta >= 0f ? "Raise" : "Lower",
-			ToolFamily = "Height",
-			BlockMode = false,
-			BlockLevelHeight = 2f,
-			BrushRadius = 1.5f,
-			BrushStrength = 5f,
-			Square = true,
-			SwatchIndex = -1,
-			CliffSwatchIndex = -1,
-			CellX = cellX,
-			CellZ = cellZ,
-			CellWidth = 1,
-			CellDepth = 1,
-			WorldX = worldX,
-			WorldY = targetHeightSum * 0.25f,
-			WorldZ = worldZ,
-			Sequence = NextSequence(context)
-		};
-	}
-
-	private static void EnsureHeightExact(BuildContext context)
-	{
-		int safety = context.VertexCount + 1;
-		while (safety-- > 0)
-		{
-			bool foundMismatch = false;
-			for (int globalZ = 0; globalZ <= context.Depth && !foundMismatch; globalZ++)
-			{
-				for (int globalX = 0; globalX <= context.Width; globalX++)
-				{
-					int globalVertex = globalZ * context.Stride + globalX;
-					if (MathF.Abs(context.TargetHeights[globalVertex] - context.CurrentHeights[globalVertex]) <= HeightTolerance)
-					{
-						continue;
-					}
-
-					int cellX = globalX >= context.Width ? context.Width - 1 : globalX;
-					int cellZ = globalZ >= context.Depth ? context.Depth - 1 : globalZ;
-					PlannedEdit edit = CreateHeightExactCellEdit(context, cellX, cellZ);
-					TerrainTutorialPatch? patch = ApplyHeightExact(context, edit);
-					if (patch != null)
-					{
-						EmitPatch(context, edit, patch);
-						UpdateCursor(context.Cursor, edit);
-					}
-
-					foundMismatch = true;
-					break;
-				}
-			}
-
-			if (!foundMismatch)
-			{
-				return;
-			}
-		}
-	}
-
-	private static void SortAndExecuteHeight(BuildContext context, List<PlannedEdit> edits)
-	{
-		if (edits.Count == 0)
-		{
-			return;
-		}
-
-		List<PlannedEdit> sorted = SortEdits(context, edits);
-		foreach (PlannedEdit edit in sorted)
-		{
-			TerrainTutorialPatch? patch = edit.Kind switch
-			{
-				EditKind.HeightUniform => ApplyHeightUniform(context, edit),
-				EditKind.HeightMacroExact => ApplyHeightMacroExact(context, edit),
-				EditKind.HeightSmoothExact => ApplyHeightSmoothExact(context, edit),
-				EditKind.HeightExact => ApplyHeightExact(context, edit),
-				_ => null
-			};
-			if (patch == null)
-			{
-				continue;
-			}
-
-			EmitPatch(context, edit, patch);
-			UpdateCursor(context.Cursor, edit);
-		}
-	}
-
-	private static TerrainTutorialPatch? ApplyHeightUniform(BuildContext context, PlannedEdit edit)
-	{
-		int nodeWidth = edit.CellWidth + 1;
-		int nodeHeight = edit.CellDepth + 1;
-		bool[] mask = BuildNodeMask(edit);
-		var heightValues = new float[nodeWidth * nodeHeight];
-		bool changed = false;
-		for (int localZ = 0; localZ < nodeHeight; localZ++)
-		{
-			int globalZ = edit.CellZ + localZ;
-			for (int localX = 0; localX < nodeWidth; localX++)
-			{
-				int globalX = edit.CellX + localX;
-				int globalVertex = globalZ * context.Stride + globalX;
-				int localVertex = localZ * nodeWidth + localX;
-				heightValues[localVertex] = context.CurrentHeights[globalVertex];
-				if (!mask[localVertex])
-				{
-					continue;
-				}
-
-				if (MathF.Abs(context.CurrentHeights[globalVertex] - edit.UniformHeight) > 0.0001f)
-				{
-					changed = true;
-				}
-
-				context.CurrentHeights[globalVertex] = edit.UniformHeight;
-				heightValues[localVertex] = edit.UniformHeight;
-			}
-		}
-
-		if (!changed)
-		{
-			return null;
-		}
-
-		return new TerrainTutorialPatch
-		{
-			CellX = edit.CellX,
-			CellZ = edit.CellZ,
-			CellWidth = edit.CellWidth,
-			CellDepth = edit.CellDepth,
-			VertexHeights = heightValues
-		};
-	}
-
-	private static TerrainTutorialPatch? ApplyHeightMacroExact(BuildContext context, PlannedEdit edit)
-	{
-		int nodeWidth = edit.CellWidth + 1;
-		int nodeHeight = edit.CellDepth + 1;
-		bool[] mask = BuildNodeMask(edit);
-		var heightValues = new float[nodeWidth * nodeHeight];
-		bool changed = false;
-		for (int localZ = 0; localZ < nodeHeight; localZ++)
-		{
-			int globalZ = edit.CellZ + localZ;
-			for (int localX = 0; localX < nodeWidth; localX++)
-			{
-				int globalX = edit.CellX + localX;
-				int globalVertex = globalZ * context.Stride + globalX;
-				int localVertex = localZ * nodeWidth + localX;
-				heightValues[localVertex] = context.CurrentHeights[globalVertex];
-				if (!mask[localVertex])
-				{
-					continue;
-				}
-
-				float targetHeight = RoundToStep(context.TargetHeights[globalVertex], MacroHeightStep);
-				if (MathF.Abs(context.CurrentHeights[globalVertex] - targetHeight) > 0.0001f)
-				{
-					changed = true;
-				}
-
-				context.CurrentHeights[globalVertex] = targetHeight;
-				heightValues[localVertex] = targetHeight;
-			}
-		}
-
-		if (!changed)
-		{
-			return null;
-		}
-
-		return new TerrainTutorialPatch
-		{
-			CellX = edit.CellX,
-			CellZ = edit.CellZ,
-			CellWidth = edit.CellWidth,
-			CellDepth = edit.CellDepth,
-			VertexHeights = heightValues
-		};
-	}
-
-	private static void BuildHeightSmoothCarve(BuildContext context)
-	{
-		int maximumSize = Math.Min(20, Math.Min(context.Width, context.Depth));
-		int[] sizes = { maximumSize, Math.Min(16, maximumSize), Math.Min(12, maximumSize), Math.Min(8, maximumSize), Math.Min(6, maximumSize), Math.Min(4, maximumSize), 2, 1 };
-		var rowPrefix = new int[(context.Depth + 1) * (context.Stride + 1)];
-		int lastCenterX = 0;
-		int lastCenterZ = 0;
-		bool hasLastCenter = false;
-		for (int sizeIndex = 0; sizeIndex < sizes.Length; sizeIndex++)
-		{
-			int size = sizes[sizeIndex];
-			if (size < 1 || size > context.Width || size > context.Depth)
-			{
-				continue;
-			}
-
-			if (sizeIndex > 0 && size == sizes[sizeIndex - 1])
-			{
-				continue;
-			}
-
-			bool[] footprintMask = BuildNodeMask(new PlannedEdit
-			{
-				CellX = 0,
-				CellZ = 0,
-				CellWidth = size,
-				CellDepth = size,
-				Square = false
-			});
-			int nodeWidth = size + 1;
-			int nodeHeight = size + 1;
-			int[] rowMinX = new int[nodeHeight];
-			int[] rowMaxX = new int[nodeHeight];
-			for (int localZ = 0; localZ < nodeHeight; localZ++)
-			{
-				rowMinX[localZ] = int.MaxValue;
-				rowMaxX[localZ] = -1;
-				for (int localX = 0; localX < nodeWidth; localX++)
-				{
-					if (!footprintMask[localZ * nodeWidth + localX])
-					{
-						continue;
-					}
-
-					rowMinX[localZ] = Math.Min(rowMinX[localZ], localX);
-					rowMaxX[localZ] = Math.Max(rowMaxX[localZ], localX);
-				}
-			}
-
-			int minimumMismatchCount = size <= 4 ? 1 : Math.Max(2, (size * size) / 12);
-			int candidateStep = size >= 12 ? Math.Max(1, size / 4) : (size >= 6 ? Math.Max(1, size / 3) : 1);
-			int maxCellX = context.Width - size;
-			int maxCellZ = context.Depth - size;
-			int safety = context.VertexCount + 1;
-			while (safety-- > 0)
-			{
-				BuildHeightResidualRowPrefix(context, rowPrefix);
-				int bestCount = 0;
-				int bestCellX = -1;
-				int bestCellZ = -1;
-				long bestDistance = long.MaxValue;
-				for (int cellZ = 0; cellZ <= maxCellZ; cellZ += candidateStep)
-				{
-					int effectiveCellZ = cellZ + candidateStep > maxCellZ ? maxCellZ : cellZ;
-					for (int cellX = 0; cellX <= maxCellX; cellX += candidateStep)
-					{
-						int effectiveCellX = cellX + candidateStep > maxCellX ? maxCellX : cellX;
-						int mismatchCount = CountHeightMismatchInFootprint(rowPrefix, context.Stride + 1, effectiveCellX, effectiveCellZ, rowMinX, rowMaxX);
-						if (mismatchCount <= 0)
-						{
-							continue;
-						}
-
-						long dx = effectiveCellX - lastCenterX;
-						long dz = effectiveCellZ - lastCenterZ;
-						long distance = hasLastCenter ? dx * dx + dz * dz : 0;
-						if (mismatchCount > bestCount || (mismatchCount == bestCount && distance < bestDistance))
-						{
-							bestCount = mismatchCount;
-							bestCellX = effectiveCellX;
-							bestCellZ = effectiveCellZ;
-							bestDistance = distance;
-						}
-					}
-
-					if (effectiveCellZ == maxCellZ)
-					{
-						break;
-					}
-				}
-
-				if (bestCellX < 0 || bestCount < minimumMismatchCount)
-				{
-					break;
-				}
-
-				PlannedEdit edit = CreateHeightSmoothEdit(context, bestCellX, bestCellZ, size, footprintMask);
-				TerrainTutorialPatch? patch = ApplyHeightSmoothExact(context, edit, footprintMask);
-				if (patch == null)
-				{
-					break;
-				}
-
-				EmitPatch(context, edit, patch);
-				UpdateCursor(context.Cursor, edit);
-				lastCenterX = bestCellX + size / 2;
-				lastCenterZ = bestCellZ + size / 2;
-				hasLastCenter = true;
-			}
-		}
-	}
-
-	private static void BuildHeightResidualRowPrefix(BuildContext context, int[] rowPrefix)
-	{
-		int prefixStride = context.Stride + 1;
-		for (int globalZ = 0; globalZ <= context.Depth; globalZ++)
-		{
-			int vertexRow = globalZ * context.Stride;
-			int prefixRow = globalZ * prefixStride;
-			rowPrefix[prefixRow] = 0;
-			for (int globalX = 0; globalX <= context.Width; globalX++)
-			{
-				int vertex = vertexRow + globalX;
-				bool mismatch = MathF.Abs(context.TargetHeights[vertex] - context.CurrentHeights[vertex]) > HeightTolerance;
-				rowPrefix[prefixRow + globalX + 1] = rowPrefix[prefixRow + globalX] + (mismatch ? 1 : 0);
-			}
-		}
-	}
-
-	private static int CountHeightMismatchInFootprint(int[] rowPrefix, int prefixStride, int cellX, int cellZ, int[] rowMinX, int[] rowMaxX)
-	{
-		int count = 0;
-		for (int localZ = 0; localZ < rowMinX.Length; localZ++)
-		{
-			int minX = rowMinX[localZ];
-			if (minX > rowMaxX[localZ])
-			{
-				continue;
-			}
-
-			int prefixRow = (cellZ + localZ) * prefixStride;
-			count += rowPrefix[prefixRow + cellX + rowMaxX[localZ] + 1] - rowPrefix[prefixRow + cellX + minX];
-		}
-
-		return count;
-	}
-
-	private static PlannedEdit CreateHeightSmoothEdit(BuildContext context, int cellX, int cellZ, int size, bool[] footprintMask)
-	{
-		int nodeWidth = size + 1;
-		int nodeHeight = size + 1;
-		float targetSum = 0f;
-		int targetCount = 0;
-		for (int localZ = 0; localZ < nodeHeight; localZ++)
-		{
-			int globalZ = cellZ + localZ;
-			for (int localX = 0; localX < nodeWidth; localX++)
-			{
-				if (!footprintMask[localZ * nodeWidth + localX])
-				{
-					continue;
-				}
-
-				int globalVertex = globalZ * context.Stride + cellX + localX;
-				targetSum += context.TargetHeights[globalVertex];
-				targetCount++;
-			}
-		}
-
-		GetFootprintWorldCenter(context, cellX, cellZ, size, size, out float worldX, out float worldZ);
-		return new PlannedEdit
-		{
-			Kind = EditKind.HeightSmoothExact,
-			Tool = "Smooth",
-			ToolFamily = "Height",
-			BlockMode = false,
-			BlockLevelHeight = 2f,
-			BrushRadius = size,
-			BrushStrength = 0.5f,
-			Square = false,
-			SwatchIndex = -1,
-			CliffSwatchIndex = -1,
-			CellX = cellX,
-			CellZ = cellZ,
-			CellWidth = size,
-			CellDepth = size,
-			WorldX = worldX,
-			WorldY = targetCount > 0 ? targetSum / targetCount : 0f,
-			WorldZ = worldZ,
-			Sequence = NextSequence(context)
-		};
-	}
-
-	private static TerrainTutorialPatch? ApplyHeightSmoothExact(BuildContext context, PlannedEdit edit, bool[]? precomputedMask = null)
-	{
-		int nodeWidth = edit.CellWidth + 1;
-		int nodeHeight = edit.CellDepth + 1;
-		bool[] mask = precomputedMask ?? BuildNodeMask(edit);
-		var values = new float[nodeWidth * nodeHeight];
-		bool changed = false;
-		for (int localZ = 0; localZ < nodeHeight; localZ++)
-		{
-			int globalZ = edit.CellZ + localZ;
-			for (int localX = 0; localX < nodeWidth; localX++)
-			{
-				int globalX = edit.CellX + localX;
-				int globalVertex = globalZ * context.Stride + globalX;
-				int localVertex = localZ * nodeWidth + localX;
-				values[localVertex] = context.CurrentHeights[globalVertex];
-				if (!mask[localVertex])
-				{
-					continue;
-				}
-
-				float targetHeight = context.TargetHeights[globalVertex];
-				if (MathF.Abs(context.CurrentHeights[globalVertex] - targetHeight) > 0.0001f)
-				{
-					changed = true;
-				}
-
-				context.CurrentHeights[globalVertex] = targetHeight;
-				values[localVertex] = targetHeight;
-			}
-		}
-
-		if (!changed)
-		{
-			return null;
-		}
-
-		return new TerrainTutorialPatch
-		{
-			CellX = edit.CellX,
-			CellZ = edit.CellZ,
-			CellWidth = edit.CellWidth,
-			CellDepth = edit.CellDepth,
-			VertexHeights = values
-		};
-	}
-
-	private static TerrainTutorialPatch? ApplyHeightExact(BuildContext context, PlannedEdit edit)
-	{
-		int nodeWidth = edit.CellWidth + 1;
-		int nodeHeight = edit.CellDepth + 1;
-		bool[] mask = BuildNodeMask(edit);
-		var values = new float[nodeWidth * nodeHeight];
-		bool changed = false;
-		for (int localZ = 0; localZ < nodeHeight; localZ++)
-		{
-			int globalZ = edit.CellZ + localZ;
-			for (int localX = 0; localX < nodeWidth; localX++)
-			{
-				int globalX = edit.CellX + localX;
-				int globalVertex = globalZ * context.Stride + globalX;
-				int localVertex = localZ * nodeWidth + localX;
-				values[localVertex] = context.CurrentHeights[globalVertex];
-				if (!mask[localVertex])
-				{
-					continue;
-				}
-
-				float currentHeight = context.CurrentHeights[globalVertex];
-				float targetHeight = context.TargetHeights[globalVertex];
-				float delta = Math.Clamp(targetHeight - currentHeight, -MaxMicroHeightDelta, MaxMicroHeightDelta);
-				float adjustedHeight = currentHeight + delta;
-				if (MathF.Abs(currentHeight - adjustedHeight) > 0.0001f)
-				{
-					changed = true;
-				}
-
-				context.CurrentHeights[globalVertex] = adjustedHeight;
-				values[localVertex] = adjustedHeight;
-			}
-		}
-
-		if (!changed)
-		{
-			return null;
-		}
-
-		return new TerrainTutorialPatch
-		{
-			CellX = edit.CellX,
-			CellZ = edit.CellZ,
-			CellWidth = edit.CellWidth,
-			CellDepth = edit.CellDepth,
-			VertexHeights = values
-		};
 	}
 
 	private static void BuildPaint(BuildContext context)
@@ -1882,9 +941,9 @@ public static class TerrainTutorialPlanner
 					Kind = EditKind.PaintUniform,
 					Tool = "PaintTexture",
 					ToolFamily = "PaintTexture",
-					BlockMode = false,
+					BlockMode = true,
 					BrushRadius = size,
-					BrushStrength = 7f,
+					BrushStrength = 10f,
 					Square = true,
 					Channel = channel,
 					MaterialSwatch = dominantMaterial,
@@ -2056,9 +1115,9 @@ public static class TerrainTutorialPlanner
 					Kind = EditKind.PaintUniform,
 					Tool = "PaintTexture",
 					ToolFamily = "PaintTexture",
-					BlockMode = false,
+					BlockMode = true,
 					BrushRadius = size,
-					BrushStrength = 7f,
+					BrushStrength = 10f,
 					Square = square,
 					Channel = channel,
 					MaterialSwatch = dominantMaterial,
@@ -2126,229 +1185,10 @@ public static class TerrainTutorialPlanner
 
 	private static TerrainTutorialPatch? ApplyPaintUniform(BuildContext context, PlannedEdit edit, bool[] covered)
 	{
-		int[] currentMaterials = edit.Channel == PaintChannel.Ground ? context.CurrentGround : context.CurrentCliff;
-		int[] targetMaterials = edit.Channel == PaintChannel.Ground ? context.TargetGround : context.TargetCliff;
-		int nodeWidth = edit.CellWidth + 1;
-		int nodeHeight = edit.CellDepth + 1;
-		bool[] mask = BuildNodeMask(edit);
-		int gained = 0;
-		int lost = 0;
-		for (int localZ = 0; localZ < nodeHeight; localZ++)
-		{
-			int globalZ = edit.CellZ + localZ;
-			for (int localX = 0; localX < nodeWidth; localX++)
-			{
-				if (!mask[localZ * nodeWidth + localX])
-				{
-					continue;
-				}
-
-				int globalVertex = globalZ * context.Stride + edit.CellX + localX;
-				if (!IsVertexVisible(context, edit.Channel, globalVertex))
-				{
-					continue;
-				}
-
-				int targetMaterial = targetMaterials[globalVertex];
-				if (targetMaterial == edit.MaterialSwatch)
-				{
-					if (currentMaterials[globalVertex] != edit.MaterialSwatch) gained++;
-				}
-				else if (currentMaterials[globalVertex] == targetMaterial)
-				{
-					lost++;
-				}
-			}
-		}
-
-		if (gained <= lost)
-		{
-			return null;
-		}
-
-		var values = new int[nodeWidth * nodeHeight];
-		for (int localZ = 0; localZ < nodeHeight; localZ++)
-		{
-			int globalZ = edit.CellZ + localZ;
-			for (int localX = 0; localX < nodeWidth; localX++)
-			{
-				int globalX = edit.CellX + localX;
-				int globalVertex = globalZ * context.Stride + globalX;
-				int localVertex = localZ * nodeWidth + localX;
-				values[localVertex] = currentMaterials[globalVertex];
-				if (!mask[localVertex] || !IsVertexVisible(context, edit.Channel, globalVertex))
-				{
-					continue;
-				}
-
-				bool matchedBefore = currentMaterials[globalVertex] == targetMaterials[globalVertex];
-				int newMaterial = edit.MaterialSwatch;
-				currentMaterials[globalVertex] = newMaterial;
-				bool matchedAfter = newMaterial == targetMaterials[globalVertex];
-				if (matchedBefore != matchedAfter)
-				{
-					if (edit.Channel == PaintChannel.Ground)
-					{
-						context.GroundMatchCount += matchedAfter ? 1 : -1;
-					}
-					else
-					{
-						context.CliffMatchCount += matchedAfter ? 1 : -1;
-					}
-				}
-
-				covered[globalVertex] = matchedAfter;
-				values[localVertex] = newMaterial;
-			}
-		}
-
-		var patch = new TerrainTutorialPatch
-		{
-			CellX = edit.CellX,
-			CellZ = edit.CellZ,
-			CellWidth = edit.CellWidth,
-			CellDepth = edit.CellDepth
-		};
-		if (edit.Channel == PaintChannel.Ground)
-		{
-			patch.GroundMaterials = values;
-		}
-		else
-		{
-			patch.CliffMaterials = values;
-		}
-
-		return patch;
+		return ApplyBlockPaintTool(context, edit, covered);
 	}
 
 
-
-	private static void BuildWater(BuildContext context)
-	{
-		var visited = new bool[context.Width * context.Depth];
-		var queue = new Queue<(int X, int Z)>();
-		var edits = new List<PlannedEdit>();
-		for (int startZ = 0; startZ < context.Depth; startZ++)
-		{
-			for (int startX = 0; startX < context.Width; startX++)
-			{
-				int startIndex = startZ * context.Width + startX;
-				if (visited[startIndex] || context.Target.WaterModes.Length <= startIndex || context.Target.WaterModes[startIndex] == 0)
-				{
-					continue;
-				}
-
-				int minX = startX;
-				int maxX = startX;
-				int minZ = startZ;
-				int maxZ = startZ;
-				visited[startIndex] = true;
-				queue.Enqueue((startX, startZ));
-				while (queue.Count > 0)
-				{
-					(int x, int z) = queue.Dequeue();
-					minX = Math.Min(minX, x);
-					maxX = Math.Max(maxX, x);
-					minZ = Math.Min(minZ, z);
-					maxZ = Math.Max(maxZ, z);
-					TryEnqueueWaterNeighbor(context, visited, queue, x - 1, z);
-					TryEnqueueWaterNeighbor(context, visited, queue, x + 1, z);
-					TryEnqueueWaterNeighbor(context, visited, queue, x, z - 1);
-					TryEnqueueWaterNeighbor(context, visited, queue, x, z + 1);
-				}
-
-				int patchWidth = maxX - minX + 1;
-				int patchDepth = maxZ - minZ + 1;
-				int cellCount = patchWidth * patchDepth;
-				var patch = new TerrainTutorialPatch
-				{
-					CellX = minX,
-					CellZ = minZ,
-					CellWidth = patchWidth,
-					CellDepth = patchDepth,
-					WaterModes = new byte[cellCount],
-					WaterProfiles = new byte[cellCount],
-					WaterSurfaceHeights = new float[cellCount]
-				};
-				float heightSum = 0f;
-				for (int localZ = 0; localZ < patchDepth; localZ++)
-				{
-					int globalZ = minZ + localZ;
-					for (int localX = 0; localX < patchWidth; localX++)
-					{
-						int globalX = minX + localX;
-						int globalIndex = globalZ * context.Width + globalX;
-						int localIndex = localZ * patchWidth + localX;
-						byte mode = context.Target.WaterModes[globalIndex];
-						byte profile = mode > 0 ? GetProfileIndex(context.Target, globalIndex) : (byte)0;
-						float surface = mode > 0 ? context.Target.WaterSurfaceHeights[globalIndex] : 0f;
-						patch.WaterModes[localIndex] = mode;
-						patch.WaterProfiles[localIndex] = profile;
-						patch.WaterSurfaceHeights[localIndex] = surface;
-						heightSum += context.TargetHeights[globalZ * context.Stride + globalX];
-					}
-				}
-
-				GetFootprintWorldCenter(context, minX, minZ, patchWidth, patchDepth, out float worldX, out float worldZ);
-				edits.Add(new PlannedEdit
-				{
-					Kind = EditKind.Water,
-					Tool = "Water",
-					ToolFamily = "Water",
-					SwatchIndex = GetProfileIndex(context.Target, startIndex),
-					BrushRadius = Math.Max(patchWidth, patchDepth) * QuadSize * 0.5f,
-					BrushStrength = 1f,
-					Square = false,
-					WorldX = worldX,
-					WorldY = heightSum / Math.Max(1, cellCount),
-					WorldZ = worldZ,
-					RawPatch = patch,
-					Sequence = NextSequence(context)
-				});
-			}
-		}
-
-		if (edits.Count == 0)
-		{
-			return;
-		}
-
-		List<PlannedEdit> sorted = SortEdits(context, edits);
-		foreach (PlannedEdit edit in sorted)
-		{
-			EmitPatch(context, edit, edit.RawPatch);
-			UpdateCursor(context.Cursor, edit);
-		}
-	}
-
-	private static void TryEnqueueWaterNeighbor(
-		BuildContext context,
-		bool[] visited,
-		Queue<(int X, int Z)> queue,
-		int x,
-		int z)
-	{
-		if (x < 0 || z < 0 || x >= context.Width || z >= context.Depth)
-		{
-			return;
-		}
-
-		int index = z * context.Width + x;
-		if (visited[index] || context.Target.WaterModes.Length <= index || context.Target.WaterModes[index] == 0)
-		{
-			return;
-		}
-
-		visited[index] = true;
-		queue.Enqueue((x, z));
-	}
-
-	private static byte GetProfileIndex(MapFolderTerrain target, int cellIndex)
-	{
-		return target.WaterProfileIndices.Length == target.Width * target.Depth
-			? target.WaterProfileIndices[cellIndex]
-			: (byte)0;
-	}
 
 	private static void BuildProps(BuildContext context)
 	{
@@ -2419,45 +1259,6 @@ public static class TerrainTutorialPlanner
 
 	private static void BuildPathing(BuildContext context)
 	{
-		int cellCount = context.Width * context.Depth;
-		var pathing = new int[cellCount];
-		bool differs = false;
-		for (int index = 0; index < cellCount; index++)
-		{
-			pathing[index] = context.Target.PathingCodes.Length == cellCount ? context.Target.PathingCodes[index] : (byte)BlankPathingCode;
-			if (pathing[index] != BlankPathingCode)
-			{
-				differs = true;
-			}
-		}
-
-		if (differs)
-		{
-			var edit = new PlannedEdit
-			{
-				Kind = EditKind.Pathing,
-				Tool = "PaintPathing",
-				ToolFamily = "PaintPathing",
-				BrushRadius = Math.Max(context.Width, context.Depth) * QuadSize * 0.5f,
-				BrushStrength = 1f,
-				Square = true,
-				WorldX = 0f,
-				WorldY = 0f,
-				WorldZ = 0f,
-				Sequence = NextSequence(context),
-				RawPatch = new TerrainTutorialPatch
-				{
-					CellX = 0,
-					CellZ = 0,
-					CellWidth = context.Width,
-					CellDepth = context.Depth,
-					PathingCodes = pathing
-				}
-			};
-			EmitPatch(context, edit, edit.RawPatch);
-			UpdateCursor(context.Cursor, edit);
-		}
-
 		EmitRawEvent(context, new TerrainTutorialEvent
 		{
 			Kind = "mode",
@@ -2502,7 +1303,7 @@ public static class TerrainTutorialPlanner
 			GroundSwatchIndex = groundSwatchIndex,
 			CliffSwatchIndex = cliffSwatchIndex,
 			WaterProfileIndex = waterProfileIndex,
-			WaterHeight = 0.9f,
+			WaterHeight = edit.WaterHeight,
 			PaintChannel = paintChannel,
 			BrushRadius = edit.BrushRadius,
 			BrushStrength = edit.BrushStrength,
@@ -2516,6 +1317,7 @@ public static class TerrainTutorialPlanner
 			WorldX = edit.WorldX,
 			WorldY = edit.WorldY,
 			WorldZ = edit.WorldZ,
+			DragPhase = edit.DragPhase,
 			Patch = patch
 		};
 		EmitRawEvent(context, rawEvent, edit);
@@ -2558,67 +1360,6 @@ public static class TerrainTutorialPlanner
 		{
 			context.Timeline.Time = eventTime + context.ActionDuration;
 		}
-	}
-
-	private static void MarkHeightDrags(List<TerrainTutorialEvent> events)
-	{
-		int chainLastIndex = -1;
-		for (int index = 0; index < events.Count; index++)
-		{
-			TerrainTutorialEvent tutorialEvent = events[index];
-			bool isHeightPatch = tutorialEvent.Kind == "patch"
-				&& (tutorialEvent.Tool == "Height" || tutorialEvent.Tool == "Smooth")
-				&& tutorialEvent.Patch != null;
-			if (!isHeightPatch)
-			{
-				FinishHeightDragChain(events, ref chainLastIndex);
-				continue;
-			}
-
-			if (chainLastIndex >= 0)
-			{
-				TerrainTutorialEvent previous = events[chainLastIndex];
-				bool sameConfig = string.Equals(previous.ToolConfigHash, tutorialEvent.ToolConfigHash, StringComparison.Ordinal);
-				bool sameHeight = tutorialEvent.Tool == "Smooth" || MathF.Abs(previous.ExactHeight - tutorialEvent.ExactHeight) <= 0.0001f;
-				bool touching = previous.Patch != null && tutorialEvent.Patch != null && FootprintsTouch(previous.Patch, tutorialEvent.Patch);
-				if (sameConfig && sameHeight && touching)
-				{
-					if (string.IsNullOrEmpty(previous.DragPhase))
-					{
-						previous.DragPhase = "start";
-					}
-
-					tutorialEvent.DragPhase = "drag";
-					chainLastIndex = index;
-					continue;
-				}
-
-				FinishHeightDragChain(events, ref chainLastIndex);
-			}
-
-			chainLastIndex = index;
-		}
-
-		FinishHeightDragChain(events, ref chainLastIndex);
-	}
-
-	private static void FinishHeightDragChain(List<TerrainTutorialEvent> events, ref int chainLastIndex)
-	{
-		if (chainLastIndex >= 0
-		    && chainLastIndex < events.Count
-		    && string.Equals(events[chainLastIndex].DragPhase, "drag", StringComparison.Ordinal))
-		{
-			events[chainLastIndex].DragPhase = "end";
-		}
-
-		chainLastIndex = -1;
-	}
-
-	private static bool FootprintsTouch(TerrainTutorialPatch first, TerrainTutorialPatch second)
-	{
-		bool touchesX = first.CellX <= second.CellX + second.CellWidth && second.CellX <= first.CellX + first.CellWidth;
-		bool touchesZ = first.CellZ <= second.CellZ + second.CellDepth && second.CellZ <= first.CellZ + first.CellDepth;
-		return touchesX && touchesZ;
 	}
 
 	private static ToolConfigState BuildTargetConfigState(ToolConfigState currentConfig, TerrainTutorialEvent rawEvent)
@@ -2682,8 +1423,8 @@ public static class TerrainTutorialPlanner
 		}
 		else if (rawEvent.Tool == "PaintTexture")
 		{
-			target.BlockMode = false;
-			target.BlockLevelHeight = 2f;
+			target.BlockMode = rawEvent.BlockMode;
+			target.BlockLevelHeight = rawEvent.BlockLevelHeight;
 			target.BrushRadius = rawEvent.BrushRadius;
 			target.BrushStrength = rawEvent.BrushStrength;
 			target.Square = rawEvent.Square;
@@ -2725,6 +1466,8 @@ public static class TerrainTutorialPlanner
 			{
 				target.WaterProfileIndex = rawEvent.WaterProfileIndex;
 			}
+
+			target.WaterHeight = rawEvent.WaterHeight;
 		}
 		else if (rawEvent.Tool == "PaintPathing")
 		{
@@ -2794,8 +1537,8 @@ public static class TerrainTutorialPlanner
 		}
 		else if (edit.Tool == "PaintTexture")
 		{
-			target.BlockMode = false;
-			target.BlockLevelHeight = 2f;
+			target.BlockMode = edit.BlockMode;
+			target.BlockLevelHeight = edit.BlockLevelHeight;
 			target.BrushRadius = edit.BrushRadius;
 			target.BrushStrength = edit.BrushStrength;
 			target.Square = edit.Square;
@@ -2832,6 +1575,8 @@ public static class TerrainTutorialPlanner
 			{
 				target.WaterProfileIndex = edit.SwatchIndex;
 			}
+
+			target.WaterHeight = edit.WaterHeight;
 		}
 		else if (edit.Tool == "PaintPathing")
 		{
@@ -2946,6 +1691,13 @@ public static class TerrainTutorialPlanner
 			ToolConfigState next = timeline.Config;
 			next.WaterProfileIndex = target.WaterProfileIndex;
 			CommitTransitionField(context, ref timeline, next, "waterProfile", null, events, ref metrics);
+		}
+
+		if (MathF.Abs(timeline.Config.WaterHeight - target.WaterHeight) > 0.0001f)
+		{
+			ToolConfigState next = timeline.Config;
+			next.WaterHeight = target.WaterHeight;
+			CommitTransitionField(context, ref timeline, next, "waterHeight", null, events, ref metrics);
 		}
 
 		if (!string.Equals(timeline.Config.PropTemplate, target.PropTemplate, StringComparison.Ordinal))
@@ -3166,6 +1918,11 @@ public static class TerrainTutorialPlanner
 				uxControlName = "OptWaterMode";
 				uxAction = "water_profile";
 				uxIndex = nextConfig.WaterProfileIndex;
+				break;
+			case "waterHeight":
+				uxControlName = "SldWaterHeight";
+				uxAction = "slider";
+				uxValue = nextConfig.WaterHeight;
 				break;
 			case "propTemplate":
 				uxControlName = "OptCategoryItems";

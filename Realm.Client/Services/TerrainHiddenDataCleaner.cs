@@ -143,8 +143,7 @@ public static class TerrainHiddenDataCleaner
 		{
 			for (int cellX = minCellX; cellX <= maxCellX; cellX++)
 			{
-				bool isPerimeterCell = cellX == 0 || cellZ == 0 || cellX == width - 1 || cellZ == depth - 1;
-				if (cliffQuadMask[cellX, cellZ] || isPerimeterCell)
+				if (cliffQuadMask[cellX, cellZ])
 				{
 					return true;
 				}

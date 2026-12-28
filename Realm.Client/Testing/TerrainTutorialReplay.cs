@@ -590,7 +590,7 @@ public partial class TerrainTutorialReplay : Node
 	private static bool IsHeightDragCursorEvent(TerrainTutorialEvent tutorialEvent)
 	{
 		return tutorialEvent.Kind == "patch"
-		       && (tutorialEvent.Tool == "Height" || tutorialEvent.Tool == "Smooth")
+		       && (tutorialEvent.Tool == "Height" || tutorialEvent.Tool == "Smooth" || tutorialEvent.Tool == "Raise" || tutorialEvent.Tool == "Lower")
 		       && !string.IsNullOrEmpty(tutorialEvent.DragPhase);
 	}
 
