@@ -9,7 +9,7 @@ public static class PythonModelEnvironment
 {
 	public const string ComfyUiEnvironmentId = "ultratex";
 
-	private const string ComfyUiReadyVersion = "trellis2-turbo-pbr-v3";
+	private const string ComfyUiReadyVersion = "trellis2-turbo-pbr-v4";
 
 	private const string ComfyUiRepositoryUrl = "https://github.com/comfyanonymous/ComfyUI.git";
 	private const string ComfyUiRepositoryCommit = "42fcf290e59d10fc02f0ffeda9a2be8232402b88";
@@ -248,6 +248,49 @@ public static class PythonModelEnvironment
 		CopyEmbeddedScript("utx_ultratex_bake_bridge.py", Path.Combine(ultraTexDirectory, "realm_ultratex_bake_bridge.py"));
 		AppendUltraTexExtensionNode(ultraTexDirectory, "from .realm_mr_upscale import UpscaleMRBranch", "NODES.append(UpscaleMRBranch)");
 		AppendUltraTexExtensionNode(ultraTexDirectory, "from .realm_ultratex_bake_bridge import UltraTexBakeBridge", "NODES.append(UltraTexBakeBridge)");
+		PatchUltraTexNodeAttention(ultraTexDirectory);
+	}
+
+	private static void PatchUltraTexNodeAttention(string ultraTexDirectory)
+	{
+		string simplePath = Path.Combine(ultraTexDirectory, "simple.py");
+		if (!File.Exists(simplePath))
+		{
+			throw new InvalidOperationException($"UltraTex node module was not found in {simplePath}.");
+		}
+
+		const string schemaInputAnchor = "            ],\n            [VIEWS.Output(), io.Image.Output(display_name=\"all_views_512\")";
+		const string schemaInputReplacement = "                io.Combo.Input(\"attention\", options=[\"ultratex_sparse\", \"comfy_default\"], default=\"ultratex_sparse\", optional=True, advanced=True,\n" +
+			"                    tooltip=\"ultratex_sparse uses top-k block-sparse attention; comfy_default uses ComfyUI dense attention.\"),\n" +
+			"            ],\n            [VIEWS.Output(), io.Image.Output(display_name=\"all_views_512\")";
+		const string executeSignatureAnchor = "        negative=None,\n        guide_atlas_resolution=\"auto\",\n    ):";
+		const string executeSignatureReplacement = "        negative=None,\n        guide_atlas_resolution=\"auto\",\n        attention=\"ultratex_sparse\",\n    ):";
+		const string policyAnchor = "        policy = setup.runtime\n";
+		const string policyReplacement = "        policy = setup.runtime\n        backend = \"dense_debug\" if attention == \"comfy_default\" else \"sparse\"\n";
+		const string firstPassAnchor = "float(denoise), \"sparse\", float(sparse_retention))";
+		const string firstPassReplacement = "float(denoise), backend, float(sparse_retention))";
+		const string secondPassAnchor = "actual_denoise, \"sparse\", float(sparse_retention)";
+		const string secondPassReplacement = "actual_denoise, backend, float(sparse_retention)";
+		const string backendMarker = "backend = \"dense_debug\" if attention == \"comfy_default\" else \"sparse\"";
+
+		string originalText = File.ReadAllText(simplePath).Replace("\r\n", "\n");
+		if (originalText.Contains(backendMarker, StringComparison.Ordinal)) return;
+		if (!originalText.Contains(schemaInputAnchor, StringComparison.Ordinal) ||
+		    !originalText.Contains(executeSignatureAnchor, StringComparison.Ordinal) ||
+		    !originalText.Contains(policyAnchor, StringComparison.Ordinal) ||
+		    !originalText.Contains(firstPassAnchor, StringComparison.Ordinal) ||
+		    !originalText.Contains(secondPassAnchor, StringComparison.Ordinal))
+		{
+			throw new InvalidOperationException($"UltraTex node module layout was not recognized in {simplePath}.");
+		}
+
+		string patchedText = originalText
+			.Replace(schemaInputAnchor, schemaInputReplacement, StringComparison.Ordinal)
+			.Replace(executeSignatureAnchor, executeSignatureReplacement, StringComparison.Ordinal)
+			.Replace(policyAnchor, policyReplacement, StringComparison.Ordinal)
+			.Replace(firstPassAnchor, firstPassReplacement, StringComparison.Ordinal)
+			.Replace(secondPassAnchor, secondPassReplacement, StringComparison.Ordinal);
+		File.WriteAllText(simplePath, patchedText, new UTF8Encoding(false));
 	}
 
 	private static void AppendUltraTexExtensionNode(string ultraTexDirectory, string importLine, string appendLine)
