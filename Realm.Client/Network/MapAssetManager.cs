@@ -97,6 +97,29 @@ public static partial class MapAssetManager
 		get { return _p2pStorage ??= new ContentAddressableStorage(P2PArchiveDirectory); }
 	}
 
+	public const string LocalGeneratedAssetsFolderName = "Local_AI_Generated_Assets";
+
+	private static ContentAddressableStorage? _localGeneratedStorage;
+
+	public static ContentAddressableStorage LocalGeneratedStorage
+	{
+		get { return _localGeneratedStorage ??= new ContentAddressableStorage(LocalGeneratedArchiveDirectory); }
+	}
+
+	public static string LocalGeneratedArchiveDirectory
+	{
+		get
+		{
+			string path = PathUtils.SafeGlobalizeUserPath(LocalGeneratedAssetsFolderName);
+			if (!Directory.Exists(path))
+			{
+				Directory.CreateDirectory(path);
+			}
+
+			return path;
+		}
+	}
+
 	public static string P2PArchiveDirectory
 	{
 		get

@@ -13,6 +13,7 @@ public static class AssetIndexArchiveScans
 {
 	public static void ScanAll(
 		Func<AssetIndexTarget> globalTarget,
+		Func<AssetIndexTarget> localGeneratedTarget,
 		Action<MapManifest, string, bool> registerManifest,
 		object syncLock,
 		IProgress<AssetIndexProgressUpdate>? progress)
@@ -21,7 +22,42 @@ public static class AssetIndexArchiveScans
 
 		ScanGlobalManifests(globalTarget, referencedCasPaths, progress);
 		CleanupOrphanedCasData(globalTarget(), syncLock, referencedCasPaths);
+		ScanLocalGeneratedManifest(localGeneratedTarget, syncLock, progress);
 		ScanP2PManifests(registerManifest, progress);
+	}
+
+	private static void ScanLocalGeneratedManifest(Func<AssetIndexTarget> localGeneratedTarget, object syncLock, IProgress<AssetIndexProgressUpdate>? progress)
+	{
+		try
+		{
+			string manifestPath = Path.Combine(MapAssetManager.LocalGeneratedArchiveDirectory, "manifest.json");
+			if (!File.Exists(manifestPath)) return;
+
+			var manifest = MapManifest.LoadFromFile(manifestPath);
+			if (manifest?.Files == null || manifest.Files.Count == 0) return;
+
+			progress?.Report(new AssetIndexProgressUpdate(0.84, string.Format(TranslationServer.Translate("Indexing local generated assets..."))));
+			AssetIndexTarget target = localGeneratedTarget();
+			var paths = AssetIndexManifestRegistration.Register(target, manifest, manifestPath, isP2P: false);
+			var referencedPaths = new HashSet<string>(paths, StringComparer.OrdinalIgnoreCase);
+			lock (syncLock)
+			{
+				var orphanedAssets = target.Assets.Find(Query.EQ("DirectoryPath", target.StorageDirectory))
+					.Where(a => !referencedPaths.Contains(a.FilePath) || !File.Exists(a.FilePath))
+					.Select(a => (BsonValue)a.Id)
+					.ToArray();
+				if (orphanedAssets.Length > 0)
+				{
+					target.Assets.DeleteMany(Query.In("_id", orphanedAssets));
+				}
+
+				target.Database.Checkpoint();
+			}
+		}
+		catch (Exception ex)
+		{
+			GameLog.LogError($"[AssetIndexService] ScanLocalGeneratedManifest error: {ex.Message}");
+		}
 	}
 
 	private static void ScanGlobalManifests(Func<AssetIndexTarget> globalTarget, HashSet<string> referencedCasPaths, IProgress<AssetIndexProgressUpdate>? progress)

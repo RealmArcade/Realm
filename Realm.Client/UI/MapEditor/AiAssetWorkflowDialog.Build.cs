@@ -126,14 +126,6 @@ public partial class AiAssetWorkflowDialog
 		vramRow.AddChild(_vramBar);
 		HeaderHBox.AddChild(vramRow);
 
-		_btnHelp = MakeFlatButton("BtnHelp_Button", "?", 13, ColorTextSecondary, new Vector2(28, 28));
-		_btnHelp.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-		_btnHelp.TooltipText = TranslationServer.Translate("Workflow help");
-		ApplyFlatBorderlessButtonStyle(_btnHelp);
-		_btnHelp.AddThemeColorOverride("font_hover_color", ColorText);
-		_btnHelp.Pressed += OnHelpPressed;
-		HeaderHBox.AddChild(_btnHelp);
-
 		_btnClose = MakeFlatButton("BtnHeaderClose_Button", "×", 15, ColorTextSecondary, new Vector2(28, 28));
 		_btnClose.SizeFlagsVertical = SizeFlags.ShrinkCenter;
 		_btnClose.TooltipText = TranslationServer.Translate("Close. Queue items keep running.");
@@ -1009,6 +1001,15 @@ public partial class AiAssetWorkflowDialog
 		_lblQueueSummary.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		_lblQueueSummary.ClipText = true;
 		summaryRow.AddChild(_lblQueueSummary);
+		_btnQueueClearFinished = MakeFlatButton("BtnQueueClearFinished_Button", TranslationServer.Translate("Clear Finished"), 10, Colors.White, new Vector2(104, 24));
+		_btnQueueClearFinished.TooltipText = TranslationServer.Translate("Remove completed and failed items from the queue");
+		_btnQueueClearFinished.Pressed += OnQueueClearFinishedPressed;
+		ApplySecondaryButtonStyle(_btnQueueClearFinished);
+		_btnQueueClearFinished.AddThemeColorOverride("font_color", Colors.White);
+		_btnQueueClearFinished.AddThemeColorOverride("font_hover_color", Colors.White);
+		_btnQueueClearFinished.AddThemeColorOverride("font_pressed_color", Colors.White);
+		_btnQueueClearFinished.AddThemeColorOverride("font_disabled_color", ColorTextMuted);
+		summaryRow.AddChild(_btnQueueClearFinished);
 
 		queueColumn.AddChild(new ColorRect { Name = "QueueHeaderDivider_ColorRect", Color = ColorBorder, CustomMinimumSize = new Vector2(0, 1) });
 

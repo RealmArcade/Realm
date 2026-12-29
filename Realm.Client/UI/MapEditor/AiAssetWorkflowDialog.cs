@@ -92,7 +92,6 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private ulong _toastUntilMs;
 	private Color _vramFillColor = new(0, 0, 0, 0);
 	private Button? _activeCameraPresetButton;
-	private AcceptDialog? _helpDialog;
 	private AudioStreamPlayer _audioPlayer = null!;
 	private AudioStream? _genericAudioStream;
 	private string _genericAudioPath = string.Empty;
@@ -103,7 +102,6 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private Control _vramBar = null!;
 	private Panel _vramFill = null!;
 	private ColorRect _vramMarker = null!;
-	private Button _btnHelp = null!;
 	private Button _btnClose = null!;
 
 	private PanelContainer _workflowRail = null!;
@@ -202,6 +200,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private HBoxContainer _queueHeaderRow = null!;
 	private OptionButton _optQueueMapFilter = null!;
 	private Button _btnQueuePause = null!;
+	private Button _btnQueueClearFinished = null!;
 	private Panel _queueSummaryDot = null!;
 	private Label _lblQueueSummary = null!;
 	private ScrollContainer _queueListScroll = null!;
@@ -273,11 +272,6 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	{
 		ResetGenderSelection();
 		StopGenericAudioPlayback();
-		if (_helpDialog != null && GodotObject.IsInstanceValid(_helpDialog))
-		{
-			_helpDialog.QueueFree();
-		}
-		_helpDialog = null;
 		base.CloseDialog();
 	}
 
@@ -537,45 +531,6 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 			path = string.Empty;
 		}
 		return !string.IsNullOrWhiteSpace(path);
-	}
-
-	private void OnHelpPressed()
-	{
-		if (_helpDialog != null && GodotObject.IsInstanceValid(_helpDialog))
-		{
-			_helpDialog.QueueFree();
-			_helpDialog = null;
-			return;
-		}
-		string helpText = string.Join("\n\n", new[]
-		{
-			TranslationServer.Translate("1. Pick a workflow on the left."),
-			TranslationServer.Translate("2. Describe the asset. For a 3D mesh you can also drop a source image."),
-			TranslationServer.Translate("3. Select Add to Asset Library, or press Ctrl+Enter."),
-			TranslationServer.Translate("4. Watch progress in the Queue. Items keep running when you close this window."),
-			TranslationServer.Translate("5. Hover a reference image and select the trash icon to delete it.")
-		});
-		_helpDialog = new AcceptDialog
-		{
-			Name = "HelpDialog_AcceptDialog",
-			Title = TranslationServer.Translate("Asset Generator help"),
-			DialogText = helpText,
-			DialogAutowrap = true,
-			Exclusive = false
-		};
-		_helpDialog.Confirmed += CloseHelpDialog;
-		_helpDialog.CloseRequested += CloseHelpDialog;
-		AddChild(_helpDialog);
-		_helpDialog.PopupCentered(new Vector2I(520, 0));
-	}
-
-	private void CloseHelpDialog()
-	{
-		if (_helpDialog != null && GodotObject.IsInstanceValid(_helpDialog))
-		{
-			_helpDialog.QueueFree();
-		}
-		_helpDialog = null;
 	}
 
 	private void OnHeaderClosePressed()

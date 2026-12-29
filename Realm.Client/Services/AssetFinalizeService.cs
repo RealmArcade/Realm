@@ -285,10 +285,16 @@ public static class AssetFinalizeService
 			AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
 			AssetWorkflowQueue.WaitWhilePaused();
 			byte[] convertedBytes = File.ReadAllBytes(tempConvertedPath);
+			string destinationFileName = $"{assetName}{descriptor.FinalizedExtension}";
+			string localLibraryHash = LocalGeneratedAssetLibrary.StoreFinalizedAsset(
+				convertedBytes,
+				descriptor.FinalizedExtension,
+				manifestCategory,
+				destinationFileName,
+				["ai", "generated", descriptor.Kind, assetName]);
 			File.WriteAllBytes(finalizeOutputPath, convertedBytes);
 			string destinationDirectory = Path.Combine(workspacePath, "Assets", subFolder);
 			Directory.CreateDirectory(destinationDirectory);
-			string destinationFileName = $"{assetName}{descriptor.FinalizedExtension}";
 			string destinationPath = Path.Combine(destinationDirectory, destinationFileName);
 			File.WriteAllBytes(destinationPath, convertedBytes);
 			string blake3Hash = RealmMetadataHelper.ComputeBlake3(convertedBytes, descriptor.FinalizedExtension);
@@ -313,7 +319,8 @@ public static class AssetFinalizeService
 					["AssetName"] = assetName,
 					["ManifestCategory"] = manifestCategory,
 					["SubFolder"] = subFolder,
-					["Blake3Hash"] = blake3Hash
+					["Blake3Hash"] = blake3Hash,
+					["LocalLibraryHash"] = localLibraryHash
 				}
 			};
 			AssetWorkflowQueueStore.UpdateItem(itemId, storedItem =>
@@ -365,6 +372,7 @@ public static class AssetFinalizeService
 			});
 			GameContext.MetadataService.CleanMetadata(outcome.WorkspacePath);
 
+			GameContext.AssetIndexService?.RefreshLocalGeneratedAssets();
 			string activeWorkspacePath = MapWorkspaceService.GetActiveWorkspacePath();
 			bool isActiveWorkspace = string.Equals(Path.GetFullPath(activeWorkspacePath), Path.GetFullPath(outcome.WorkspacePath), StringComparison.OrdinalIgnoreCase);
 			if (isActiveWorkspace)
@@ -909,6 +917,12 @@ public static class AssetFinalizeService
 				: File.ReadAllBytes(tempRmeshPath);
 			File.WriteAllBytes(tempRmeshPath, finalRmeshBytes);
 			string[] tags = Array.Empty<string>();
+			string localLibraryHash = LocalGeneratedAssetLibrary.StoreFinalizedAsset(
+				finalRmeshBytes,
+				".rmesh",
+				canonicalAssetType,
+				destinationFileName,
+				["ai", "generated", AssetWorkflowService.Reference3DWorkflowKind, assetKind.ToString(), assetName]);
 			File.WriteAllBytes(finalizeOutputPath, finalRmeshBytes);
 			byte[] copiedFinalBytes = File.ReadAllBytes(finalizeOutputPath);
 			File.WriteAllBytes(destinationPath, copiedFinalBytes);
@@ -938,6 +952,7 @@ public static class AssetFinalizeService
 					["PlayerColorMasked"] = applyPlayerColor.ToString(),
 					["ChromaKey"] = applyPlayerColor ? effectiveChromaKey : string.Empty,
 					["Blake3Hash"] = blake3Hash,
+					["LocalLibraryHash"] = localLibraryHash,
 					["Tags"] = string.Empty
 				}
 			};
@@ -1120,6 +1135,7 @@ public static class AssetFinalizeService
 			});
 			GameContext.MetadataService.CleanMetadata(outcome.WorkspacePath);
 
+			GameContext.AssetIndexService?.RefreshLocalGeneratedAssets();
 			string activeWorkspacePath = MapWorkspaceService.GetActiveWorkspacePath();
 			bool isActiveWorkspace = string.Equals(Path.GetFullPath(activeWorkspacePath), Path.GetFullPath(outcome.WorkspacePath), StringComparison.OrdinalIgnoreCase);
 			if (isActiveWorkspace)

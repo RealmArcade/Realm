@@ -75,6 +75,7 @@ public partial class AiAssetWorkflowDialog
 		ApplyPauseButtonStyle(paused);
 		int activeCount = allItems.Count(item => !item.IsCancelled && item.HasActiveOrPendingSteps());
 		int waitingCount = allItems.Count(item => !item.IsCancelled && item.GetNextPendingStep() != null);
+		_btnQueueClearFinished.Disabled = allItems.All(item => item.HasActiveOrPendingSteps());
 		AssetWorkflowItem? runningItem = allItems.FirstOrDefault(item => item.Steps.Any(step => step.State == AssetWorkflowStepState.Running));
 		Color summaryColor;
 		if (paused)
@@ -663,6 +664,36 @@ public partial class AiAssetWorkflowDialog
 	private void OnQueueCancelPressed(string itemId)
 	{
 		AssetWorkflowQueue.CancelItem(itemId);
+		_lastQueueDetailSignature = string.Empty;
+		RefreshRuntimeState();
+	}
+
+	private void OnQueueClearFinishedPressed()
+	{
+		int finishedCount = AssetWorkflowQueueStore.ListItems().Count(item => !item.HasActiveOrPendingSteps());
+		if (finishedCount == 0) return;
+		string message = string.Format(TranslationServer.Translate("Remove {0} completed or failed item(s) from the queue? Their workflow files are deleted. Finalized assets stay in Local_AI_Generated_Assets."), finishedCount);
+		if (Hud == null)
+		{
+			ClearFinishedQueueItems();
+			return;
+		}
+		Hud.ShowConfirmationDialog(
+			message,
+			ClearFinishedQueueItems,
+			confirmText: TranslationServer.Translate("CLEAR"),
+			cancelText: TranslationServer.Translate("CANCEL"));
+	}
+
+	private void ClearFinishedQueueItems()
+	{
+		AssetWorkflowQueue.ClearFinishedItems();
+		if (!string.IsNullOrEmpty(_selectedQueueItemId) && AssetWorkflowQueueStore.GetItem(_selectedQueueItemId) == null)
+		{
+			_selectedQueueItemId = null;
+			ResetItemViewState();
+		}
+		_lastQueueListSignature = string.Empty;
 		_lastQueueDetailSignature = string.Empty;
 		RefreshRuntimeState();
 	}

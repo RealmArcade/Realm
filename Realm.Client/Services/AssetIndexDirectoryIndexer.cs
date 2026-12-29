@@ -265,12 +265,14 @@ public sealed class AssetIndexDirectoryIndexer
 
 		string globalArchive = AssetIndexPaths.Normalize(MapAssetManager.GlobalArchiveDirectory);
 		string p2pArchive = AssetIndexPaths.Normalize(MapAssetManager.P2PArchiveDirectory);
+		string localGeneratedArchive = AssetIndexPaths.Normalize(MapAssetManager.LocalGeneratedArchiveDirectory);
 
 		var orphanedAssets = target.Assets.FindAll()
 			.Where(a => (!validFolders.Contains(a.DirectoryPath) &&
 			             !string.Equals(a.DirectoryPath, target.StorageDirectory, StringComparison.OrdinalIgnoreCase) &&
 			             !a.FilePath.StartsWith(globalArchive, StringComparison.OrdinalIgnoreCase) &&
 			             !a.FilePath.StartsWith(p2pArchive, StringComparison.OrdinalIgnoreCase) &&
+			             !a.FilePath.StartsWith(localGeneratedArchive, StringComparison.OrdinalIgnoreCase) &&
 			             string.IsNullOrEmpty(a.MapName)) ||
 			            AssetIndexPaths.IsForbidden(a.DirectoryPath))
 			.Select(a => (BsonValue)a.Id)

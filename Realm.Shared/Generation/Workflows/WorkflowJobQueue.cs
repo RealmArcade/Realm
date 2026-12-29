@@ -220,6 +220,19 @@ public static class AssetWorkflowQueue
 		return true;
 	}
 
+	public static int ClearFinishedItems()
+	{
+		int removedCount = 0;
+		IReadOnlyList<AssetWorkflowItem> items = AssetWorkflowQueueStore.ListItems();
+		foreach (AssetWorkflowItem item in items)
+		{
+			if (item.HasActiveOrPendingSteps()) continue;
+			if (RemoveItem(item.ItemId)) removedCount++;
+		}
+
+		return removedCount;
+	}
+
 	public static bool IsItemCancelled(string itemId)
 	{
 		if (string.IsNullOrWhiteSpace(itemId)) return false;

@@ -17,6 +17,7 @@ public static class AssetIndexOrphanCleanup
 			string casAssetsDirectory = target.StorageDirectory;
 			string globalArchive = AssetIndexPaths.Normalize(MapAssetManager.GlobalArchiveDirectory);
 			string p2pArchive = AssetIndexPaths.Normalize(MapAssetManager.P2PArchiveDirectory);
+			string localGeneratedArchive = AssetIndexPaths.Normalize(MapAssetManager.LocalGeneratedArchiveDirectory);
 
 			RemoveForbiddenFolders(target, legacyArchive, casAssetsDirectory);
 			RemoveMissingFolders(target, casAssetsDirectory);
@@ -26,7 +27,7 @@ public static class AssetIndexOrphanCleanup
 				Directory.CreateDirectory(casAssetsDirectory);
 			}
 
-			RemoveOrphanedAssets(target, casAssetsDirectory, globalArchive, p2pArchive);
+			RemoveOrphanedAssets(target, casAssetsDirectory, globalArchive, p2pArchive, localGeneratedArchive);
 			RemoveOrphanedPackages(target);
 
 			target.Database.Checkpoint();
@@ -65,14 +66,14 @@ public static class AssetIndexOrphanCleanup
 		}
 	}
 
-	private static void RemoveOrphanedAssets(AssetIndexTarget target, string casAssetsDirectory, string globalArchive, string p2pArchive)
+	private static void RemoveOrphanedAssets(AssetIndexTarget target, string casAssetsDirectory, string globalArchive, string p2pArchive, string localGeneratedArchive)
 	{
 		var validFolders = target.Folders.FindAll()
 			.Select(f => f.DirectoryPath)
 			.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
 		var orphanedAssets = target.Assets.FindAll()
-			.Where(a => IsAssetOrphaned(a, validFolders, casAssetsDirectory, globalArchive, p2pArchive))
+			.Where(a => IsAssetOrphaned(a, validFolders, casAssetsDirectory, globalArchive, p2pArchive, localGeneratedArchive))
 			.Select(a => (BsonValue)a.Id)
 			.ToArray();
 
@@ -82,10 +83,10 @@ public static class AssetIndexOrphanCleanup
 		}
 	}
 
-	private static bool IsAssetOrphaned(IndexedAsset asset, HashSet<string> validFolders, string casAssetsDirectory, string globalArchive, string p2pArchive)
+	private static bool IsAssetOrphaned(IndexedAsset asset, HashSet<string> validFolders, string casAssetsDirectory, string globalArchive, string p2pArchive, string localGeneratedArchive)
 	{
 		if (IsForbiddenAsset(asset)) return true;
-		if (IsAssetInValidLocation(asset, validFolders, casAssetsDirectory, globalArchive, p2pArchive)) return false;
+		if (IsAssetInValidLocation(asset, validFolders, casAssetsDirectory, globalArchive, p2pArchive, localGeneratedArchive)) return false;
 
 		return true;
 	}
@@ -102,12 +103,13 @@ public static class AssetIndexOrphanCleanup
 		return false;
 	}
 
-	private static bool IsAssetInValidLocation(IndexedAsset asset, HashSet<string> validFolders, string casAssetsDirectory, string globalArchive, string p2pArchive)
+	private static bool IsAssetInValidLocation(IndexedAsset asset, HashSet<string> validFolders, string casAssetsDirectory, string globalArchive, string p2pArchive, string localGeneratedArchive)
 	{
 		if (validFolders.Contains(asset.DirectoryPath)) return true;
 		if (string.Equals(asset.DirectoryPath, casAssetsDirectory, StringComparison.OrdinalIgnoreCase)) return true;
 		if (asset.FilePath.StartsWith(globalArchive, StringComparison.OrdinalIgnoreCase)) return true;
 		if (asset.FilePath.StartsWith(p2pArchive, StringComparison.OrdinalIgnoreCase)) return true;
+		if (asset.FilePath.StartsWith(localGeneratedArchive, StringComparison.OrdinalIgnoreCase)) return true;
 		if (!string.IsNullOrEmpty(asset.MapName)) return true;
 
 		return false;

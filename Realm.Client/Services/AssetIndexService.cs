@@ -507,6 +507,8 @@ public class AssetIndexService : IDisposable
 
 	public static string GlobalCasAssetsDirectory => AssetIndexPaths.Normalize(MapAssetManager.Storage.AssetsDirectory);
 
+	public static string LocalGeneratedCasAssetsDirectory => AssetIndexPaths.Normalize(MapAssetManager.LocalGeneratedStorage.AssetsDirectory);
+
 	private void InitializeDefaultDirectories()
 	{
 		AssetIndexOrphanCleanup.Initialize(ResolveIndexTarget(isP2P: false), _syncLock);
@@ -514,7 +516,31 @@ public class AssetIndexService : IDisposable
 
 	public void ScanAllCasManifests(IProgress<AssetIndexProgressUpdate>? progress = null)
 	{
-		AssetIndexArchiveScans.ScanAll(() => ResolveIndexTarget(isP2P: false), RegisterManifest, _syncLock, progress);
+		AssetIndexArchiveScans.ScanAll(() => ResolveIndexTarget(isP2P: false), ResolveLocalGeneratedTarget, RegisterManifest, _syncLock, progress);
+	}
+
+	public void RefreshLocalGeneratedAssets()
+	{
+		string manifestPath = LocalGeneratedAssetLibrary.ManifestPath;
+		if (!File.Exists(manifestPath)) return;
+		lock (_syncLock)
+		{
+			try
+			{
+				MapManifest manifest = MapManifest.LoadFromFile(manifestPath);
+				if (manifest?.Files == null || manifest.Files.Count == 0) return;
+				AssetIndexManifestRegistration.Register(ResolveLocalGeneratedTarget(), manifest, manifestPath, isP2P: false);
+			}
+			catch (Exception ex)
+			{
+				GameLog.LogError($"[AssetIndexService] RefreshLocalGeneratedAssets error: {ex.Message}");
+			}
+		}
+	}
+
+	private AssetIndexTarget ResolveLocalGeneratedTarget()
+	{
+		return new AssetIndexTarget(_database, _assetCollection, _folderCollection, _mapPackageCollection, MapAssetManager.LocalGeneratedStorage, LocalGeneratedCasAssetsDirectory);
 	}
 
 	private AssetIndexTarget ResolveIndexTarget(bool isP2P)

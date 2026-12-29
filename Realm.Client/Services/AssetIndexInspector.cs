@@ -100,13 +100,16 @@ public static class AssetIndexInspector
 	public static bool IsCasAsset(IndexedAsset asset)
 	{
 		string p2pCasAssetsDirectory = P2PCasAssetsDirectory;
+		string localCasAssetsDirectory = AssetIndexService.LocalGeneratedCasAssetsDirectory;
 		if (string.Equals(asset.DirectoryPath, AssetIndexService.GlobalCasAssetsDirectory, StringComparison.OrdinalIgnoreCase)) return true;
 		if (string.Equals(asset.DirectoryPath, p2pCasAssetsDirectory, StringComparison.OrdinalIgnoreCase)) return true;
+		if (string.Equals(asset.DirectoryPath, localCasAssetsDirectory, StringComparison.OrdinalIgnoreCase)) return true;
 		if (string.IsNullOrEmpty(asset.FilePath)) return false;
 
 		string normalizedFilePath = AssetIndexPaths.Normalize(asset.FilePath);
 		return normalizedFilePath.StartsWith(AssetIndexService.GlobalCasAssetsDirectory + "/", StringComparison.OrdinalIgnoreCase) ||
-		       normalizedFilePath.StartsWith(p2pCasAssetsDirectory + "/", StringComparison.OrdinalIgnoreCase);
+		       normalizedFilePath.StartsWith(p2pCasAssetsDirectory + "/", StringComparison.OrdinalIgnoreCase) ||
+		       normalizedFilePath.StartsWith(localCasAssetsDirectory + "/", StringComparison.OrdinalIgnoreCase);
 	}
 
 	private static string P2PCasAssetsDirectory => AssetIndexPaths.Normalize(Path.Combine(MapAssetManager.P2PArchiveDirectory, "assets"));

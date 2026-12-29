@@ -165,7 +165,9 @@ public static class AssetIndexSearch
 		}
 
 		if (asset.FilePath.StartsWith(AssetIndexService.GlobalCasAssetsDirectory + "/", StringComparison.OrdinalIgnoreCase) ||
-		    asset.FilePath.StartsWith(AssetIndexService.GlobalCasAssetsDirectory + "\\", StringComparison.OrdinalIgnoreCase))
+		    asset.FilePath.StartsWith(AssetIndexService.GlobalCasAssetsDirectory + "\\", StringComparison.OrdinalIgnoreCase) ||
+		    asset.FilePath.StartsWith(AssetIndexService.LocalGeneratedCasAssetsDirectory + "/", StringComparison.OrdinalIgnoreCase) ||
+		    asset.FilePath.StartsWith(AssetIndexService.LocalGeneratedCasAssetsDirectory + "\\", StringComparison.OrdinalIgnoreCase))
 		{
 			return ContentAddressableStorage.NormalizeBlake3Hash(Path.GetFileName(asset.FilePath));
 		}

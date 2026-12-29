@@ -39,13 +39,21 @@ public static class AssetIndexAssetWrites
 			RealmMetadataHelper.SetTags(normalizedFilePath, asset.Tags);
 
 			bool isCasFile = normalizedFilePath.StartsWith(globalCasDirectory + "/", StringComparison.OrdinalIgnoreCase);
-			if (isCasFile)
+			bool isLocalCasFile = normalizedFilePath.StartsWith(AssetIndexService.LocalGeneratedCasAssetsDirectory + "/", StringComparison.OrdinalIgnoreCase);
+			if (isCasFile || isLocalCasFile)
 			{
 				string hash = ContentAddressableStorage.NormalizeBlake3Hash(Path.GetFileName(normalizedFilePath));
 				string? updatedMeta = RealmMetadataHelper.ExtractMetadata(normalizedFilePath);
 				if (!string.IsNullOrWhiteSpace(updatedMeta))
 				{
-					MapAssetManager.Storage.UpdateSidecarCache(hash, updatedMeta);
+					if (isLocalCasFile)
+					{
+						MapAssetManager.LocalGeneratedStorage.UpdateSidecarCache(hash, updatedMeta);
+					}
+					else
+					{
+						MapAssetManager.Storage.UpdateSidecarCache(hash, updatedMeta);
+					}
 				}
 			}
 			else
@@ -92,13 +100,21 @@ public static class AssetIndexAssetWrites
 			RealmMetadataHelper.SetAssetType(normalizedFilePath, newAssetType.ToCanonicalString());
 
 			bool isCasFile = normalizedFilePath.StartsWith(globalCasDirectory + "/", StringComparison.OrdinalIgnoreCase);
-			if (isCasFile)
+			bool isLocalCasFile = normalizedFilePath.StartsWith(AssetIndexService.LocalGeneratedCasAssetsDirectory + "/", StringComparison.OrdinalIgnoreCase);
+			if (isCasFile || isLocalCasFile)
 			{
 				string hash = ContentAddressableStorage.NormalizeBlake3Hash(Path.GetFileName(normalizedFilePath));
 				string? updatedMeta = RealmMetadataHelper.ExtractMetadata(normalizedFilePath);
 				if (!string.IsNullOrWhiteSpace(updatedMeta))
 				{
-					MapAssetManager.Storage.UpdateSidecarCache(hash, updatedMeta);
+					if (isLocalCasFile)
+					{
+						MapAssetManager.LocalGeneratedStorage.UpdateSidecarCache(hash, updatedMeta);
+					}
+					else
+					{
+						MapAssetManager.Storage.UpdateSidecarCache(hash, updatedMeta);
+					}
 				}
 			}
 
