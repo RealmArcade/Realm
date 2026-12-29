@@ -102,7 +102,7 @@ public static class ReferencePromptBuilder
 	public static string BuildBasePrompt(ReferenceAssetKind kind, string subject, bool teamColorMask = true, string teamColorHex = DefaultTeamColorHex)
 	{
 		string cleanSubject = ResolveSubject(kind, subject);
-		return $"{BuildPromptPrefix(kind)} {cleanSubject}{BuildPromptSuffix(kind, teamColorMask, teamColorHex)}";
+		return $"{BuildPromptPrefix(kind)} {cleanSubject}{BuildPromptSuffix(kind)}";
 	}
 
 	public static IReadOnlyList<string> Expand(ReferenceAssetKind kind, string subject, IReadOnlyDictionary<string, IReadOnlyList<string>> selectedOptionValues, bool randomizeOrder = false, bool teamColorMask = true, string teamColorHex = DefaultTeamColorHex)
@@ -118,7 +118,7 @@ public static class ReferencePromptBuilder
 
 	public static string BuildHardCodedPrefixAndSuffix(ReferenceAssetKind kind, IReadOnlyDictionary<string, IReadOnlyList<string>> selectedOptionValues, bool teamColorMask = true, string teamColorHex = DefaultTeamColorHex)
 	{
-		string basePrompt = $"{BuildPromptPrefix(kind)} {BuildPromptSuffix(kind, teamColorMask, teamColorHex)}";
+		string basePrompt = $"{BuildPromptPrefix(kind)} {BuildPromptSuffix(kind)}";
 		return AppendPromptOptions(basePrompt, kind, selectedOptionValues);
 	}
 
@@ -193,7 +193,7 @@ public static class ReferencePromptBuilder
 		return $"{ModelRenderPrefix} Create a single fantasy RTS game prop for 3D reconstruction:";
 	}
 
-	private static string BuildPromptSuffix(ReferenceAssetKind kind, bool teamColorMask, string teamColorHex)
+	private static string BuildPromptSuffix(ReferenceAssetKind kind)
 	{
 		var result = "Front-facing orthographic render of a 3d RTS model game asset with centered composition filling frame against transparent background with even ambient diffuse lighting rendering albedo without shadows or highlights. ";
 		if (kind == ReferenceAssetKind.Character)
@@ -250,6 +250,7 @@ Phrase to translate:
 
 	public static string BuildTeamColorInstruction(string? teamColorHex)
 	{
+		if (string.IsNullOrWhiteSpace(teamColorHex)) return string.Empty;
 		string normalizedTeamColorHex = NormalizeHexColor(teamColorHex);
 		if (string.Equals(normalizedTeamColorHex, DefaultTeamColorHex, StringComparison.Ordinal))
 		{

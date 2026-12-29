@@ -1763,7 +1763,7 @@ public static class AssetWorkflowService
 			return initialPrompt;
 		}
 		string teamColorInstruction = ReferencePromptBuilder.BuildTeamColorInstruction(GetOption(item, "MaskColor"));
-		return $"{teamColorInstruction} {initialPrompt}";
+		return teamColorInstruction.Length == 0 ? initialPrompt : $"{teamColorInstruction} {initialPrompt}";
 	}
 
 	private static string SerializePromptOptionSelections(IReadOnlyDictionary<string, IReadOnlyList<string>>? promptOptionSelections)

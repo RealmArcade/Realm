@@ -521,10 +521,7 @@ public partial class AiAssetWorkflowDialog
 
 		_colorPickerRow = new HBoxContainer { Name = "MaskColorRow_HBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		_colorPickerRow.AddThemeConstantOverride("separation", 8);
-		_teamColorContainer.AddChild(_colorPickerRow);
-		var colorLabel = MakeLabel(TranslationServer.Translate("Mask Color"), 11, ColorTextSecondary, "MaskColorLabel_Label");
-		colorLabel.CustomMinimumSize = new Vector2(92, 0);
-		_colorPickerRow.AddChild(colorLabel);
+		maskRow.AddChild(_colorPickerRow);
 		_colorPicker = new ColorPickerButton
 		{
 			Name = "MaskColorPicker_ColorPickerButton",
@@ -562,7 +559,7 @@ public partial class AiAssetWorkflowDialog
 		riggedRow.AddChild(_chkRiggedHumanoid);
 		var riggedHelperMargin = new MarginContainer { Name = "RiggedHumanoidHelperMargin_MarginContainer" };
 		riggedHelperMargin.AddThemeConstantOverride("margin_left", 100);
-		Label riggedHelperLabel = MakeWrappedLabel(TranslationServer.Translate("The model will be rigged and ready to animate. The pose is adjusted to face forward with arms out and empty hands."), 10, ColorTextMuted, 0);
+		Label riggedHelperLabel = MakeWrappedLabel(TranslationServer.Translate("The model will be rigged and ready to animate."), 10, ColorTextMuted, 0);
 		riggedHelperLabel.Name = "RiggedHumanoidHelper_Label";
 		riggedHelperMargin.AddChild(riggedHelperLabel);
 		_riggedColumn.AddChild(riggedHelperMargin);
