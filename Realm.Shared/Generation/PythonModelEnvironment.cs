@@ -9,7 +9,7 @@ public static class PythonModelEnvironment
 {
 	public const string ComfyUiEnvironmentId = "ultratex";
 
-	private const string ComfyUiReadyVersion = "trellis2-turbo-pbr-v2";
+	private const string ComfyUiReadyVersion = "trellis2-turbo-pbr-v3";
 
 	private const string ComfyUiRepositoryUrl = "https://github.com/comfyanonymous/ComfyUI.git";
 	private const string ComfyUiRepositoryCommit = "42fcf290e59d10fc02f0ffeda9a2be8232402b88";
@@ -137,7 +137,9 @@ public static class PythonModelEnvironment
 		string customNodesDirectory = Path.Combine(comfyDirectory, "custom_nodes");
 		ClonePinnedRepository(Ben3RepositoryUrl, Ben3RepositoryCommit, Path.Combine(customNodesDirectory, "ben3-t8"), log);
 		ClonePinnedRepository(QwenTtsRepositoryUrl, QwenTtsRepositoryCommit, Path.Combine(customNodesDirectory, "ComfyUI-Qwen-TTS-5x"), log);
-		ClonePinnedRepository(UltraTexRepositoryUrl, UltraTexRepositoryCommit, Path.Combine(customNodesDirectory, "ComfyUI-UltraTex"), log);
+		string ultraTexRendererDirectory = Path.Combine(customNodesDirectory, "ComfyUI-UltraTex");
+		ClonePinnedRepository(UltraTexRepositoryUrl, UltraTexRepositoryCommit, ultraTexRendererDirectory, log);
+		PatchUltraTexRenderer(ultraTexRendererDirectory);
 		string ultraTexDirectory = Path.Combine(customNodesDirectory, "UltraTex-ComfyUI-nodes");
 		ClonePinnedRepository(UltraTexNodesRepositoryUrl, UltraTexNodesRepositoryCommit, ultraTexDirectory, log);
 		InstallUltraTexRealmNodes(ultraTexDirectory);
@@ -196,6 +198,48 @@ public static class PythonModelEnvironment
 		if (OperatingSystem.IsWindows()) packageArguments.Add("triton-windows==3.6.0.post26");
 		else if (OperatingSystem.IsLinux()) packageArguments.Add("triton==3.6.0");
 		InstallPackages(pythonPath, packageArguments, log);
+	}
+
+	private static void PatchUltraTexRenderer(string ultraTexDirectory)
+	{
+		string rendererPath = Path.Combine(ultraTexDirectory, "ultratex_core", "render.py");
+		if (!File.Exists(rendererPath))
+		{
+			throw new InvalidOperationException($"UltraTex renderer module was not found in {rendererPath}.");
+		}
+
+		const string cachedContextBlock =
+			"_CTX = None\n\n\n" +
+			"def _context():\n" +
+			"    global _CTX\n" +
+			"    if _CTX is None:\n" +
+			"        import moderngl\n\n" +
+			"        _CTX = moderngl.create_standalone_context(require=330)\n" +
+			"    return _CTX\n";
+		const string freshContextBlock =
+			"def _context():\n" +
+			"    import moderngl\n\n" +
+			"    return moderngl.create_standalone_context(require=330)\n";
+		const string releaseBlock =
+			"    def release(self):\n" +
+			"        for obj in (self.vao, self.vbo, self.ibo, self.prog):\n" +
+			"            obj.release()\n";
+		const string patchedReleaseBlock =
+			"    def release(self):\n" +
+			"        for obj in (self.vao, self.vbo, self.ibo, self.prog):\n" +
+			"            obj.release()\n" +
+			"        self.ctx.release()\n";
+		string originalText = File.ReadAllText(rendererPath).Replace("\r\n", "\n");
+		if (originalText.Contains(patchedReleaseBlock, StringComparison.Ordinal)) return;
+		if (!originalText.Contains(cachedContextBlock, StringComparison.Ordinal) || !originalText.Contains(releaseBlock, StringComparison.Ordinal))
+		{
+			throw new InvalidOperationException($"UltraTex renderer layout was not recognized in {rendererPath}.");
+		}
+
+		string patchedText = originalText
+			.Replace(cachedContextBlock, freshContextBlock, StringComparison.Ordinal)
+			.Replace(releaseBlock, patchedReleaseBlock, StringComparison.Ordinal);
+		File.WriteAllText(rendererPath, patchedText, new UTF8Encoding(false));
 	}
 
 	private static void InstallUltraTexRealmNodes(string ultraTexDirectory)
