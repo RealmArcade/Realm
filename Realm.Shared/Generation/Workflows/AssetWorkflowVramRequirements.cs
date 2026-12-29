@@ -14,16 +14,16 @@ public static class AssetWorkflowVramRequirements
 		new("flux2-klein-9b", "FLUX.2 klein 9B", Flux2KleinImageModel.RecommendedVramMegabytes),
 		new("ben3", "BEN3", Ben3BackgroundRemovalModel.RecommendedVramMegabytes),
 		new("qwen-image-2.1", "Qwen-Image-2.1", QwenImageDelightModel.RecommendedVramMegabytes),
-		new("hunyuan3d-v2.1", "Hunyuan3D 2.1", Hunyuan3DMeshModel.RecommendedVramMegabytes),
+		new("hunyuan3d-mini-turbo", "Hunyuan3D 2.0 Mini Turbo", Hunyuan3DMeshModel.RecommendedVramMegabytes),
 		new("ultratex", "UltraTex", UltraTexTextureModel.RecommendedVramMegabytes),
-		new("gemma4", "Gemma 4 E4B", GemmaModel.RecommendedVramMegabytes)
+		new("gemma4", "Gemma 4 E2B", GemmaModel.RecommendedVramMegabytes)
 	];
 
 	private static readonly WorkflowVramModel[] ImageModels =
 	[
 		new("flux2-klein-9b", "FLUX.2 klein 9B", Flux2KleinImageModel.RecommendedVramMegabytes),
 		new("ben3", "BEN3", Ben3BackgroundRemovalModel.RecommendedVramMegabytes),
-		new("gemma4", "Gemma 4 E4B", GemmaModel.RecommendedVramMegabytes)
+		new("gemma4", "Gemma 4 E2B", GemmaModel.RecommendedVramMegabytes)
 	];
 
 	private static readonly WorkflowVramModel[] IconModels =
@@ -31,25 +31,25 @@ public static class AssetWorkflowVramRequirements
 		new("flux2-klein-9b", "FLUX.2 klein 9B", Flux2KleinImageModel.RecommendedVramMegabytes),
 		new("qwen-image-2.1", "Qwen-Image-2.1", QwenImageDelightModel.RecommendedVramMegabytes),
 		new("ben3", "BEN3", Ben3BackgroundRemovalModel.RecommendedVramMegabytes),
-		new("gemma4", "Gemma 4 E4B", GemmaModel.RecommendedVramMegabytes)
+		new("gemma4", "Gemma 4 E2B", GemmaModel.RecommendedVramMegabytes)
 	];
 
 	private static readonly WorkflowVramModel[] SoundEffectModels =
 	[
 		new("stable-audio-sfx", "Stable Audio 3 SFX", StableAudio3Model.RecommendedVramMegabytes(AudioModelKind.Sfx)),
-		new("gemma4", "Gemma 4 E4B", GemmaModel.RecommendedVramMegabytes)
+		new("gemma4", "Gemma 4 E2B", GemmaModel.RecommendedVramMegabytes)
 	];
 
 	private static readonly WorkflowVramModel[] MusicModels =
 	[
 		new("stable-audio-music", "Stable Audio 3 Music", StableAudio3Model.RecommendedVramMegabytes(AudioModelKind.Music)),
-		new("gemma4", "Gemma 4 E4B", GemmaModel.RecommendedVramMegabytes)
+		new("gemma4", "Gemma 4 E2B", GemmaModel.RecommendedVramMegabytes)
 	];
 
 	private static readonly WorkflowVramModel[] VoiceModels =
 	[
 		new("qwen3-tts", "Qwen3 TTS VoiceDesign", Qwen3TtsModel.RecommendedVramMegabytes),
-		new("gemma4", "Gemma 4 E4B", GemmaModel.RecommendedVramMegabytes)
+		new("gemma4", "Gemma 4 E2B", GemmaModel.RecommendedVramMegabytes)
 	];
 
 	public static WorkflowVramReport GetReport(string workflowKind)

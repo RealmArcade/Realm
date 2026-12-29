@@ -2,7 +2,7 @@ using Realm.Shared.Generation.Workflows;
 
 namespace Realm.Shared.Generation;
 
-public record TextModelRequest(string Prompt, string? ImagePath = null, bool Think = false);
+public record TextModelRequest(string Prompt, string? ImagePath = null, bool Think = false, long Seed = -1);
 
 public record TextModelResult(bool Success, string Text, string? Error = null);
 
@@ -35,10 +35,12 @@ public static class GemmaModel
 		try
 		{
 			ModelStore.EnsureModelPackage(ModelPackageCatalog.Gemma4Id, log);
+			long seed = request.Seed >= 0 ? request.Seed : Random.Shared.NextInt64(0, long.MaxValue);
 			List<string> arguments =
 			[
 				"--prompt", request.Prompt,
-				"--output", resultPath
+				"--output", resultPath,
+				"--seed", seed.ToString()
 			];
 			if (!string.IsNullOrWhiteSpace(request.ImagePath))
 			{

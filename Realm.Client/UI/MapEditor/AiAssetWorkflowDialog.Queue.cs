@@ -9,6 +9,7 @@ namespace Realm.Client.UI.MapEditor;
 
 public partial class AiAssetWorkflowDialog
 {
+	private const string ReferenceImageDisplayNamePrefix = "Reference image: ";
 	private readonly List<QueueCardEntry> _queueCards = new();
 
 	private class QueueCardEntry
@@ -162,12 +163,13 @@ public partial class AiAssetWorkflowDialog
 		var topRow = new HBoxContainer { Name = $"QueueItem_{itemId}_TopRow_HBoxContainer", MouseFilter = MouseFilterEnum.Ignore };
 		topRow.AddThemeConstantOverride("separation", 6);
 		column.AddChild(topRow);
-		Label nameLabel = MakeLabel(item.DisplayName, 12, ColorText, $"QueueItem_{itemId}_Name_Label");
+		string displayName = StripReferenceImageDisplayNamePrefix(item.DisplayName);
+		Label nameLabel = MakeLabel(displayName, 12, ColorText, $"QueueItem_{itemId}_Name_Label");
 		nameLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		nameLabel.ClipText = true;
 		nameLabel.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 		nameLabel.VerticalAlignment = VerticalAlignment.Center;
-		nameLabel.TooltipText = item.DisplayName;
+		nameLabel.TooltipText = displayName;
 		topRow.AddChild(nameLabel);
 		PanelContainer chip = CreateChip($"QueueItem_{itemId}_WorkflowChip_PanelContainer", GetWorkflowDisplayName(item.WorkflowKind), ColorAccentText, ColorAccentTinted, ColorAccentTinted, out _);
 		chip.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -292,6 +294,16 @@ public partial class AiAssetWorkflowDialog
 			: TranslationServer.Translate("Nothing left to cancel.");
 	}
 
+	private static string StripReferenceImageDisplayNamePrefix(string displayName)
+	{
+		if (string.IsNullOrEmpty(displayName) || !displayName.StartsWith(ReferenceImageDisplayNamePrefix, StringComparison.OrdinalIgnoreCase))
+		{
+			return displayName;
+		}
+		string stripped = displayName[ReferenceImageDisplayNamePrefix.Length..];
+		return stripped.Length > 0 ? stripped : displayName;
+	}
+
 	private static (string Glyph, Color Color) GetItemStatusVisual(AssetWorkflowItem item)
 	{
 		AssetWorkflowStep? runningStep = item.Steps.FirstOrDefault(step => step.State == AssetWorkflowStepState.Running);
@@ -394,6 +406,7 @@ public partial class AiAssetWorkflowDialog
 			AssetWorkflowService.RemoveTextStage => TranslationServer.Translate("Text-Removed Image"),
 			AssetWorkflowService.DelightRawStage => TranslationServer.Translate("Relit Image"),
 			AssetWorkflowService.DelightStage => TranslationServer.Translate("Remove Background"),
+			AssetWorkflowService.MeshRawStage => TranslationServer.Translate("Raw Mesh"),
 			AssetWorkflowService.MeshStage => TranslationServer.Translate("Mesh"),
 			AssetWorkflowService.TexturedMeshStage => TranslationServer.Translate("Textured Mesh"),
 			AssetWorkflowService.FinalizeStage => TranslationServer.Translate("Finalized Asset"),
@@ -425,21 +438,50 @@ public partial class AiAssetWorkflowDialog
 		string assetSignature = string.Join("|", item.Versions.Select(version => $"{version.VersionId}:{version.Stage}:{version.OutputPath}"));
 		item.Options.TryGetValue("FinalPrompt", out string? storedFinalPrompt);
 		string finalPrompt = storedFinalPrompt ?? string.Empty;
-		assetSignature += $"#{finalPrompt}";
+		item.Options.TryGetValue("InputMode", out string? storedInputMode);
+		bool usedSourceImage = string.Equals(storedInputMode, "source", StringComparison.Ordinal)
+			|| item.Versions.Any(version => string.Equals(version.Stage, AssetWorkflowService.ReferenceSourceStage, StringComparison.Ordinal));
+		string originalPrompt = string.Empty;
+		if (!usedSourceImage)
+		{
+			if (!item.Options.TryGetValue("Prompt", out string? storedPrompt) || string.IsNullOrWhiteSpace(storedPrompt))
+			{
+				item.Options.TryGetValue("Subject", out storedPrompt);
+			}
+			originalPrompt = storedPrompt ?? string.Empty;
+		}
+		assetSignature += $"#{originalPrompt}#{finalPrompt}";
 		string stepSignature = string.Join("|", item.Steps.Where(step => step.State != AssetWorkflowStepState.Succeeded).Select(step => $"{step.StepId}:{step.DisplayName}:{step.State}:{step.Error}:{step.StatusText}"));
 		string detailSignature = $"{item.ItemId}##{item.IsCancelled}##{assetSignature}##{stepSignature}";
 		if (string.Equals(detailSignature, _lastQueueDetailSignature, StringComparison.Ordinal)) return;
 		_lastQueueDetailSignature = detailSignature;
 
 		ClearChildren(_queueDetailAssets);
+		bool hasOriginalPrompt = !string.IsNullOrWhiteSpace(originalPrompt);
 		bool hasFinalPrompt = !string.IsNullOrWhiteSpace(finalPrompt);
-		if (item.Versions.Count == 0 && !hasFinalPrompt)
+		if (item.Versions.Count == 0 && !hasOriginalPrompt && !hasFinalPrompt)
 		{
 			Label noneLabel = MakeLabel(TranslationServer.Translate("No assets generated yet."), 10, ColorTextMuted, "QueueDetailAssetsEmpty_Label");
 			_queueDetailAssets.AddChild(noneLabel);
 		}
 		else
 		{
+			if (hasOriginalPrompt)
+			{
+				PanelContainer promptRow = CreatePanel("QueueOriginalPrompt_Row_PanelContainer", CreatePlate(ColorOptionsBackground, ColorSubtleBorder, 1, 4, 6, 4));
+				promptRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+				_queueDetailAssets.AddChild(promptRow);
+				var promptRowBox = new HBoxContainer { Name = "QueueOriginalPrompt_HBoxContainer" };
+				promptRowBox.AddThemeConstantOverride("separation", 6);
+				promptRow.AddChild(promptRowBox);
+				Label promptIcon = MakeIconLabel(UnicodeIcons.EDIT, 10, ColorAccentText, "QueueOriginalPrompt_Icon_Label");
+				promptIcon.VerticalAlignment = VerticalAlignment.Center;
+				promptRowBox.AddChild(promptIcon);
+				Label promptLabel = MakeWrappedLabel(string.Format(TranslationServer.Translate("Original Prompt: {0}"), originalPrompt), 10, ColorText, 0);
+				promptLabel.Name = "QueueOriginalPrompt_Label";
+				promptLabel.TooltipText = originalPrompt;
+				promptRowBox.AddChild(promptLabel);
+			}
 			if (hasFinalPrompt)
 			{
 				PanelContainer promptRow = CreatePanel("QueueAssetPrompt_Row_PanelContainer", CreatePlate(ColorOptionsBackground, ColorSubtleBorder, 1, 4, 6, 4));

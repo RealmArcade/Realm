@@ -108,16 +108,32 @@ public static class MeshGenerateCommand
 {
 	public static int Execute(MeshGenerateOptions options)
 	{
-		var request = new MeshGenerationRequest(options.Input, options.Output, options.Seed, options.Steps, options.GuidanceScale, options.OctreeResolution, options.TargetFaceCount);
-		var result = Hunyuan3DMeshModel.GenerateMesh(request);
-		if (!result.Success)
+		string rawMeshPath = Path.ChangeExtension(options.Output, ".raw.glb");
+		try
 		{
-			Console.Error.WriteLine($"Error: {result.Error}");
-			return 1;
-		}
+			var generateRequest = new MeshGenerationRequest(options.Input, rawMeshPath, options.Seed, options.Steps, options.GuidanceScale, options.OctreeResolution);
+			var generateResult = Hunyuan3DMeshModel.GenerateMesh(generateRequest);
+			if (!generateResult.Success)
+			{
+				Console.Error.WriteLine($"Error: {generateResult.Error}");
+				return 1;
+			}
 
-		Console.WriteLine($"Saved mesh to {result.OutputPath}");
-		return 0;
+			var postprocessRequest = new MeshPostprocessRequest(rawMeshPath, options.Output, options.TargetFaceCount);
+			var postprocessResult = Hunyuan3DMeshModel.PostprocessMesh(postprocessRequest);
+			if (!postprocessResult.Success)
+			{
+				Console.Error.WriteLine($"Error: {postprocessResult.Error}");
+				return 1;
+			}
+
+			Console.WriteLine($"Saved mesh to {postprocessResult.OutputPath}");
+			return 0;
+		}
+		finally
+		{
+			if (File.Exists(rawMeshPath)) File.Delete(rawMeshPath);
+		}
 	}
 }
 

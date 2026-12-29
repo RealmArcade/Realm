@@ -5,7 +5,7 @@ using SkiaSharp;
 
 namespace Realm.Shared.Generation;
 
-public record BackgroundRemovalRequest(string InputImagePath, string OutputImagePath, string? MaskOutputPath = null);
+public record BackgroundRemovalRequest(string InputImagePath, string OutputImagePath, string? MaskOutputPath = null, long Seed = -1);
 
 public static class Ben3BackgroundRemovalModel
 {
@@ -27,10 +27,12 @@ public static class Ben3BackgroundRemovalModel
 			string? outputDirectory = Path.GetDirectoryName(fullOutputPath);
 			if (!string.IsNullOrEmpty(outputDirectory)) Directory.CreateDirectory(outputDirectory);
 
+			long seed = request.Seed >= 0 ? request.Seed : Random.Shared.NextInt64(0, long.MaxValue);
 			List<string> arguments =
 			[
 				"--input", fullInputPath,
-				"--output", fullOutputPath
+				"--output", fullOutputPath,
+				"--seed", seed.ToString()
 			];
 			if (!string.IsNullOrWhiteSpace(request.MaskOutputPath))
 			{

@@ -12,6 +12,7 @@ public static class AssetWorkflowService
 	public const string ReferenceReposedStage = "reference_reposed";
 	public const string ReferenceImageStage = "reference_image";
 	public const string DelightRawStage = "delight_raw";
+	public const string MeshRawStage = "mesh_raw";
 	public const string MeshStage = "mesh";
 	public const string DelightStage = "delight";
 	public const string TexturedMeshStage = "textured_mesh";
@@ -24,6 +25,7 @@ public static class AssetWorkflowService
 	public const string RemoveBackgroundStage = "remove_background";
 	public const string RelightImageStage = "relight_image";
 	public const string GenerateMeshStage = "generate_mesh";
+	public const string PostprocessMeshStage = "postprocess_mesh";
 	public const string PaintTextureStage = "texture_mesh";
 	public const string GenerateAudioStage = "generate_audio";
 	public const string GenerateVoiceStage = "generate_voice";
@@ -53,6 +55,7 @@ public static class AssetWorkflowService
 		AssetWorkflowQueue.RegisterStepExecutor(RemoveBackgroundStage, ExecuteRemoveBackground);
 		AssetWorkflowQueue.RegisterStepExecutor(RelightImageStage, ExecuteRelightImage);
 		AssetWorkflowQueue.RegisterStepExecutor(GenerateMeshStage, ExecuteGenerateMesh);
+		AssetWorkflowQueue.RegisterStepExecutor(PostprocessMeshStage, ExecutePostprocessMesh);
 		AssetWorkflowQueue.RegisterStepExecutor(PaintTextureStage, ExecutePaintTexture);
 		AssetWorkflowQueue.RegisterStepExecutor(GenerateAudioStage, ExecuteGenerateAudio);
 		AssetWorkflowQueue.RegisterStepExecutor(GenerateVoiceStage, ExecuteGenerateVoice);
@@ -122,6 +125,12 @@ public static class AssetWorkflowService
 		if (sourceImageMode)
 		{
 			steps.Add(CreateStep(PrepareSourceImageStage, AssetWorkflowModelKeys.LocalIo, "Prepare source image"));
+			steps.Add(CreateStep(
+				RemoveBackgroundStage,
+				AssetWorkflowModelKeys.Ben3,
+				"Remove Background",
+				("InputStage", ReferenceSourceStage),
+				("OutputStage", ReferenceImageStage)));
 		}
 		else
 		{
@@ -130,20 +139,27 @@ public static class AssetWorkflowService
 				steps.Add(CreateStep(PromptEnhanceStage, AssetWorkflowModelKeys.Gemma, "Enhance prompt (Gemma 4)"));
 			}
 			steps.Add(CreateStep(GenerateImageStage, AssetWorkflowModelKeys.Flux2, "Generate reference image (FLUX.2)"));
+			steps.Add(CreateStep(
+				RemoveBackgroundStage,
+				AssetWorkflowModelKeys.Ben3,
+				"Remove Background",
+				("InputStage", ReferenceRawStage),
+				("OutputStage", ReferenceImageStage)));
 		}
 
 		if (isRiggedCharacter)
 		{
 			steps.Add(CreateStep(ReposeImageStage, AssetWorkflowModelKeys.Flux2, "Re-pose reference (FLUX.2)"));
+			steps.Add(CreateStep(
+				RemoveBackgroundStage,
+				AssetWorkflowModelKeys.Ben3,
+				"Remove Background",
+				("InputStage", ReferenceReposedStage),
+				("OutputStage", ReferenceImageStage)));
 		}
 
-		steps.Add(CreateStep(
-			RemoveBackgroundStage,
-			AssetWorkflowModelKeys.Ben3,
-			"Remove Background",
-			("InputStages", $"{ReferenceReposedStage},{ReferenceRawStage},{ReferenceSourceStage}"),
-			("OutputStage", ReferenceImageStage)));
-		steps.Add(CreateStep(GenerateMeshStage, AssetWorkflowModelKeys.Hunyuan3D, "Generate mesh (Hunyuan3D 2.1)"));
+		steps.Add(CreateStep(GenerateMeshStage, AssetWorkflowModelKeys.Hunyuan3D, "Generate mesh (Hunyuan3D 2.0 Mini Turbo)"));
+		steps.Add(CreateStep(PostprocessMeshStage, AssetWorkflowModelKeys.Hunyuan3D, "Postprocess mesh (remesh, fill holes, decimate)"));
 		steps.Add(CreateStep(RelightImageStage, AssetWorkflowModelKeys.QwenImage, "Relight reference (Qwen-Image-2.1)"));
 		steps.Add(CreateStep(
 			RemoveBackgroundStage,
@@ -231,17 +247,22 @@ public static class AssetWorkflowService
 		{
 			steps.Add(CreateStep(PromptEnhanceStage, AssetWorkflowModelKeys.Gemma, "Enhance prompt (Gemma 4)", ("PromptFallback", prompt)));
 			steps.Add(CreateStep(GenerateImageStage, AssetWorkflowModelKeys.Flux2, "Generate reference image (FLUX.2)"));
-			if (isRiggedCharacter)
-			{
-				steps.Add(CreateStep(ReposeImageStage, AssetWorkflowModelKeys.Flux2, "Re-pose reference (FLUX.2)"));
-			}
-
 			steps.Add(CreateStep(
 				RemoveBackgroundStage,
 				AssetWorkflowModelKeys.Ben3,
 				"Remove Background",
-				("InputStages", $"{ReferenceReposedStage},{ReferenceRawStage},{ReferenceSourceStage}"),
+				("InputStage", ReferenceRawStage),
 				("OutputStage", ReferenceImageStage)));
+			if (isRiggedCharacter)
+			{
+				steps.Add(CreateStep(ReposeImageStage, AssetWorkflowModelKeys.Flux2, "Re-pose reference (FLUX.2)"));
+				steps.Add(CreateStep(
+					RemoveBackgroundStage,
+					AssetWorkflowModelKeys.Ben3,
+					"Remove Background",
+					("InputStage", ReferenceReposedStage),
+					("OutputStage", ReferenceImageStage)));
+			}
 		}
 
 		if (!string.IsNullOrWhiteSpace(existingItemId))
@@ -294,7 +315,13 @@ public static class AssetWorkflowService
 			CreateStep(
 				GenerateMeshStage,
 				AssetWorkflowModelKeys.Hunyuan3D,
-				"Generate mesh (Hunyuan3D 2.1)",
+				"Generate mesh (Hunyuan3D 2.0 Mini Turbo)",
+				("ReferenceVersionId", referenceVersion.VersionId),
+				("AssetKind", assetKind.ToString())),
+			CreateStep(
+				PostprocessMeshStage,
+				AssetWorkflowModelKeys.Hunyuan3D,
+				"Postprocess mesh (remesh, fill holes, decimate)",
 				("ReferenceVersionId", referenceVersion.VersionId),
 				("AssetKind", assetKind.ToString()))
 		};
@@ -532,8 +559,9 @@ public static class AssetWorkflowService
 			}
 
 			long enhanceStart = WorkflowTiming.Start();
-			TextModelResult result = GemmaModel.Generate(new TextModelRequest(ReferencePromptBuilder.BuildEnhancementRequest(fallbackPrompt)), log);
-			WorkflowTiming.Record("gemma.prompt_enhance", enhanceStart, $"success={result.Success}", item.ItemId);
+			long enhanceSeed = RandomSeed();
+			TextModelResult result = GemmaModel.Generate(new TextModelRequest(ReferencePromptBuilder.BuildEnhancementRequest(fallbackPrompt), Seed: enhanceSeed), log);
+			WorkflowTiming.Record("gemma.prompt_enhance", enhanceStart, $"seed={enhanceSeed}, success={result.Success}", item.ItemId);
 			string enhancedPrompt = result.Success && !string.IsNullOrWhiteSpace(result.Text) ? result.Text.Trim() : fallbackPrompt;
 			AssetWorkflowQueueStore.UpdateItem(item.ItemId, storedItem =>
 			{
@@ -552,7 +580,8 @@ public static class AssetWorkflowService
 				return new GenerationResult(false, Error: "Subject is empty.");
 			}
 
-			TextModelResult result = GemmaModel.Generate(new TextModelRequest(AssetWorkflowPromptBuilder.BuildVoiceLinesRequest(subject)), log);
+			long voiceLinesSeed = RandomSeed();
+			TextModelResult result = GemmaModel.Generate(new TextModelRequest(AssetWorkflowPromptBuilder.BuildVoiceLinesRequest(subject), Seed: voiceLinesSeed), log);
 			VoiceLinePromptResult? parsed = result.Success
 				? AssetWorkflowPromptBuilder.ParseVoiceLinesResponse(result.Text, subject)
 				: null;
@@ -581,7 +610,8 @@ public static class AssetWorkflowService
 
 		string variant = GetOption(item, "Variant");
 		string enhancementRequest = AssetWorkflowPromptBuilder.BuildEnhancementRequest(descriptor.Kind, subjectText, variant);
-		TextModelResult enhancementResult = GemmaModel.Generate(new TextModelRequest(enhancementRequest), log);
+		long enhancementSeed = RandomSeed();
+		TextModelResult enhancementResult = GemmaModel.Generate(new TextModelRequest(enhancementRequest, Seed: enhancementSeed), log);
 		string enhanced = enhancementResult.Success
 			? AssetWorkflowPromptBuilder.ParseEnhancedPrompt(descriptor.Kind, enhancementResult.Text, subjectText)
 			: subjectText;
@@ -796,7 +826,7 @@ public static class AssetWorkflowService
 	{
 		AssetWorkflowQueue.WaitWhilePaused();
 		AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
-		WorkflowVersion? inputVersion = FindLatestVersion(item, ReferenceReposedStage, ReferenceRawStage, ReferenceSourceStage);
+		WorkflowVersion? inputVersion = FindLatestVersion(item, ReferenceReposedStage, ReferenceImageStage, ReferenceRawStage, ReferenceSourceStage);
 		if (inputVersion == null || !File.Exists(inputVersion.OutputPath))
 		{
 			return new GenerationResult(false, Error: "Skipped reference re-pose because the source image is missing.");
@@ -870,9 +900,10 @@ public static class AssetWorkflowService
 		}
 
 		long cutoutStartTimestamp = WorkflowTiming.Start();
+		long cutoutSeed = RandomSeed();
 		string outputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, outputStage, ".png");
-		GenerationResult cutoutResult = Ben3BackgroundRemovalModel.RemoveBackground(new BackgroundRemovalRequest(inputVersion.OutputPath, outputPath), log);
-		WorkflowTiming.Record("ben3.background_removal", cutoutStartTimestamp, $"stage={outputStage}", item.ItemId);
+		GenerationResult cutoutResult = Ben3BackgroundRemovalModel.RemoveBackground(new BackgroundRemovalRequest(inputVersion.OutputPath, outputPath, Seed: cutoutSeed), log);
+		WorkflowTiming.Record("ben3.background_removal", cutoutStartTimestamp, $"stage={outputStage}, seed={cutoutSeed}", item.ItemId);
 		if (!cutoutResult.Success) return cutoutResult;
 
 		WorkflowVersion version;
@@ -889,7 +920,7 @@ public static class AssetWorkflowService
 				ParentVersionId = inputVersion.VersionId,
 				OutputPath = outputPath,
 				Prompt = inputVersion.Prompt,
-				Seed = inputVersion.Seed,
+				Seed = cutoutSeed,
 				CreatedUtc = DateTime.UtcNow.ToString("O"),
 				Metadata = metadata
 			};
@@ -913,7 +944,7 @@ public static class AssetWorkflowService
 				ParentVersionId = resolvedReferenceId,
 				OutputPath = outputPath,
 				Prompt = "Neutral relight reference",
-				Seed = inputVersion.Seed,
+				Seed = cutoutSeed,
 				CreatedUtc = DateTime.UtcNow.ToString("O"),
 				Metadata = new Dictionary<string, string>
 				{
@@ -936,7 +967,7 @@ public static class AssetWorkflowService
 				ParentVersionId = inputVersion.VersionId,
 				OutputPath = outputPath,
 				Prompt = inputVersion.Prompt,
-				Seed = inputVersion.Seed,
+				Seed = cutoutSeed,
 				CreatedUtc = DateTime.UtcNow.ToString("O"),
 				Metadata = metadata
 			};
@@ -1014,25 +1045,23 @@ public static class AssetWorkflowService
 		}
 
 		ReferenceAssetKind assetKind = ResolveReferenceAssetKind(referenceVersion, fallbackAssetKind);
-		int targetFaceCount = ReferenceAssetRules.GetTargetFaceCount(assetKind);
 		long meshSeed = RandomSeed();
-		string meshPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, MeshStage, ".glb");
+		string meshPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, MeshRawStage, ".glb");
 		long meshStartTimestamp = WorkflowTiming.Start();
 		GenerationResult meshResult = Hunyuan3DMeshModel.GenerateMesh(
 			new MeshGenerationRequest(
 				referenceVersion.OutputPath,
 				meshPath,
 				meshSeed,
-				OctreeResolution: ReferenceAssetRules.OctreeResolution,
-				TargetFaceCount: targetFaceCount),
+				OctreeResolution: ReferenceAssetRules.OctreeResolution),
 			log);
-		WorkflowTiming.Record("mesh.hunyuan", meshStartTimestamp, $"targetFaces={targetFaceCount}", item.ItemId);
+		WorkflowTiming.Record("mesh.hunyuan", meshStartTimestamp, $"octree={ReferenceAssetRules.OctreeResolution}", item.ItemId);
 		if (!meshResult.Success) return meshResult;
 
 		var version = new WorkflowVersion
 		{
 			VersionId = NewVersionId(),
-			Stage = MeshStage,
+			Stage = MeshRawStage,
 			ParentVersionId = referenceVersion.VersionId,
 			OutputPath = meshPath,
 			Seed = meshSeed,
@@ -1044,8 +1073,85 @@ public static class AssetWorkflowService
 			}
 		};
 		AddVersion(item, step, version);
-		WorkflowTiming.Record("stage.mesh", jobStartTimestamp, $"targetFaces={targetFaceCount}", item.ItemId);
+		WorkflowTiming.Record("stage.mesh", jobStartTimestamp, $"octree={ReferenceAssetRules.OctreeResolution}", item.ItemId);
 		return new GenerationResult(true, meshPath);
+	}
+
+	private static GenerationResult ExecutePostprocessMesh(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
+	{
+		long jobStartTimestamp = WorkflowTiming.Start();
+		AssetWorkflowQueue.WaitWhilePaused();
+		AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
+		string referenceVersionId = GetStepParameter(step, "ReferenceVersionId");
+		WorkflowVersion? rawMeshVersion = !string.IsNullOrWhiteSpace(referenceVersionId)
+			? item.Versions.LastOrDefault(version => string.Equals(version.Stage, MeshRawStage, StringComparison.Ordinal)
+				&& version.Metadata.TryGetValue("ReferenceVersionId", out string? meshReferenceId)
+				&& string.Equals(meshReferenceId, referenceVersionId, StringComparison.Ordinal))
+			: FindLatestVersion(item, MeshRawStage);
+		if (rawMeshVersion == null)
+		{
+			rawMeshVersion = FindLatestVersion(item, MeshRawStage);
+		}
+
+		if (rawMeshVersion == null || !File.Exists(rawMeshVersion.OutputPath))
+		{
+			return new GenerationResult(false, Error: "Skipped mesh post-processing because the generated mesh is missing.");
+		}
+
+		ReferenceAssetKind assetKind = ResolveMeshAssetKind(rawMeshVersion, GetStepParameter(step, "AssetKind"));
+		int targetFaceCount = ReferenceAssetRules.GetTargetFaceCount(assetKind);
+		long postprocessSeed = RandomSeed();
+		string processedPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, MeshStage, ".glb");
+		long postprocessStartTimestamp = WorkflowTiming.Start();
+		GenerationResult postprocessResult = Hunyuan3DMeshModel.PostprocessMesh(
+			new MeshPostprocessRequest(rawMeshVersion.OutputPath, processedPath, targetFaceCount, postprocessSeed),
+			log);
+		WorkflowTiming.Record("mesh.postprocess", postprocessStartTimestamp, $"targetFaces={targetFaceCount}, seed={postprocessSeed}", item.ItemId);
+		if (!postprocessResult.Success) return postprocessResult;
+
+		string resolvedReferenceVersionId = !string.IsNullOrWhiteSpace(referenceVersionId)
+			? referenceVersionId
+			: rawMeshVersion.Metadata.TryGetValue("ReferenceVersionId", out string? storedReferenceVersionId)
+				? storedReferenceVersionId
+				: string.Empty;
+		var version = new WorkflowVersion
+		{
+			VersionId = NewVersionId(),
+			Stage = MeshStage,
+			ParentVersionId = rawMeshVersion.VersionId,
+			OutputPath = processedPath,
+			Prompt = rawMeshVersion.Prompt,
+			Seed = postprocessSeed,
+			CreatedUtc = DateTime.UtcNow.ToString("O"),
+			Metadata = new Dictionary<string, string>
+			{
+				["ReferenceVersionId"] = resolvedReferenceVersionId,
+				["RawMeshVersionId"] = rawMeshVersion.VersionId,
+				["AssetKind"] = assetKind.ToString(),
+				["TargetFaceCount"] = targetFaceCount.ToString()
+			}
+		};
+		AddVersion(item, step, version);
+		WorkflowTiming.Record("stage.mesh_postprocess", jobStartTimestamp, $"targetFaces={targetFaceCount}, seed={postprocessSeed}", item.ItemId);
+		return new GenerationResult(true, processedPath);
+	}
+
+	private static ReferenceAssetKind ResolveMeshAssetKind(WorkflowVersion rawMeshVersion, string stepAssetKind)
+	{
+		if (rawMeshVersion.Metadata.TryGetValue("AssetKind", out string? storedKind)
+			&& !string.IsNullOrWhiteSpace(storedKind)
+			&& Enum.TryParse(storedKind, true, out ReferenceAssetKind storedAssetKind))
+		{
+			return storedAssetKind;
+		}
+
+		if (!string.IsNullOrWhiteSpace(stepAssetKind)
+			&& Enum.TryParse(stepAssetKind, true, out ReferenceAssetKind parsedAssetKind))
+		{
+			return parsedAssetKind;
+		}
+
+		return ReferenceAssetKind.Prop;
 	}
 
 	private static GenerationResult ExecutePaintTexture(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
@@ -1252,7 +1358,8 @@ public static class AssetWorkflowService
 		string promptRequest = GetStepParameter(step, "PromptRequest");
 		string imagePath = GetStepParameter(step, "ImagePath");
 		string? usableImagePath = !string.IsNullOrWhiteSpace(imagePath) && File.Exists(imagePath) ? imagePath : null;
-		TextModelResult result = GemmaModel.Generate(new TextModelRequest(promptRequest, usableImagePath), log);
+		long analysisSeed = RandomSeed();
+		TextModelResult result = GemmaModel.Generate(new TextModelRequest(promptRequest, usableImagePath, Seed: analysisSeed), log);
 		if (!result.Success) return new GenerationResult(false, Error: result.Error);
 		string workflowKind = GetStepParameter(step, "WorkflowKind");
 		string parsedPrompt = AssetWorkflowPromptBuilder.ParseEnhancedPrompt(workflowKind, result.Text, string.Empty);

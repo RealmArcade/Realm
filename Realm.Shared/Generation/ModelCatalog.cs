@@ -55,16 +55,16 @@ public static class ModelCatalog
 		"ben3_fp16.safetensors");
 
 	public static readonly HuggingFaceFile Hunyuan3DWeights = new(
-		"Comfy-Org/Hunyuan-3D-2.1",
-		"d28dcff0eb85a3740955e24cb1d53def66591278",
-		"hunyuan_3d_v2.1.safetensors",
-		"hunyuan_3d_v2.1.safetensors");
+		"tencent/Hunyuan3D-2mini",
+		"f90a0f7df7d5e6f71109cf333f6a95a0ae3194a6",
+		"hunyuan3d-dit-v2-mini-turbo/model.fp16.safetensors",
+		"hunyuan3d-dit-v2-mini-turbo.safetensors");
 
 	public static readonly HuggingFaceFile Gemma4TextEncoder = new(
 		"Comfy-Org/gemma-4",
 		"63d0f7c476756b88910170c1df75e2384ea1af31",
-		"text_encoders/gemma4_e4b_it_int8_convrot.safetensors",
-		"gemma4_e4b_it_int8_convrot.safetensors");
+		"text_encoders/gemma4_e2b_it_int8_convrot.safetensors",
+		"gemma4_e2b_it_int8_convrot.safetensors");
 
 	public static readonly HuggingFaceFile StableAudioSfx = new(
 		"Comfy-Org/stable-audio-3",

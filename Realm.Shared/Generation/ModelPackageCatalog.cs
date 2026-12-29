@@ -21,7 +21,7 @@ public static class ModelPackageCatalog
 	public const string Flux2KleinId = "flux2-klein-9b";
 	public const string QwenImage21Id = "qwen-image-2.1";
 	public const string Ben3Id = "ben3";
-	public const string Hunyuan3DId = "hunyuan3d-v2.1";
+	public const string Hunyuan3DId = "hunyuan3d-mini-turbo";
 	public const string UltraTexId = "ultratex";
 	public const string Gemma4Id = "gemma4";
 	public const string StableAudioSfxId = "stable-audio-3-sfx";
@@ -71,9 +71,9 @@ public static class ModelPackageCatalog
 
 	private static readonly ModelPackage Hunyuan3DPackage = new(
 		Hunyuan3DId,
-		"Hunyuan3D 2.1",
-		"Image-to-3D mesh generation model. Includes the single-file Hunyuan3D 2.1 ComfyUI checkpoint and the ComfyUI runtime.",
-		[new ModelPackageFile("hunyuan3d-v2.1", ModelCatalog.Hunyuan3DWeights, Gigabytes(6.9))],
+		"Hunyuan3D 2.0 Mini Turbo",
+		"Image-to-3D mesh generation model. Includes the single-file Hunyuan3D 2.0 Mini Turbo ComfyUI checkpoint and the ComfyUI runtime.",
+		[new ModelPackageFile("hunyuan3d-mini-turbo", ModelCatalog.Hunyuan3DWeights, Gigabytes(3.6))],
 		null,
 		PythonModelEnvironment.ComfyUiEnvironmentId,
 		ComfyUiEnvironmentSize);
@@ -95,9 +95,9 @@ public static class ModelPackageCatalog
 
 	private static readonly ModelPackage Gemma4Package = new(
 		Gemma4Id,
-		"Gemma 4 E4B",
-		"Text and vision model for prompt enhancement and tagging. Includes Gemma 4 E4B INT8 ConvRot weights and the ComfyUI runtime.",
-		[new ModelPackageFile("gemma4", ModelCatalog.Gemma4TextEncoder, Gigabytes(7.6))],
+		"Gemma 4 E2B",
+		"Text and vision model for prompt enhancement and tagging. Includes Gemma 4 E2B INT8 ConvRot weights and the ComfyUI runtime.",
+		[new ModelPackageFile("gemma4", ModelCatalog.Gemma4TextEncoder, Gigabytes(4.85))],
 		null,
 		PythonModelEnvironment.ComfyUiEnvironmentId,
 		ComfyUiEnvironmentSize);

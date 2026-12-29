@@ -11,18 +11,19 @@ public enum ReferenceAssetKind
 
 public static class ReferenceAssetRules
 {
-	public const int OctreeResolution = 256;
+	public const int OctreeResolution = 512;
 
 	public static int GetTargetFaceCount(ReferenceAssetKind assetKind)
 	{
-		return assetKind switch
+		int vertexCount = assetKind switch
 		{
-			ReferenceAssetKind.Character => 60000,
-			ReferenceAssetKind.Building => 40000,
-			ReferenceAssetKind.Weapon => 1200,
-			ReferenceAssetKind.Projectile => 600,
-			_ => 10000
+			ReferenceAssetKind.Character => 30000,
+			ReferenceAssetKind.Building => 20000,
+			ReferenceAssetKind.Projectile => 300,
+			ReferenceAssetKind.Weapon => 600,
+			_ => 5000
 		};
+		return vertexCount * 2;
 	}
 }
 

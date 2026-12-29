@@ -6,7 +6,7 @@ public static class AssetWorkflowModelKeys
 	public const string Flux2 = "flux2-klein-9b";
 	public const string Ben3 = "ben3";
 	public const string QwenImage = "qwen-image-2.1";
-	public const string Hunyuan3D = "hunyuan3d-v2.1";
+	public const string Hunyuan3D = "hunyuan3d-mini-turbo";
 	public const string UltraTex = "ultratex";
 	public const string StableAudioSfx = "stable-audio-sfx";
 	public const string StableAudioMusic = "stable-audio-music";
