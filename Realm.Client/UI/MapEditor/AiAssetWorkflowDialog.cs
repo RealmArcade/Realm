@@ -103,6 +103,8 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private Panel _vramFill = null!;
 	private ColorRect _vramMarker = null!;
 	private Button _btnClose = null!;
+	private Button _btnGenerateAiOnline = null!;
+	private DropdownSuggestionList? _generateAiOnlineMenu;
 
 	private PanelContainer _workflowRail = null!;
 	private Label _railTitleLabel = null!;
@@ -272,7 +274,14 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	{
 		ResetGenderSelection();
 		StopGenericAudioPlayback();
+		_generateAiOnlineMenu?.Hide();
 		base.CloseDialog();
+	}
+
+	public override void _ExitTree()
+	{
+		_generateAiOnlineMenu?.Free();
+		base._ExitTree();
 	}
 
 	public void OpenWithWorkflow(string workflowKind)
@@ -536,6 +545,30 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private void OnHeaderClosePressed()
 	{
 		CloseDialog();
+	}
+
+	private static readonly string[] GenerateAiAssetUrls = new[]
+	{
+		AiAssetGenerationUrls.Image,
+		AiAssetGenerationUrls.Audio,
+		AiAssetGenerationUrls.Mesh
+	};
+
+	private void ShowGenerateAiOnlineMenu()
+	{
+		_generateAiOnlineMenu?.ShowItems(new[]
+		{
+			TranslationServer.Translate("Image").ToString(),
+			TranslationServer.Translate("Audio").ToString(),
+			TranslationServer.Translate("3D Mesh").ToString()
+		});
+	}
+
+	private void OnGenerateAiOnlineSelected(int index)
+	{
+		if (index < 0 || index >= GenerateAiAssetUrls.Length) return;
+
+		OS.ShellOpen(GenerateAiAssetUrls[index]);
 	}
 
 	private void SwitchWorkflow(string workflowKind, bool preserveQueueSelection = false)

@@ -670,23 +670,6 @@ public partial class AiAssetWorkflowDialog
 
 	private void OnQueueClearFinishedPressed()
 	{
-		int finishedCount = AssetWorkflowQueueStore.ListItems().Count(item => !item.HasActiveOrPendingSteps());
-		if (finishedCount == 0) return;
-		string message = string.Format(TranslationServer.Translate("Remove {0} completed or failed item(s) from the queue? Their workflow files are deleted. Finalized assets stay in Local_AI_Generated_Assets."), finishedCount);
-		if (Hud == null)
-		{
-			ClearFinishedQueueItems();
-			return;
-		}
-		Hud.ShowConfirmationDialog(
-			message,
-			ClearFinishedQueueItems,
-			confirmText: TranslationServer.Translate("CLEAR"),
-			cancelText: TranslationServer.Translate("CANCEL"));
-	}
-
-	private void ClearFinishedQueueItems()
-	{
 		AssetWorkflowQueue.ClearFinishedItems();
 		if (!string.IsNullOrEmpty(_selectedQueueItemId) && AssetWorkflowQueueStore.GetItem(_selectedQueueItemId) == null)
 		{

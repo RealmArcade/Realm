@@ -49,6 +49,7 @@ public partial class AiAssetWorkflowDialog
 			baseChild.QueueFree();
 		}
 		BuildHeaderBar();
+		BuildTopNoticeRow();
 
 		var bodyRow = new HBoxContainer { Name = "BodyRow_HBoxContainer" };
 		bodyRow.AddThemeConstantOverride("separation", 0);
@@ -135,6 +136,38 @@ public partial class AiAssetWorkflowDialog
 		HeaderHBox.AddChild(_btnClose);
 
 		HeaderHBox.AddChild(new Control { Name = "HeaderRightPad_Control", CustomMinimumSize = new Vector2(4, 0), MouseFilter = MouseFilterEnum.Ignore });
+	}
+
+	private void BuildTopNoticeRow()
+	{
+		StyleBoxFlat noticeStyle = CreatePlate(ColorNoMapBannerBackground, ColorWarning, 0, 0, 16, 6);
+		noticeStyle.BorderWidthBottom = 1;
+		var noticePanel = CreatePanel("LocalAiNotice_PanelContainer", noticeStyle);
+		MainVBox.AddChild(noticePanel);
+
+		var noticeRow = new HBoxContainer { Name = "LocalAiNoticeRow_HBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+		noticeRow.AddThemeConstantOverride("separation", 12);
+		noticePanel.AddChild(noticeRow);
+
+		Label noteLabel = MakeWrappedLabel(TranslationServer.Translate("NOTE: A high-end modern GPU with adequate VRAM is recommended for Local AI Generation. Some workflows may be too slow or fail on inadequate hardware."), 10, ColorWarning, 0);
+		noteLabel.Name = "LocalAiNotice_Label";
+		noteLabel.VerticalAlignment = VerticalAlignment.Center;
+		noticeRow.AddChild(noteLabel);
+
+		_btnGenerateAiOnline = MakeFlatButton("BtnGenerateAiOnline_Button", $"{UnicodeIcons.CLOUD} {TranslationServer.Translate("Cloud Generation")} {UnicodeIcons.CHEVRON_DOWN}", 11, Colors.White, new Vector2(190, 26));
+		_btnGenerateAiOnline.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+		_btnGenerateAiOnline.TooltipText = TranslationServer.Translate("Generate a new asset online in your browser");
+		var fontAwesomeFont = Hud?.GetFontAwesomeFont();
+		if (fontAwesomeFont != null) _btnGenerateAiOnline.AddThemeFontOverride("font", fontAwesomeFont);
+		ApplySecondaryButtonStyle(_btnGenerateAiOnline);
+		_btnGenerateAiOnline.Pressed += ShowGenerateAiOnlineMenu;
+		noticeRow.AddChild(_btnGenerateAiOnline);
+
+		if (Hud != null)
+		{
+			_generateAiOnlineMenu = new DropdownSuggestionList(Hud, _btnGenerateAiOnline) { MinWidth = 190.0f, RowHeight = 24.0f };
+			_generateAiOnlineMenu.ItemSelected += (index, _) => OnGenerateAiOnlineSelected((int)index);
+		}
 	}
 
 	private void BuildWorkflowRail(HBoxContainer bodyRow)

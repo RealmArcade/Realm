@@ -36,11 +36,9 @@ public partial class AssetManagerDialog : AssetGridDialogBase
 	private Button _btnImportAsset = null!;
 	private Button _btnImportShader = null!;
 	private Button _btnConvertFormat = null!;
-	private Button _btnGenerateAiOnline = null!;
-	private Button _btnGenerateAiLocal = null!;
+	private Button _btnAiGenerator = null!;
 
 	private DropdownSuggestionList _convertFormatMenu = null!;
-	private DropdownSuggestionList _generateAiOnlineMenu = null!;
 	private DropdownSuggestionList _importShaderMenu = null!;
 
 	private Label _lblEmptyState = null!;
@@ -105,7 +103,6 @@ public partial class AssetManagerDialog : AssetGridDialogBase
 		StopAudio();
 		AssetThumbnailProvider.ThumbnailGenerated -= OnThumbnailGenerated;
 		_convertFormatMenu?.Free();
-		_generateAiOnlineMenu?.Free();
 		_importShaderMenu?.Free();
 		base._ExitTree();
 	}
@@ -114,7 +111,6 @@ public partial class AssetManagerDialog : AssetGridDialogBase
 	{
 		StopAudio();
 		_convertFormatMenu?.Hide();
-		_generateAiOnlineMenu?.Hide();
 		_importShaderMenu?.Hide();
 		base.CloseDialog();
 	}
@@ -194,30 +190,6 @@ public partial class AssetManagerDialog : AssetGridDialogBase
 				OnConvertMixamoPressed();
 				break;
 		}
-	}
-
-	private static readonly string[] GenerateAiAssetUrls = new[]
-	{
-		AiAssetGenerationUrls.Image,
-		AiAssetGenerationUrls.Audio,
-		AiAssetGenerationUrls.Mesh
-	};
-
-	private void ShowGenerateAiOnlineMenu()
-	{
-		_generateAiOnlineMenu?.ShowItems(new[]
-		{
-			TranslationServer.Translate("Image").ToString(),
-			TranslationServer.Translate("Audio").ToString(),
-			TranslationServer.Translate("3D Mesh").ToString()
-		});
-	}
-
-	private void OnGenerateAiOnlineSelected(int index)
-	{
-		if (index < 0 || index >= GenerateAiAssetUrls.Length) return;
-
-		OS.ShellOpen(GenerateAiAssetUrls[index]);
 	}
 
 	private string GetWorkspacePath()

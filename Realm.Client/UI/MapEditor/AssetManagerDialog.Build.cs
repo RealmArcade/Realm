@@ -92,10 +92,8 @@ public partial class AssetManagerDialog
 		_btnImportShader.Name = "BtnImportShader_Button";
 		_btnConvertFormat = AddButton(actionsRow, $"🔄 {TranslationServer.Translate("Convert External Format")} {UnicodeIcons.CHEVRON_DOWN}", () => ShowConvertFormatMenu(), "Convert external image, audio, 3D model, or Mixamo animation files to Realm formats", 11, new Vector2(215, 26));
 		_btnConvertFormat.Name = "BtnConvertFormat_Button";
-		_btnGenerateAiOnline = AddButton(actionsRow, $"{UnicodeIcons.CLOUD} {TranslationServer.Translate("AI Generator (online)")} {UnicodeIcons.CHEVRON_DOWN}", () => ShowGenerateAiOnlineMenu(), "Generate a new asset online in your browser", 11, new Vector2(190, 26));
-		_btnGenerateAiOnline.Name = "BtnGenerateAiOnline_Button";
-		_btnGenerateAiLocal = AddButton(actionsRow, $"{UnicodeIcons.DESKTOP} {TranslationServer.Translate("AI Generator (local)")}", () => Hud?.OpenAiAssetWorkflowDialog(), "Generate assets locally with built-in generators", 11, new Vector2(190, 26));
-		_btnGenerateAiLocal.Name = "BtnGenerateAiLocal_Button";
+		_btnAiGenerator = AddButton(actionsRow, $"{UnicodeIcons.DESKTOP} {TranslationServer.Translate("AI Generator")}", () => Hud?.OpenAiAssetWorkflowDialog(), "Generate assets locally with built-in generators", 11, new Vector2(190, 26));
+		_btnAiGenerator.Name = "BtnAiGenerator_Button";
 
 		BodyContainer.AddChild(actionsRow);
 
@@ -116,15 +114,12 @@ public partial class AssetManagerDialog
 			_convertFormatMenu.ItemSelected += (index, _) => OnConvertFormatSelected((int)index);
 			_importShaderMenu = new DropdownSuggestionList(Hud, _btnImportShader) { MinWidth = 210.0f, RowHeight = 24.0f };
 			_importShaderMenu.ItemSelected += (index, _) => OnImportShaderSelected((int)index);
-			_generateAiOnlineMenu = new DropdownSuggestionList(Hud, _btnGenerateAiOnline) { MinWidth = 190.0f, RowHeight = 24.0f };
-			_generateAiOnlineMenu.ItemSelected += (index, _) => OnGenerateAiOnlineSelected((int)index);
 		}
 
 		VisibilityChanged += () =>
 		{
 			if (Visible) return;
 			_convertFormatMenu?.Hide();
-			_generateAiOnlineMenu?.Hide();
 			_importShaderMenu?.Hide();
 		};
 
