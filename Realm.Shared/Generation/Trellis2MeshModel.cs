@@ -6,9 +6,10 @@ public record MeshGenerationRequest(
 	string InputImagePath,
 	string OutputMeshPath,
 	long Seed = -1,
-	int Steps = 5,
-	double GuidanceScale = 5.5,
-	int OctreeResolution = 512);
+	int StructureSteps = 12,
+	double StructureGuidanceScale = 7.5,
+	int ShapeSteps = 4,
+	int TargetResolution = 1024);
 
 public record MeshPostprocessRequest(
 	string InputMeshPath,
@@ -16,10 +17,10 @@ public record MeshPostprocessRequest(
 	int TargetFaceCount = 10000,
 	long Seed = -1);
 
-public static class Hunyuan3DMeshModel
+public static class Trellis2MeshModel
 {
-	public const string ModelId = "hunyuan3d-mini-turbo";
-	public const int RecommendedVramMegabytes = 6144;
+	public const string ModelId = "trellis2-turbo";
+	public const int RecommendedVramMegabytes = 18432;
 
 	public static GenerationResult GenerateMesh(MeshGenerationRequest request, Action<string>? log = null)
 	{
@@ -30,7 +31,7 @@ public static class Hunyuan3DMeshModel
 
 		try
 		{
-			ModelStore.EnsureModelPackage(ModelPackageCatalog.Hunyuan3DId, log);
+			ModelStore.EnsureModelPackage(ModelPackageCatalog.Trellis2TurboId, log);
 			string fullInputPath = Path.GetFullPath(request.InputImagePath);
 			string fullOutputPath = Path.GetFullPath(request.OutputMeshPath);
 			string? outputDirectory = Path.GetDirectoryName(fullOutputPath);
@@ -42,12 +43,13 @@ public static class Hunyuan3DMeshModel
 				"--input", fullInputPath,
 				"--output", fullOutputPath,
 				"--seed", seed.ToString(),
-				"--steps", request.Steps.ToString(),
-				"--guidance-scale", request.GuidanceScale.ToString(CultureInfo.InvariantCulture),
-				"--octree-resolution", request.OctreeResolution.ToString()
+				"--structure-steps", request.StructureSteps.ToString(),
+				"--structure-guidance-scale", request.StructureGuidanceScale.ToString(CultureInfo.InvariantCulture),
+				"--shape-steps", request.ShapeSteps.ToString(),
+				"--target-resolution", request.TargetResolution.ToString()
 			];
 
-			GenerationResult result = ComfyUiRuntime.RunTask("hunyuan3d", arguments, log);
+			GenerationResult result = ComfyUiRuntime.RunTask("trellis2", arguments, log);
 			if (!result.Success) return result;
 			if (!ModelStore.IsFileReady(fullOutputPath))
 			{

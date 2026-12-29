@@ -2,7 +2,7 @@ using CommandLine;
 
 namespace Realm.Tools.Cli;
 
-[Verb("mesh_generate", HelpText = "Generate an untextured GLB mesh from a reference image with Hunyuan3D 2.0 Mini Turbo.")]
+[Verb("mesh_generate", HelpText = "Generate an untextured GLB mesh from a reference image with TRELLIS.2 Turbo.")]
 public class MeshGenerateOptions
 {
 	[Option('i', "input", Required = true, HelpText = "Input reference image path.")]
@@ -14,14 +14,17 @@ public class MeshGenerateOptions
 	[Option('s', "seed", Required = false, Default = -1L, HelpText = "Seed; negative means random (default: -1).")]
 	public long Seed { get; set; } = -1;
 
-	[Option("steps", Required = false, Default = 5, HelpText = "Inference steps (default: 5).")]
-	public int Steps { get; set; } = 5;
+	[Option("structure-steps", Required = false, Default = 12, HelpText = "Sparse structure inference steps (default: 12).")]
+	public int StructureSteps { get; set; } = 12;
 
-	[Option("guidance-scale", Required = false, Default = 5.5, HelpText = "Guidance scale (default: 5.5).")]
-	public double GuidanceScale { get; set; } = 5.5;
+	[Option("structure-guidance-scale", Required = false, Default = 7.5, HelpText = "Sparse structure guidance scale (default: 7.5).")]
+	public double StructureGuidanceScale { get; set; } = 7.5;
 
-	[Option("octree-resolution", Required = false, Default = 512, HelpText = "VAE octree resolution (default: 512).")]
-	public int OctreeResolution { get; set; } = 512;
+	[Option("shape-steps", Required = false, Default = 4, HelpText = "Shape inference steps (default: 4).")]
+	public int ShapeSteps { get; set; } = 4;
+
+	[Option("target-resolution", Required = false, Default = 1024, HelpText = "Shape target resolution (default: 1024).")]
+	public int TargetResolution { get; set; } = 1024;
 
 	[Option("target-face-count", Required = false, Default = 10000, HelpText = "Output face count for mesh post-processing (default: 10000).")]
 	public int TargetFaceCount { get; set; } = 10000;

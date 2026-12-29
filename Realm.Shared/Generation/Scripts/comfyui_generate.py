@@ -19,7 +19,6 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-QWEN_EDIT_SIGMAS = "1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0.0"
 QWEN_TTS_LANGUAGES = (
     "Auto", "Chinese", "English", "Japanese", "Korean", "French", "German",
     "Spanish", "Portuguese", "Russian", "Italian",
@@ -62,6 +61,18 @@ def copy_input(path: Path, input_dir: Path, task: str, run_id: str) -> str:
     input_dir.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(path, input_dir / name)
     return name
+
+
+def copy_mesh_input(path: Path, input_dir: Path, task: str, run_id: str) -> str:
+    if not path.exists():
+        raise RuntimeError(f"Mesh file not found: {path}")
+    if path.suffix.lower() not in {".glb", ".gltf", ".obj", ".fbx", ".stl"}:
+        raise RuntimeError(f"Unsupported mesh format: {path.suffix}")
+    mesh_input_dir = input_dir / "3d"
+    mesh_input_dir.mkdir(parents=True, exist_ok=True)
+    name = f"realm_{task}_{run_id}{path.suffix.lower()}"
+    shutil.copyfile(path, mesh_input_dir / name)
+    return f"3d/{name}"
 
 
 def queue_graph(base_url: str, graph: dict, server_log: Path, timeout: float) -> dict:
@@ -170,12 +181,13 @@ def task_flux2(args, context: dict) -> Path:
     height = max(64, int(round(args.height / 16.0)) * 16)
     cfg = args.cfg
     prefix = f"realm_flux/flux_{context['run_id']}"
+    seed = random_seed(args.seed)
     graph = {
-        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux-2-klein-9b-nvfp4.safetensors", "weight_dtype": "default"}},
-        "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_3_8b_fp4mixed.safetensors", "type": "flux2", "device": "default"}},
+        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux-2-klein-4b-nvfp4.safetensors", "weight_dtype": "default"}},
+        "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_3_4b_fp4_flux2.safetensors", "type": "flux2", "device": "default"}},
         "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "flux2-vae.safetensors"}},
         "positive": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": args.prompt}},
-        "noise": {"class_type": "RandomNoise", "inputs": {"noise_seed": random_seed(args.seed)}},
+        "noise": {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}},
         "sampler": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}},
         "sigmas": {"class_type": "Flux2Scheduler", "inputs": {"steps": args.steps, "width": width, "height": height}},
         "latent": {"class_type": "EmptyFlux2LatentImage", "inputs": {"width": width, "height": height, "batch_size": 1}},
@@ -199,16 +211,17 @@ def task_flux2_edit(args, context: dict) -> Path:
     cfg = args.cfg
     prefix = f"realm_flux/edit_{context['run_id']}"
     input_name = copy_input(Path(args.input), context["input_dir"], "flux", context["run_id"])
+    seed = random_seed(args.seed)
     graph = {
         "load": {"class_type": "LoadImage", "inputs": {"image": input_name}},
         "scale": {"class_type": "ImageScaleToTotalPixels", "inputs": {"image": ["load", 0], "upscale_method": "lanczos", "megapixels": 1.0, "resolution_steps": 16}},
         "size": {"class_type": "GetImageSize", "inputs": {"image": ["scale", 0]}},
-        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux-2-klein-9b-nvfp4.safetensors", "weight_dtype": "default"}},
-        "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_3_8b_fp4mixed.safetensors", "type": "flux2", "device": "default"}},
+        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux-2-klein-4b-nvfp4.safetensors", "weight_dtype": "default"}},
+        "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_3_4b_fp4_flux2.safetensors", "type": "flux2", "device": "default"}},
         "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "flux2-vae.safetensors"}},
         "encode": {"class_type": "VAEEncode", "inputs": {"pixels": ["scale", 0], "vae": ["vae", 0]}},
         "positive": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": args.prompt}},
-        "noise": {"class_type": "RandomNoise", "inputs": {"noise_seed": random_seed(args.seed)}},
+        "noise": {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}},
         "sampler": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}},
         "sigmas": {"class_type": "Flux2Scheduler", "inputs": {"steps": args.steps, "width": ["size", 0], "height": ["size", 1]}},
         "latent": {"class_type": "EmptyFlux2LatentImage", "inputs": {"width": ["size", 0], "height": ["size", 1], "batch_size": 1}},
@@ -233,27 +246,38 @@ def task_flux2_edit(args, context: dict) -> Path:
         (context["input_dir"] / input_name).unlink(missing_ok=True)
 
 
-def task_qwen_edit(args, context: dict) -> Path:
-    input_name = copy_input(Path(args.input), context["input_dir"], "qwen", context["run_id"])
-    prefix = f"realm_qwen/edit_{context['run_id']}"
+def task_flux2_photoreal(args, context: dict) -> Path:
+    width = max(64, int(round(args.width / 16.0)) * 16)
+    height = max(64, int(round(args.height / 16.0)) * 16)
+    prefix = f"realm_flux/photoreal_{context['run_id']}"
+    input_name = copy_input(Path(args.input), context["input_dir"], "flux", context["run_id"])
+    seed = random_seed(args.seed)
     graph = {
-        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": "qwen_image_2.1_turbo_nvfp4_BdB_SR.safetensors", "weight_dtype": "default"}},
-        "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen3vl_8b_turbo_nvfp4.safetensors", "type": "qwen_image", "device": "default"}},
-        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "qwen_image_2.1_vae_bf16.safetensors"}},
         "load": {"class_type": "LoadImage", "inputs": {"image": input_name}},
-        "encode": {"class_type": "TextEncodeQwenImage21", "inputs": {"clip": ["clip", 0], "prompt": args.prompt, "negative_prompt": "", "vae": ["vae", 0], "resolution": args.resolution, "images.image_1": ["load", 0]}},
-        "guider": {"class_type": "BasicGuider", "inputs": {"model": ["unet", 0], "conditioning": ["encode", 0]}},
-        "noise": {"class_type": "RandomNoise", "inputs": {"noise_seed": random_seed(args.seed)}},
+        "scale": {"class_type": "ImageScale", "inputs": {"image": ["load", 0], "upscale_method": "lanczos", "width": width, "height": height, "crop": "center"}},
+        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux-2-klein-4b-nvfp4.safetensors", "weight_dtype": "default"}},
+        "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_3_4b_fp4_flux2.safetensors", "type": "flux2", "device": "default"}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "flux2-vae.safetensors"}},
+        "encode": {"class_type": "VAEEncode", "inputs": {"pixels": ["scale", 0], "vae": ["vae", 0]}},
+        "positive": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": args.prompt}},
+        "negative": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": args.negative or ""}},
+        "positive_ref": {"class_type": "ReferenceLatent", "inputs": {"conditioning": ["positive", 0], "latent": ["encode", 0]}},
+        "negative_ref": {"class_type": "ReferenceLatent", "inputs": {"conditioning": ["negative", 0], "latent": ["encode", 0]}},
+        "guider": {"class_type": "CFGGuider", "inputs": {"model": ["unet", 0], "positive": ["positive_ref", 0], "negative": ["negative_ref", 0], "cfg": args.cfg}},
+        "noise": {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}},
         "sampler": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}},
-        "sigmas": {"class_type": "ManualSigmas", "inputs": {"sigmas": QWEN_EDIT_SIGMAS}},
-        "sample": {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["noise", 0], "guider": ["guider", 0], "sampler": ["sampler", 0], "sigmas": ["sigmas", 0], "latent_image": ["encode", 2]}},
+        "sigmas": {"class_type": "Flux2Scheduler", "inputs": {"steps": args.steps, "width": width, "height": height}},
+        "split": {"class_type": "SplitSigmasDenoise", "inputs": {"sigmas": ["sigmas", 0], "denoise": args.denoise}},
+        "sample": {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["noise", 0], "guider": ["guider", 0], "sampler": ["sampler", 0], "sigmas": ["split", 1], "latent_image": ["encode", 0]}},
         "decode": {"class_type": "VAEDecode", "inputs": {"samples": ["sample", 0], "vae": ["vae", 0]}},
         "save": {"class_type": "SaveImage", "inputs": {"images": ["decode", 0], "filename_prefix": prefix}},
     }
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
         source = find_output(entry, "save", context["output_dir"], context["run_id"], ".png")
-        return save_output(source, Path(args.output))
+        destination = save_output(source, Path(args.output))
+        source.unlink(missing_ok=True)
+        return destination
     finally:
         (context["input_dir"] / input_name).unlink(missing_ok=True)
 
@@ -289,46 +313,155 @@ def task_ben3(args, context: dict) -> Path:
         (context["input_dir"] / input_name).unlink(missing_ok=True)
 
 
-def task_hunyuan3d(args, context: dict) -> Path:
-    input_name = copy_input(Path(args.input), context["input_dir"], "hunyuan", context["run_id"])
+def task_trellis2(args, context: dict) -> Path:
+    input_name = copy_input(Path(args.input), context["input_dir"], "trellis2", context["run_id"])
     prefix = f"3d/realm_mesh_{context['run_id']}"
+    seed = random_seed(args.seed)
     graph = {
-        "checkpoint": {"class_type": "ImageOnlyCheckpointLoader", "inputs": {"ckpt_name": "hunyuan_3d_v2.1.safetensors"}},
         "load": {"class_type": "LoadImage", "inputs": {"image": input_name}},
-        "vision": {"class_type": "CLIPVisionEncode", "inputs": {"clip_vision": ["checkpoint", 1], "image": ["load", 0], "crop": "center"}},
-        "conditioning": {"class_type": "Hunyuan3Dv2Conditioning", "inputs": {"clip_vision_output": ["vision", 0]}},
-        "sampling": {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": ["checkpoint", 0], "shift": 1.0, "sampling": "flow"}},
-        "latent": {"class_type": "EmptyLatentHunyuan3Dv2", "inputs": {"resolution": 4096, "batch_size": 1}},
-        "sample": {"class_type": "KSampler", "inputs": {"model": ["sampling", 0], "positive": ["conditioning", 0], "negative": ["conditioning", 1], "latent_image": ["latent", 0], "seed": random_seed(args.seed), "steps": args.steps, "cfg": args.guidance_scale, "sampler_name": "euler", "scheduler": "normal", "denoise": 1.0}},
-        "decode": {"class_type": "VAEDecodeHunyuan3D", "inputs": {"samples": ["sample", 0], "vae": ["checkpoint", 2], "num_chunks": 8000, "octree_resolution": args.octree_resolution}},
-        "voxel": {"class_type": "VoxelToMesh", "inputs": {"voxel": ["decode", 0], "algorithm": "surface net", "threshold": 0.6}},
-        "save": {"class_type": "SaveGLB", "inputs": {"mesh": ["voxel", 0], "filename_prefix": prefix}},
+        "vision": {"class_type": "CLIPVisionLoader", "inputs": {"clip_name": "dino_v3_vit_l.safetensors"}},
+        "unet": {"class_type": "UNETLoader", "inputs": {
+            "unet_name": "trellis_2_turbo_int8_convrot.safetensors",
+            "weight_dtype": "default",
+        }},
+        "shape_vae": {"class_type": "VAELoader", "inputs": {"vae_name": "trellis_2_shape_vae_bf16.safetensors"}},
+        "conditioning": {"class_type": "Trellis2Conditioning", "inputs": {
+            "clip_vision_model": ["vision", 0],
+            "image": ["load", 0],
+        }},
+        "cfg_override": {"class_type": "CFGOverride", "inputs": {
+            "model": ["unet", 0],
+            "cfg": 1.0,
+            "start_percent": 0.667,
+            "end_percent": 1.0,
+        }},
+        "rescale": {"class_type": "RescaleCFG", "inputs": {"model": ["cfg_override", 0], "multiplier": 0.7}},
+        "sampling": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["rescale", 0], "shift": 5.0}},
+        "state": {"class_type": "EmptyTrellis2LatentStructure", "inputs": {"batch_size": 1}},
+        "structure": {"class_type": "KSampler", "inputs": {
+            "model": ["sampling", 0],
+            "seed": seed,
+            "steps": args.structure_steps,
+            "cfg": args.structure_guidance_scale,
+            "sampler_name": "euler",
+            "scheduler": "normal",
+            "positive": ["conditioning", 0],
+            "negative": ["conditioning", 1],
+            "latent_image": ["state", 0],
+            "denoise": 1.0,
+        }},
+        "decode_structure": {"class_type": "VaeDecodeStructureTrellis2", "inputs": {
+            "samples": ["structure", 0],
+            "vae": ["shape_vae", 0],
+            "resolution": "32",
+        }},
+        "shape_stage": {"class_type": "Trellis2ShapeStage", "inputs": {
+            "positive": ["conditioning", 0],
+            "negative": ["conditioning", 1],
+            "voxel": ["decode_structure", 0],
+        }},
+        "shape_512": {"class_type": "KSampler", "inputs": {
+            "model": ["unet", 0],
+            "seed": seed,
+            "steps": args.shape_steps,
+            "cfg": 1.0,
+            "sampler_name": "euler",
+            "scheduler": "normal",
+            "positive": ["shape_stage", 0],
+            "negative": ["shape_stage", 1],
+            "latent_image": ["shape_stage", 2],
+            "denoise": 1.0,
+        }},
+        "upsample": {"class_type": "Trellis2UpsampleStage", "inputs": {
+            "positive": ["shape_stage", 0],
+            "negative": ["shape_stage", 1],
+            "shape_latent": ["shape_512", 0],
+            "vae": ["shape_vae", 0],
+            "target_resolution": args.target_resolution,
+        }},
+        "shape_1024": {"class_type": "KSampler", "inputs": {
+            "model": ["unet", 0],
+            "seed": seed,
+            "steps": args.shape_steps,
+            "cfg": 1.0,
+            "sampler_name": "euler",
+            "scheduler": "simple",
+            "positive": ["upsample", 0],
+            "negative": ["upsample", 1],
+            "latent_image": ["upsample", 2],
+            "denoise": 1.0,
+        }},
+        "decode_shape": {"class_type": "VaeDecodeShapeTrellis", "inputs": {
+            "samples": ["shape_1024", 0],
+            "vae": ["shape_vae", 0],
+        }},
+        "save": {"class_type": "SaveGLB", "inputs": {"mesh": ["decode_shape", 0], "filename_prefix": prefix}},
     }
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
         source = find_output(entry, "save", context["output_dir"], context["run_id"], ".glb")
         destination = save_output(source, Path(args.output))
         source.unlink(missing_ok=True)
+        return destination
     finally:
         (context["input_dir"] / input_name).unlink(missing_ok=True)
 
-    if args.target_face_count > 0:
-        import trimesh
-        mesh = trimesh.load(str(destination), force="mesh")
-        original_faces = len(mesh.faces)
-        if original_faces > args.target_face_count:
-            mesh = mesh.simplify_quadric_decimation(face_count=args.target_face_count)
-            mesh.export(str(destination), file_type="glb")
-            log(f"Decimated mesh from {original_faces} to {len(mesh.faces)} faces")
-        else:
-            log(f"Mesh has {original_faces} faces")
-    return destination
+
+def task_mesh_postprocess(args, context: dict) -> Path:
+    if not args.input:
+        raise RuntimeError("Mesh post-processing needs an input mesh file.")
+    mesh_relative_name = copy_mesh_input(Path(args.input), context["input_dir"], "mesh", context["run_id"])
+    prefix = f"3d/realm_process_{context['run_id']}"
+    graph = {
+        "load": {"class_type": "Load3DAdvanced", "inputs": {
+            "model_file": mesh_relative_name,
+            "viewport_state": {},
+            "width": 1024,
+            "height": 1024,
+        }},
+        "components": {"class_type": "Get3DComponents", "inputs": {"model_3d": ["load", 0]}},
+        "remesh": {"class_type": "RemeshMesh", "inputs": {
+            "resolution": 512,
+            "sign_mode": "sdf",
+            "sign_mode.qef": False,
+            "sign_mode.manifold": True,
+            "band": 1,
+            "project_back": 0.1,
+            "fix_poles": True,
+            "smooth_iters": 2,
+            "drop_small_components": 0.01,
+            "precluster_max_verts": 20000000,
+            "mesh": ["components", 0],
+        }},
+        "fill": {"class_type": "FillHoles", "inputs": {
+            "max_perimeter": 0.03,
+            "weld_epsilon_rel": 0.00001,
+            "max_vertices": 16,
+            "fill_chains": False,
+            "mesh": ["remesh", 0],
+        }},
+        "decimate": {"class_type": "DecimateMesh", "inputs": {
+            "target_face_count": args.target_face_count,
+            "placement_mode": "midpoint",
+            "mesh": ["fill", 0],
+        }},
+        "save": {"class_type": "SaveGLB", "inputs": {"mesh": ["decimate", 0], "filename_prefix": prefix}},
+    }
+    try:
+        entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
+        source = find_output(entry, "save", context["output_dir"], context["run_id"], ".glb")
+        destination = save_output(source, Path(args.output))
+        source.unlink(missing_ok=True)
+        return destination
+    finally:
+        (context["input_dir"] / mesh_relative_name).unlink(missing_ok=True)
 
 
 def task_gemma(args, context: dict) -> Path:
     input_name = None
+    seed = random_seed(args.seed)
     graph = {
-        "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "gemma4_e4b_it_int8_convrot.safetensors", "type": "stable_diffusion", "device": "default"}},
+        "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "gemma4_e2b_it_int8_convrot.safetensors", "type": "stable_diffusion", "device": "default"}},
         "generate": {"class_type": "TextGenerateV2", "inputs": {
             "clip": ["clip", 0],
             "prompt": args.prompt,
@@ -340,7 +473,7 @@ def task_gemma(args, context: dict) -> Path:
             "sampling_mode.min_p": 0.0,
             "sampling_mode.repetition_penalty": 1.0,
             "sampling_mode.presence_penalty": 0.0,
-            "sampling_mode.seed": random_seed(args.seed),
+            "sampling_mode.seed": seed,
             "thinking": bool(args.think),
             "use_default_template": True,
         }},
@@ -371,13 +504,14 @@ def task_stable_audio(args, context: dict) -> Path:
     checkpoint = "stable_audio_3_medium.safetensors" if args.kind == "music" else "stable_audio_3_small_sfx.safetensors"
     seconds = min(max(float(args.duration), 1.0), 180.0)
     prefix = f"realm_audio/audio_{context['run_id']}"
+    seed = random_seed(args.seed)
     graph = {
         "checkpoint": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": checkpoint}},
         "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "t5gemma_b_b_ul2.safetensors", "type": "stable_audio", "device": "default"}},
         "positive": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": args.prompt}},
         "negative": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": args.negative or ""}},
         "latent": {"class_type": "EmptyLatentAudio", "inputs": {"seconds": seconds, "batch_size": 1}},
-        "sample": {"class_type": "KSampler", "inputs": {"model": ["checkpoint", 0], "positive": ["positive", 0], "negative": ["negative", 0], "latent_image": ["latent", 0], "seed": random_seed(args.seed), "steps": args.steps, "cfg": args.cfg, "sampler_name": "lcm", "scheduler": "simple", "denoise": 1.0}},
+        "sample": {"class_type": "KSampler", "inputs": {"model": ["checkpoint", 0], "positive": ["positive", 0], "negative": ["negative", 0], "latent_image": ["latent", 0], "seed": seed, "steps": args.steps, "cfg": args.cfg, "sampler_name": "lcm", "scheduler": "simple", "denoise": 1.0}},
         "decode": {"class_type": "VAEDecodeAudio", "inputs": {"samples": ["sample", 0], "vae": ["checkpoint", 2]}},
         "save": {"class_type": "SaveAudio", "inputs": {"audio": ["decode", 0], "filename_prefix": prefix}},
     }
@@ -454,106 +588,143 @@ def task_qwen3_tts(args, context: dict) -> Path:
             (context["input_dir"] / input_name).unlink(missing_ok=True)
 
 
-def copy_ultratex_mesh(path: Path, input_dir: Path, run_id: str) -> str:
-    if not path.exists():
-        raise RuntimeError(f"Mesh file not found: {path}")
-    if path.suffix.lower() not in {".glb", ".gltf", ".obj", ".fbx", ".stl"}:
-        raise RuntimeError(f"Unsupported mesh format: {path.suffix}")
-    mesh_input_dir = input_dir / "3d"
-    mesh_input_dir.mkdir(parents=True, exist_ok=True)
-    name = f"realm_ultratex_{run_id}{path.suffix.lower()}"
-    shutil.copyfile(path, mesh_input_dir / name)
-    return f"3d/{name}"
-
-
-def prepare_ultratex_reference(reference_path: Path, resolution: int, input_dir: Path, run_id: str, label: str) -> tuple[str, str]:
-    from PIL import Image
-    if not reference_path.exists():
-        raise RuntimeError(f"Reference image not found: {reference_path}")
-    source = Image.open(reference_path).convert("RGBA")
-    scale = min(resolution / max(source.width, 1), resolution / max(source.height, 1))
-    target_width = max(1, int(round(source.width * scale)))
-    target_height = max(1, int(round(source.height * scale)))
-    resized = source.resize((target_width, target_height), Image.Resampling.LANCZOS)
-    offset_x = (resolution - target_width) // 2
-    offset_y = (resolution - target_height) // 2
-    canvas = Image.new("RGB", (resolution, resolution), (255, 255, 255))
-    canvas.paste(resized.convert("RGB"), (offset_x, offset_y))
-    alpha = resized.getchannel("A")
-    alpha_bytes = alpha.tobytes()
-    mask_bytes = bytes(255 if value > 8 else 0 for value in alpha_bytes)
-    mask_small = Image.frombytes("L", alpha.size, mask_bytes)
-    mask_canvas = Image.new("L", (resolution, resolution), 0)
-    mask_canvas.paste(mask_small, (offset_x, offset_y))
-    rgb_name = f"realm_ultratex_{label}_{run_id}.png"
-    mask_name = f"realm_ultratex_mask_{label}_{run_id}.png"
-    canvas.save(input_dir / rgb_name, format="PNG")
-    mask_canvas.save(input_dir / mask_name, format="PNG")
-    return rgb_name, mask_name
-
-
-def task_ultratex(args, context: dict) -> Path:
+def task_gameasset_tex(args, context: dict) -> Path:
     if not args.mesh:
-        raise RuntimeError("UltraTex needs a mesh file.")
+        raise RuntimeError("GameAsset-Tex needs a mesh file.")
     if not args.reference_image:
-        raise RuntimeError("UltraTex needs a reference image.")
-    if not args.relight_image:
-        raise RuntimeError("UltraTex needs a relight reference image.")
+        raise RuntimeError("GameAsset-Tex needs a reference image.")
     run_id = context["run_id"]
     input_dir = context["input_dir"]
-    mesh_relative_name = copy_ultratex_mesh(Path(args.mesh), input_dir, run_id)
-    reference_rgb_name, reference_mask_name = prepare_ultratex_reference(Path(args.reference_image), args.resolution, input_dir, run_id, "albedo")
-    relight_rgb_name, relight_mask_name = prepare_ultratex_reference(Path(args.relight_image), args.pbr_resolution, input_dir, run_id, "pbr")
-    prefix = f"realm_ultratex/texture_{run_id}"
+    mesh_relative_name = copy_mesh_input(Path(args.mesh), input_dir, "gameasset_tex", run_id)
+    reference_name = copy_input(Path(args.reference_image), input_dir, "gameasset_tex_ref", run_id)
+    pbr_reference_name = None
+    if args.pbr_reference_image:
+        pbr_reference_name = copy_input(Path(args.pbr_reference_image), input_dir, "gameasset_tex_pbr_ref", run_id)
+    prefix = f"realm_gameasset_tex/texture_{run_id}"
     seed = random_seed(args.seed)
     graph = {
-        "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux-2-klein-9b-nvfp4.safetensors", "weight_dtype": "default"}},
-        "2": {"class_type": "BlockSparseAttention", "inputs": {"model": ["1", 0], "selection": "sla", "selection.keep_percent": 20, "start_percent": 0.0, "end_percent": 1.0, "dense_blocks": "", "min_tokens": 12288, "extra_tokens": 256, "sink_conditioning": "exact_kv_and_rows", "verbose": False}},
-        "4": {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["2", 0], "lora_name": "ultratex_flux2_klein_9b_albedo_lora_bf16.safetensors", "strength_model": 1.0}},
-        "30": {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["2", 0], "lora_name": "ultratex_flux2_klein_9b_metallic_roughness_lora_bf16.safetensors", "strength_model": 1.0}},
-        "5": {"class_type": "VAELoader", "inputs": {"vae_name": "ultratex_flux2_vae_fp32.safetensors"}},
-        "6": {"class_type": "ConditioningLoader", "inputs": {"conditioning_name": "flux-2-klein-9b_empty_prompt.safetensors"}},
-        "7": {"class_type": "Load3DAdvanced", "inputs": {"model_file": mesh_relative_name, "viewport_state": {}, "width": args.resolution, "height": args.resolution}},
-        "8": {"class_type": "Get3DComponents", "inputs": {"model_3d": ["7", 0]}},
-        "20": {"class_type": "UnwrapMesh", "inputs": {"mesh": ["8", 0], "segmenter": "pec", "resolution": args.texture_size, "padding": 1, "weld_distance": 0.0}},
-        "9": {"class_type": "CreateCameraOrbit", "inputs": {"camera_info": ["8", 0], "count": 4, "yaw": 360.0, "pitch": 0.0, "poles": "top and bottom"}},
-        "10": {"class_type": "RenderMesh", "inputs": {"mesh": ["20", 0], "mode": "world normal", "width": args.resolution, "height": args.resolution, "background": "#ffffff", "camera_info": ["9", 0]}},
-        "11": {"class_type": "LoadImage", "inputs": {"image": reference_rgb_name}},
-        "12": {"class_type": "LoadImage", "inputs": {"image": reference_mask_name}},
-        "13": {"class_type": "ImageToMask", "inputs": {"image": ["12", 0], "channel": "red"}},
-        "14": {"class_type": "UltraTexConditioning", "inputs": {"conditioning": ["6", 0], "vae": ["5", 0], "normals": ["10", 0], "masks": ["10", 1], "reference": ["11", 0], "reference_mask": ["13", 0], "extra_views": "off"}},
-        "15": {"class_type": "EmptyFlux2LatentImage", "inputs": {"width": args.resolution, "height": args.resolution, "batch_size": 6}},
-        "16": {"class_type": "KSampler", "inputs": {"model": ["4", 0], "positive": ["14", 0], "negative": ["14", 0], "latent_image": ["15", 0], "seed": seed, "steps": args.steps, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}},
-        "17": {"class_type": "VAEDecode", "inputs": {"samples": ["16", 0], "vae": ["5", 0]}},
-        "31": {"class_type": "RenderMesh", "inputs": {"mesh": ["20", 0], "mode": "world normal", "width": args.pbr_resolution, "height": args.pbr_resolution, "background": "#ffffff", "camera_info": ["9", 0]}},
-        "32": {"class_type": "LoadImage", "inputs": {"image": relight_rgb_name}},
-        "33": {"class_type": "LoadImage", "inputs": {"image": relight_mask_name}},
-        "34": {"class_type": "ImageToMask", "inputs": {"image": ["33", 0], "channel": "red"}},
-        "35": {"class_type": "UltraTexConditioning", "inputs": {"conditioning": ["6", 0], "vae": ["5", 0], "normals": ["31", 0], "masks": ["31", 1], "reference": ["32", 0], "reference_mask": ["34", 0], "extra_views": "off"}},
-        "36": {"class_type": "EmptyFlux2LatentImage", "inputs": {"width": args.pbr_resolution, "height": args.pbr_resolution, "batch_size": 6}},
-        "37": {"class_type": "KSampler", "inputs": {"model": ["30", 0], "positive": ["35", 0], "negative": ["35", 0], "latent_image": ["36", 0], "seed": seed, "steps": args.steps, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}},
-        "38": {"class_type": "VAEDecode", "inputs": {"samples": ["37", 0], "vae": ["5", 0]}},
-        "39": {"class_type": "ImageScale", "inputs": {"image": ["38", 0], "upscale_method": "lanczos", "width": args.texture_size, "height": args.texture_size, "crop": "disabled"}},
-        "40": {"class_type": "BakeTextureFromViews", "inputs": {"mesh": ["20", 0], "images": ["39", 0], "camera_info": ["9", 0], "resolution": args.texture_size, "blend_exponent": 4.0, "fill_unseen": True}},
-        "41": {"class_type": "SplitImageChannels", "inputs": {"image": ["40", 0]}},
-        "18": {"class_type": "BakeTextureFromViews", "inputs": {"mesh": ["20", 0], "images": ["17", 0], "camera_info": ["9", 0], "resolution": args.texture_size, "blend_exponent": 4.0, "fill_unseen": True}},
-        "19": {"class_type": "ApplyTextureToMesh", "inputs": {"mesh": ["20", 0], "base_color": ["18", 0], "metallic": ["41", 2], "roughness": ["41", 1]}},
-        "90": {"class_type": "SaveGLB", "inputs": {"mesh": ["19", 0], "filename_prefix": prefix}},
+        "load_mesh": {"class_type": "UTXLoadMeshV2", "inputs": {
+            "mesh_file": "(enter a custom path)",
+            "file_path": mesh_relative_name,
+            "copy_uvs": False,
+            "blender_path": "",
+        }},
+        "unwrap": {"class_type": "UTXUnwrapMeshUVV25", "inputs": {
+            "mesh": ["load_mesh", 0],
+            "atlas_size": args.texture_size,
+            "uv_mode": "comfy_gpu",
+            "padding": 4,
+        }},
+        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux-2-klein-base-4b.safetensors", "weight_dtype": "fp8_e4m3fn"}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "flux2-vae.safetensors"}},
+        "positive": {"class_type": "GameAssetTex4BEmptyConditioning", "inputs": {"empty_pos_file": "empty_pos_4b.pt"}},
+        "load_ref": {"class_type": "LoadImage", "inputs": {"image": reference_name}},
+        "prepare_albedo": {"class_type": "UTXPrepareTextureV25", "inputs": {
+            "mesh": ["unwrap", 0],
+            "reference": ["load_ref", 0],
+            "mask": ["load_ref", 1],
+            "alignment": "front",
+            "mask_polarity": "background",
+            "normal_mode": "auto_smooth",
+            "normal_view_resolution": 2048,
+            "camera_fit": "native_mesh_fit",
+            "image_margin_percent": 2.0,
+            "image_padding_pixels": 8,
+            "reference_zoom": 1.0,
+        }},
+        "generate_albedo": {"class_type": "UTXGenerateTextureViewsV23", "inputs": {
+            "source": ["prepare_albedo", 0],
+            "model": ["unet", 0],
+            "vae": ["vae", 0],
+            "positive": ["positive", 0],
+            "lora_name": "gameasset_tex_4b_lora_comfy.safetensors",
+            "lora_strength": 1.0,
+            "decoder_name": "gameasset_tex_4b_decoder.pt",
+            "task": "albedo",
+            "view_resolution": args.resolution,
+            "view_count": 10,
+            "seed": seed,
+            "steps": args.steps,
+            "guidance": 4.0,
+            "denoise": 1.0,
+            "sparse_retention": 0.2,
+            "extra_angle_mode": "guided",
+            "extra_denoise": 0.55,
+            "extra_steps": 6,
+            "tiled_decode": True,
+            "fast_decode": True,
+            "refine_denoise": 0.0,
+            "refine_steps": 4,
+        }},
+        "bake": {"class_type": "UTXFastSurfaceTextureBaker", "inputs": {
+            "albedo_setup": ["generate_albedo", 3],
+            "albedo_views": ["generate_albedo", 0],
+            "texture_size": args.texture_size,
+            "upscale_mode": "Quality",
+            "device": "auto",
+        }},
+        "save": {"class_type": "SaveGLB", "inputs": {"mesh": ["bake", 0], "filename_prefix": prefix}},
     }
+    if pbr_reference_name:
+        graph["load_pbr_ref"] = {"class_type": "LoadImage", "inputs": {"image": pbr_reference_name}}
+        graph["prepare_pbr"] = {"class_type": "UTXPrepareTextureV25", "inputs": {
+            "mesh": ["unwrap", 0],
+            "reference": ["load_pbr_ref", 0],
+            "mask": ["load_pbr_ref", 1],
+            "alignment": "front",
+            "mask_polarity": "background",
+            "normal_mode": "auto_smooth",
+            "normal_view_resolution": 2048,
+            "camera_fit": "native_mesh_fit",
+            "image_margin_percent": 2.0,
+            "image_padding_pixels": 8,
+            "reference_zoom": 1.0,
+        }}
+        graph["generate_pbr"] = {"class_type": "UTXGenerateTextureViewsV23", "inputs": {
+            "source": ["prepare_pbr", 0],
+            "model": ["unet", 0],
+            "vae": ["vae", 0],
+            "positive": ["positive", 0],
+            "lora_name": "gameasset_tex_4b_lora_comfy.safetensors",
+            "lora_strength": 1.0,
+            "decoder_name": "gameasset_tex_4b_decoder.pt",
+            "task": "mr",
+            "view_resolution": args.pbr_resolution,
+            "view_count": 10,
+            "seed": seed,
+            "steps": args.steps,
+            "guidance": 4.0,
+            "denoise": 1.0,
+            "sparse_retention": 0.2,
+            "extra_angle_mode": "guided",
+            "extra_denoise": 0.55,
+            "extra_steps": 6,
+            "tiled_decode": True,
+            "fast_decode": True,
+            "refine_denoise": 0.0,
+            "refine_steps": 4,
+        }}
+        graph["upscale_mr"] = {"class_type": "UTXUpscaleMRBranch", "inputs": {
+            "mr_setup": ["generate_pbr", 3],
+            "mr_views": ["generate_pbr", 0],
+            "target_resolution": args.resolution,
+        }}
+        graph["bake"]["inputs"]["mr_setup"] = ["upscale_mr", 0]
+        graph["bake"]["inputs"]["mr_views"] = ["upscale_mr", 1]
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
-        source = find_output(entry, "90", context["output_dir"], run_id, ".glb")
+        source = find_output(entry, "save", context["output_dir"], run_id, ".glb")
         destination = save_output(source, Path(args.output))
         source.unlink(missing_ok=True)
         return destination
     finally:
-        for name in (mesh_relative_name, reference_rgb_name, reference_mask_name, relight_rgb_name, relight_mask_name):
-            (input_dir / name).unlink(missing_ok=True)
-
+        for name in (mesh_relative_name, reference_name, pbr_reference_name):
+            if name:
+                (input_dir / name).unlink(missing_ok=True)
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run Realm generation tasks through a shared ComfyUI server.")
-    parser.add_argument("--task", required=True, choices=["flux2", "flux2_edit", "qwen_edit", "ben3", "hunyuan3d", "gemma", "stable_audio", "qwen3_tts", "ultratex"])
+    parser.add_argument("--task", required=True, choices=["flux2", "flux2_edit", "flux2_photoreal", "ben3", "trellis2", "mesh_postprocess", "gemma", "stable_audio", "qwen3_tts", "gameasset_tex"])
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--input-dir", required=True)
     parser.add_argument("--output-dir", required=True)
@@ -568,14 +739,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--height", type=int, default=1024)
     parser.add_argument("--steps", type=int, default=4)
     parser.add_argument("--cfg", type=float, default=1.0)
+    parser.add_argument("--denoise", type=float, default=0.65)
 
     parser.add_argument("--input", default="")
     parser.add_argument("--mask", default="")
     parser.add_argument("--resolution", type=int, default=1024)
 
-    parser.add_argument("--guidance-scale", type=float, default=5.0)
-    parser.add_argument("--octree-resolution", type=int, default=256)
-    parser.add_argument("--target-face-count", type=int, default=30000)
+    parser.add_argument("--structure-steps", type=int, default=12)
+    parser.add_argument("--structure-guidance-scale", type=float, default=7.5)
+    parser.add_argument("--shape-steps", type=int, default=4)
+    parser.add_argument("--target-resolution", type=int, default=1024)
+    parser.add_argument("--target-face-count", type=int, default=10000)
 
     parser.add_argument("--image", default="")
     parser.add_argument("--think", action="store_true")
@@ -590,9 +764,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--language", default="English")
     parser.add_argument("--mesh", default="")
     parser.add_argument("--reference-image", default="")
-    parser.add_argument("--relight-image", default="")
+    parser.add_argument("--pbr-reference-image", default="")
     parser.add_argument("--pbr-resolution", type=int, default=512)
-    parser.add_argument("--texture-size", type=int, default=4096)
+    parser.add_argument("--texture-size", type=int, default=2048)
     return parser
 
 
@@ -616,13 +790,14 @@ def main() -> int:
     handlers = {
         "flux2": task_flux2,
         "flux2_edit": task_flux2_edit,
-        "qwen_edit": task_qwen_edit,
+        "flux2_photoreal": task_flux2_photoreal,
         "ben3": task_ben3,
-        "hunyuan3d": task_hunyuan3d,
+        "trellis2": task_trellis2,
+        "mesh_postprocess": task_mesh_postprocess,
         "gemma": task_gemma,
         "stable_audio": task_stable_audio,
         "qwen3_tts": task_qwen3_tts,
-        "ultratex": task_ultratex,
+        "gameasset_tex": task_gameasset_tex,
     }
     try:
         destination = handlers[args.task](args, context)

@@ -5,16 +5,16 @@ public record MeshTexturingRequest(
 	string ReferenceImagePath,
 	string OutputMeshPath,
 	long Seed = -1,
-	int Steps = 4,
+	int Steps = 20,
 	int Resolution = 1024,
-	int TextureSize = 1024,
-	string? RelightImagePath = null,
+	int TextureSize = 2048,
+	string? PbrReferenceImagePath = null,
 	int PbrResolution = 512);
 
-public static class UltraTexTextureModel
+public static class GameAssetTexModel
 {
-	public const string ModelId = "ultratex";
-	public const int RecommendedVramMegabytes = 8192;
+	public const string ModelId = "gameasset-tex-4b";
+	public const int RecommendedVramMegabytes = 12288;
 
 	public static GenerationResult PaintTexture(MeshTexturingRequest request, Action<string>? log = null)
 	{
@@ -28,14 +28,15 @@ public static class UltraTexTextureModel
 			return new GenerationResult(false, Error: $"Reference image not found: {request.ReferenceImagePath}");
 		}
 
-		if (string.IsNullOrWhiteSpace(request.RelightImagePath) || !File.Exists(request.RelightImagePath))
+		bool usePbrReference = !string.IsNullOrWhiteSpace(request.PbrReferenceImagePath);
+		if (usePbrReference && !File.Exists(request.PbrReferenceImagePath))
 		{
-			return new GenerationResult(false, Error: $"Relight reference image not found: {request.RelightImagePath}");
+			return new GenerationResult(false, Error: $"PBR reference image not found: {request.PbrReferenceImagePath}");
 		}
 
 		try
 		{
-			ModelStore.EnsureModelPackage(ModelPackageCatalog.UltraTexId, log);
+			ModelStore.EnsureModelPackage(ModelPackageCatalog.GameAssetTexId, log);
 
 			string fullOutputPath = Path.GetFullPath(request.OutputMeshPath);
 			string? outputDirectory = Path.GetDirectoryName(fullOutputPath);
@@ -46,16 +47,21 @@ public static class UltraTexTextureModel
 			[
 				"--mesh", Path.GetFullPath(request.MeshPath),
 				"--reference-image", Path.GetFullPath(request.ReferenceImagePath),
-				"--relight-image", Path.GetFullPath(request.RelightImagePath),
 				"--output", fullOutputPath,
 				"--seed", seed.ToString(),
 				"--steps", request.Steps.ToString(),
 				"--resolution", request.Resolution.ToString(),
-				"--pbr-resolution", request.PbrResolution.ToString(),
 				"--texture-size", request.TextureSize.ToString()
 			];
+			if (usePbrReference)
+			{
+				arguments.Add("--pbr-reference-image");
+				arguments.Add(Path.GetFullPath(request.PbrReferenceImagePath!));
+				arguments.Add("--pbr-resolution");
+				arguments.Add(request.PbrResolution.ToString());
+			}
 
-			GenerationResult result = ComfyUiRuntime.RunTask("ultratex", arguments, log);
+			GenerationResult result = ComfyUiRuntime.RunTask("gameasset_tex", arguments, log);
 			if (!result.Success) return result;
 			if (!ModelStore.IsFileReady(fullOutputPath))
 			{

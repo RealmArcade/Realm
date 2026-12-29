@@ -33,6 +33,8 @@ public class AssetWorkflowStep
 	public string ModelKey { get; set; } = string.Empty;
 	public string DisplayName { get; set; } = string.Empty;
 	public AssetWorkflowStepState State { get; set; } = AssetWorkflowStepState.Pending;
+	public string StartedUtc { get; set; } = string.Empty;
+	public string FinishedUtc { get; set; } = string.Empty;
 	public string? Error { get; set; }
 	public string? StatusText { get; set; }
 	public string? OutputVersionId { get; set; }
@@ -118,6 +120,11 @@ public static class AssetWorkflowQueueStore
 
 	public static string CreateStageOutputPath(string itemId, string stage, string extension)
 	{
+		if (!WorkflowIntermediateStore.IsProprietaryExtension(extension))
+		{
+			throw new ArgumentException("Workflow output files must use proprietary formats (.rtex, .rmesh, .raud, .ranim).", nameof(extension));
+		}
+
 		string stageDirectory = Path.Combine(ItemDirectory(itemId), stage);
 		Directory.CreateDirectory(stageDirectory);
 		string fileName = $"{stage}_{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid().ToString("N")[..6]}{extension}";
@@ -291,6 +298,8 @@ public static class AssetWorkflowQueueStore
 				{
 					if (step.State != AssetWorkflowStepState.Running && step.State != AssetWorkflowStepState.Queued) continue;
 					step.State = item.IsCancelled ? AssetWorkflowStepState.Cancelled : AssetWorkflowStepState.Pending;
+					step.StartedUtc = string.Empty;
+					step.FinishedUtc = string.Empty;
 					step.StatusText = null;
 					step.Error = null;
 					changed = true;
@@ -322,6 +331,8 @@ public static class AssetWorkflowQueueStore
 				{
 					if (step.State != AssetWorkflowStepState.Running && step.State != AssetWorkflowStepState.Queued) continue;
 					step.State = item.IsCancelled ? AssetWorkflowStepState.Cancelled : AssetWorkflowStepState.Pending;
+					step.StartedUtc = string.Empty;
+					step.FinishedUtc = string.Empty;
 					step.StatusText = null;
 					step.Error = null;
 				}
@@ -376,6 +387,8 @@ public static class AssetWorkflowQueueStore
 			ModelKey = step.ModelKey,
 			DisplayName = step.DisplayName,
 			State = step.State,
+			StartedUtc = step.StartedUtc,
+			FinishedUtc = step.FinishedUtc,
 			Error = step.Error,
 			StatusText = step.StatusText,
 			OutputVersionId = step.OutputVersionId,

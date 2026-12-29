@@ -8,9 +8,8 @@ namespace Realm.Shared.Generation;
 public static class PythonModelEnvironment
 {
 	public const string ComfyUiEnvironmentId = "ultratex";
-	public const string UltraTexEnvironmentId = ComfyUiEnvironmentId;
 
-	private const string ComfyUiReadyVersion = "ultratex-v5";
+	private const string ComfyUiReadyVersion = "trellis2-turbo-pbr-v1";
 
 	private const string ComfyUiRepositoryUrl = "https://github.com/comfyanonymous/ComfyUI.git";
 	private const string ComfyUiRepositoryCommit = "42fcf290e59d10fc02f0ffeda9a2be8232402b88";
@@ -18,10 +17,12 @@ public static class PythonModelEnvironment
 	private const string Ben3RepositoryCommit = "bd8991b9f22f19fe312fc5425d6bd8cf36a97b0e";
 	private const string QwenTtsRepositoryUrl = "https://github.com/jesse890423/ComfyUI-Qwen-TTS-5x.git";
 	private const string QwenTtsRepositoryCommit = "c159dc4eaf590165deace1a7c38a870a5cbdeb31";
-	private const string Hunyuan3DWrapperRepositoryUrl = "https://github.com/visualbruno/ComfyUI-Hunyuan3DWrapper.git";
-	private const string Hunyuan3DWrapperRepositoryCommit = "9d9c4d5882fcd9a44445691074b04751570e1c24";
-	private const string UltraTexRepositoryUrl = "https://github.com/visualbruno/ComfyUI-UltraTex.git";
-	private const string UltraTexRepositoryCommit = "66108f9f897b7c828751c56e1902a074dee8f6b8";
+	private const string UltraTexNodesRepositoryUrl = "https://github.com/Mstafa-awad/UltraTex-ComfyUI-nodes.git";
+	private const string UltraTexNodesRepositoryCommit = "8b3715605fa5f08d4de7f858d3ba8c16f94e7b0c";
+	private const string GameAssetTexRepositoryUrl = "https://github.com/studie-tech/GameAsset-Tex-4B.git";
+	private const string GameAssetTexRepositoryCommit = "ef766e81298774e88704bd7ca6ca88f0637b0339";
+	private const string SuperMatRepositoryUrl = "https://github.com/hyj542682306/SuperMat.git";
+	private const string SuperMatRepositoryCommit = "4fe25bc6cb8cb7a3ed81ce74512f760dd33f80f4";
 
 	private const string TorchCu130Index = "https://download.pytorch.org/whl/cu130";
 
@@ -134,11 +135,12 @@ public static class PythonModelEnvironment
 		string customNodesDirectory = Path.Combine(comfyDirectory, "custom_nodes");
 		ClonePinnedRepository(Ben3RepositoryUrl, Ben3RepositoryCommit, Path.Combine(customNodesDirectory, "ben3-t8"), log);
 		ClonePinnedRepository(QwenTtsRepositoryUrl, QwenTtsRepositoryCommit, Path.Combine(customNodesDirectory, "ComfyUI-Qwen-TTS-5x"), log);
-		string hunyuan3DWrapperDirectory = Path.Combine(customNodesDirectory, "ComfyUI-Hunyuan3DWrapper");
-		ClonePinnedRepository(Hunyuan3DWrapperRepositoryUrl, Hunyuan3DWrapperRepositoryCommit, hunyuan3DWrapperDirectory, log);
-		ClonePinnedRepository(UltraTexRepositoryUrl, UltraTexRepositoryCommit, Path.Combine(customNodesDirectory, "ComfyUI-UltraTex"), log);
-		PatchHunyuan3DWrapperModuleResolution(hunyuan3DWrapperDirectory);
-		PatchHunyuan3DWrapperRemBgLazyImport(hunyuan3DWrapperDirectory);
+		DeleteDirectory(Path.Combine(customNodesDirectory, "ComfyUI-UltraTex"));
+		string ultraTexDirectory = Path.Combine(customNodesDirectory, "UltraTex-ComfyUI-nodes");
+		ClonePinnedRepository(UltraTexNodesRepositoryUrl, UltraTexNodesRepositoryCommit, ultraTexDirectory, log);
+		InstallUltraTexMrUpscaleNode(ultraTexDirectory);
+		ClonePinnedRepository(GameAssetTexRepositoryUrl, GameAssetTexRepositoryCommit, Path.Combine(customNodesDirectory, "GameAsset-Tex-4B"), log);
+		ClonePinnedRepository(SuperMatRepositoryUrl, SuperMatRepositoryCommit, Path.Combine(environmentDirectory, "supermat"), log);
 
 		if (!File.Exists(pythonPath))
 		{
@@ -159,11 +161,15 @@ public static class PythonModelEnvironment
 			}
 		}
 
-		InstallPackages(pythonPath,
+		List<string> packageArguments =
 		[
 			"-r", Path.Combine(comfyDirectory, "requirements.txt"),
 			"trimesh",
 			"moderngl",
+			"glcontext",
+			"psutil",
+			"threadpoolctl",
+			"einops",
 			"xatlas",
 			"scipy",
 			"pygltflib",
@@ -184,7 +190,31 @@ public static class PythonModelEnvironment
 			"scikit-image",
 			"pybind11",
 			"meshlib"
-		], log);
+		];
+		if (OperatingSystem.IsWindows()) packageArguments.Add("triton-windows==3.6.0.post26");
+		else if (OperatingSystem.IsLinux()) packageArguments.Add("triton==3.6.0");
+		InstallPackages(pythonPath, packageArguments, log);
+	}
+
+	private static void InstallUltraTexMrUpscaleNode(string ultraTexDirectory)
+	{
+		string extensionSourcePath = Path.Combine(ultraTexDirectory, "extension.py");
+		if (!File.Exists(extensionSourcePath))
+		{
+			throw new InvalidOperationException($"UltraTex extension module was not found in {extensionSourcePath}.");
+		}
+
+		CopyEmbeddedScript("utx_mr_upscale.py", Path.Combine(ultraTexDirectory, "realm_mr_upscale.py"));
+		string originalText = File.ReadAllText(extensionSourcePath).Replace("\r\n", "\n");
+		const string importLine = "from .realm_mr_upscale import UpscaleMRBranch";
+		const string appendLine = "NODES.append(UpscaleMRBranch)";
+		if (originalText.Contains(importLine, StringComparison.Ordinal))
+		{
+			return;
+		}
+
+		string patchedText = originalText.TrimEnd() + "\n\n" + importLine + "\n" + appendLine + "\n";
+		File.WriteAllText(extensionSourcePath, patchedText, new UTF8Encoding(false));
 	}
 
 	private static void CreateVenv(string environmentDirectory, string pythonVersion, Action<string>? log)
@@ -200,78 +230,14 @@ public static class PythonModelEnvironment
 		RunTool("uv", arguments, environmentDirectory, log);
 	}
 
-	private static void PatchHunyuan3DWrapperModuleResolution(string wrapperDirectory)
+	private static void DeleteDirectory(string directory)
 	{
-		const string legacyResolver =
-			"    try:\n" +
-			"        obj = getattr(importlib.import_module(module, package=os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))), cls)\n" +
-			"    except:\n" +
-			"        obj = getattr(importlib.import_module(module, package=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath( __file__ ))))), cls)\n";
-		const string packageResolver =
-			"    package = __package__.rsplit(\".\", 2)[0] if __package__ else os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))\n" +
-			"    obj = getattr(importlib.import_module(module, package=package), cls)\n";
-		string[] pipelinePaths =
-		[
-			Path.Combine(wrapperDirectory, "hy3dgen", "shapegen", "pipelines.py"),
-			Path.Combine(wrapperDirectory, "hy3dshape", "hy3dshape", "pipelines.py")
-		];
-		foreach (string pipelinePath in pipelinePaths)
+		if (!Directory.Exists(directory)) return;
+		foreach (string filePath in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
 		{
-			string originalText = File.ReadAllText(pipelinePath).Replace("\r\n", "\n");
-			if (originalText.Contains(packageResolver, StringComparison.Ordinal))
-			{
-				continue;
-			}
-
-			if (!originalText.Contains(legacyResolver, StringComparison.Ordinal))
-			{
-				throw new InvalidOperationException($"Hunyuan3D wrapper module resolver was not found in {pipelinePath}.");
-			}
-
-			string patchedText = originalText.Replace(legacyResolver, packageResolver, StringComparison.Ordinal);
-			File.WriteAllText(pipelinePath, patchedText, new UTF8Encoding(false));
+			File.SetAttributes(filePath, FileAttributes.Normal);
 		}
-	}
-
-	private static void PatchHunyuan3DWrapperRemBgLazyImport(string wrapperDirectory)
-	{
-		const string rembgImport = "from rembg import remove, new_session\n";
-		const string lazyInitImport = "        from rembg import new_session\n";
-		string[] rembgPaths =
-		[
-			Path.Combine(wrapperDirectory, "hy3dshape", "hy3dshape", "rembg.py"),
-			Path.Combine(wrapperDirectory, "hy3dgen", "rembg.py")
-		];
-		foreach (string rembgPath in rembgPaths)
-		{
-			string originalText = File.ReadAllText(rembgPath).Replace("\r\n", "\n");
-			if (originalText.Contains(lazyInitImport, StringComparison.Ordinal))
-			{
-				continue;
-			}
-
-			if (!originalText.Contains(rembgImport, StringComparison.Ordinal))
-			{
-				throw new InvalidOperationException($"Hunyuan3D wrapper rembg import was not found in {rembgPath}.");
-			}
-
-			string patchedText = originalText.Replace(rembgImport, string.Empty, StringComparison.Ordinal);
-			patchedText = patchedText.Replace(
-				"    def __init__(self):\n        self.session = new_session()\n",
-				"    def __init__(self):\n        from rembg import new_session\n        self.session = new_session()\n",
-				StringComparison.Ordinal);
-			patchedText = patchedText.Replace(
-				"    def __call__(self, image: Image.Image):\n        output = remove(image, session=self.session, bgcolor=[255, 255, 255, 0])\n",
-				"    def __call__(self, image: Image.Image):\n        from rembg import remove\n        output = remove(image, session=self.session, bgcolor=[255, 255, 255, 0])\n",
-				StringComparison.Ordinal);
-			if (!patchedText.Contains(lazyInitImport, StringComparison.Ordinal)
-				|| !patchedText.Contains("        from rembg import remove\n", StringComparison.Ordinal))
-			{
-				throw new InvalidOperationException($"Hunyuan3D wrapper rembg lazy import patch could not be applied to {rembgPath}.");
-			}
-
-			File.WriteAllText(rembgPath, patchedText, new UTF8Encoding(false));
-		}
+		Directory.Delete(directory, true);
 	}
 
 	private static void ClonePinnedRepository(string repositoryUrl, string commit, string targetDirectory, Action<string>? log)
@@ -282,11 +248,7 @@ public static class PythonModelEnvironment
 			{
 				return;
 			}
-			foreach (string filePath in Directory.EnumerateFiles(targetDirectory, "*", SearchOption.AllDirectories))
-			{
-				File.SetAttributes(filePath, FileAttributes.Normal);
-			}
-			Directory.Delete(targetDirectory, true);
+			DeleteDirectory(targetDirectory);
 		}
 
 		Directory.CreateDirectory(targetDirectory);
@@ -370,8 +332,15 @@ public static class PythonModelEnvironment
 	private static string ExtractScript(string environmentId, string scriptFileName)
 	{
 		string scriptDirectory = Path.Combine(EnvironmentDirectory(environmentId), "scripts");
-		Directory.CreateDirectory(scriptDirectory);
 		string destinationPath = Path.Combine(scriptDirectory, scriptFileName);
+		CopyEmbeddedScript(scriptFileName, destinationPath);
+		return destinationPath;
+	}
+
+	private static void CopyEmbeddedScript(string scriptFileName, string destinationPath)
+	{
+		string? directory = Path.GetDirectoryName(destinationPath);
+		if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
 		string resourceName = $"Realm.Shared.Generation.Scripts.{scriptFileName}";
 		using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName);
 		if (stream == null)
@@ -381,6 +350,5 @@ public static class PythonModelEnvironment
 
 		using var output = File.Create(destinationPath);
 		stream.CopyTo(output);
-		return destinationPath;
 	}
 }

@@ -13,40 +13,22 @@ namespace Realm.Shared.Generation;
 public static class ModelCatalog
 {
 	public static readonly HuggingFaceFile Flux2KleinDiffusion = new(
-		"black-forest-labs/FLUX.2-klein-9b-nvfp4",
-		"fc37b45e6c3a8c525b92c1c304a4411f97b37d90",
-		"flux-2-klein-9b-nvfp4.safetensors",
-		"diffusion_models/flux-2-klein-9b-nvfp4.safetensors");
+		"black-forest-labs/FLUX.2-klein-4b-nvfp4",
+		"1db2b2f776c24b76f1122e5f69ab1949fc620068",
+		"flux-2-klein-4b-nvfp4.safetensors",
+		"flux-2-klein-4b-nvfp4.safetensors");
 
 	public static readonly HuggingFaceFile Flux2KleinTextEncoder = new(
-		"Comfy-Org/Flux-2-Klein-9B",
-		"1138ce884c8e977cdacacbe779784fec4426bb3f",
-		"split_files/text_encoders/qwen_3_8b_fp4mixed.safetensors",
-		"qwen_3_8b_fp4mixed.safetensors");
+		"Comfy-Org/Flux-2-Klein-4B",
+		"5b3abca5c0dc1ecd4eaf3340868d09063fc1c965",
+		"split_files/text_encoders/qwen_3_4b_fp4_flux2.safetensors",
+		"qwen_3_4b_fp4_flux2.safetensors");
 
 	public static readonly HuggingFaceFile Flux2Vae = new(
-		"Comfy-Org/Flux-2-Klein-9B",
-		"1138ce884c8e977cdacacbe779784fec4426bb3f",
+		"Comfy-Org/Flux-2-Klein-4B",
+		"5b3abca5c0dc1ecd4eaf3340868d09063fc1c965",
 		"split_files/vae/flux2-vae.safetensors",
 		"flux2-vae.safetensors");
-
-	public static readonly HuggingFaceFile QwenImage21Diffusion = new(
-		"BennyDaBall/Qwen-Image-2.1-Turbo-NVFP4",
-		"6ad5f127e6fc3dd147bed13f7f8c3948821af6d5",
-		"diffusion_models/qwen_image_2.1_turbo_nvfp4_BdB_SR.safetensors",
-		"qwen_image_2.1_turbo_nvfp4_BdB_SR.safetensors");
-
-	public static readonly HuggingFaceFile QwenImage21TextEncoder = new(
-		"BennyDaBall/Qwen-Image-2.1-Turbo-NVFP4",
-		"6ad5f127e6fc3dd147bed13f7f8c3948821af6d5",
-		"text_encoders/qwen3vl_8b_turbo_nvfp4.safetensors",
-		"qwen3vl_8b_turbo_nvfp4.safetensors");
-
-	public static readonly HuggingFaceFile QwenImage21Vae = new(
-		"Comfy-Org/Qwen-Image-2.1",
-		"aacf31a6d48e707f352ecba714cee0680da3479b",
-		"vae/qwen_image_2.1_vae_bf16.safetensors",
-		"qwen_image_2.1_vae_bf16.safetensors");
 
 	public static readonly HuggingFaceFile Ben3Weights = new(
 		"StudioYebisu-ship-it/BEN3-safetensors-ComfyUI",
@@ -54,11 +36,23 @@ public static class ModelCatalog
 		"ben3_fp16.safetensors",
 		"ben3_fp16.safetensors");
 
-	public static readonly HuggingFaceFile Hunyuan3DWeights = new(
-		"tencent/Hunyuan3D-2mini",
-		"f90a0f7df7d5e6f71109cf333f6a95a0ae3194a6",
-		"hunyuan3d-dit-v2-mini-turbo/model.fp16.safetensors",
-		"hunyuan3d-dit-v2-mini-turbo.safetensors");
+	public static readonly HuggingFaceFile Trellis2TurboWeights = new(
+		"voyager-so/TRELLIS.2-Turbo",
+		"8e7a565b9d7f931e77b329bf21daf916c1763485",
+		"comfyui/trellis_2_turbo_int8_convrot.safetensors",
+		"trellis_2_turbo_int8_convrot.safetensors");
+
+	public static readonly HuggingFaceFile Trellis2ShapeVae = new(
+		"Comfy-Org/TRELLIS.2",
+		"430a9d09b2416687018c8fe8edced2ad4858a439",
+		"vae/trellis_2_shape_vae_bf16.safetensors",
+		"trellis_2_shape_vae_bf16.safetensors");
+
+	public static readonly HuggingFaceFile Trellis2VisionEncoder = new(
+		"Comfy-Org/TRELLIS.2",
+		"430a9d09b2416687018c8fe8edced2ad4858a439",
+		"clip_vision/dino_v3_vit_l.safetensors",
+		"dino_v3_vit_l.safetensors");
 
 	public static readonly HuggingFaceFile Gemma4TextEncoder = new(
 		"Comfy-Org/gemma-4",
@@ -84,29 +78,39 @@ public static class ModelCatalog
 		"text_encoders/t5gemma_b_b_ul2.safetensors",
 		"t5gemma_b_b_ul2.safetensors");
 
-	public static readonly HuggingFaceFile UltraTexAlbedoLora = new(
-		"Comfy-Org/UltraTex",
-		"42368baa82740df7888146a94989eb9f566651bd",
-		"loras/ultratex_flux2_klein_9b_albedo_lora_bf16.safetensors",
-		"loras/ultratex_flux2_klein_9b_albedo_lora_bf16.safetensors");
+	public static readonly HuggingFaceFile GameAssetTexDiffusion = new(
+		"Comfy-Org/Flux-2-Klein-4B",
+		"5b3abca5c0dc1ecd4eaf3340868d09063fc1c965",
+		"split_files/diffusion_models/flux-2-klein-base-4b.safetensors",
+		"diffusion_models/flux-2-klein-base-4b.safetensors");
 
-	public static readonly HuggingFaceFile UltraTexMetallicRoughnessLora = new(
-		"Comfy-Org/UltraTex",
-		"42368baa82740df7888146a94989eb9f566651bd",
-		"loras/ultratex_flux2_klein_9b_metallic_roughness_lora_bf16.safetensors",
-		"loras/ultratex_flux2_klein_9b_metallic_roughness_lora_bf16.safetensors");
+	public static readonly HuggingFaceFile GameAssetTexLora = new(
+		"GameAsset-dev/GameAsset-Tex-4B",
+		"9aee3611cb70d55a79745618b7d938d7bd2a9a87",
+		"comfyui/gameasset_tex_4b_lora_comfy.safetensors",
+		"loras/gameasset_tex_4b_lora_comfy.safetensors");
 
-	public static readonly HuggingFaceFile UltraTexVae = new(
-		"Comfy-Org/UltraTex",
-		"42368baa82740df7888146a94989eb9f566651bd",
-		"vae/ultratex_flux2_vae_fp32.safetensors",
-		"vae/ultratex_flux2_vae_fp32.safetensors");
+	public static readonly HuggingFaceFile GameAssetTexDecoder = new(
+		"GameAsset-dev/GameAsset-Tex-4B",
+		"9aee3611cb70d55a79745618b7d938d7bd2a9a87",
+		"vae/gameasset_tex_4b_decoder.pt",
+		"gameasset_tex_4b_decoder.pt");
 
-	public static readonly HuggingFaceFile UltraTexEmptyPrompt = new(
-		"Comfy-Org/UltraTex",
-		"42368baa82740df7888146a94989eb9f566651bd",
-		"embeddings/flux-2-klein-9b_empty_prompt.safetensors",
-		"embeddings/flux-2-klein-9b_empty_prompt.safetensors");
+	public static readonly HuggingFaceFile GameAssetTexEmptyConditioning = new(
+		"GameAsset-dev/GameAsset-Tex-4B",
+		"9aee3611cb70d55a79745618b7d938d7bd2a9a87",
+		"comfyui/empty_pos_4b.pt",
+		"empty_pos_4b.pt");
+
+	public const string SuperMatBaseDirectoryId = "supermat-sd21";
+
+	public static readonly HuggingFaceFile SuperMatCheckpoint = new(
+		"oyiya/SuperMat",
+		"91ffb8edaf259a1e5bbcbcd53b702ad44d70b709",
+		"supermat.pth",
+		"supermat.pth");
+
+	public static readonly IReadOnlyList<HuggingFaceFile> SuperMatBaseFiles = BuildSuperMatBaseFiles();
 
 	public static readonly IReadOnlyList<HuggingFaceFile> Qwen3TtsVoiceDesignFiles = BuildQwen3TtsFiles(
 		"Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
@@ -125,6 +129,29 @@ public static class ModelCatalog
 		new("Qwen/Qwen3-TTS-Tokenizer-12Hz", "7dd38ad4e9bad454aae9cd937d0cd577604fe229", "model.safetensors", "Qwen3-TTS-Tokenizer-12Hz/model.safetensors"),
 		new("Qwen/Qwen3-TTS-Tokenizer-12Hz", "7dd38ad4e9bad454aae9cd937d0cd577604fe229", "preprocessor_config.json", "Qwen3-TTS-Tokenizer-12Hz/preprocessor_config.json")
 	];
+
+	private static IReadOnlyList<HuggingFaceFile> BuildSuperMatBaseFiles()
+	{
+		const string repository = "sd2-community/stable-diffusion-2-1";
+		const string revision = "bb2154823665391b4fb29b0b9cf82a198964ee05";
+		string[] names =
+		[
+			"feature_extractor/preprocessor_config.json",
+			"model_index.json",
+			"scheduler/scheduler_config.json",
+			"text_encoder/config.json",
+			"text_encoder/model.fp16.safetensors",
+			"tokenizer/merges.txt",
+			"tokenizer/special_tokens_map.json",
+			"tokenizer/tokenizer_config.json",
+			"tokenizer/vocab.json",
+			"unet/config.json",
+			"unet/diffusion_pytorch_model.fp16.safetensors",
+			"vae/config.json",
+			"vae/diffusion_pytorch_model.fp16.safetensors"
+		];
+		return names.Select(name => new HuggingFaceFile(repository, revision, name, name)).ToList();
+	}
 
 	private static IReadOnlyList<HuggingFaceFile> BuildQwen3TtsFiles(string repo, string revision, string folder)
 	{

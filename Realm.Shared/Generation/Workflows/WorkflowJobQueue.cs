@@ -497,6 +497,8 @@ public static class AssetWorkflowQueue
 		AssetWorkflowQueueStore.UpdateStep(itemId, stepId, currentStep =>
 		{
 			currentStep.State = AssetWorkflowStepState.Running;
+			currentStep.StartedUtc = DateTime.UtcNow.ToString("O");
+			currentStep.FinishedUtc = string.Empty;
 			currentStep.StatusText = "Starting";
 			currentStep.Error = null;
 		}, persist: true);
@@ -544,6 +546,8 @@ public static class AssetWorkflowQueue
 			AssetWorkflowQueueStore.UpdateStep(itemId, stepId, currentStep =>
 			{
 				currentStep.State = AssetWorkflowStepState.Pending;
+				currentStep.StartedUtc = string.Empty;
+				currentStep.FinishedUtc = string.Empty;
 				currentStep.StatusText = null;
 				currentStep.Error = null;
 			}, persist: true);
@@ -552,8 +556,10 @@ public static class AssetWorkflowQueue
 
 		bool cancelled = currentItem.IsCancelled || IsItemCancelled(itemId);
 		bool succeeded = !cancelled && result.Success;
+		string finishedUtc = DateTime.UtcNow.ToString("O");
 		AssetWorkflowQueueStore.UpdateStep(itemId, stepId, currentStep =>
 		{
+			currentStep.FinishedUtc = finishedUtc;
 			if (cancelled)
 			{
 				currentStep.State = AssetWorkflowStepState.Cancelled;

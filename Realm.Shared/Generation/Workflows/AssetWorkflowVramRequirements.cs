@@ -11,25 +11,24 @@ public static class AssetWorkflowVramRequirements
 {
 	private static readonly WorkflowVramModel[] Reference3DModels =
 	[
-		new("flux2-klein-9b", "FLUX.2 klein 9B", Flux2KleinImageModel.RecommendedVramMegabytes),
+		new("flux2-klein-4b", "FLUX.2 klein 4B", Flux2KleinImageModel.RecommendedVramMegabytes),
 		new("ben3", "BEN3", Ben3BackgroundRemovalModel.RecommendedVramMegabytes),
-		new("qwen-image-2.1", "Qwen-Image-2.1", QwenImageDelightModel.RecommendedVramMegabytes),
-		new("hunyuan3d-mini-turbo", "Hunyuan3D 2.0 Mini Turbo", Hunyuan3DMeshModel.RecommendedVramMegabytes),
-		new("ultratex", "UltraTex", UltraTexTextureModel.RecommendedVramMegabytes),
+		new("trellis2-turbo", "TRELLIS.2 Turbo", Trellis2MeshModel.RecommendedVramMegabytes),
+		new("gameasset-tex-4b", "GameAsset-Tex 4B", GameAssetTexModel.RecommendedVramMegabytes),
+		new("supermat", "SuperMat", SuperMatModel.RecommendedVramMegabytes),
 		new("gemma4", "Gemma 4 E2B", GemmaModel.RecommendedVramMegabytes)
 	];
 
 	private static readonly WorkflowVramModel[] ImageModels =
 	[
-		new("flux2-klein-9b", "FLUX.2 klein 9B", Flux2KleinImageModel.RecommendedVramMegabytes),
+		new("flux2-klein-4b", "FLUX.2 klein 4B", Flux2KleinImageModel.RecommendedVramMegabytes),
 		new("ben3", "BEN3", Ben3BackgroundRemovalModel.RecommendedVramMegabytes),
 		new("gemma4", "Gemma 4 E2B", GemmaModel.RecommendedVramMegabytes)
 	];
 
 	private static readonly WorkflowVramModel[] IconModels =
 	[
-		new("flux2-klein-9b", "FLUX.2 klein 9B", Flux2KleinImageModel.RecommendedVramMegabytes),
-		new("qwen-image-2.1", "Qwen-Image-2.1", QwenImageDelightModel.RecommendedVramMegabytes),
+		new("flux2-klein-4b", "FLUX.2 klein 4B", Flux2KleinImageModel.RecommendedVramMegabytes),
 		new("ben3", "BEN3", Ben3BackgroundRemovalModel.RecommendedVramMegabytes),
 		new("gemma4", "Gemma 4 E2B", GemmaModel.RecommendedVramMegabytes)
 	];

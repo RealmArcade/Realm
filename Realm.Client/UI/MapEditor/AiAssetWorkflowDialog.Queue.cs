@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using Godot;
@@ -11,6 +12,7 @@ public partial class AiAssetWorkflowDialog
 {
 	private const string ReferenceImageDisplayNamePrefix = "Reference image: ";
 	private readonly List<QueueCardEntry> _queueCards = new();
+	private readonly Dictionary<string, Label> _queueDetailStepDurationLabels = new(StringComparer.Ordinal);
 
 	private class QueueCardEntry
 	{
@@ -404,8 +406,9 @@ public partial class AiAssetWorkflowDialog
 			AssetWorkflowService.ReferenceReposedStage => TranslationServer.Translate("Re-posed Image"),
 			AssetWorkflowService.ReferenceImageStage => TranslationServer.Translate("Background Removal"),
 			AssetWorkflowService.RemoveTextStage => TranslationServer.Translate("Text-Removed Image"),
-			AssetWorkflowService.DelightRawStage => TranslationServer.Translate("Relit Image"),
-			AssetWorkflowService.DelightStage => TranslationServer.Translate("Remove Background"),
+			AssetWorkflowService.PbrAlbedoStage => TranslationServer.Translate("Downscaled Reference"),
+			AssetWorkflowService.PhotorealReferenceStage => TranslationServer.Translate("Photoreal Reference"),
+			AssetWorkflowService.PbrReferenceStage => TranslationServer.Translate("PBR Reference"),
 			AssetWorkflowService.MeshRawStage => TranslationServer.Translate("Raw Mesh"),
 			AssetWorkflowService.MeshStage => TranslationServer.Translate("Mesh"),
 			AssetWorkflowService.TexturedMeshStage => TranslationServer.Translate("Textured Mesh"),
@@ -421,6 +424,7 @@ public partial class AiAssetWorkflowDialog
 			_queueDetailPlaceholder.Visible = true;
 			_queueDetailVBox.Visible = false;
 			_lastQueueDetailSignature = string.Empty;
+			_queueDetailStepDurationLabels.Clear();
 			return;
 		}
 		_queueDetailPlaceholder.Visible = false;
@@ -451,9 +455,13 @@ public partial class AiAssetWorkflowDialog
 			originalPrompt = storedPrompt ?? string.Empty;
 		}
 		assetSignature += $"#{originalPrompt}#{finalPrompt}";
-		string stepSignature = string.Join("|", item.Steps.Where(step => step.State != AssetWorkflowStepState.Succeeded).Select(step => $"{step.StepId}:{step.DisplayName}:{step.State}:{step.Error}:{step.StatusText}"));
+		string stepSignature = string.Join("|", item.Steps.Where(step => step.State != AssetWorkflowStepState.Succeeded).Select(step => $"{step.StepId}:{step.DisplayName}:{step.State}:{step.Error}:{step.StatusText}:{step.StartedUtc}:{step.FinishedUtc}"));
 		string detailSignature = $"{item.ItemId}##{item.IsCancelled}##{assetSignature}##{stepSignature}";
-		if (string.Equals(detailSignature, _lastQueueDetailSignature, StringComparison.Ordinal)) return;
+		if (string.Equals(detailSignature, _lastQueueDetailSignature, StringComparison.Ordinal))
+		{
+			UpdateQueueDetailStepDurations(item);
+			return;
+		}
 		_lastQueueDetailSignature = detailSignature;
 
 		ClearChildren(_queueDetailAssets);
@@ -526,6 +534,7 @@ public partial class AiAssetWorkflowDialog
 		}
 
 		ClearChildren(_queueDetailSteps);
+		_queueDetailStepDurationLabels.Clear();
 		List<AssetWorkflowStep> remainingSteps = item.Steps.Where(step => step.State != AssetWorkflowStepState.Succeeded).ToList();
 		if (remainingSteps.Count == 0)
 		{
@@ -534,6 +543,7 @@ public partial class AiAssetWorkflowDialog
 			_queueDetailSteps.AddChild(completeLabel);
 			return;
 		}
+		DateTime utcNow = DateTime.UtcNow;
 		foreach (AssetWorkflowStep step in remainingSteps)
 		{
 			(string glyph, Color color) = GetStepVisual(step.State);
@@ -565,10 +575,50 @@ public partial class AiAssetWorkflowDialog
 				detailLabel.Name = $"QueueDetailStep_{step.StepId}_Detail_Label";
 				textColumn.AddChild(detailLabel);
 			}
+			Label durationLabel = MakeLabel(FormatStepWallTime(step, utcNow), 10, ColorTextSecondary, $"QueueDetailStep_{step.StepId}_Duration_Label");
+			durationLabel.CustomMinimumSize = new Vector2(68, 0);
+			durationLabel.HorizontalAlignment = HorizontalAlignment.Right;
+			durationLabel.VerticalAlignment = VerticalAlignment.Center;
+			rowBox.AddChild(durationLabel);
+			_queueDetailStepDurationLabels[step.StepId] = durationLabel;
 			PanelContainer stateChip = CreateChip($"QueueDetailStep_{step.StepId}_StateChip_PanelContainer", GetStepStateText(step.State), color, new Color(color.R, color.G, color.B, 0.16f), new Color(color.R, color.G, color.B, 0.45f), out _);
 			stateChip.SizeFlagsVertical = SizeFlags.ShrinkCenter;
 			rowBox.AddChild(stateChip);
 		}
+	}
+
+	private void UpdateQueueDetailStepDurations(AssetWorkflowItem item)
+	{
+		if (_queueDetailStepDurationLabels.Count == 0) return;
+		DateTime utcNow = DateTime.UtcNow;
+		foreach (KeyValuePair<string, Label> entry in _queueDetailStepDurationLabels)
+		{
+			if (!GodotObject.IsInstanceValid(entry.Value)) continue;
+			AssetWorkflowStep? step = item.Steps.FirstOrDefault(candidate => string.Equals(candidate.StepId, entry.Key, StringComparison.Ordinal));
+			if (step == null) continue;
+			string durationText = FormatStepWallTime(step, utcNow);
+			if (!string.Equals(entry.Value.Text, durationText, StringComparison.Ordinal)) entry.Value.Text = durationText;
+		}
+	}
+
+	private static string FormatStepWallTime(AssetWorkflowStep step, DateTime utcNow)
+	{
+		if (!DateTime.TryParse(step.StartedUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime startedUtc))
+		{
+			return "0:00 min";
+		}
+		DateTime finishedUtc = utcNow;
+		if (!string.IsNullOrWhiteSpace(step.FinishedUtc)
+			&& DateTime.TryParse(step.FinishedUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime parsedFinishedUtc))
+		{
+			finishedUtc = parsedFinishedUtc;
+		}
+		TimeSpan elapsed = finishedUtc.ToUniversalTime() - startedUtc.ToUniversalTime();
+		if (elapsed < TimeSpan.Zero) elapsed = TimeSpan.Zero;
+		long totalSeconds = (long)Math.Floor(elapsed.TotalSeconds);
+		long minutes = totalSeconds / 60;
+		long seconds = totalSeconds % 60;
+		return FormattableString.Invariant($"{minutes}:{seconds:00} min");
 	}
 
 	private static string BuildQueueItemProgressText(AssetWorkflowItem item)

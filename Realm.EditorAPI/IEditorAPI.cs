@@ -704,7 +704,7 @@ public interface IEditorAPI
 	EditorOperationResult FinalizeAiAsset(string versionId = "", string assetName = "", string sessionId = "");
 
 	/// <summary>
-	/// Queues the local 3D pipeline (Qwen-Image relight, Hunyuan3D mesh and UltraTex texturing) for a generated reference image.
+	/// Queues the local 3D pipeline (TRELLIS.2 Turbo mesh and GameAsset-Tex 4B texturing) for a generated reference image.
 	/// </summary>
 	/// <param name="referenceVersionId">Reference image version id; empty selects the latest reference image in the session.</param>
 	/// <param name="sessionId">Existing workflow session id, or empty to use the latest session.</param>

@@ -11,10 +11,11 @@ public static class AssetWorkflowService
 	public const string ReferenceRawStage = "reference_raw";
 	public const string ReferenceReposedStage = "reference_reposed";
 	public const string ReferenceImageStage = "reference_image";
-	public const string DelightRawStage = "delight_raw";
+	public const string PbrAlbedoStage = "pbr_albedo_512";
+	public const string PhotorealReferenceStage = "photoreal_reference_512";
+	public const string PbrReferenceStage = "pbr_reference_512";
 	public const string MeshRawStage = "mesh_raw";
 	public const string MeshStage = "mesh";
-	public const string DelightStage = "delight";
 	public const string TexturedMeshStage = "textured_mesh";
 	public const string FinalizeStage = "finalize";
 	public const string PromptEnhanceStage = "prompt_enhance";
@@ -23,7 +24,6 @@ public static class AssetWorkflowService
 	public const string ReposeImageStage = "repose_image";
 	public const string PrepareSourceImageStage = "prepare_source_image";
 	public const string RemoveBackgroundStage = "remove_background";
-	public const string RelightImageStage = "relight_image";
 	public const string GenerateMeshStage = "generate_mesh";
 	public const string PostprocessMeshStage = "postprocess_mesh";
 	public const string PaintTextureStage = "texture_mesh";
@@ -53,9 +53,11 @@ public static class AssetWorkflowService
 		AssetWorkflowQueue.RegisterStepExecutor(PrepareSourceImageStage, ExecutePrepareSourceImage);
 		AssetWorkflowQueue.RegisterStepExecutor(ReposeImageStage, ExecuteReposeImage);
 		AssetWorkflowQueue.RegisterStepExecutor(RemoveBackgroundStage, ExecuteRemoveBackground);
-		AssetWorkflowQueue.RegisterStepExecutor(RelightImageStage, ExecuteRelightImage);
 		AssetWorkflowQueue.RegisterStepExecutor(GenerateMeshStage, ExecuteGenerateMesh);
 		AssetWorkflowQueue.RegisterStepExecutor(PostprocessMeshStage, ExecutePostprocessMesh);
+		AssetWorkflowQueue.RegisterStepExecutor(PbrAlbedoStage, ExecutePreparePbrReference);
+		AssetWorkflowQueue.RegisterStepExecutor(PhotorealReferenceStage, ExecutePhotorealReference);
+		AssetWorkflowQueue.RegisterStepExecutor(PbrReferenceStage, ExecuteEstimatePbrMaterials);
 		AssetWorkflowQueue.RegisterStepExecutor(PaintTextureStage, ExecutePaintTexture);
 		AssetWorkflowQueue.RegisterStepExecutor(GenerateAudioStage, ExecuteGenerateAudio);
 		AssetWorkflowQueue.RegisterStepExecutor(GenerateVoiceStage, ExecuteGenerateVoice);
@@ -130,7 +132,8 @@ public static class AssetWorkflowService
 				AssetWorkflowModelKeys.Ben3,
 				"Remove Background",
 				("InputStage", ReferenceSourceStage),
-				("OutputStage", ReferenceImageStage)));
+				("OutputStage", ReferenceImageStage),
+				("CropPadResolution", "1024")));
 		}
 		else
 		{
@@ -158,16 +161,12 @@ public static class AssetWorkflowService
 				("OutputStage", ReferenceImageStage)));
 		}
 
-		steps.Add(CreateStep(GenerateMeshStage, AssetWorkflowModelKeys.Hunyuan3D, "Generate mesh (Hunyuan3D 2.0 Mini Turbo)"));
-		steps.Add(CreateStep(PostprocessMeshStage, AssetWorkflowModelKeys.Hunyuan3D, "Postprocess mesh (remesh, fill holes, decimate)"));
-		steps.Add(CreateStep(RelightImageStage, AssetWorkflowModelKeys.QwenImage, "Relight reference (Qwen-Image-2.1)"));
-		steps.Add(CreateStep(
-			RemoveBackgroundStage,
-			AssetWorkflowModelKeys.Ben3,
-			"Remove Background",
-			("InputStage", DelightRawStage),
-			("OutputStage", DelightStage)));
-		steps.Add(CreateStep(PaintTextureStage, AssetWorkflowModelKeys.UltraTex, "Paint texture (UltraTex)"));
+		steps.Add(CreateStep(GenerateMeshStage, AssetWorkflowModelKeys.Trellis2Turbo, "Generate mesh (TRELLIS.2 Turbo)"));
+		steps.Add(CreateStep(PostprocessMeshStage, AssetWorkflowModelKeys.Trellis2Turbo, "Postprocess mesh (remesh, fill holes, decimate)"));
+		steps.Add(CreateStep(PbrAlbedoStage, AssetWorkflowModelKeys.LocalIo, "Downscale PBR reference (512)"));
+		steps.Add(CreateStep(PhotorealReferenceStage, AssetWorkflowModelKeys.Flux2, "Photoreal pre-pass (FLUX.2)"));
+		steps.Add(CreateStep(PbrReferenceStage, AssetWorkflowModelKeys.SuperMat, "Estimate PBR maps (SuperMat)"));
+		steps.Add(CreateStep(PaintTextureStage, AssetWorkflowModelKeys.GameAssetTex, "Paint texture (GameAsset-Tex 4B)"));
 
 		AssetWorkflowStep finalizeStep = CreateStep(
 			Finalize3DStage,
@@ -302,8 +301,7 @@ public static class AssetWorkflowService
 	public static bool AppendReference3DMeshStages(
 		string itemId,
 		string referenceVersionId,
-		ReferenceAssetKind? fallbackAssetKind = null,
-		bool skipDelight = false)
+		ReferenceAssetKind? fallbackAssetKind = null)
 	{
 		AssetWorkflowItem? item = AssetWorkflowQueueStore.GetItem(itemId);
 		if (item == null || item.IsCancelled) return false;
@@ -314,39 +312,37 @@ public static class AssetWorkflowService
 		{
 			CreateStep(
 				GenerateMeshStage,
-				AssetWorkflowModelKeys.Hunyuan3D,
-				"Generate mesh (Hunyuan3D 2.0 Mini Turbo)",
+				AssetWorkflowModelKeys.Trellis2Turbo,
+				"Generate mesh (TRELLIS.2 Turbo)",
 				("ReferenceVersionId", referenceVersion.VersionId),
 				("AssetKind", assetKind.ToString())),
 			CreateStep(
 				PostprocessMeshStage,
-				AssetWorkflowModelKeys.Hunyuan3D,
+				AssetWorkflowModelKeys.Trellis2Turbo,
 				"Postprocess mesh (remesh, fill holes, decimate)",
 				("ReferenceVersionId", referenceVersion.VersionId),
-				("AssetKind", assetKind.ToString()))
+				("AssetKind", assetKind.ToString())),
+			CreateStep(
+				PbrAlbedoStage,
+				AssetWorkflowModelKeys.LocalIo,
+				"Downscale PBR reference (512)",
+				("ReferenceVersionId", referenceVersion.VersionId)),
+			CreateStep(
+				PhotorealReferenceStage,
+				AssetWorkflowModelKeys.Flux2,
+				"Photoreal pre-pass (FLUX.2)",
+				("ReferenceVersionId", referenceVersion.VersionId)),
+			CreateStep(
+				PbrReferenceStage,
+				AssetWorkflowModelKeys.SuperMat,
+				"Estimate PBR maps (SuperMat)",
+				("ReferenceVersionId", referenceVersion.VersionId)),
+			CreateStep(
+				PaintTextureStage,
+				AssetWorkflowModelKeys.GameAssetTex,
+				"Paint texture (GameAsset-Tex 4B)",
+				("ReferenceVersionId", referenceVersion.VersionId))
 		};
-		if (!skipDelight)
-		{
-			steps.Add(CreateStep(
-				RelightImageStage,
-				AssetWorkflowModelKeys.QwenImage,
-				"Relight reference (Qwen-Image-2.1)",
-				("ReferenceVersionId", referenceVersion.VersionId)));
-			steps.Add(CreateStep(
-				RemoveBackgroundStage,
-				AssetWorkflowModelKeys.Ben3,
-				"Remove Background",
-				("InputStage", DelightRawStage),
-				("OutputStage", DelightStage),
-				("ReferenceVersionId", referenceVersion.VersionId)));
-		}
-
-		steps.Add(CreateStep(
-			PaintTextureStage,
-			AssetWorkflowModelKeys.UltraTex,
-			"Paint texture (UltraTex)",
-			("ReferenceVersionId", referenceVersion.VersionId),
-			("AllowReferenceAsDelight", skipDelight.ToString())));
 
 		bool updated = AssetWorkflowQueueStore.UpdateItem(item.ItemId, storedItem =>
 		{
@@ -398,8 +394,8 @@ public static class AssetWorkflowService
 			{
 				steps.Add(CreateStep(
 					RemoveTextStage,
-					AssetWorkflowModelKeys.QwenImage,
-					"Remove text (Qwen-Image-2.1)",
+					AssetWorkflowModelKeys.Flux2,
+					"Remove text (FLUX.2)",
 					("InputStage", rawStage)));
 			}
 			if (descriptor.RemoveBackground)
@@ -636,42 +632,53 @@ public static class AssetWorkflowService
 			if (string.IsNullOrWhiteSpace(finalPrompt)) return new GenerationResult(false, Error: "Prompt is empty.");
 			int width = ParseIntOption(item, "Width", 1024);
 			int height = ParseIntOption(item, "Height", 1024);
-			string rawPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, ReferenceRawStage, ".png");
-			long imageStart = WorkflowTiming.Start();
-			GenerationResult imageResult = Flux2KleinImageModel.Generate(
-				new ImageGenerationRequest(
-					Prompt: finalPrompt,
-					OutputPath: rawPath,
-					NegativePrompt: ReferenceNegativePrompt,
-					Width: width,
-					Height: height,
-					Steps: 4,
-					CfgScale: 1.0,
-					Seed: seed),
-				log);
-			WorkflowTiming.Record("reference.flux_image", imageStart, $"seed={seed}", item.ItemId);
-			if (!imageResult.Success) return imageResult;
+			string referenceOutputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, ReferenceRawStage, WorkflowIntermediateStore.ImageExtension);
+			string referenceTempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
+			try
+			{
+				string rawPath = Path.Combine(referenceTempDirectory, "image.png");
+				long imageStart = WorkflowTiming.Start();
+				GenerationResult imageResult = Flux2KleinImageModel.Generate(
+					new ImageGenerationRequest(
+						Prompt: finalPrompt,
+						OutputPath: rawPath,
+						NegativePrompt: ReferenceNegativePrompt,
+						Width: width,
+						Height: height,
+						Steps: 4,
+						CfgScale: 1.0,
+						Seed: seed),
+					log);
+				WorkflowTiming.Record("reference.flux_image", imageStart, $"seed={seed}", item.ItemId);
+				if (!imageResult.Success) return imageResult;
+				GenerationResult storeResult = WorkflowIntermediateStore.StoreImage(rawPath, referenceOutputPath);
+				if (!storeResult.Success) return storeResult;
 
-			var referenceMetadata = new Dictionary<string, string>
+				var referenceMetadata = new Dictionary<string, string>
+				{
+					["WorkflowKind"] = Reference3DWorkflowKind,
+					["RawImagePath"] = referenceOutputPath,
+					["Width"] = width.ToString(),
+					["Height"] = height.ToString(),
+					["AssetKind"] = GetOption(item, "AssetKind")
+				};
+				var referenceVersion = new WorkflowVersion
+				{
+					VersionId = NewVersionId(),
+					Stage = ReferenceRawStage,
+					OutputPath = referenceOutputPath,
+					Prompt = finalPrompt,
+					Seed = seed,
+					CreatedUtc = DateTime.UtcNow.ToString("O"),
+					Metadata = referenceMetadata
+				};
+				AddVersion(item, step, referenceVersion);
+				return new GenerationResult(true, referenceOutputPath);
+			}
+			finally
 			{
-				["WorkflowKind"] = Reference3DWorkflowKind,
-				["RawImagePath"] = rawPath,
-				["Width"] = width.ToString(),
-				["Height"] = height.ToString(),
-				["AssetKind"] = GetOption(item, "AssetKind")
-			};
-			var referenceVersion = new WorkflowVersion
-			{
-				VersionId = NewVersionId(),
-				Stage = ReferenceRawStage,
-				OutputPath = rawPath,
-				Prompt = finalPrompt,
-				Seed = seed,
-				CreatedUtc = DateTime.UtcNow.ToString("O"),
-				Metadata = referenceMetadata
-			};
-			AddVersion(item, step, referenceVersion);
-			return new GenerationResult(true, rawPath);
+				WorkflowIntermediateStore.DeleteTempDirectory(referenceTempDirectory);
+			}
 		}
 
 		if (!AssetWorkflowDefinitions.TryGet(item.WorkflowKind, out AssetWorkflowDescriptor descriptor))
@@ -684,41 +691,52 @@ public static class AssetWorkflowService
 		string variant = GetOption(item, "Variant");
 		string rawStage = $"{descriptor.Kind}_raw";
 		string outputStage = descriptor.RemoveBackground ? rawStage : descriptor.OutputStage;
-		string outputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, outputStage, ".png");
-		GenerationResult result = Flux2KleinImageModel.Generate(
-			new ImageGenerationRequest(
-				Prompt: prompt,
-				OutputPath: outputPath,
-				NegativePrompt: GetWorkflowNegativePrompt(descriptor.Kind),
-				Width: descriptor.ImageWidth,
-				Height: descriptor.ImageHeight,
-				Steps: 4,
-				CfgScale: 1.0,
-				Seed: seed),
-			log);
-		if (!result.Success) return result;
+		string outputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, outputStage, WorkflowIntermediateStore.ImageExtension);
+		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
+		try
+		{
+			string rawPath = Path.Combine(tempDirectory, "image.png");
+			GenerationResult result = Flux2KleinImageModel.Generate(
+				new ImageGenerationRequest(
+					Prompt: prompt,
+					OutputPath: rawPath,
+					NegativePrompt: GetWorkflowNegativePrompt(descriptor.Kind),
+					Width: descriptor.ImageWidth,
+					Height: descriptor.ImageHeight,
+					Steps: 4,
+					CfgScale: 1.0,
+					Seed: seed),
+				log);
+			if (!result.Success) return result;
+			GenerationResult storeResult = WorkflowIntermediateStore.StoreImage(rawPath, outputPath);
+			if (!storeResult.Success) return storeResult;
 
-		var metadata = new Dictionary<string, string>
+			var metadata = new Dictionary<string, string>
+			{
+				["WorkflowKind"] = descriptor.Kind,
+				["RawImagePath"] = outputPath,
+				["Width"] = descriptor.ImageWidth.ToString(),
+				["Height"] = descriptor.ImageHeight.ToString(),
+				["RemoveBackground"] = descriptor.RemoveBackground.ToString()
+			};
+			if (!string.IsNullOrEmpty(variant)) metadata["Variant"] = variant;
+			var version = new WorkflowVersion
+			{
+				VersionId = NewVersionId(),
+				Stage = outputStage,
+				OutputPath = outputPath,
+				Prompt = prompt,
+				Seed = seed,
+				CreatedUtc = DateTime.UtcNow.ToString("O"),
+				Metadata = metadata
+			};
+			AddVersion(item, step, version);
+			return new GenerationResult(true, outputPath);
+		}
+		finally
 		{
-			["WorkflowKind"] = descriptor.Kind,
-			["RawImagePath"] = outputPath,
-			["Width"] = descriptor.ImageWidth.ToString(),
-			["Height"] = descriptor.ImageHeight.ToString(),
-			["RemoveBackground"] = descriptor.RemoveBackground.ToString()
-		};
-		if (!string.IsNullOrEmpty(variant)) metadata["Variant"] = variant;
-		var version = new WorkflowVersion
-		{
-			VersionId = NewVersionId(),
-			Stage = outputStage,
-			OutputPath = outputPath,
-			Prompt = prompt,
-			Seed = seed,
-			CreatedUtc = DateTime.UtcNow.ToString("O"),
-			Metadata = metadata
-		};
-		AddVersion(item, step, version);
-		return new GenerationResult(true, outputPath);
+			WorkflowIntermediateStore.DeleteTempDirectory(tempDirectory);
+		}
 	}
 
 	private static GenerationResult ExecuteRemoveText(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
@@ -735,31 +753,53 @@ public static class AssetWorkflowService
 		}
 
 		long seed = RandomSeed();
-		string outputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, RemoveTextStage, ".png");
-		long editStartTimestamp = WorkflowTiming.Start();
-		GenerationResult editResult = QwenImageDelightModel.RemoveText(inputVersion.OutputPath, outputPath, seed, log: log);
-		WorkflowTiming.Record("qwen.remove_text", editStartTimestamp, $"seed={seed}", item.ItemId);
-		if (!editResult.Success) return editResult;
+		string outputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, RemoveTextStage, WorkflowIntermediateStore.ImageExtension);
+		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
+		try
+		{
+			string rawInputPath = Path.Combine(tempDirectory, "input.png");
+			GenerationResult prepareResult = WorkflowIntermediateStore.ExtractImageAsPng(inputVersion.OutputPath, rawInputPath);
+			if (!prepareResult.Success) return prepareResult;
+			string rawOutputPath = Path.Combine(tempDirectory, "output.png");
+			long editStartTimestamp = WorkflowTiming.Start();
+			GenerationResult editResult = Flux2KleinImageModel.Generate(
+				new ImageGenerationRequest(
+					Prompt: Flux2KleinImageModel.RemoveTextPrompt,
+					OutputPath: rawOutputPath,
+					ReferenceImagePath: rawInputPath,
+					Steps: 4,
+					CfgScale: 1.0,
+					Seed: seed),
+				log);
+			WorkflowTiming.Record("flux.remove_text", editStartTimestamp, $"seed={seed}", item.ItemId);
+			if (!editResult.Success) return editResult;
+			GenerationResult storeResult = WorkflowIntermediateStore.StoreImage(rawOutputPath, outputPath);
+			if (!storeResult.Success) return storeResult;
 
-		var metadata = new Dictionary<string, string>(inputVersion.Metadata, StringComparer.Ordinal)
+			var metadata = new Dictionary<string, string>(inputVersion.Metadata, StringComparer.Ordinal)
+			{
+				["RawImagePath"] = inputVersion.OutputPath,
+				["RemoveText"] = "True"
+			};
+			var version = new WorkflowVersion
+			{
+				VersionId = NewVersionId(),
+				Stage = RemoveTextStage,
+				ParentVersionId = inputVersion.VersionId,
+				OutputPath = outputPath,
+				Prompt = Flux2KleinImageModel.RemoveTextPrompt,
+				Seed = seed,
+				CreatedUtc = DateTime.UtcNow.ToString("O"),
+				Metadata = metadata
+			};
+			AddVersion(item, step, version);
+			WorkflowTiming.Record("stage.remove_text", jobStartTimestamp, $"seed={seed}", item.ItemId);
+			return new GenerationResult(true, outputPath);
+		}
+		finally
 		{
-			["RawImagePath"] = inputVersion.OutputPath,
-			["RemoveText"] = "True"
-		};
-		var version = new WorkflowVersion
-		{
-			VersionId = NewVersionId(),
-			Stage = RemoveTextStage,
-			ParentVersionId = inputVersion.VersionId,
-			OutputPath = outputPath,
-			Prompt = QwenImageDelightModel.RemoveTextPrompt,
-			Seed = seed,
-			CreatedUtc = DateTime.UtcNow.ToString("O"),
-			Metadata = metadata
-		};
-		AddVersion(item, step, version);
-		WorkflowTiming.Record("stage.remove_text", jobStartTimestamp, $"seed={seed}", item.ItemId);
-		return new GenerationResult(true, outputPath);
+			WorkflowIntermediateStore.DeleteTempDirectory(tempDirectory);
+		}
 	}
 
 	private static GenerationResult ExecutePrepareSourceImage(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
@@ -773,30 +813,9 @@ public static class AssetWorkflowService
 			return new GenerationResult(false, Error: $"Source image not found: {sourcePath}");
 		}
 
-		string rawPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, ReferenceSourceStage, ".png");
-		string sourceExtension = Path.GetExtension(sourcePath).ToLowerInvariant();
-		bool isRtex = string.Equals(sourceExtension, ".rtex", StringComparison.Ordinal);
-		if (isRtex)
-		{
-			Realm.Shared.Textures.TextureConversionResult extractionResult = Realm.Shared.Textures.TextureConverter.ExtractPngFromRtex(sourcePath, rawPath);
-			if (!extractionResult.Success)
-			{
-				return new GenerationResult(false, Error: extractionResult.ErrorMessage);
-			}
-		}
-		else
-		{
-			using SkiaSharp.SKBitmap? sourceBitmap = SkiaSharp.SKBitmap.Decode(sourcePath);
-			if (sourceBitmap == null)
-			{
-				return new GenerationResult(false, Error: $"Could not decode source image: {Path.GetFileName(sourcePath)}");
-			}
-
-			using SkiaSharp.SKImage sourceImage = SkiaSharp.SKImage.FromBitmap(sourceBitmap);
-			using SkiaSharp.SKData pngData = sourceImage.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
-			using FileStream pngStream = File.Create(rawPath);
-			pngData.SaveTo(pngStream);
-		}
+		string rawPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, ReferenceSourceStage, WorkflowIntermediateStore.ImageExtension);
+		GenerationResult storeResult = WorkflowIntermediateStore.ImportImage(sourcePath, rawPath);
+		if (!storeResult.Success) return storeResult;
 
 		int width = ParseIntOption(item, "Width", 1024);
 		int height = ParseIntOption(item, "Height", 1024);
@@ -835,40 +854,54 @@ public static class AssetWorkflowService
 		int width = ParseIntOption(item, "Width", 1024);
 		int height = ParseIntOption(item, "Height", 1024);
 		long repairSeed = RandomSeed();
-		string repairedRawPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, ReferenceReposedStage, ".png");
-		long repairStartTimestamp = WorkflowTiming.Start();
-		GenerationResult repairResult = Flux2KleinImageModel.Generate(
-			new ImageGenerationRequest(
-				Prompt: ReferencePromptBuilder.CharacterReferenceRepairPrompt,
-				OutputPath: repairedRawPath,
-				ReferenceImagePath: inputVersion.OutputPath,
-				Width: width,
-				Height: height,
-				Steps: 4,
-				CfgScale: 1.0,
-				Seed: repairSeed),
-			log);
-		WorkflowTiming.Record("reference.flux_repair", repairStartTimestamp, $"seed={repairSeed}", item.ItemId);
-		if (!repairResult.Success) return repairResult;
+		string repairedOutputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, ReferenceReposedStage, WorkflowIntermediateStore.ImageExtension);
+		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
+		try
+		{
+			string rawInputPath = Path.Combine(tempDirectory, "input.png");
+			GenerationResult prepareResult = WorkflowIntermediateStore.ExtractImageAsPng(inputVersion.OutputPath, rawInputPath);
+			if (!prepareResult.Success) return prepareResult;
+			string repairedRawPath = Path.Combine(tempDirectory, "output.png");
+			long repairStartTimestamp = WorkflowTiming.Start();
+			GenerationResult repairResult = Flux2KleinImageModel.Generate(
+				new ImageGenerationRequest(
+					Prompt: ReferencePromptBuilder.CharacterReferenceRepairPrompt,
+					OutputPath: repairedRawPath,
+					ReferenceImagePath: rawInputPath,
+					Width: width,
+					Height: height,
+					Steps: 4,
+					CfgScale: 1.0,
+					Seed: repairSeed),
+				log);
+			WorkflowTiming.Record("reference.flux_repair", repairStartTimestamp, $"seed={repairSeed}", item.ItemId);
+			if (!repairResult.Success) return repairResult;
+			GenerationResult storeResult = WorkflowIntermediateStore.StoreImage(repairedRawPath, repairedOutputPath);
+			if (!storeResult.Success) return storeResult;
 
-		var metadata = new Dictionary<string, string>(inputVersion.Metadata, StringComparer.Ordinal)
+			var metadata = new Dictionary<string, string>(inputVersion.Metadata, StringComparer.Ordinal)
+			{
+				["RawImagePath"] = repairedOutputPath,
+				["SourceRawPath"] = inputVersion.OutputPath
+			};
+			var version = new WorkflowVersion
+			{
+				VersionId = NewVersionId(),
+				Stage = ReferenceReposedStage,
+				ParentVersionId = inputVersion.VersionId,
+				OutputPath = repairedOutputPath,
+				Prompt = inputVersion.Prompt,
+				Seed = repairSeed,
+				CreatedUtc = DateTime.UtcNow.ToString("O"),
+				Metadata = metadata
+			};
+			AddVersion(item, step, version);
+			return new GenerationResult(true, repairedOutputPath);
+		}
+		finally
 		{
-			["RawImagePath"] = repairedRawPath,
-			["SourceRawPath"] = inputVersion.OutputPath
-		};
-		var version = new WorkflowVersion
-		{
-			VersionId = NewVersionId(),
-			Stage = ReferenceReposedStage,
-			ParentVersionId = inputVersion.VersionId,
-			OutputPath = repairedRawPath,
-			Prompt = inputVersion.Prompt,
-			Seed = repairSeed,
-			CreatedUtc = DateTime.UtcNow.ToString("O"),
-			Metadata = metadata
-		};
-		AddVersion(item, step, version);
-		return new GenerationResult(true, repairedRawPath);
+			WorkflowIntermediateStore.DeleteTempDirectory(tempDirectory);
+		}
 	}
 
 	private static GenerationResult ExecuteRemoveBackground(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
@@ -899,12 +932,34 @@ public static class AssetWorkflowService
 			return new GenerationResult(false, Error: "Skipped background removal because the input image is missing.");
 		}
 
-		long cutoutStartTimestamp = WorkflowTiming.Start();
 		long cutoutSeed = RandomSeed();
-		string outputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, outputStage, ".png");
-		GenerationResult cutoutResult = Ben3BackgroundRemovalModel.RemoveBackground(new BackgroundRemovalRequest(inputVersion.OutputPath, outputPath, Seed: cutoutSeed), log);
-		WorkflowTiming.Record("ben3.background_removal", cutoutStartTimestamp, $"stage={outputStage}, seed={cutoutSeed}", item.ItemId);
-		if (!cutoutResult.Success) return cutoutResult;
+		string outputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, outputStage, WorkflowIntermediateStore.ImageExtension);
+		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
+		try
+		{
+			string rawInputPath = Path.Combine(tempDirectory, "input.png");
+			GenerationResult prepareResult = WorkflowIntermediateStore.ExtractImageAsPng(inputVersion.OutputPath, rawInputPath);
+			if (!prepareResult.Success) return prepareResult;
+			string rawOutputPath = Path.Combine(tempDirectory, "output.png");
+			long cutoutStartTimestamp = WorkflowTiming.Start();
+			GenerationResult cutoutResult = Ben3BackgroundRemovalModel.RemoveBackground(new BackgroundRemovalRequest(rawInputPath, rawOutputPath, Seed: cutoutSeed), log);
+			WorkflowTiming.Record("ben3.background_removal", cutoutStartTimestamp, $"stage={outputStage}, seed={cutoutSeed}", item.ItemId);
+			if (!cutoutResult.Success) return cutoutResult;
+			string imageToStorePath = rawOutputPath;
+			if (int.TryParse(GetStepParameter(step, "CropPadResolution"), out int cropPadSize) && cropPadSize > 0)
+			{
+				string framedOutputPath = Path.Combine(tempDirectory, "framed.png");
+				GenerationResult frameResult = WorkflowIntermediateStore.CropAndFitSquare(rawOutputPath, framedOutputPath, cropPadSize);
+				if (!frameResult.Success) return frameResult;
+				imageToStorePath = framedOutputPath;
+			}
+			GenerationResult storeResult = WorkflowIntermediateStore.StoreImage(imageToStorePath, outputPath);
+			if (!storeResult.Success) return storeResult;
+		}
+		finally
+		{
+			WorkflowIntermediateStore.DeleteTempDirectory(tempDirectory);
+		}
 
 		WorkflowVersion version;
 		if (string.Equals(outputStage, ReferenceImageStage, StringComparison.Ordinal))
@@ -923,34 +978,6 @@ public static class AssetWorkflowService
 				Seed = cutoutSeed,
 				CreatedUtc = DateTime.UtcNow.ToString("O"),
 				Metadata = metadata
-			};
-		}
-		else if (string.Equals(outputStage, DelightStage, StringComparison.Ordinal))
-		{
-			string referenceVersionId = GetStepParameter(step, "ReferenceVersionId");
-			if (string.IsNullOrWhiteSpace(referenceVersionId)
-				&& inputVersion.Metadata.TryGetValue("ReferenceVersionId", out string? storedReferenceId))
-			{
-				referenceVersionId = storedReferenceId;
-			}
-
-			WorkflowVersion? referenceVersion = item.Versions.LastOrDefault(candidate => string.Equals(candidate.VersionId, referenceVersionId, StringComparison.Ordinal))
-				?? FindLatestVersion(item, ReferenceImageStage);
-			string resolvedReferenceId = referenceVersion?.VersionId ?? referenceVersionId;
-			version = new WorkflowVersion
-			{
-				VersionId = NewVersionId(),
-				Stage = DelightStage,
-				ParentVersionId = resolvedReferenceId,
-				OutputPath = outputPath,
-				Prompt = "Neutral relight reference",
-				Seed = cutoutSeed,
-				CreatedUtc = DateTime.UtcNow.ToString("O"),
-				Metadata = new Dictionary<string, string>
-				{
-					["RawImagePath"] = inputVersion.OutputPath,
-					["ReferenceVersionId"] = resolvedReferenceId
-				}
 			};
 		}
 		else
@@ -977,52 +1004,6 @@ public static class AssetWorkflowService
 		return new GenerationResult(true, outputPath);
 	}
 
-	private static GenerationResult ExecuteRelightImage(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
-	{
-		long jobStartTimestamp = WorkflowTiming.Start();
-		AssetWorkflowQueue.WaitWhilePaused();
-		AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
-		string referenceVersionId = GetStepParameter(step, "ReferenceVersionId");
-		WorkflowVersion? referenceVersion = !string.IsNullOrWhiteSpace(referenceVersionId)
-			? item.Versions.LastOrDefault(version => string.Equals(version.VersionId, referenceVersionId, StringComparison.Ordinal))
-			: FindLatestVersion(item, ReferenceImageStage);
-		if (referenceVersion == null || !File.Exists(referenceVersion.OutputPath))
-		{
-			return new GenerationResult(false, Error: "Skipped relighting because the reference image is missing.");
-		}
-
-		string preDelightBackupDirectory = AssetWorkflowQueueStore.CreateBackupDirectory(item.ItemId, "pre_delight");
-		string preDelightBackupPath = Path.Combine(preDelightBackupDirectory, $"reference_before_delight_{referenceVersion.VersionId}.png");
-		File.Copy(referenceVersion.OutputPath, preDelightBackupPath, true);
-		log($"[Workflow] Backed up re-posed cropped reference before de-light: {preDelightBackupPath}");
-
-		long delightSeed = RandomSeed();
-		string delightRawPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, DelightRawStage, ".png");
-		long relightStartTimestamp = WorkflowTiming.Start();
-		GenerationResult delightResult = QwenImageDelightModel.Relight(new ImageDelightRequest(referenceVersion.OutputPath, delightRawPath, delightSeed), log);
-		WorkflowTiming.Record("delight.qwen_relight", relightStartTimestamp, $"seed={delightSeed}", item.ItemId);
-		if (!delightResult.Success) return delightResult;
-
-		var version = new WorkflowVersion
-		{
-			VersionId = NewVersionId(),
-			Stage = DelightRawStage,
-			ParentVersionId = referenceVersion.VersionId,
-			OutputPath = delightRawPath,
-			Prompt = "Neutral relight reference",
-			Seed = delightSeed,
-			CreatedUtc = DateTime.UtcNow.ToString("O"),
-			Metadata = new Dictionary<string, string>
-			{
-				["ReferenceVersionId"] = referenceVersion.VersionId,
-				["PreDelightBackupPath"] = preDelightBackupPath
-			}
-		};
-		AddVersion(item, step, version);
-		WorkflowTiming.Record("stage.delight_relight", jobStartTimestamp, $"seed={delightSeed}", item.ItemId);
-		return new GenerationResult(true, delightRawPath);
-	}
-
 	private static GenerationResult ExecuteGenerateMesh(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
 	{
 		long jobStartTimestamp = WorkflowTiming.Start();
@@ -1046,17 +1027,31 @@ public static class AssetWorkflowService
 
 		ReferenceAssetKind assetKind = ResolveReferenceAssetKind(referenceVersion, fallbackAssetKind);
 		long meshSeed = RandomSeed();
-		string meshPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, MeshRawStage, ".glb");
-		long meshStartTimestamp = WorkflowTiming.Start();
-		GenerationResult meshResult = Hunyuan3DMeshModel.GenerateMesh(
-			new MeshGenerationRequest(
-				referenceVersion.OutputPath,
-				meshPath,
-				meshSeed,
-				OctreeResolution: ReferenceAssetRules.OctreeResolution),
-			log);
-		WorkflowTiming.Record("mesh.hunyuan", meshStartTimestamp, $"octree={ReferenceAssetRules.OctreeResolution}", item.ItemId);
-		if (!meshResult.Success) return meshResult;
+		string meshPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, MeshRawStage, WorkflowIntermediateStore.MeshExtension);
+		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
+		try
+		{
+			string rawInputPath = Path.Combine(tempDirectory, "input.png");
+			GenerationResult prepareResult = WorkflowIntermediateStore.ExtractImageAsPng(referenceVersion.OutputPath, rawInputPath);
+			if (!prepareResult.Success) return prepareResult;
+			string rawMeshPath = Path.Combine(tempDirectory, "mesh.glb");
+			long meshStartTimestamp = WorkflowTiming.Start();
+			GenerationResult meshResult = Trellis2MeshModel.GenerateMesh(
+				new MeshGenerationRequest(
+					rawInputPath,
+					rawMeshPath,
+					meshSeed,
+					TargetResolution: ReferenceAssetRules.MeshResolution),
+				log);
+			WorkflowTiming.Record("mesh.trellis2", meshStartTimestamp, $"resolution={ReferenceAssetRules.MeshResolution}", item.ItemId);
+			if (!meshResult.Success) return meshResult;
+			GenerationResult storeResult = WorkflowIntermediateStore.StoreMesh(rawMeshPath, meshPath);
+			if (!storeResult.Success) return storeResult;
+		}
+		finally
+		{
+			WorkflowIntermediateStore.DeleteTempDirectory(tempDirectory);
+		}
 
 		var version = new WorkflowVersion
 		{
@@ -1073,7 +1068,7 @@ public static class AssetWorkflowService
 			}
 		};
 		AddVersion(item, step, version);
-		WorkflowTiming.Record("stage.mesh", jobStartTimestamp, $"octree={ReferenceAssetRules.OctreeResolution}", item.ItemId);
+		WorkflowTiming.Record("stage.mesh", jobStartTimestamp, $"resolution={ReferenceAssetRules.MeshResolution}", item.ItemId);
 		return new GenerationResult(true, meshPath);
 	}
 
@@ -1101,13 +1096,27 @@ public static class AssetWorkflowService
 		ReferenceAssetKind assetKind = ResolveMeshAssetKind(rawMeshVersion, GetStepParameter(step, "AssetKind"));
 		int targetFaceCount = ReferenceAssetRules.GetTargetFaceCount(assetKind);
 		long postprocessSeed = RandomSeed();
-		string processedPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, MeshStage, ".glb");
-		long postprocessStartTimestamp = WorkflowTiming.Start();
-		GenerationResult postprocessResult = Hunyuan3DMeshModel.PostprocessMesh(
-			new MeshPostprocessRequest(rawMeshVersion.OutputPath, processedPath, targetFaceCount, postprocessSeed),
-			log);
-		WorkflowTiming.Record("mesh.postprocess", postprocessStartTimestamp, $"targetFaces={targetFaceCount}, seed={postprocessSeed}", item.ItemId);
-		if (!postprocessResult.Success) return postprocessResult;
+		string processedPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, MeshStage, WorkflowIntermediateStore.MeshExtension);
+		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
+		try
+		{
+			string rawInputPath = Path.Combine(tempDirectory, "input.glb");
+			GenerationResult prepareResult = WorkflowIntermediateStore.ExtractMeshAsGlb(rawMeshVersion.OutputPath, rawInputPath);
+			if (!prepareResult.Success) return prepareResult;
+			string rawOutputPath = Path.Combine(tempDirectory, "output.glb");
+			long postprocessStartTimestamp = WorkflowTiming.Start();
+			GenerationResult postprocessResult = Trellis2MeshModel.PostprocessMesh(
+				new MeshPostprocessRequest(rawInputPath, rawOutputPath, targetFaceCount, postprocessSeed),
+				log);
+			WorkflowTiming.Record("mesh.postprocess", postprocessStartTimestamp, $"targetFaces={targetFaceCount}, seed={postprocessSeed}", item.ItemId);
+			if (!postprocessResult.Success) return postprocessResult;
+			GenerationResult storeResult = WorkflowIntermediateStore.StoreMesh(rawOutputPath, processedPath);
+			if (!storeResult.Success) return storeResult;
+		}
+		finally
+		{
+			WorkflowIntermediateStore.DeleteTempDirectory(tempDirectory);
+		}
 
 		string resolvedReferenceVersionId = !string.IsNullOrWhiteSpace(referenceVersionId)
 			? referenceVersionId
@@ -1154,6 +1163,183 @@ public static class AssetWorkflowService
 		return ReferenceAssetKind.Prop;
 	}
 
+	private static GenerationResult ExecutePreparePbrReference(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
+	{
+		long jobStartTimestamp = WorkflowTiming.Start();
+		AssetWorkflowQueue.WaitWhilePaused();
+		AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
+		string referenceVersionId = GetStepParameter(step, "ReferenceVersionId");
+		WorkflowVersion? referenceVersion = !string.IsNullOrWhiteSpace(referenceVersionId)
+			? item.Versions.LastOrDefault(version => string.Equals(version.VersionId, referenceVersionId, StringComparison.Ordinal))
+			: FindLatestVersion(item, ReferenceImageStage, ReferenceRawStage, ReferenceSourceStage);
+		if (referenceVersion == null || !File.Exists(referenceVersion.OutputPath))
+		{
+			return new GenerationResult(false, Error: "Skipped PBR reference preparation because the reference image is missing.");
+		}
+
+		string outputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, PbrAlbedoStage, WorkflowIntermediateStore.ImageExtension);
+		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
+		try
+		{
+			string rawInputPath = Path.Combine(tempDirectory, "input.png");
+			GenerationResult prepareResult = WorkflowIntermediateStore.ExtractImageAsPng(referenceVersion.OutputPath, rawInputPath);
+			if (!prepareResult.Success) return prepareResult;
+			string rawOutputPath = Path.Combine(tempDirectory, "pbr_albedo.png");
+			long resizeStartTimestamp = WorkflowTiming.Start();
+			GenerationResult resizeResult = PbrReferenceImageProcessor.ResizeSquare(rawInputPath, rawOutputPath, PbrReferenceImageProcessor.ReferenceResolution);
+			WorkflowTiming.Record("pbr.resize", resizeStartTimestamp, $"size={PbrReferenceImageProcessor.ReferenceResolution}", item.ItemId);
+			if (!resizeResult.Success) return resizeResult;
+			GenerationResult storeResult = WorkflowIntermediateStore.StoreImage(rawOutputPath, outputPath);
+			if (!storeResult.Success) return storeResult;
+		}
+		finally
+		{
+			WorkflowIntermediateStore.DeleteTempDirectory(tempDirectory);
+		}
+
+		var version = new WorkflowVersion
+		{
+			VersionId = NewVersionId(),
+			Stage = PbrAlbedoStage,
+			ParentVersionId = referenceVersion.VersionId,
+			OutputPath = outputPath,
+			Prompt = referenceVersion.Prompt,
+			Seed = 0,
+			CreatedUtc = DateTime.UtcNow.ToString("O"),
+			Metadata = new Dictionary<string, string>
+			{
+				["ReferenceVersionId"] = referenceVersion.VersionId,
+				["RawImagePath"] = outputPath,
+				["Width"] = PbrReferenceImageProcessor.ReferenceResolution.ToString(),
+				["Height"] = PbrReferenceImageProcessor.ReferenceResolution.ToString()
+			}
+		};
+		AddVersion(item, step, version);
+		WorkflowTiming.Record("stage.pbr_albedo", jobStartTimestamp, $"size={PbrReferenceImageProcessor.ReferenceResolution}", item.ItemId);
+		return new GenerationResult(true, outputPath);
+	}
+
+	private static GenerationResult ExecutePhotorealReference(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
+	{
+		long jobStartTimestamp = WorkflowTiming.Start();
+		AssetWorkflowQueue.WaitWhilePaused();
+		AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
+		WorkflowVersion? pbrAlbedoVersion = FindReferenceStageVersion(item, step, PbrAlbedoStage);
+		if (pbrAlbedoVersion == null || !File.Exists(pbrAlbedoVersion.OutputPath))
+		{
+			return new GenerationResult(false, Error: "Skipped photorealistic reference because the downscaled reference image is missing.");
+		}
+
+		long photorealSeed = RandomSeed();
+		string outputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, PhotorealReferenceStage, WorkflowIntermediateStore.ImageExtension);
+		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
+		try
+		{
+			string rawInputPath = Path.Combine(tempDirectory, "input.png");
+			GenerationResult prepareResult = WorkflowIntermediateStore.ExtractImageAsPng(pbrAlbedoVersion.OutputPath, rawInputPath);
+			if (!prepareResult.Success) return prepareResult;
+			string rawOutputPath = Path.Combine(tempDirectory, "output.png");
+			long photorealStartTimestamp = WorkflowTiming.Start();
+			GenerationResult photorealResult = Flux2KleinImageModel.GeneratePhotorealReference(
+				new PhotorealReferenceRequest(
+					Prompt: ReferencePromptBuilder.PhotorealReferencePrompt,
+					OutputPath: rawOutputPath,
+					ReferenceImagePath: rawInputPath,
+					NegativePrompt: ReferencePromptBuilder.PhotorealReferenceNegativePrompt,
+					Width: PbrReferenceImageProcessor.ReferenceResolution,
+					Height: PbrReferenceImageProcessor.ReferenceResolution,
+					Steps: 8,
+					CfgScale: 1.0,
+					Denoise: 0.65,
+					Seed: photorealSeed),
+				log);
+			WorkflowTiming.Record("pbr.photoreal", photorealStartTimestamp, $"seed={photorealSeed}", item.ItemId);
+			if (!photorealResult.Success) return photorealResult;
+			GenerationResult storeResult = WorkflowIntermediateStore.StoreImage(rawOutputPath, outputPath);
+			if (!storeResult.Success) return storeResult;
+		}
+		finally
+		{
+			WorkflowIntermediateStore.DeleteTempDirectory(tempDirectory);
+		}
+
+		var version = new WorkflowVersion
+		{
+			VersionId = NewVersionId(),
+			Stage = PhotorealReferenceStage,
+			ParentVersionId = pbrAlbedoVersion.VersionId,
+			OutputPath = outputPath,
+			Prompt = ReferencePromptBuilder.PhotorealReferencePrompt,
+			Seed = photorealSeed,
+			CreatedUtc = DateTime.UtcNow.ToString("O"),
+			Metadata = new Dictionary<string, string>
+			{
+				["ReferenceVersionId"] = ResolveReferenceVersionId(pbrAlbedoVersion),
+				["PbrAlbedoVersionId"] = pbrAlbedoVersion.VersionId,
+				["Width"] = PbrReferenceImageProcessor.ReferenceResolution.ToString(),
+				["Height"] = PbrReferenceImageProcessor.ReferenceResolution.ToString()
+			}
+		};
+		AddVersion(item, step, version);
+		WorkflowTiming.Record("stage.photoreal_reference", jobStartTimestamp, $"seed={photorealSeed}", item.ItemId);
+		return new GenerationResult(true, outputPath);
+	}
+
+	private static GenerationResult ExecuteEstimatePbrMaterials(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
+	{
+		long jobStartTimestamp = WorkflowTiming.Start();
+		AssetWorkflowQueue.WaitWhilePaused();
+		AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
+		WorkflowVersion? photorealVersion = FindReferenceStageVersion(item, step, PhotorealReferenceStage);
+		if (photorealVersion == null || !File.Exists(photorealVersion.OutputPath))
+		{
+			return new GenerationResult(false, Error: "Skipped PBR map estimation because the photorealistic reference image is missing.");
+		}
+
+		string outputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, PbrReferenceStage, WorkflowIntermediateStore.ImageExtension);
+		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
+		try
+		{
+			string rawInputPath = Path.Combine(tempDirectory, "input.png");
+			GenerationResult prepareResult = WorkflowIntermediateStore.ExtractImageAsPng(photorealVersion.OutputPath, rawInputPath);
+			if (!prepareResult.Success) return prepareResult;
+			string rawOutputPath = Path.Combine(tempDirectory, "pbr_reference.png");
+			long pbrStartTimestamp = WorkflowTiming.Start();
+			GenerationResult pbrResult = SuperMatModel.EstimatePbrMaterials(
+				new PbrMaterialRequest(rawInputPath, rawOutputPath, Size: PbrReferenceImageProcessor.ReferenceResolution),
+				log);
+			WorkflowTiming.Record("pbr.supermat", pbrStartTimestamp, $"size={PbrReferenceImageProcessor.ReferenceResolution}", item.ItemId);
+			if (!pbrResult.Success) return pbrResult;
+			GenerationResult storeResult = WorkflowIntermediateStore.StoreImage(rawOutputPath, outputPath);
+			if (!storeResult.Success) return storeResult;
+		}
+		finally
+		{
+			WorkflowIntermediateStore.DeleteTempDirectory(tempDirectory);
+		}
+
+		var version = new WorkflowVersion
+		{
+			VersionId = NewVersionId(),
+			Stage = PbrReferenceStage,
+			ParentVersionId = photorealVersion.VersionId,
+			OutputPath = outputPath,
+			Prompt = photorealVersion.Prompt,
+			Seed = 0,
+			CreatedUtc = DateTime.UtcNow.ToString("O"),
+			Metadata = new Dictionary<string, string>
+			{
+				["ReferenceVersionId"] = ResolveReferenceVersionId(photorealVersion),
+				["PhotorealVersionId"] = photorealVersion.VersionId,
+				["Width"] = PbrReferenceImageProcessor.ReferenceResolution.ToString(),
+				["Height"] = PbrReferenceImageProcessor.ReferenceResolution.ToString()
+			}
+		};
+		AddVersion(item, step, version);
+		WorkflowTiming.Record("stage.pbr_reference", jobStartTimestamp, $"size={PbrReferenceImageProcessor.ReferenceResolution}", item.ItemId);
+		return new GenerationResult(true, outputPath);
+	}
+
 	private static GenerationResult ExecutePaintTexture(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
 	{
 		long jobStartTimestamp = WorkflowTiming.Start();
@@ -1173,41 +1359,47 @@ public static class AssetWorkflowService
 			meshVersion = FindLatestVersion(item, MeshStage);
 		}
 
-		string resolvedReferenceId = referenceVersion?.VersionId ?? referenceVersionId;
-		WorkflowVersion? delightVersion = !string.IsNullOrWhiteSpace(resolvedReferenceId)
-			? item.Versions.LastOrDefault(version => string.Equals(version.Stage, DelightStage, StringComparison.Ordinal)
-				&& (string.Equals(version.ParentVersionId, resolvedReferenceId, StringComparison.Ordinal)
-					|| (version.Metadata.TryGetValue("ReferenceVersionId", out string? delightReferenceId)
-						&& string.Equals(delightReferenceId, resolvedReferenceId, StringComparison.Ordinal))))
-			: FindLatestVersion(item, DelightStage);
-		if (delightVersion == null)
-		{
-			delightVersion = FindLatestVersion(item, DelightStage);
-		}
-
-		bool allowReferenceAsDelight = string.Equals(GetStepParameter(step, "AllowReferenceAsDelight"), "True", StringComparison.OrdinalIgnoreCase);
-		string? delightPath = delightVersion?.OutputPath;
-		string? delightVersionId = delightVersion?.VersionId;
-		if (string.IsNullOrWhiteSpace(delightPath) && allowReferenceAsDelight)
-		{
-			delightPath = referenceVersion?.OutputPath;
-			delightVersionId = string.Empty;
-		}
-
-		if (meshVersion == null || referenceVersion == null || string.IsNullOrWhiteSpace(delightPath)
-			|| !File.Exists(meshVersion.OutputPath) || !File.Exists(referenceVersion.OutputPath) || !File.Exists(delightPath))
+		WorkflowVersion? pbrReferenceVersion = FindReferenceStageVersion(item, step, PbrReferenceStage);
+		if (meshVersion == null || referenceVersion == null || pbrReferenceVersion == null
+			|| !File.Exists(meshVersion.OutputPath) || !File.Exists(referenceVersion.OutputPath) || !File.Exists(pbrReferenceVersion.OutputPath))
 		{
 			return new GenerationResult(false, Error: "Skipped texture painting because an earlier step failed.");
 		}
 
 		long textureSeed = RandomSeed();
-		string texturedPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, TexturedMeshStage, ".glb");
-		long textureStartTimestamp = WorkflowTiming.Start();
-		GenerationResult textureResult = UltraTexTextureModel.PaintTexture(
-			new MeshTexturingRequest(meshVersion.OutputPath, referenceVersion.OutputPath, texturedPath, textureSeed, RelightImagePath: delightPath),
-			log);
-		WorkflowTiming.Record("texture.ultratex", textureStartTimestamp, $"seed={textureSeed}", item.ItemId);
-		if (!textureResult.Success) return textureResult;
+		string texturedPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, TexturedMeshStage, WorkflowIntermediateStore.MeshExtension);
+		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
+		try
+		{
+			string rawMeshPath = Path.Combine(tempDirectory, "input.glb");
+			GenerationResult meshPrepareResult = WorkflowIntermediateStore.ExtractMeshAsGlb(meshVersion.OutputPath, rawMeshPath);
+			if (!meshPrepareResult.Success) return meshPrepareResult;
+			string rawReferencePath = Path.Combine(tempDirectory, "reference.png");
+			GenerationResult imagePrepareResult = WorkflowIntermediateStore.ExtractImageAsPng(referenceVersion.OutputPath, rawReferencePath);
+			if (!imagePrepareResult.Success) return imagePrepareResult;
+			string rawPbrReferencePath = Path.Combine(tempDirectory, "pbr_reference.png");
+			GenerationResult pbrPrepareResult = WorkflowIntermediateStore.ExtractImageAsPng(pbrReferenceVersion.OutputPath, rawPbrReferencePath);
+			if (!pbrPrepareResult.Success) return pbrPrepareResult;
+			string rawOutputPath = Path.Combine(tempDirectory, "output.glb");
+			long textureStartTimestamp = WorkflowTiming.Start();
+			GenerationResult textureResult = GameAssetTexModel.PaintTexture(
+				new MeshTexturingRequest(
+					MeshPath: rawMeshPath,
+					ReferenceImagePath: rawReferencePath,
+					OutputMeshPath: rawOutputPath,
+					Seed: textureSeed,
+					PbrReferenceImagePath: rawPbrReferencePath,
+					PbrResolution: PbrReferenceImageProcessor.ReferenceResolution),
+				log);
+			WorkflowTiming.Record("texture.gameasset_tex", textureStartTimestamp, $"seed={textureSeed}, pbr={pbrReferenceVersion.VersionId}", item.ItemId);
+			if (!textureResult.Success) return textureResult;
+			GenerationResult storeResult = WorkflowIntermediateStore.StoreMesh(rawOutputPath, texturedPath);
+			if (!storeResult.Success) return storeResult;
+		}
+		finally
+		{
+			WorkflowIntermediateStore.DeleteTempDirectory(tempDirectory);
+		}
 
 		var version = new WorkflowVersion
 		{
@@ -1220,8 +1412,8 @@ public static class AssetWorkflowService
 			Metadata = new Dictionary<string, string>
 			{
 				["ReferenceVersionId"] = referenceVersion.VersionId,
-				["DelightVersionId"] = delightVersionId ?? string.Empty,
-				["MeshVersionId"] = meshVersion.VersionId
+				["MeshVersionId"] = meshVersion.VersionId,
+				["PbrReferenceVersionId"] = pbrReferenceVersion.VersionId
 			}
 		};
 		AddVersion(item, step, version);
@@ -1240,20 +1432,31 @@ public static class AssetWorkflowService
 
 		string prompt = GetOption(item, "FinalPrompt");
 		if (string.IsNullOrWhiteSpace(prompt)) prompt = GetOption(item, "Subject");
-		string outputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, descriptor.OutputStage, ".wav");
+		string outputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, descriptor.OutputStage, WorkflowIntermediateStore.AudioExtension);
 		long seed = RandomSeed();
 		AudioModelKind kind = descriptor.Kind == AssetWorkflowKinds.Music ? AudioModelKind.Music : AudioModelKind.Sfx;
-		GenerationResult audioResult = StableAudio3Model.Generate(
-			new AudioGenerationRequest(
-				Kind: kind,
-				Prompt: prompt,
-				OutputPath: outputPath,
-				DurationSeconds: descriptor.AudioDurationSeconds,
-				Steps: 8,
-				GuidanceScale: 1.0,
-				Seed: seed),
-			log);
-		if (!audioResult.Success) return audioResult;
+		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
+		try
+		{
+			string rawOutputPath = Path.Combine(tempDirectory, "audio.wav");
+			GenerationResult audioResult = StableAudio3Model.Generate(
+				new AudioGenerationRequest(
+					Kind: kind,
+					Prompt: prompt,
+					OutputPath: rawOutputPath,
+					DurationSeconds: descriptor.AudioDurationSeconds,
+					Steps: 8,
+					GuidanceScale: 1.0,
+					Seed: seed),
+				log);
+			if (!audioResult.Success) return audioResult;
+			GenerationResult storeResult = WorkflowIntermediateStore.StoreAudio(rawOutputPath, outputPath, kind == AudioModelKind.Music ? "Music" : "SoundEffect");
+			if (!storeResult.Success) return storeResult;
+		}
+		finally
+		{
+			WorkflowIntermediateStore.DeleteTempDirectory(tempDirectory);
+		}
 
 		var version = new WorkflowVersion
 		{
@@ -1313,42 +1516,53 @@ public static class AssetWorkflowService
 		}
 
 		string lastOutputPath = string.Empty;
-		foreach (string line in lines)
+		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
+		try
 		{
-			AssetWorkflowQueue.WaitWhilePaused();
-			AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
-			string outputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, descriptor.OutputStage, ".wav");
-			long seed = RandomSeed();
-			GenerationResult speechResult = Qwen3TtsModel.GenerateSpeech(
-				new VoiceGenerationRequest(
-					Kind: VoiceModelKind.VoiceDesign,
-					Text: line,
-					OutputPath: outputPath,
-					Instruction: instruction,
-					Seed: seed),
-				log);
-			if (!speechResult.Success) return speechResult;
-			lastOutputPath = outputPath;
-			var version = new WorkflowVersion
+			foreach (string line in lines)
 			{
-				VersionId = NewVersionId(),
-				Stage = descriptor.OutputStage,
-				OutputPath = outputPath,
-				Prompt = line,
-				Seed = seed,
-				CreatedUtc = DateTime.UtcNow.ToString("O"),
-				Metadata = new Dictionary<string, string>
+				AssetWorkflowQueue.WaitWhilePaused();
+				AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
+				string outputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, descriptor.OutputStage, WorkflowIntermediateStore.AudioExtension);
+				long seed = RandomSeed();
+				string rawOutputPath = Path.Combine(tempDirectory, $"line_{Guid.NewGuid():N}.wav");
+				GenerationResult speechResult = Qwen3TtsModel.GenerateSpeech(
+					new VoiceGenerationRequest(
+						Kind: VoiceModelKind.VoiceDesign,
+						Text: line,
+						OutputPath: rawOutputPath,
+						Instruction: instruction,
+						Seed: seed),
+					log);
+				if (!speechResult.Success) return speechResult;
+				GenerationResult storeResult = WorkflowIntermediateStore.StoreAudio(rawOutputPath, outputPath, "SoundEffect");
+				if (!storeResult.Success) return storeResult;
+				lastOutputPath = outputPath;
+				var version = new WorkflowVersion
 				{
-					["WorkflowKind"] = descriptor.Kind,
-					["AudioKind"] = "VoiceDesign",
-					["LineText"] = line,
-					["VoiceInstruction"] = instruction
-				}
-			};
-			AddVersion(item, step, version);
-		}
+					VersionId = NewVersionId(),
+					Stage = descriptor.OutputStage,
+					OutputPath = outputPath,
+					Prompt = line,
+					Seed = seed,
+					CreatedUtc = DateTime.UtcNow.ToString("O"),
+					Metadata = new Dictionary<string, string>
+					{
+						["WorkflowKind"] = descriptor.Kind,
+						["AudioKind"] = "VoiceDesign",
+						["LineText"] = line,
+						["VoiceInstruction"] = instruction
+					}
+				};
+				AddVersion(item, step, version);
+			}
 
-		return new GenerationResult(true, lastOutputPath);
+			return new GenerationResult(true, lastOutputPath);
+		}
+		finally
+		{
+			WorkflowIntermediateStore.DeleteTempDirectory(tempDirectory);
+		}
 	}
 
 	private static GenerationResult ExecuteReferenceAnalysis(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
@@ -1388,6 +1602,32 @@ public static class AssetWorkflowService
 		{
 			currentStep.OutputVersionId = version.VersionId;
 		}, persist: false);
+	}
+
+	private static WorkflowVersion? FindReferenceStageVersion(AssetWorkflowItem item, AssetWorkflowStep step, string stage)
+	{
+		string referenceVersionId = GetStepParameter(step, "ReferenceVersionId");
+		if (!string.IsNullOrWhiteSpace(referenceVersionId))
+		{
+			WorkflowVersion? matchingVersion = item.Versions.LastOrDefault(version =>
+				string.Equals(version.Stage, stage, StringComparison.Ordinal)
+				&& version.Metadata.TryGetValue("ReferenceVersionId", out string? storedReferenceVersionId)
+				&& string.Equals(storedReferenceVersionId, referenceVersionId, StringComparison.Ordinal));
+			if (matchingVersion != null) return matchingVersion;
+		}
+
+		return FindLatestVersion(item, stage);
+	}
+
+	private static string ResolveReferenceVersionId(WorkflowVersion version)
+	{
+		if (version.Metadata.TryGetValue("ReferenceVersionId", out string? referenceVersionId)
+			&& !string.IsNullOrWhiteSpace(referenceVersionId))
+		{
+			return referenceVersionId;
+		}
+
+		return version.ParentVersionId ?? version.VersionId;
 	}
 
 	private static WorkflowVersion? FindLatestVersion(AssetWorkflowItem item, params string[] stages)

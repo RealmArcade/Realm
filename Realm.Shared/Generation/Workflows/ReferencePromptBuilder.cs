@@ -11,7 +11,7 @@ public enum ReferenceAssetKind
 
 public static class ReferenceAssetRules
 {
-	public const int OctreeResolution = 512;
+	public const int MeshResolution = 1024;
 
 	public static int GetTargetFaceCount(ReferenceAssetKind assetKind)
 	{
@@ -41,6 +41,10 @@ public static class ReferencePromptBuilder
 	{
 		return $"{TextTaggingInstruction}\n\nAsset name: {assetName}\nAsset type: {assetType}";
 	}
+
+	public const string PhotorealReferencePrompt = "Photorealistic live-action photo of the same subject as the reference image, exact same pose, silhouette, proportions, framing, colors, markings, outfit design and accessories. Realistic surface detail and physically based materials: visible skin pores and natural hair strands, woven cloth fibers, worn leather grain, aged steel with realistic metallic reflections, glossy gemstones, detailed wood grain and stone. Soft neutral studio lighting with natural specular highlights and shadows, full subject centered on a plain white background, sharp focus, 85mm photo, high detail, unreal engine 5 metaHuman render quality.";
+
+	public const string PhotorealReferenceNegativePrompt = "cartoon, illustration, anime, comic, drawing, painting, cel shading, flat colors, line art, outline, stylized, deformed, different pose, different outfit, extra limbs, multiple characters, multiple objects, text, watermark, logo, blurry, low quality";
 
 	public const string CharacterReferenceRepairPrompt = """
 		Edit this character reference image to fix the pose for image-to-3D reconstruction. Keep the same character identity, face, hair, body shape, outfit, colors, materials, markings and art style. Stand upright, face directly forward toward the camera, and extend both arms straight out to the sides horizontally and parallel to the ground. Show open hands with empty palms, and remove any object the character holds. Make the whole body visible from head to feet, centered in the frame.

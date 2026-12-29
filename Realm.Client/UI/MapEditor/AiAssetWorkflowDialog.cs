@@ -957,8 +957,19 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private static Texture2D? LoadTexture(string path)
 	{
 		if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return null;
-		Image? image = Image.LoadFromFile(path);
-		return image != null ? ImageTexture.CreateFromImage(image) : null;
+		Image? image;
+		if (string.Equals(Path.GetExtension(path), WorkflowIntermediateStore.ImageExtension, StringComparison.OrdinalIgnoreCase))
+		{
+			byte[]? layerBytes = Realm.Shared.Textures.RtexFile.GetLayerFromFile(path, 0);
+			if (layerBytes == null || layerBytes.Length == 0) return null;
+			image = new Image();
+			if (image.LoadWebpFromBuffer(layerBytes) != Error.Ok) return null;
+		}
+		else
+		{
+			image = Image.LoadFromFile(path);
+		}
+		return image != null && !image.IsEmpty() ? ImageTexture.CreateFromImage(image) : null;
 	}
 
 	private static void ClearChildren(Node parent)

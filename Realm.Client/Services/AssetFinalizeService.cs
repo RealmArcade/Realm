@@ -233,6 +233,13 @@ public static class AssetFinalizeService
 			log(string.Format(TranslationServer.Translate("Converting {0} for the asset library..."), assetName));
 			if (descriptor.OutputKind == AssetWorkflowOutputKind.Image)
 			{
+				string tempSourcePath = Path.Combine(tempWorkingDirectory, $"{assetName}_source.png");
+				GenerationResult prepareResult = WorkflowIntermediateStore.ExtractImageAsPng(sourceVersion.OutputPath, tempSourcePath);
+				if (!prepareResult.Success)
+				{
+					throw new InvalidOperationException(prepareResult.Error ?? "Could not read the generated image.");
+				}
+
 				string assetType = descriptor.Kind switch
 				{
 					AssetWorkflowKinds.Decals => "decal",
@@ -247,7 +254,7 @@ public static class AssetFinalizeService
 				int columns = descriptor.Kind == AssetWorkflowKinds.SpellSpritesheets ? 4 : descriptor.Kind == AssetWorkflowKinds.Decals ? 1 : 0;
 				int rows = descriptor.Kind == AssetWorkflowKinds.SpellSpritesheets ? 4 : descriptor.Kind == AssetWorkflowKinds.Decals ? 1 : 0;
 				TextureConversionResult conversionResult = TextureConverter.ConvertTextureFile(
-					sourceVersion.OutputPath,
+					tempSourcePath,
 					tempConvertedPath,
 					assetType,
 					columns > 0 ? columns : null,
@@ -790,8 +797,12 @@ public static class AssetFinalizeService
 			long finalizeStartTimestamp = WorkflowTiming.Start();
 			AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
 			long prepareCopyStartTimestamp = WorkflowTiming.Start();
-			string currentPath = Path.Combine(tempWorkingDirectory, Path.GetFileName(texturedVersion.OutputPath));
-			File.Copy(texturedVersion.OutputPath, currentPath, true);
+			string currentPath = Path.Combine(tempWorkingDirectory, $"{assetName}_source.glb");
+			GenerationResult prepareResult = WorkflowIntermediateStore.ExtractMeshAsGlb(texturedVersion.OutputPath, currentPath);
+			if (!prepareResult.Success)
+			{
+				return FailFinalization(prepareResult.Error ?? "Could not read the generated model.");
+			}
 			WorkflowTiming.Record("finalize.prepare_copy", prepareCopyStartTimestamp);
 			log(string.Format(TranslationServer.Translate("Preparing {0} for finalization..."), assetName));
 

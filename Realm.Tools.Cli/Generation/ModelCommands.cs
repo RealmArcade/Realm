@@ -111,8 +111,8 @@ public static class MeshGenerateCommand
 		string rawMeshPath = Path.ChangeExtension(options.Output, ".raw.glb");
 		try
 		{
-			var generateRequest = new MeshGenerationRequest(options.Input, rawMeshPath, options.Seed, options.Steps, options.GuidanceScale, options.OctreeResolution);
-			var generateResult = Hunyuan3DMeshModel.GenerateMesh(generateRequest);
+			var generateRequest = new MeshGenerationRequest(options.Input, rawMeshPath, options.Seed, options.StructureSteps, options.StructureGuidanceScale, options.ShapeSteps, options.TargetResolution);
+			var generateResult = Trellis2MeshModel.GenerateMesh(generateRequest);
 			if (!generateResult.Success)
 			{
 				Console.Error.WriteLine($"Error: {generateResult.Error}");
@@ -120,7 +120,7 @@ public static class MeshGenerateCommand
 			}
 
 			var postprocessRequest = new MeshPostprocessRequest(rawMeshPath, options.Output, options.TargetFaceCount);
-			var postprocessResult = Hunyuan3DMeshModel.PostprocessMesh(postprocessRequest);
+			var postprocessResult = Trellis2MeshModel.PostprocessMesh(postprocessRequest);
 			if (!postprocessResult.Success)
 			{
 				Console.Error.WriteLine($"Error: {postprocessResult.Error}");
@@ -137,28 +137,12 @@ public static class MeshGenerateCommand
 	}
 }
 
-public static class ImageDelightCommand
-{
-	public static int Execute(ImageDelightOptions options)
-	{
-		GenerationResult result = QwenImageDelightModel.Relight(new ImageDelightRequest(options.Input, options.Output, options.Seed, options.Steps));
-		if (!result.Success)
-		{
-			Console.Error.WriteLine($"Error: {result.Error}");
-			return 1;
-		}
-
-		Console.WriteLine($"Saved delight image to {result.OutputPath}");
-		return 0;
-	}
-}
-
 public static class TextureMeshCommand
 {
 	public static int Execute(TextureMeshOptions options)
 	{
-		var request = new MeshTexturingRequest(options.Mesh, options.Input, options.Output, options.Seed, options.Steps, options.Resolution, options.TextureSize, options.RelightImage, options.PbrResolution);
-		var result = UltraTexTextureModel.PaintTexture(request);
+		var request = new MeshTexturingRequest(options.Mesh, options.Input, options.Output, options.Seed, options.Steps, options.Resolution, options.TextureSize, options.PbrReferenceImagePath, options.PbrResolution);
+		var result = GameAssetTexModel.PaintTexture(request);
 		if (!result.Success)
 		{
 			Console.Error.WriteLine($"Error: {result.Error}");

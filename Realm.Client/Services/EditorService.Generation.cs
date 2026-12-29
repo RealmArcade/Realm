@@ -280,7 +280,7 @@ public partial class EditorService
 		}
 
 		if (resolvedVersionId.Length == 0) return EditorOperationResult.Failed("No reference image is available in the queued item. Run GenerateAiAssetImages first.");
-		bool queued = AssetWorkflowService.AppendReference3DMeshStages(item.ItemId, resolvedVersionId, null, skipDelight: false);
+		bool queued = AssetWorkflowService.AppendReference3DMeshStages(item.ItemId, resolvedVersionId);
 		return queued
 			? EditorOperationResult.Succeeded()
 			: EditorOperationResult.Failed("The selected reference image version was not found or its file is missing.");

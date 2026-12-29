@@ -51,10 +51,6 @@ public static class Program
 		{
 			return Parser.Default.ParseArguments<MeshGenerateOptions>(originalArgs).MapResult(MeshGenerateCommand.Execute, _ => 1);
 		}
-		if (firstArgument.Equals("image_delight", StringComparison.OrdinalIgnoreCase))
-		{
-			return Parser.Default.ParseArguments<ImageDelightOptions>(originalArgs).MapResult(ImageDelightCommand.Execute, _ => 1);
-		}
 		if (firstArgument.Equals("texture_mesh", StringComparison.OrdinalIgnoreCase))
 		{
 			return Parser.Default.ParseArguments<TextureMeshOptions>(originalArgs).MapResult(TextureMeshCommand.Execute, _ => 1);

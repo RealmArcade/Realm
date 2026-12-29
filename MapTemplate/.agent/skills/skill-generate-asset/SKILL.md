@@ -10,7 +10,7 @@ Runs local asset generation for the open map workspace without using the editor 
 
 - `GenerateNoiseTexture` generates and saves a procedural noise texture into `Assets/noise` and registers it in `manifest.json` and `metadata.json`.
 - `GenerateAiAssetImages` builds prompts from the subject and style options, enhances them with local Gemma, and queues local FLUX.2 reference image generation with BEN3 background removal and Gemma auto-tagging.
-- `GenerateAiAssetMesh` queues the local 3D pipeline (Qwen-Image relight, Hunyuan3D mesh, UltraTex texturing) for a reference image version.
+- `GenerateAiAssetMesh` queues the local 3D pipeline (TRELLIS.2 Turbo mesh, GameAsset-Tex 4B texturing) for a reference image version.
 - `FinalizeAiAssetMesh` turns a textured `.glb` session intermediate into a `.rmesh` asset, auto-rigging Characters before player-color masking, masking player color for Characters and Buildings, and registering the result with metadata, tags and a manifest entry in the open map workspace.
 - `GenerateAiAsset` queues any non-3D asset workflow by workflow kind in a workflow session.
 - Per-workflow launch methods call the same workflow pipeline with the workflow kind and variant already filled in:
@@ -124,7 +124,7 @@ Example response:
 The `result.Success` field reports whether the workflow job was queued; `result.SessionId` is required for polling. Image generation is asynchronous and can take several minutes per image.
 
 ## 3. Generate a 3D Mesh
-Queue the relight, mesh, and texture pipeline for a reference image in a session.
+Queue the mesh and texture pipeline for a reference image in a session.
 
 ```json
 {

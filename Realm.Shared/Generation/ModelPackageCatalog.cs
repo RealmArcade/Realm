@@ -18,11 +18,11 @@ public record ModelPackage(
 
 public static class ModelPackageCatalog
 {
-	public const string Flux2KleinId = "flux2-klein-9b";
-	public const string QwenImage21Id = "qwen-image-2.1";
+	public const string Flux2KleinId = "flux2-klein-4b";
 	public const string Ben3Id = "ben3";
-	public const string Hunyuan3DId = "hunyuan3d-mini-turbo";
-	public const string UltraTexId = "ultratex";
+	public const string Trellis2TurboId = "trellis2-turbo";
+	public const string GameAssetTexId = "gameasset-tex-4b";
+	public const string SuperMatId = "supermat";
 	public const string Gemma4Id = "gemma4";
 	public const string StableAudioSfxId = "stable-audio-3-sfx";
 	public const string StableAudioMusicId = "stable-audio-3-music";
@@ -36,25 +36,12 @@ public static class ModelPackageCatalog
 
 	private static readonly ModelPackage Flux2KleinPackage = new(
 		Flux2KleinId,
-		"FLUX.2 Klein 9B",
-		"Image generation model for AI assets. Includes NVFP4 FLUX.2 Klein 9B distilled diffusion weights, an FP4 Qwen3-8B text encoder, VAE, and the ComfyUI runtime.",
+		"FLUX.2 Klein 4B",
+		"Image generation model for AI assets. Includes NVFP4 FLUX.2 Klein diffusion weights, FP4 Qwen3-4B text encoder, VAE, and the ComfyUI runtime.",
 		[
-			new ModelPackageFile("ultratex", ModelCatalog.Flux2KleinDiffusion, Gigabytes(5.4)),
-			new ModelPackageFile("qwen3-8b", ModelCatalog.Flux2KleinTextEncoder, Gigabytes(6.3)),
+			new ModelPackageFile("flux2-klein-4b", ModelCatalog.Flux2KleinDiffusion, Gigabytes(2.3)),
+			new ModelPackageFile("qwen3-4b", ModelCatalog.Flux2KleinTextEncoder, Gigabytes(3.6)),
 			new ModelPackageFile("flux2-vae", ModelCatalog.Flux2Vae, Gigabytes(0.4))
-		],
-		null,
-		PythonModelEnvironment.ComfyUiEnvironmentId,
-		ComfyUiEnvironmentSize);
-
-	private static readonly ModelPackage QwenImage21Package = new(
-		QwenImage21Id,
-		"Qwen-Image 2.1",
-		"Relighting model for 3D asset generation. Includes NVFP4 Qwen-Image 2.1 diffusion weights, NVFP4 vision-language encoder, VAE, and the ComfyUI runtime.",
-		[
-			new ModelPackageFile("qwen-image-2.1", ModelCatalog.QwenImage21Diffusion, Gigabytes(5.3)),
-			new ModelPackageFile("qwen3-vl-8b", ModelCatalog.QwenImage21TextEncoder, Gigabytes(8.7)),
-			new ModelPackageFile("qwen-image-2.1-vae", ModelCatalog.QwenImage21Vae, Gigabytes(0.7))
 		],
 		null,
 		PythonModelEnvironment.ComfyUiEnvironmentId,
@@ -69,26 +56,39 @@ public static class ModelPackageCatalog
 		PythonModelEnvironment.ComfyUiEnvironmentId,
 		ComfyUiEnvironmentSize);
 
-	private static readonly ModelPackage Hunyuan3DPackage = new(
-		Hunyuan3DId,
-		"Hunyuan3D 2.0 Mini Turbo",
-		"Image-to-3D mesh generation model. Includes the single-file Hunyuan3D 2.0 Mini Turbo ComfyUI checkpoint and the ComfyUI runtime.",
-		[new ModelPackageFile("hunyuan3d-mini-turbo", ModelCatalog.Hunyuan3DWeights, Gigabytes(3.6))],
+	private static readonly ModelPackage Trellis2TurboPackage = new(
+		Trellis2TurboId,
+		"TRELLIS.2 Turbo",
+		"Image-to-3D mesh generation model. Includes the single-file TRELLIS.2 Turbo INT8 ConvRot ComfyUI checkpoint, the shape VAE, the DINOv3 vision encoder, and the ComfyUI runtime.",
+		[
+			new ModelPackageFile("trellis2-turbo", ModelCatalog.Trellis2TurboWeights, Gigabytes(4.9)),
+			new ModelPackageFile("trellis2-turbo", ModelCatalog.Trellis2ShapeVae, Gigabytes(1.02)),
+			new ModelPackageFile("trellis2-turbo", ModelCatalog.Trellis2VisionEncoder, Gigabytes(1.13))
+		],
 		null,
 		PythonModelEnvironment.ComfyUiEnvironmentId,
 		ComfyUiEnvironmentSize);
 
-	private static readonly ModelPackage UltraTexPackage = new(
-		UltraTexId,
-		"UltraTex",
-		"Texture painting model for generated 3D meshes. Includes NVFP4 FLUX.2 Klein 9B distilled diffusion weights, albedo and metallic-roughness LoRAs, VAE, and the ComfyUI runtime.",
+	private static readonly ModelPackage GameAssetTexPackage = new(
+		GameAssetTexId,
+		"GameAsset-Tex 4B",
+		"Texture painting model for generated 3D meshes. Includes FLUX.2 Klein base 4B diffusion weights, the GameAsset-Tex LoRA and decoder, VAE, empty conditioning, and the ComfyUI runtime.",
 		[
-			new ModelPackageFile("ultratex", ModelCatalog.Flux2KleinDiffusion, Gigabytes(5.4)),
-			new ModelPackageFile("ultratex", ModelCatalog.UltraTexAlbedoLora, Gigabytes(0.4)),
-			new ModelPackageFile("ultratex", ModelCatalog.UltraTexMetallicRoughnessLora, Gigabytes(0.5)),
-			new ModelPackageFile("ultratex", ModelCatalog.UltraTexVae, Gigabytes(0.3)),
-			new ModelPackageFile("ultratex", ModelCatalog.UltraTexEmptyPrompt, Megabyte)
+			new ModelPackageFile("ultratex", ModelCatalog.GameAssetTexDiffusion, Gigabytes(7.2)),
+			new ModelPackageFile("ultratex", ModelCatalog.GameAssetTexLora, Gigabytes(1.4)),
+			new ModelPackageFile("ultratex", ModelCatalog.GameAssetTexDecoder, Gigabytes(0.1)),
+			new ModelPackageFile("ultratex", ModelCatalog.GameAssetTexEmptyConditioning, Megabyte),
+			new ModelPackageFile("flux2-vae", ModelCatalog.Flux2Vae, Gigabytes(0.4))
 		],
+		null,
+		PythonModelEnvironment.ComfyUiEnvironmentId,
+		ComfyUiEnvironmentSize);
+
+	private static readonly ModelPackage SuperMatPackage = new(
+		SuperMatId,
+		"SuperMat",
+		"Material estimation model for converting photorealistic references into PBR maps. Includes the SuperMat checkpoint, Stable Diffusion 2.1 base weights, and the ComfyUI runtime.",
+		BuildSuperMatPackageFiles(),
 		null,
 		PythonModelEnvironment.ComfyUiEnvironmentId,
 		ComfyUiEnvironmentSize);
@@ -144,6 +144,27 @@ public static class ModelPackageCatalog
 		PythonModelEnvironment.ComfyUiEnvironmentId,
 		ComfyUiEnvironmentSize);
 
+	private static IReadOnlyList<ModelPackageFile> BuildSuperMatPackageFiles()
+	{
+		var files = new List<ModelPackageFile>
+		{
+			new(SuperMatId, ModelCatalog.SuperMatCheckpoint, Gigabytes(3.30))
+		};
+		foreach (HuggingFaceFile file in ModelCatalog.SuperMatBaseFiles)
+		{
+			long size = file.LocalName switch
+			{
+				"unet/diffusion_pytorch_model.fp16.safetensors" => Gigabytes(1.61),
+				"vae/diffusion_pytorch_model.fp16.safetensors" => Gigabytes(0.16),
+				"text_encoder/model.fp16.safetensors" => Gigabytes(0.64),
+				"tokenizer/vocab.json" or "tokenizer/merges.txt" => Megabytes(1),
+				_ => 64 * 1024
+			};
+			files.Add(new ModelPackageFile(ModelCatalog.SuperMatBaseDirectoryId, file, size));
+		}
+		return files;
+	}
+
 	private static IReadOnlyList<ModelPackageFile> BuildQwen3TtsPackageFiles(IReadOnlyList<HuggingFaceFile> modelFiles, double modelSizeGigabytes)
 	{
 		var files = new List<ModelPackageFile>();
@@ -169,10 +190,10 @@ public static class ModelPackageCatalog
 		return packageId switch
 		{
 			Flux2KleinId => Flux2KleinPackage,
-			QwenImage21Id => QwenImage21Package,
 			Ben3Id => Ben3Package,
-			Hunyuan3DId => Hunyuan3DPackage,
-			UltraTexId => UltraTexPackage,
+			Trellis2TurboId => Trellis2TurboPackage,
+			GameAssetTexId => GameAssetTexPackage,
+			SuperMatId => SuperMatPackage,
 			Gemma4Id => Gemma4Package,
 			StableAudioSfxId => StableAudioSfxPackage,
 			StableAudioMusicId => StableAudioMusicPackage,

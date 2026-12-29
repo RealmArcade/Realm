@@ -353,14 +353,15 @@ public static class ComfyUiRuntime
 		string root = ModelStore.Root.Replace('\\', '/');
 		var sections = new (string Name, string[] Directories)[]
 		{
-			("diffusion_models", ["ultratex/diffusion_models", "qwen-image-2.1", "hunyuan3d-mini-turbo"]),
-			("text_encoders", ["qwen3-8b", "qwen3-vl-8b", "gemma4", "stable-audio-3"]),
-			("vae", ["flux2-vae", "qwen-image-2.1-vae", "ultratex/vae"]),
+			("diffusion_models", ["flux2-klein-4b", "ultratex/diffusion_models", "trellis2-turbo"]),
+			("text_encoders", ["qwen3-4b", "gemma4", "stable-audio-3"]),
+			("vae", ["flux2-vae", "trellis2-turbo"]),
+			("clip_vision", ["trellis2-turbo"]),
 			("checkpoints", ["stable-audio-3"]),
 			("background_removal", ["ben3"]),
 			("qwen-tts", ["qwen3-tts"]),
 			("loras", ["ultratex/loras"]),
-			("embeddings", ["ultratex/embeddings"])
+			("ultratex", ["ultratex"])
 		};
 
 		var builder = new StringBuilder();

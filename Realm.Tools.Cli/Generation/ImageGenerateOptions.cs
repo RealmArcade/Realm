@@ -2,7 +2,7 @@ using CommandLine;
 
 namespace Realm.Tools.Cli;
 
-[Verb("image_generate", HelpText = "Generate an image with FLUX.2 Klein 9B NVFP4 (ComfyUI).")]
+[Verb("image_generate", HelpText = "Generate an image with FLUX.2 Klein 4B NVFP4 (ComfyUI).")]
 public class ImageGenerateOptions
 {
 	[Option('p', "prompt", Required = true, HelpText = "Text prompt describing the image.")]
