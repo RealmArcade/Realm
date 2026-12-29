@@ -71,6 +71,7 @@ public partial class TerrainTutorialReplay : Node
 	private float _pointerGlideElapsed;
 	private float _pointerGlideDuration;
 	private bool _pointerGlideActive;
+	private int _defaultGroundIndex;
 	private int _defaultCliffIndex;
 	private bool _playing;
 	private bool _cameraFramed;
@@ -364,7 +365,8 @@ public partial class TerrainTutorialReplay : Node
 			_pathingCodes[index] = start.PathingCodes.Length == _pathingCodes.Length ? start.PathingCodes[index] : 44;
 		}
 
-		_defaultCliffIndex = start.Textures.Count > 1 ? 1 : 0;
+		_defaultGroundIndex = start.Textures.Count > 0 ? start.Textures[0].SwatchIndex : 0;
+		_defaultCliffIndex = start.Textures.Count > 1 ? start.Textures[1].SwatchIndex : _defaultGroundIndex;
 	}
 
 	private void ApplyBaselineToolConfig()
@@ -395,7 +397,7 @@ public partial class TerrainTutorialReplay : Node
 		editor.ActivePlaceId = string.Empty;
 		if (GameContext.EditorService != null)
 		{
-			GameContext.EditorService.Tools.PaintTextureIndex = 0;
+			GameContext.EditorService.Tools.PaintTextureIndex = _defaultGroundIndex;
 			GameContext.EditorService.Tools.CliffPaintTextureIndex = _defaultCliffIndex;
 			GameContext.EditorService.Tools.WaterHeight = 0.9f;
 			GameContext.EditorService.Tools.HeightFillRaises = true;

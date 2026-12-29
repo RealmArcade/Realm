@@ -1,7 +1,9 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using Realm.Ecs.Components.Terrain;
 using Realm.Shared.Maps;
+using Realm.Shared.Metadata;
 using Realm.Shared.Services;
 using Realm.Shared.Terrain;
 using Realm.Shared.Textures;
@@ -21,8 +23,58 @@ public static class TerrainHiddenDataFileCleaner
 	public const float SplatWeightVisibilityThreshold = 0.0001f;
 	public const float WaterHeightVisibilityThreshold = 0.001f;
 
-	private const int DefaultGroundTextureIndex = 0;
-	private const int DefaultCliffTextureIndex = 1;
+	private const int FallbackGroundTextureIndex = 0;
+	private const int FallbackCliffTextureIndex = 1;
+
+	public static (int Ground, int Cliff) ResolveDefaultSwatchIndices(string folderPath)
+	{
+		if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
+		{
+			return (FallbackGroundTextureIndex, FallbackCliffTextureIndex);
+		}
+
+		string metadataPath = Path.Combine(folderPath, "metadata.json");
+		if (!File.Exists(metadataPath))
+		{
+			return (FallbackGroundTextureIndex, FallbackCliffTextureIndex);
+		}
+
+		MapMetadata metadata = MapFileService.LoadMetadata(folderPath);
+		var swatchIndices = new SortedSet<int>();
+		foreach (TextureMetadata texture in metadata.Textures.Values)
+		{
+			if (texture.SwatchIndex >= 0)
+			{
+				swatchIndices.Add(texture.SwatchIndex);
+			}
+		}
+
+		if (swatchIndices.Count == 0)
+		{
+			return (FallbackGroundTextureIndex, FallbackCliffTextureIndex);
+		}
+
+		int groundIndex = 0;
+		int cliffIndex = 0;
+		int swatchPosition = 0;
+		foreach (int swatchIndex in swatchIndices)
+		{
+			if (swatchPosition == 0)
+			{
+				groundIndex = swatchIndex;
+			}
+
+			if (swatchPosition == 1)
+			{
+				cliffIndex = swatchIndex;
+				return (groundIndex, cliffIndex);
+			}
+
+			swatchPosition++;
+		}
+
+		return (groundIndex, groundIndex);
+	}
 
 	public static TerrainHiddenDataCleanupSummary CleanFolder(string folderPath, IProgress<(double Progress, string Status)>? progress = null)
 	{
@@ -39,6 +91,7 @@ public static class TerrainHiddenDataFileCleaner
 
 		progress?.Report((5.0, ReadingTerrainFilesStatus));
 
+		(int defaultGroundTextureIndex, int defaultCliffTextureIndex) = ResolveDefaultSwatchIndices(folderPath);
 		MapSaveData saveData = MapFileService.LoadTerrain(folderPath);
 		int width = saveData.Width;
 		int depth = saveData.Depth;
@@ -98,7 +151,7 @@ public static class TerrainHiddenDataFileCleaner
 				width,
 				depth,
 				cliffQuadMask,
-				DefaultGroundTextureIndex,
+				defaultGroundTextureIndex,
 				false,
 				out groundNodesReset,
 				out groundSlotsReset,
@@ -128,7 +181,7 @@ public static class TerrainHiddenDataFileCleaner
 				width,
 				depth,
 				cliffQuadMask,
-				DefaultCliffTextureIndex,
+				defaultCliffTextureIndex,
 				true,
 				out cliffNodesReset,
 				out cliffSlotsReset,

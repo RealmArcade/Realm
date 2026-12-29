@@ -509,6 +509,14 @@ namespace Realm.Client.UI
 			UpdateBlockLevelHeightExternal((float)next);
 		}
 
+		public void UpdateHeightFillRaisesExternal(bool raises)
+		{
+			if (_brushPanel?.HeightFillDirection != null)
+			{
+				_brushPanel.HeightFillDirection.Selected = raises ? 0 : 1;
+			}
+		}
+
 		public void UpdateExactHeightExternal(float height)
 		{
 			if (_brushPanel?.HeightSlider != null)

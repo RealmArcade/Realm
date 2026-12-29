@@ -11,15 +11,15 @@ public static class TerrainHiddenDataCleaner
 	public const float SplatWeightVisibilityThreshold = TerrainHiddenDataFileCleaner.SplatWeightVisibilityThreshold;
 	public const float WaterHeightVisibilityThreshold = TerrainHiddenDataFileCleaner.WaterHeightVisibilityThreshold;
 
-	private const int DefaultGroundTextureIndex = 0;
-	private const int DefaultCliffTextureIndex = 1;
-
 	public static TerrainHiddenDataCleanupSummary CleanRuntimeTerrain(RuntimeTerrain terrain)
 	{
 		if (terrain == null)
 		{
 			return default;
 		}
+
+		string activeWorkspacePath = MapWorkspaceService.GetActiveWorkspacePath();
+		(int defaultGroundTextureIndex, int defaultCliffTextureIndex) = TerrainHiddenDataFileCleaner.ResolveDefaultSwatchIndices(activeWorkspacePath);
 
 		int width = terrain.Width;
 		int depth = terrain.Depth;
@@ -37,14 +37,14 @@ public static class TerrainHiddenDataCleaner
 		int groundSlotsReset = 0;
 		if (terrain.SplatMap != null)
 		{
-			CleanSplatLayerLive(terrain.SplatMap, cells, cliffQuadMask, width, depth, DefaultGroundTextureIndex, false, out groundNodesReset, out groundSlotsReset);
+			CleanSplatLayerLive(terrain.SplatMap, cells, cliffQuadMask, width, depth, defaultGroundTextureIndex, false, out groundNodesReset, out groundSlotsReset);
 		}
 
 		int cliffNodesReset = 0;
 		int cliffSlotsReset = 0;
 		if (terrain.CliffSplatMap != null)
 		{
-			CleanSplatLayerLive(terrain.CliffSplatMap, cells, cliffQuadMask, width, depth, DefaultCliffTextureIndex, true, out cliffNodesReset, out cliffSlotsReset);
+			CleanSplatLayerLive(terrain.CliffSplatMap, cells, cliffQuadMask, width, depth, defaultCliffTextureIndex, true, out cliffNodesReset, out cliffSlotsReset);
 		}
 
 		return new TerrainHiddenDataCleanupSummary(

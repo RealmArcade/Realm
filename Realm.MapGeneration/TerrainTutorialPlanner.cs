@@ -18,6 +18,7 @@ public static partial class TerrainTutorialPlanner
 	private const double HotkeyLabelVisibleSeconds = 5.0;
 	private const double WaterBasinDelaySeconds = 1.0;
 	private const int FloodFillMinimumVertices = 64;
+	private const int FloodFillExactMinimumVertices = 16;
 	private const float FloodFillMaxCorruptionToCorrectRatio = 0.25f;
 	private const float FloodFillMaxCursorFitIoU = 0.75f;
 	private const double EstimatedUxPointerOverheadSeconds = 0.9;
@@ -71,7 +72,8 @@ public static partial class TerrainTutorialPlanner
 		public float BrushStrength = 1f;
 		public bool Square = true;
 		public int SwatchIndex;
-		public int CliffSwatchIndex;
+		public int GroundSwatchIndex = -1;
+		public int CliffSwatchIndex = -1;
 		public int CellX;
 		public int CellZ;
 		public int CellWidth;
@@ -131,7 +133,7 @@ public static partial class TerrainTutorialPlanner
 		public float PropRotation;
 		public float PropScale;
 
-		public static ToolConfigState CreateInitial(int defaultCliff)
+		public static ToolConfigState CreateInitial(int defaultGround, int defaultCliff)
 		{
 			return new ToolConfigState
 			{
@@ -143,7 +145,7 @@ public static partial class TerrainTutorialPlanner
 				BrushRadius = 2f,
 				BrushStrength = 0.5f,
 				Square = true,
-				GroundSwatchIndex = 0,
+				GroundSwatchIndex = defaultGround,
 				CliffSwatchIndex = defaultCliff,
 				WaterProfileIndex = 0,
 				WaterHeight = 0.9f,
@@ -218,6 +220,7 @@ public static partial class TerrainTutorialPlanner
 		public int Stride;
 		public int VertexCount;
 		public int DefaultCliff;
+		public int DefaultGround;
 		public float[] TargetHeights;
 		public int[] TargetGround;
 		public int[] TargetCliff;
@@ -251,15 +254,17 @@ public static partial class TerrainTutorialPlanner
 			Depth = target.Depth;
 			Stride = Width + 1;
 			VertexCount = Stride * (Depth + 1);
-			DefaultCliff = target.Textures.Count > 1 ? 1 : 0;
+			DefaultGround = target.Textures.Count > 0 ? target.Textures[0].SwatchIndex : 0;
+			DefaultCliff = target.Textures.Count > 1 ? target.Textures[1].SwatchIndex : DefaultGround;
 			ActionDuration = actionDuration;
 			PlaybackSpeed = playbackSpeed;
 			TargetHeights = FitFloatArray(target.VertexHeights, VertexCount, 0f);
-			TargetGround = FitIntArray(target.SplatIndices, VertexCount, 0);
+			TargetGround = FitIntArray(target.SplatIndices, VertexCount, DefaultGround);
 			TargetCliff = FitIntArray(target.CliffSplatIndices, VertexCount, DefaultCliff);
 			CurrentHeights = new float[VertexCount];
 			CurrentGround = new int[VertexCount];
 			CurrentCliff = new int[VertexCount];
+			Array.Fill(CurrentGround, DefaultGround);
 			GroundVisible = FitBoolArray(target.GroundVertexVisible, VertexCount, true);
 			CliffVisible = FitBoolArray(target.CliffVertexVisible, VertexCount, true);
 			Array.Fill(CurrentCliff, DefaultCliff);
@@ -274,7 +279,7 @@ public static partial class TerrainTutorialPlanner
 			};
 			Timeline = new TimelineSimulation
 			{
-				Config = ToolConfigState.CreateInitial(DefaultCliff),
+				Config = ToolConfigState.CreateInitial(DefaultGround, DefaultCliff),
 				CurrentModule = "Terrain",
 				Time = actionDuration,
 				LastHotkeyTime = double.NegativeInfinity,
@@ -479,6 +484,8 @@ public static partial class TerrainTutorialPlanner
 		int[] targetMaterials = channel == PaintChannel.Ground ? context.TargetGround : context.TargetCliff;
 		bool isCliff = channel == PaintChannel.Cliff;
 		var queue = new Queue<int>();
+		int[] componentVertexTags = new int[context.VertexCount];
+		int componentTag = 0;
 		int safety = context.VertexCount + 1;
 		while (safety-- > 0)
 		{
@@ -500,6 +507,8 @@ public static partial class TerrainTutorialPlanner
 				queue.Clear();
 				queue.Enqueue(startVertex);
 				visited[startVertex] = true;
+				componentTag++;
+				componentVertexTags[startVertex] = componentTag;
 				int clickVertex = -1;
 				int clickBoundaryDistance = -1;
 				int startX = startVertex % context.Stride;
@@ -512,6 +521,7 @@ public static partial class TerrainTutorialPlanner
 				{
 					int vertex = queue.Dequeue();
 					component.Add(vertex);
+					componentVertexTags[vertex] = componentTag;
 					int x = vertex % context.Stride;
 					int z = vertex / context.Stride;
 					minX = Math.Min(minX, x);
@@ -533,7 +543,7 @@ public static partial class TerrainTutorialPlanner
 					TryEnqueueFloodNeighbor(context, currentMaterials, isCliff, visited, queue, vertex, x, z + 1);
 				}
 
-				if (clickVertex < 0 || component.Count < minimumVertexCount || targetCounts.Count == 0)
+				if (clickVertex < 0 || component.Count < FloodFillExactMinimumVertices || targetCounts.Count == 0)
 				{
 					continue;
 				}
@@ -551,9 +561,49 @@ public static partial class TerrainTutorialPlanner
 					continue;
 				}
 
-				if (FloodFillAreaCloselyFitsCursor(context, component, minX, minZ, maxX, maxZ, cursorSizes))
+				bool walledByOtherTargets = true;
+				for (int componentIndex = 0; componentIndex < component.Count && walledByOtherTargets; componentIndex++)
 				{
-					continue;
+					int vertex = component[componentIndex];
+					int vertexX = vertex % context.Stride;
+					int vertexZ = vertex / context.Stride;
+					if (vertexX > 0)
+					{
+						int neighbor = vertex - 1;
+						walledByOtherTargets = componentVertexTags[neighbor] == componentTag || targetMaterials[neighbor] != dominantMaterial;
+					}
+
+					if (walledByOtherTargets && vertexX < context.Width)
+					{
+						int neighbor = vertex + 1;
+						walledByOtherTargets = componentVertexTags[neighbor] == componentTag || targetMaterials[neighbor] != dominantMaterial;
+					}
+
+					if (walledByOtherTargets && vertexZ > 0)
+					{
+						int neighbor = vertex - context.Stride;
+						walledByOtherTargets = componentVertexTags[neighbor] == componentTag || targetMaterials[neighbor] != dominantMaterial;
+					}
+
+					if (walledByOtherTargets && vertexZ < context.Depth)
+					{
+						int neighbor = vertex + context.Stride;
+						walledByOtherTargets = componentVertexTags[neighbor] == componentTag || targetMaterials[neighbor] != dominantMaterial;
+					}
+				}
+
+				bool exactWalledComponent = corruptCount == 0 && walledByOtherTargets;
+				if (!exactWalledComponent)
+				{
+					if (component.Count < minimumVertexCount)
+					{
+						continue;
+					}
+
+					if (FloodFillAreaCloselyFitsCursor(context, component, minX, minZ, maxX, maxZ, cursorSizes))
+					{
+						continue;
+					}
 				}
 
 				int clickX = clickVertex % context.Stride;
@@ -1098,11 +1148,16 @@ public static partial class TerrainTutorialPlanner
 
 						int targetMaterial = targetMaterials[globalVertex];
 						int currentMaterial = currentMaterials[globalVertex];
+						if (currentMaterial == dominantMaterial)
+						{
+							continue;
+						}
+
 						if (targetMaterial == dominantMaterial)
 						{
-							if (currentMaterial != dominantMaterial) candidateGain++;
+							candidateGain++;
 						}
-						else if (currentMaterial == targetMaterial)
+						else
 						{
 							candidateGain--;
 						}
@@ -1294,6 +1349,12 @@ public static partial class TerrainTutorialPlanner
 				cliffSwatchIndex = edit.MaterialSwatch;
 				paintChannel = "Cliff";
 			}
+		}
+		else if (edit.Tool == "Height")
+		{
+			groundSwatchIndex = edit.GroundSwatchIndex;
+			cliffSwatchIndex = edit.CliffSwatchIndex;
+			paintChannel = "Both";
 		}
 		else if (edit.Tool == "Water")
 		{
@@ -1541,6 +1602,15 @@ public static partial class TerrainTutorialPlanner
 			target.Square = edit.Square;
 			target.ExactHeight = edit.ExactHeight;
 			target.PaintChannel = "Both";
+			if (edit.GroundSwatchIndex >= 0)
+			{
+				target.GroundSwatchIndex = edit.GroundSwatchIndex;
+			}
+
+			if (edit.CliffSwatchIndex >= 0)
+			{
+				target.CliffSwatchIndex = edit.CliffSwatchIndex;
+			}
 		}
 		else if (edit.Tool == "Raise" || edit.Tool == "Lower")
 		{
@@ -2136,6 +2206,17 @@ public static partial class TerrainTutorialPlanner
 		}
 		else if (edit.ToolFamily == "Height")
 		{
+			if (edit.GroundSwatchIndex >= 0)
+			{
+				cursor.SwatchIndex = edit.GroundSwatchIndex;
+			}
+
+			if (edit.CliffSwatchIndex >= 0)
+			{
+				cursor.CliffSwatchIndex = edit.CliffSwatchIndex;
+			}
+
+			cursor.Channel = PaintChannel.Both;
 		}
 		else if (edit.ToolFamily == "Water")
 		{

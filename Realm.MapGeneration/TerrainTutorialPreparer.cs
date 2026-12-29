@@ -72,8 +72,9 @@ public static class TerrainTutorialPreparer
 		int splatWidth = width + 1;
 		int splatDepth = depth + 1;
 		int splatNodes = splatWidth * splatDepth;
-		int defaultCliff = target.Textures.Count > 1 ? 1 : 0;
-		WriteSplatFiles(startMapFolder, MapTerrainFiles.SplatPrefix, splatWidth, splatDepth, 0, splatNodes);
+		int defaultGround = target.Textures.Count > 0 ? target.Textures[0].SwatchIndex : 0;
+		int defaultCliff = target.Textures.Count > 1 ? target.Textures[1].SwatchIndex : defaultGround;
+		WriteSplatFiles(startMapFolder, MapTerrainFiles.SplatPrefix, splatWidth, splatDepth, defaultGround, splatNodes);
 		WriteSplatFiles(startMapFolder, MapTerrainFiles.CliffSplatPrefix, splatWidth, splatDepth, defaultCliff, splatNodes);
 
 		var pathing = new byte[width * depth * 4];
@@ -98,9 +99,9 @@ public static class TerrainTutorialPreparer
 			indices[targetIndex + 2] = materialIndex;
 			indices[targetIndex + 3] = materialIndex;
 			weights[targetIndex] = 1f;
-			weights[targetIndex + 1] = 1f;
-			weights[targetIndex + 2] = 1f;
-			weights[targetIndex + 3] = 1f;
+			weights[targetIndex + 1] = 0f;
+			weights[targetIndex + 2] = 0f;
+			weights[targetIndex + 3] = 0f;
 		}
 
 		ExrImageCodec.EncodeRgbaFloat(MapTerrainFiles.SplatIndicesPath(folder, prefix), indices, width, depth);
