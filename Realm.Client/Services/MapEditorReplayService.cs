@@ -297,6 +297,7 @@ public class MapEditorReplayService : IDisposable
 		{
 			EditorPaintSurfaceMode.GroundOnly => "Ground",
 			EditorPaintSurfaceMode.CliffOnly => "Cliff",
+			EditorPaintSurfaceMode.None => "None",
 			_ => "Both"
 		};
 		return new TerrainTutorialToolConfig

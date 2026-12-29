@@ -69,25 +69,8 @@ public sealed class TextureSettingsPanel
 		CliffApply.AddThemeFontSizeOverride("font_size", 10);
 		UIStyle.ApplyCheckboxStyle(CliffApply);
 
-		GroundApply.Toggled += toggled =>
-		{
-			if (!toggled && (CliffApply == null || !CliffApply.ButtonPressed))
-			{
-				CliffApply?.SetPressedNoSignal(true);
-			}
-
-			_hooks.RefreshLabels();
-		};
-
-		CliffApply.Toggled += toggled =>
-		{
-			if (!toggled && (GroundApply == null || !GroundApply.ButtonPressed))
-			{
-				GroundApply?.SetPressedNoSignal(true);
-			}
-
-			_hooks.RefreshLabels();
-		};
+		GroundApply.Toggled += _ => _hooks.RefreshLabels();
+		CliffApply.Toggled += _ => _hooks.RefreshLabels();
 	}
 
 	private void LayoutTextureRows(VBoxContainer container)

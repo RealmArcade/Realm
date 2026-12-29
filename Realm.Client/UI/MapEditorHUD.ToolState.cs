@@ -225,7 +225,8 @@ namespace Realm.Client.UI
 
 			if (applyGround && applyCliff) return EditorPaintSurfaceMode.GroundAndCliff;
 			if (applyGround) return EditorPaintSurfaceMode.GroundOnly;
-			return EditorPaintSurfaceMode.CliffOnly;
+			if (applyCliff) return EditorPaintSurfaceMode.CliffOnly;
+			return EditorPaintSurfaceMode.None;
 		}
 
 		public void CyclePaintSurfaceMode()
@@ -234,6 +235,7 @@ namespace Realm.Client.UI
 			{
 				EditorPaintSurfaceMode.GroundOnly => EditorPaintSurfaceMode.GroundAndCliff,
 				EditorPaintSurfaceMode.GroundAndCliff => EditorPaintSurfaceMode.CliffOnly,
+				EditorPaintSurfaceMode.CliffOnly => EditorPaintSurfaceMode.None,
 				_ => EditorPaintSurfaceMode.GroundOnly
 			};
 
@@ -247,8 +249,8 @@ namespace Realm.Client.UI
 		{
 			if (ChkApplyGroundTexture == null || ChkApplyCliffTexture == null) return;
 
-			ChkApplyGroundTexture.SetPressedNoSignal(mode != EditorPaintSurfaceMode.CliffOnly);
-			ChkApplyCliffTexture.SetPressedNoSignal(mode != EditorPaintSurfaceMode.GroundOnly);
+			ChkApplyGroundTexture.SetPressedNoSignal(mode == EditorPaintSurfaceMode.GroundOnly || mode == EditorPaintSurfaceMode.GroundAndCliff);
+			ChkApplyCliffTexture.SetPressedNoSignal(mode == EditorPaintSurfaceMode.CliffOnly || mode == EditorPaintSurfaceMode.GroundAndCliff);
 			UpdateTextureLabels();
 		}
 
@@ -258,7 +260,8 @@ namespace Realm.Client.UI
 			{
 				EditorPaintSurfaceMode.GroundOnly => TranslationServer.Translate("ground only"),
 				EditorPaintSurfaceMode.CliffOnly => TranslationServer.Translate("cliff only"),
-				_ => TranslationServer.Translate("ground and cliff")
+				EditorPaintSurfaceMode.GroundAndCliff => TranslationServer.Translate("ground and cliff"),
+				_ => TranslationServer.Translate("NONE")
 			};
 		}
 

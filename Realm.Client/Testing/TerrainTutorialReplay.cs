@@ -1260,6 +1260,7 @@ public partial class TerrainTutorialReplay : Node
 		{
 			"Ground" => EditorPaintSurfaceMode.GroundOnly,
 			"Cliff" => EditorPaintSurfaceMode.CliffOnly,
+			"None" => EditorPaintSurfaceMode.None,
 			_ => EditorPaintSurfaceMode.GroundAndCliff
 		};
 	}

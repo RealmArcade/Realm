@@ -1931,6 +1931,7 @@ public partial class ReplayInspectionHarness : Node
 		{
 			EditorPaintSurfaceMode.GroundOnly => "Ground",
 			EditorPaintSurfaceMode.CliffOnly => "Cliff",
+			EditorPaintSurfaceMode.None => "None",
 			_ => "Both"
 		};
 		return new TerrainTutorialToolConfig

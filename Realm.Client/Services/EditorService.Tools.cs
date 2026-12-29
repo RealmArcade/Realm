@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Godot;
 using Realm.Client.Core;
@@ -41,8 +41,8 @@ public partial class EditorService
 		}
 
 		EditorPaintSurfaceMode paintSurfaceMode = host.ResolvePaintSurfaceMode();
-		bool applyGround = paintSurfaceMode != EditorPaintSurfaceMode.CliffOnly;
-		bool applyCliff = paintSurfaceMode != EditorPaintSurfaceMode.GroundOnly;
+		bool applyGround = paintSurfaceMode == EditorPaintSurfaceMode.GroundOnly || paintSurfaceMode == EditorPaintSurfaceMode.GroundAndCliff;
+		bool applyCliff = paintSurfaceMode == EditorPaintSurfaceMode.CliffOnly || paintSurfaceMode == EditorPaintSurfaceMode.GroundAndCliff;
 		float targetBlockHeight = host.ActiveEditorTool == EditorTool.Height ? host.EditorExactHeight : host.EditorBlockLevelHeight;
 
 		bool anyModified = false;

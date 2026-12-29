@@ -49,7 +49,8 @@ public static partial class TerrainTutorialPlanner
 	{
 		Ground,
 		Cliff,
-		Both
+		Both,
+		None
 	}
 
 	private class PlannedEdit
@@ -327,6 +328,17 @@ public static partial class TerrainTutorialPlanner
 		return context.SequenceCounter++;
 	}
 
+	private static string PaintChannelName(PaintChannel channel)
+	{
+		return channel switch
+		{
+			PaintChannel.Ground => "Ground",
+			PaintChannel.Cliff => "Cliff",
+			PaintChannel.Both => "Both",
+			_ => "None"
+		};
+	}
+
 	private static float RoundToStep(float value, float step)
 	{
 		if (step <= 0f)
@@ -494,7 +506,7 @@ public static partial class TerrainTutorialPlanner
 		{
 			groundSwatchIndex = edit.GroundSwatchIndex;
 			cliffSwatchIndex = edit.CliffSwatchIndex;
-			paintChannel = "Both";
+			paintChannel = PaintChannelName(edit.Channel);
 		}
 		else if (edit.Tool == "Water")
 		{
@@ -620,6 +632,11 @@ public static partial class TerrainTutorialPlanner
 			{
 				target.CliffSwatchIndex = rawEvent.CliffSwatchIndex;
 			}
+
+			if (!string.IsNullOrEmpty(rawEvent.PaintChannel))
+			{
+				target.PaintChannel = rawEvent.PaintChannel;
+			}
 		}
 		else if (rawEvent.Tool == "Raise" || rawEvent.Tool == "Lower")
 		{
@@ -742,7 +759,7 @@ public static partial class TerrainTutorialPlanner
 			target.BrushStrength = edit.BrushStrength;
 			target.Square = edit.Square;
 			target.ExactHeight = edit.ExactHeight;
-			target.PaintChannel = "Both";
+			target.PaintChannel = PaintChannelName(edit.Channel);
 			if (edit.GroundSwatchIndex >= 0)
 			{
 				target.GroundSwatchIndex = edit.GroundSwatchIndex;
@@ -1017,7 +1034,9 @@ public static partial class TerrainTutorialPlanner
 		ref TransitionMetrics metrics)
 	{
 		string toolShortcut = field == "tool" ? DescribeToolShortcut(nextConfig.Tool) : string.Empty;
-		bool hasHotkey = FieldHasHotkey(field) && (field != "tool" || !string.IsNullOrEmpty(toolShortcut));
+		bool hasHotkey = FieldHasHotkey(field)
+			&& (field != "tool" || !string.IsNullOrEmpty(toolShortcut))
+			&& (field != "paintChannel" || nextConfig.Tool == "PaintTexture");
 		bool useUx = forcedUseUx ?? ShouldUseUxRoute(timeline.Time, timeline.LastConfigAdjustmentTime, hasHotkey);
 		double actionTime;
 		if (useUx)
@@ -1106,7 +1125,7 @@ public static partial class TerrainTutorialPlanner
 				hotkeyLabel = $"Q  Paint surface: {nextConfig.PaintChannel}";
 				uxControlName = nextConfig.PaintChannel == "Cliff" ? "ChkApplyCliffTexture" : "ChkApplyGroundTexture";
 				uxAction = "paint_channel";
-				uxIndex = nextConfig.PaintChannel == "Cliff" ? 2 : nextConfig.PaintChannel == "Both" ? 1 : 0;
+				uxIndex = nextConfig.PaintChannel == "Cliff" ? 2 : nextConfig.PaintChannel == "Both" ? 1 : nextConfig.PaintChannel == "None" ? 3 : 0;
 				break;
 			case "groundSwatch":
 				uxControlName = $"Swatch{nextConfig.GroundSwatchIndex + 1}";
@@ -1354,7 +1373,7 @@ public static partial class TerrainTutorialPlanner
 				cursor.CliffSwatchIndex = edit.CliffSwatchIndex;
 			}
 
-			cursor.Channel = PaintChannel.Both;
+			cursor.Channel = edit.Channel;
 		}
 		else if (edit.ToolFamily == "Water")
 		{

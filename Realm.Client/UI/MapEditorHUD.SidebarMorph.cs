@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -140,10 +140,10 @@ namespace Realm.Client.UI
 			bool texSettingsVisible = _containerTextureSettings != null && (isPaintTool || isBlockHeightTool || isRampTool);
 			if (_containerTextureSettings != null) _containerTextureSettings.Visible = texSettingsVisible;
 
-			bool isTexturePaintToolOnly = tool == EditorTool.PaintTexture;
+			bool showApplyTextureToggles = texSettingsVisible && tool != EditorTool.FloodFill;
 
-			if (ChkApplyGroundTexture != null) ChkApplyGroundTexture.Visible = texSettingsVisible && isTexturePaintToolOnly;
-			if (ChkApplyCliffTexture != null) ChkApplyCliffTexture.Visible = texSettingsVisible && isTexturePaintToolOnly;
+			if (ChkApplyGroundTexture != null) ChkApplyGroundTexture.Visible = showApplyTextureToggles;
+			if (ChkApplyCliffTexture != null) ChkApplyCliffTexture.Visible = showApplyTextureToggles;
 
 			bool pathingSettingsVisible = _containerPathingSettings != null && (tool == EditorTool.PaintPathing || tool == EditorTool.FloodFillPathing);
 			if (_containerPathingSettings != null) _containerPathingSettings.Visible = pathingSettingsVisible;
