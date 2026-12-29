@@ -9,18 +9,11 @@ public static partial class TerrainTutorialPlanner
 {
 	private const int BlankPathingCode = 44;
 	private const float QuadSize = 2f;
-	private const float HeightTolerance = 0.005f;
-	private const float MacroHeightStep = 0.5f;
-	private const float MaxMicroHeightDelta = 0.5f;
 	private const double UxAdjustmentDuration = 1.0;
 	private const double ToolConfigUxDebounceSeconds = 10.0;
 	private const double HotkeyLabelThrottleSeconds = 1.0;
 	private const double HotkeyLabelVisibleSeconds = 5.0;
 	private const double WaterBasinDelaySeconds = 1.0;
-	private const int FloodFillMinimumVertices = 64;
-	private const int FloodFillExactMinimumVertices = 16;
-	private const float FloodFillMaxCorruptionToCorrectRatio = 0.01f;
-	private const float FloodFillMaxCursorFitIoU = 0.75f;
 	private const double EstimatedUxPointerOverheadSeconds = 0.9;
 	private const double EstimatedUxPointerStepSeconds = 0.15;
 	private const float ViewportWidth = 1920f;
@@ -38,21 +31,11 @@ public static partial class TerrainTutorialPlanner
 	private const float CameraPanMaxMarginY = 140f;
 	private const float CameraMoveSpeed = 35f;
 	private const float ReplayCameraPanSpeedMultiplier = 8f;
-	private const int TargetOutlineMinimumComponentVertices = 16;
-	private const int CoarseTextureFloodFillMinimumVertices = 16;
-	private const int CoarseTextureFloodFillMaximumEvents = 128;
-	private const float PaintHeightVariationMinimumRange = 0.5f;
-	private const float PaintBaseSpillWeight = 4.0f;
-	private const float PaintLargeCursorSpillWeight = 4.0f;
-	private const float PaintHeightVariationSpillWeight = 2.5f;
-	private const float PaintMaximumHeightVariation = 4.0f;
-	private const double PaintSpillPenaltySecondsPerWeightedVertex = 0.08;
 
 	private enum EditKind
 	{
 		HeightUniform,
 		HeightMacroExact,
-		HeightSmoothExact,
 		HeightExact,
 		HeightFill,
 		PaintUniform,
@@ -89,10 +72,6 @@ public static partial class TerrainTutorialPlanner
 		public int CellDepth;
 		public float ExactHeight;
 		public float WaterHeight = 0.9f;
-		public int Gain;
-		public int Spill;
-		public float PaintHeightVariation;
-		public double SelectionPenaltySeconds;
 		public PaintChannel Channel;
 		public int MaterialSwatch;
 		public TerrainTutorialPropPlacement? Prop;
@@ -224,16 +203,6 @@ public static partial class TerrainTutorialPlanner
 		public double TotalSeconds => Math.Max(ScheduleSeconds, CursorGlideSeconds + UxPointerSeconds) + CameraPanSeconds + CameraZoomSeconds;
 	}
 
-	private struct PaintFootprintMetrics
-	{
-		public int Gain;
-		public int Spill;
-		public int Modified;
-		public float HeightVariation;
-
-		public int NetGain => Gain - Spill;
-	}
-
 	private class BuildContext
 	{
 		public MapFolderTerrain Target;
@@ -249,8 +218,6 @@ public static partial class TerrainTutorialPlanner
 		public float[] CurrentHeights;
 		public int[] CurrentGround;
 		public int[] CurrentCliff;
-		public bool[] GroundVisible;
-		public bool[] CliffVisible;
 		public float MapSpan;
 		public double ActionDuration;
 		public double PlaybackSpeed;
@@ -284,11 +251,10 @@ public static partial class TerrainTutorialPlanner
 			TargetGround = FitIntArray(target.SplatIndices, VertexCount, DefaultGround);
 			TargetCliff = FitIntArray(target.CliffSplatIndices, VertexCount, DefaultCliff);
 			CurrentHeights = new float[VertexCount];
+
 			CurrentGround = new int[VertexCount];
 			CurrentCliff = new int[VertexCount];
 			Array.Fill(CurrentGround, DefaultGround);
-			GroundVisible = FitBoolArray(target.GroundVertexVisible, VertexCount, true);
-			CliffVisible = FitBoolArray(target.CliffVertexVisible, VertexCount, true);
 			Array.Fill(CurrentCliff, DefaultCliff);
 			MapSpan = Math.Max(1f, Math.Max(Width, Depth) * QuadSize);
 			Replay = new TerrainTutorialReplay
@@ -356,23 +322,6 @@ public static partial class TerrainTutorialPlanner
 		return result;
 	}
 
-	private static bool[] FitBoolArray(bool[] source, int length, bool defaultValue)
-	{
-		var result = new bool[length];
-		if (defaultValue)
-		{
-			Array.Fill(result, defaultValue);
-		}
-
-		Array.Copy(source, result, Math.Min(source.Length, length));
-		return result;
-	}
-
-	private static bool IsVertexVisible(BuildContext context, PaintChannel channel, int vertex)
-	{
-		return channel == PaintChannel.Ground ? context.GroundVisible[vertex] : context.CliffVisible[vertex];
-	}
-
 	private static int NextSequence(BuildContext context)
 	{
 		return context.SequenceCounter++;
@@ -395,11 +344,6 @@ public static partial class TerrainTutorialPlanner
 		return normalized.ToString("0.##", CultureInfo.InvariantCulture);
 	}
 
-	private static int ChooseCoarseSpan(BuildContext context)
-	{
-		return Math.Clamp(Math.Min(context.Width, context.Depth) / 8, 4, 20);
-	}
-
 	private static void IncrementCount(Dictionary<int, int> counts, int key)
 	{
 		if (counts.TryGetValue(key, out int count))
@@ -412,1475 +356,39 @@ public static partial class TerrainTutorialPlanner
 		}
 	}
 
-	private class CoarseTextureComponent
-	{
-		public int Material;
-		public List<int> Nodes = new();
-		public int MinimumX;
-		public int MaximumX;
-		public int MinimumZ;
-		public int MaximumZ;
-	}
-
-	private static void TryApplyCoarseTargetTextureFloodFills(BuildContext context, PaintChannel channel)
-	{
-		int[] currentMaterials = channel == PaintChannel.Ground ? context.CurrentGround : context.CurrentCliff;
-		int[] targetMaterials = channel == PaintChannel.Ground ? context.TargetGround : context.TargetCliff;
-		bool[] visible = channel == PaintChannel.Ground ? context.GroundVisible : context.CliffVisible;
-		int width = context.Width;
-		int depth = context.Depth;
-		int stride = context.Stride;
-		int vertexCount = context.VertexCount;
-		var visited = new bool[vertexCount];
-		var queue = new Queue<int>();
-		var components = new List<CoarseTextureComponent>();
-		for (int start = 0; start < vertexCount; start++)
-		{
-			if (visited[start] || !visible[start])
-			{
-				continue;
-			}
-
-			int material = targetMaterials[start];
-			visited[start] = true;
-			queue.Clear();
-			queue.Enqueue(start);
-			var component = new CoarseTextureComponent
-			{
-				Material = material,
-				MinimumX = width,
-				MaximumX = 0,
-				MinimumZ = depth,
-				MaximumZ = 0
-			};
-			bool hasMismatch = false;
-			while (queue.Count > 0)
-			{
-				int vertex = queue.Dequeue();
-				component.Nodes.Add(vertex);
-				int vertexX = vertex % stride;
-				int vertexZ = vertex / stride;
-				component.MinimumX = Math.Min(component.MinimumX, vertexX);
-				component.MaximumX = Math.Max(component.MaximumX, vertexX);
-				component.MinimumZ = Math.Min(component.MinimumZ, vertexZ);
-				component.MaximumZ = Math.Max(component.MaximumZ, vertexZ);
-				if (currentMaterials[vertex] != material)
-				{
-					hasMismatch = true;
-				}
-
-				if (vertexX > 0)
-				{
-					TryEnqueueCoarseTextureNeighbor(vertex - 1, material, targetMaterials, visible, visited, queue);
-				}
-
-				if (vertexX < width)
-				{
-					TryEnqueueCoarseTextureNeighbor(vertex + 1, material, targetMaterials, visible, visited, queue);
-				}
-
-				if (vertexZ > 0)
-				{
-					TryEnqueueCoarseTextureNeighbor(vertex - stride, material, targetMaterials, visible, visited, queue);
-				}
-
-				if (vertexZ < depth)
-				{
-					TryEnqueueCoarseTextureNeighbor(vertex + stride, material, targetMaterials, visible, visited, queue);
-				}
-			}
-
-			if (hasMismatch && component.Nodes.Count >= CoarseTextureFloodFillMinimumVertices)
-			{
-				components.Add(component);
-			}
-		}
-
-		components.Sort((first, second) => second.Nodes.Count.CompareTo(first.Nodes.Count));
-		int emittedCount = 0;
-		for (int componentIndex = 0; componentIndex < components.Count && emittedCount < CoarseTextureFloodFillMaximumEvents; componentIndex++)
-		{
-			CoarseTextureComponent component = components[componentIndex];
-			int material = component.Material;
-			bool stillMismatch = false;
-			double averageX = 0.0;
-			double averageZ = 0.0;
-			for (int nodeIndex = 0; nodeIndex < component.Nodes.Count; nodeIndex++)
-			{
-				int vertex = component.Nodes[nodeIndex];
-				if (currentMaterials[vertex] != material)
-				{
-					stillMismatch = true;
-				}
-
-				averageX += vertex % stride;
-				averageZ += vertex / stride;
-			}
-
-			if (!stillMismatch)
-			{
-				continue;
-			}
-
-			averageX /= component.Nodes.Count;
-			averageZ /= component.Nodes.Count;
-			int clickVertex = component.Nodes[0];
-			double bestDistance = double.MaxValue;
-			for (int nodeIndex = 0; nodeIndex < component.Nodes.Count; nodeIndex++)
-			{
-				int vertex = component.Nodes[nodeIndex];
-				if (currentMaterials[vertex] == material)
-				{
-					continue;
-				}
-
-				double deltaX = vertex % stride - averageX;
-				double deltaZ = vertex / stride - averageZ;
-				double distance = deltaX * deltaX + deltaZ * deltaZ;
-				if (distance < bestDistance)
-				{
-					bestDistance = distance;
-					clickVertex = vertex;
-				}
-			}
-
-			for (int nodeIndex = 0; nodeIndex < component.Nodes.Count; nodeIndex++)
-			{
-				currentMaterials[component.Nodes[nodeIndex]] = material;
-			}
-
-			int cellX = Math.Min(component.MinimumX, width - 1);
-			int cellZ = Math.Min(component.MinimumZ, depth - 1);
-			int cellWidth = Math.Min(Math.Max(1, component.MaximumX - component.MinimumX), width - cellX);
-			int cellDepth = Math.Min(Math.Max(1, component.MaximumZ - component.MinimumZ), depth - cellZ);
-			int vertexWidth = cellWidth + 1;
-			int vertexDepth = cellDepth + 1;
-			var values = new int[vertexWidth * vertexDepth];
-			for (int localZ = 0; localZ < vertexDepth; localZ++)
-			{
-				int globalZ = cellZ + localZ;
-				int vertexRow = globalZ * stride;
-				for (int localX = 0; localX < vertexWidth; localX++)
-				{
-					values[localZ * vertexWidth + localX] = currentMaterials[vertexRow + cellX + localX];
-				}
-			}
-
-			var patch = new TerrainTutorialPatch
-			{
-				CellX = cellX,
-				CellZ = cellZ,
-				CellWidth = cellWidth,
-				CellDepth = cellDepth
-			};
-			if (channel == PaintChannel.Ground)
-			{
-				patch.GroundMaterials = values;
-			}
-			else
-			{
-				patch.CliffMaterials = values;
-			}
-
-			int clickX = clickVertex % stride;
-			int clickZ = clickVertex / stride;
-			var edit = new PlannedEdit
-			{
-				Kind = EditKind.PaintFloodFill,
-				Tool = "FloodFill",
-				ToolFamily = "FloodFill",
-				BlockMode = false,
-				BlockLevelHeight = 2f,
-				BrushRadius = LargeCursorBrushRadius,
-				BrushStrength = 10f,
-				Square = false,
-				Channel = channel,
-				MaterialSwatch = material,
-				SwatchIndex = material,
-				CliffSwatchIndex = channel == PaintChannel.Cliff ? material : 0,
-				CellX = cellX,
-				CellZ = cellZ,
-				CellWidth = cellWidth,
-				CellDepth = cellDepth,
-				WorldX = (clickX - width * 0.5f) * QuadSize,
-				WorldY = context.CurrentHeights[clickVertex],
-				WorldZ = (clickZ - depth * 0.5f) * QuadSize,
-				Sequence = NextSequence(context)
-			};
-			EmitPatch(context, edit, patch);
-			UpdateCursor(context.Cursor, edit);
-			emittedCount++;
-		}
-	}
-
-	private static void TryEnqueueCoarseTextureNeighbor(
-		int vertex,
-		int material,
-		int[] targetMaterials,
-		bool[] visible,
-		bool[] visited,
-		Queue<int> queue)
-	{
-		if (visited[vertex] || !visible[vertex] || targetMaterials[vertex] != material)
-		{
-			return;
-		}
-
-		visited[vertex] = true;
-		queue.Enqueue(vertex);
-	}
-
 	private static void BuildPaint(BuildContext context)
 	{
-		TryApplyCoarseTargetTextureFloodFills(context, PaintChannel.Ground);
-		TryApplyCoarseTargetTextureFloodFills(context, PaintChannel.Cliff);
-		int coarseSpan = ChooseCoarseSpan(context);
-		int mediumSpan = Math.Max(4, coarseSpan / 2);
-		int fineSpan = Math.Max(2, mediumSpan / 2);
-		int[] sizes = { coarseSpan, mediumSpan, fineSpan, 2, 1 };
-		bool[] squareShapes = { true, false, false, true, true };
-		float[] thresholds = { 0.6f, 0.6f, 0.55f, 0.5f, 0.5f };
-		var groundCovered = new bool[context.VertexCount];
-		var cliffCovered = new bool[context.VertexCount];
 		context.GroundMatchCount = 0;
 		context.CliffMatchCount = 0;
 		for (int vertex = 0; vertex < context.VertexCount; vertex++)
 		{
-			bool groundMatches = context.CurrentGround[vertex] == context.TargetGround[vertex];
-			bool cliffMatches = context.CurrentCliff[vertex] == context.TargetCliff[vertex];
-			if (groundMatches) context.GroundMatchCount++;
-			if (cliffMatches) context.CliffMatchCount++;
-			groundCovered[vertex] = !context.GroundVisible[vertex] || groundMatches;
-			cliffCovered[vertex] = !context.CliffVisible[vertex] || cliffMatches;
-		}
-
-		int minimumFloodVertices = Math.Max(FloodFillMinimumVertices, coarseSpan * coarseSpan);
-		int[] cursorSizes = { coarseSpan, mediumSpan, fineSpan, 2, 1 };
-		if (!IsPaintMatchSufficient(context, PaintChannel.Ground))
-		{
-			TryApplyFloodFillCandidates(context, PaintChannel.Ground, groundCovered, cursorSizes, minimumFloodVertices);
-		}
-		if (!IsPaintMatchSufficient(context, PaintChannel.Cliff))
-		{
-			TryApplyFloodFillCandidates(context, PaintChannel.Cliff, cliffCovered, cursorSizes, minimumFloodVertices);
-		}
-		if (!IsPaintMatchSufficient(context, PaintChannel.Ground))
-		{
-			TryApplyTargetOutlineFloodFills(context, PaintChannel.Ground, groundCovered);
-		}
-		if (!IsPaintMatchSufficient(context, PaintChannel.Cliff))
-		{
-			TryApplyTargetOutlineFloodFills(context, PaintChannel.Cliff, cliffCovered);
-		}
-		for (int scaleIndex = 0; scaleIndex < sizes.Length; scaleIndex++)
-		{
-			if (IsPaintMatchSufficient(context, PaintChannel.Ground) && IsPaintMatchSufficient(context, PaintChannel.Cliff))
+			if (context.CurrentGround[vertex] == context.TargetGround[vertex])
 			{
-				break;
+				context.GroundMatchCount++;
 			}
 
-			if (!IsPaintMatchSufficient(context, PaintChannel.Ground))
+			if (context.CurrentCliff[vertex] == context.TargetCliff[vertex])
 			{
-				TryApplyFloodFillCandidates(context, PaintChannel.Ground, groundCovered, cursorSizes, minimumFloodVertices);
-			}
-			if (!IsPaintMatchSufficient(context, PaintChannel.Cliff))
-			{
-				TryApplyFloodFillCandidates(context, PaintChannel.Cliff, cliffCovered, cursorSizes, minimumFloodVertices);
-			}
-			var edits = new List<PlannedEdit>();
-			if (!IsPaintMatchSufficient(context, PaintChannel.Ground))
-			{
-				CollectPaintScaleOps(
-					context,
-					PaintChannel.Ground,
-					sizes[scaleIndex],
-					squareShapes[scaleIndex],
-					thresholds[scaleIndex],
-					groundCovered,
-					edits);
-			}
-			if (!IsPaintMatchSufficient(context, PaintChannel.Cliff))
-			{
-				CollectPaintScaleOps(
-					context,
-					PaintChannel.Cliff,
-					sizes[scaleIndex],
-					squareShapes[scaleIndex],
-					thresholds[scaleIndex],
-					cliffCovered,
-					edits);
-			}
-			SortAndExecutePaintUniform(context, edits, groundCovered, cliffCovered);
-		}
-
-		if (!IsPaintMatchSufficient(context, PaintChannel.Ground))
-		{
-			TryApplyFloodFillCandidates(context, PaintChannel.Ground, groundCovered, cursorSizes, minimumFloodVertices);
-		}
-		if (!IsPaintMatchSufficient(context, PaintChannel.Cliff))
-		{
-			TryApplyFloodFillCandidates(context, PaintChannel.Cliff, cliffCovered, cursorSizes, minimumFloodVertices);
-		}
-		BuildPaintRepair(context, fineSpan, groundCovered, cliffCovered);
-	}
-
-	private static bool IsPaintMatchSufficient(BuildContext context, PaintChannel channel)
-	{
-		int matched = channel == PaintChannel.Ground ? context.GroundMatchCount : context.CliffMatchCount;
-		int threshold = (int)Math.Ceiling(context.VertexCount * 0.985f);
-		return matched >= threshold;
-	}
-
-	private static void TryApplyTargetOutlineFloodFills(BuildContext context, PaintChannel channel, bool[] covered)
-	{
-		int[] currentMaterials = channel == PaintChannel.Ground ? context.CurrentGround : context.CurrentCliff;
-		int[] targetMaterials = channel == PaintChannel.Ground ? context.TargetGround : context.TargetCliff;
-		bool[] visible = channel == PaintChannel.Ground ? context.GroundVisible : context.CliffVisible;
-		int width = context.Width;
-		int depth = context.Depth;
-		int stride = context.Stride;
-		int vertexCount = context.VertexCount;
-		HeightFillPaintShape[] shapes = CreateHeightFillPaintShapes();
-		int prefixStride = width + 2;
-		int[] badPrefix = new int[(width + 2) * (depth + 2)];
-		int[] uncoveredPrefix = new int[(width + 2) * (depth + 2)];
-		int[] mark = new int[vertexCount];
-		bool[] outlineCovered = new bool[vertexCount];
-		bool[] outlinePainted = new bool[vertexCount];
-		bool[] visited = new bool[vertexCount];
-		var queue = new Queue<int>();
-		var plannedComponents = new List<(int Material, List<int> Nodes, List<HeightFillPaintOperation> Operations, int FloodClickVertex)>();
-		int generation = 0;
-		for (int start = 0; start < vertexCount; start++)
-		{
-			if (visited[start] || !visible[start])
-			{
-				continue;
-			}
-
-			int targetMaterial = targetMaterials[start];
-			if (currentMaterials[start] == targetMaterial)
-			{
-				continue;
-			}
-
-			generation++;
-			var nodes = new List<int>();
-			queue.Clear();
-			queue.Enqueue(start);
-			visited[start] = true;
-			mark[start] = generation;
-			while (queue.Count > 0)
-			{
-				int vertex = queue.Dequeue();
-				nodes.Add(vertex);
-				int vertexX = vertex % stride;
-				int vertexZ = vertex / stride;
-				if (vertexX > 0)
-				{
-					TryEnqueueOutlineComponentNeighbor(vertex - 1, targetMaterial, currentMaterials, targetMaterials, visible, visited, mark, generation, queue);
-				}
-				if (vertexX < width)
-				{
-					TryEnqueueOutlineComponentNeighbor(vertex + 1, targetMaterial, currentMaterials, targetMaterials, visible, visited, mark, generation, queue);
-				}
-				if (vertexZ > 0)
-				{
-					TryEnqueueOutlineComponentNeighbor(vertex - stride, targetMaterial, currentMaterials, targetMaterials, visible, visited, mark, generation, queue);
-				}
-				if (vertexZ < depth)
-				{
-					TryEnqueueOutlineComponentNeighbor(vertex + stride, targetMaterial, currentMaterials, targetMaterials, visible, visited, mark, generation, queue);
-				}
-			}
-
-			if (nodes.Count < TargetOutlineMinimumComponentVertices)
-			{
-				continue;
-			}
-
-			List<HeightFillPaintOperation>? operations = BuildHeightFillOutlineOperations(
-				context,
-				visible,
-				mark,
-				generation,
-				nodes,
-				shapes,
-				outlineCovered,
-				outlinePainted,
-				badPrefix,
-				uncoveredPrefix,
-				prefixStride,
-				queue,
-				out int floodClickVertex);
-			if (operations == null)
-			{
-				continue;
-			}
-
-			int eventCount = operations.Count + (floodClickVertex >= 0 ? 1 : 0);
-			if (eventCount <= 0 || eventCount >= nodes.Count)
-			{
-				continue;
-			}
-
-			plannedComponents.Add((targetMaterial, nodes, operations, floodClickVertex));
-		}
-
-		var outlineEdits = new List<PlannedEdit>();
-		foreach (var planned in plannedComponents)
-		{
-			foreach (HeightFillPaintOperation operation in planned.Operations)
-			{
-				float worldX = (operation.CenterX - width * 0.5f) * QuadSize;
-				float worldZ = (operation.CenterZ - depth * 0.5f) * QuadSize;
-				outlineEdits.Add(new PlannedEdit
-				{
-					Kind = EditKind.PaintUniform,
-					Tool = "PaintTexture",
-					ToolFamily = "PaintTexture",
-					BlockMode = true,
-					BlockLevelHeight = 2f,
-					BrushRadius = operation.Shape.BrushRadius,
-					BrushStrength = 10f,
-					Square = operation.Shape.Square,
-					Channel = channel,
-					MaterialSwatch = planned.Material,
-					SwatchIndex = planned.Material,
-					CliffSwatchIndex = channel == PaintChannel.Cliff ? planned.Material : 0,
-					CellX = Math.Clamp(operation.CenterX - operation.Shape.HalfSpan, 0, width - 1),
-					CellZ = Math.Clamp(operation.CenterZ - operation.Shape.HalfSpan, 0, depth - 1),
-					CellWidth = Math.Max(1, operation.Shape.HalfSpan * 2),
-					CellDepth = Math.Max(1, operation.Shape.HalfSpan * 2),
-					WorldX = worldX,
-					WorldY = SampleCurrentHeight(context, worldX, worldZ),
-					WorldZ = worldZ,
-					Sequence = NextSequence(context)
-				});
+				context.CliffMatchCount++;
 			}
 		}
 
-		if (outlineEdits.Count > 0)
+		BuildExactBlockPaintPass(context);
+		context.GroundMatchCount = 0;
+		context.CliffMatchCount = 0;
+		for (int vertex = 0; vertex < context.VertexCount; vertex++)
 		{
-			SortAndExecutePaintUniform(context, outlineEdits, covered, covered);
-		}
-
-		if (IsPaintMatchSufficient(context, channel))
-		{
-			return;
-		}
-
-		var pendingFloods = new List<int>();
-		for (int plannedIndex = 0; plannedIndex < plannedComponents.Count; plannedIndex++)
-		{
-			if (plannedComponents[plannedIndex].FloodClickVertex >= 0)
+			if (context.CurrentGround[vertex] == context.TargetGround[vertex])
 			{
-				pendingFloods.Add(plannedIndex);
-			}
-		}
-
-		while (pendingFloods.Count > 0 && !IsPaintMatchSufficient(context, channel))
-		{
-			int bestPendingIndex = 0;
-			if (context.Cursor.HasState)
-			{
-				double bestDistance = double.MaxValue;
-				for (int pendingIndex = 0; pendingIndex < pendingFloods.Count; pendingIndex++)
-				{
-					var candidate = plannedComponents[pendingFloods[pendingIndex]];
-					int candidateClickX = candidate.FloodClickVertex % stride;
-					int candidateClickZ = candidate.FloodClickVertex / stride;
-					float candidateWorldX = (candidateClickX - width * 0.5f) * QuadSize;
-					float candidateWorldZ = (candidateClickZ - depth * 0.5f) * QuadSize;
-					double deltaX = candidateWorldX - context.Cursor.WorldX;
-					double deltaZ = candidateWorldZ - context.Cursor.WorldZ;
-					double distance = deltaX * deltaX + deltaZ * deltaZ;
-					if (distance < bestDistance)
-					{
-						bestDistance = distance;
-						bestPendingIndex = pendingIndex;
-					}
-				}
+				context.GroundMatchCount++;
 			}
 
-			var planned = plannedComponents[pendingFloods[bestPendingIndex]];
-			pendingFloods.RemoveAt(bestPendingIndex);
-			int minimumX = int.MaxValue;
-			int maximumX = int.MinValue;
-			int minimumZ = int.MaxValue;
-			int maximumZ = int.MinValue;
-			for (int nodeIndex = 0; nodeIndex < planned.Nodes.Count; nodeIndex++)
+			if (context.CurrentCliff[vertex] == context.TargetCliff[vertex])
 			{
-				int vertex = planned.Nodes[nodeIndex];
-				int vertexX = vertex % stride;
-				int vertexZ = vertex / stride;
-				minimumX = Math.Min(minimumX, vertexX);
-				maximumX = Math.Max(maximumX, vertexX);
-				minimumZ = Math.Min(minimumZ, vertexZ);
-				maximumZ = Math.Max(maximumZ, vertexZ);
-			}
-
-			int clickX = planned.FloodClickVertex % stride;
-			int clickZ = planned.FloodClickVertex / stride;
-			float clickWorldX = (clickX - width * 0.5f) * QuadSize;
-			float clickWorldZ = (clickZ - depth * 0.5f) * QuadSize;
-			var floodEdit = new PlannedEdit
-			{
-				Kind = EditKind.PaintFloodFill,
-				Tool = "FloodFill",
-				ToolFamily = "FloodFill",
-				BlockMode = false,
-				BlockLevelHeight = 2f,
-				BrushRadius = context.Cursor.BrushRadius,
-				BrushStrength = context.Cursor.BrushStrength,
-				Square = context.Cursor.Square,
-				Channel = channel,
-				MaterialSwatch = planned.Material,
-				SwatchIndex = planned.Material,
-				CliffSwatchIndex = channel == PaintChannel.Cliff ? planned.Material : 0,
-				CellX = minimumX,
-				CellZ = minimumZ,
-				CellWidth = maximumX - minimumX,
-				CellDepth = maximumZ - minimumZ,
-				WorldX = clickWorldX,
-				WorldY = context.CurrentHeights[planned.FloodClickVertex],
-				WorldZ = clickWorldZ,
-				Sequence = NextSequence(context)
-			};
-			TerrainTutorialPatch? floodPatch = ApplyPaintFloodFill(context, floodEdit, planned.Nodes, covered);
-			if (floodPatch == null)
-			{
-				continue;
-			}
-
-			EmitPatch(context, floodEdit, floodPatch);
-			UpdateCursor(context.Cursor, floodEdit);
-		}
-	}
-
-	private static void TryEnqueueOutlineComponentNeighbor(
-		int vertex,
-		int targetMaterial,
-		int[] currentMaterials,
-		int[] targetMaterials,
-		bool[] visible,
-		bool[] visited,
-		int[] mark,
-		int generation,
-		Queue<int> queue)
-	{
-		if (visited[vertex] || !visible[vertex] || currentMaterials[vertex] == targetMaterial || targetMaterials[vertex] != targetMaterial)
-		{
-			return;
-		}
-
-		visited[vertex] = true;
-		mark[vertex] = generation;
-		queue.Enqueue(vertex);
-	}
-
-	private static PaintFootprintMetrics MeasureBlockPaintFootprint(
-		BuildContext context,
-		PaintChannel channel,
-		float worldX,
-		float worldZ,
-		float brushRadiusValue,
-		bool square,
-		int swatch)
-	{
-		int[] currentMaterials = channel == PaintChannel.Ground ? context.CurrentGround : context.CurrentCliff;
-		int[] targetMaterials = channel == PaintChannel.Ground ? context.TargetGround : context.TargetCliff;
-		int brushRadius = Math.Max(1, (int)MathF.Round(brushRadiusValue));
-		float reach = brushRadius + 0.001f;
-		int minimumPaintX = Math.Clamp((int)MathF.Floor((worldX - brushRadius) / QuadSize + context.Width * 0.5f), 0, context.Width);
-		int maximumPaintX = Math.Clamp((int)MathF.Ceiling((worldX + brushRadius) / QuadSize + context.Width * 0.5f), 0, context.Width);
-		int minimumPaintZ = Math.Clamp((int)MathF.Floor((worldZ - brushRadius) / QuadSize + context.Depth * 0.5f), 0, context.Depth);
-		int maximumPaintZ = Math.Clamp((int)MathF.Ceiling((worldZ + brushRadius) / QuadSize + context.Depth * 0.5f), 0, context.Depth);
-		var metrics = new PaintFootprintMetrics();
-		float minimumHeight = float.MaxValue;
-		float maximumHeight = float.MinValue;
-		float heightSum = 0f;
-		float heightSquareSum = 0f;
-		for (int paintZ = minimumPaintZ; paintZ <= maximumPaintZ; paintZ++)
-		{
-			float nodeWorldZ = (paintZ - context.Depth * 0.5f) * QuadSize;
-			for (int paintX = minimumPaintX; paintX <= maximumPaintX; paintX++)
-			{
-				float nodeWorldX = (paintX - context.Width * 0.5f) * QuadSize;
-				bool inside = square
-					? MathF.Abs(nodeWorldX - worldX) <= reach && MathF.Abs(nodeWorldZ - worldZ) <= reach
-					: Distance(nodeWorldX - worldX, nodeWorldZ - worldZ) <= reach;
-				if (!inside)
-				{
-					continue;
-				}
-
-				int vertex = paintZ * context.Stride + paintX;
-				if (!IsVertexVisible(context, channel, vertex) || currentMaterials[vertex] == swatch)
-				{
-					continue;
-				}
-
-				metrics.Modified++;
-				if (targetMaterials[vertex] == swatch)
-				{
-					metrics.Gain++;
-				}
-				else
-				{
-					metrics.Spill++;
-				}
-
-				float height = context.CurrentHeights[vertex];
-				minimumHeight = MathF.Min(minimumHeight, height);
-				maximumHeight = MathF.Max(maximumHeight, height);
-				heightSum += height;
-				heightSquareSum += height * height;
-			}
-		}
-
-		if (metrics.Modified > 1)
-		{
-			float heightRange = maximumHeight - minimumHeight;
-			if (heightRange > PaintHeightVariationMinimumRange)
-			{
-				float meanHeight = heightSum / metrics.Modified;
-				float variance = MathF.Max(0f, heightSquareSum / metrics.Modified - meanHeight * meanHeight);
-				float standardDeviation = MathF.Sqrt(variance);
-				metrics.HeightVariation = MathF.Min(
-					PaintMaximumHeightVariation,
-					MathF.Max(heightRange / TerrainCellTierHeight, standardDeviation / (TerrainCellTierHeight * 0.5f)));
-			}
-		}
-
-		return metrics;
-	}
-
-	private static double ComputePaintSpillWeight(float brushRadius, float heightVariation)
-	{
-		float radiusFactor = Math.Clamp((brushRadius - 2f) / (LargeCursorBrushRadius - 2f), 0f, 1f);
-		double sizeWeight = PaintBaseSpillWeight + PaintLargeCursorSpillWeight * radiusFactor;
-		double heightWeight = 1.0 + PaintHeightVariationSpillWeight * heightVariation;
-		return sizeWeight * heightWeight;
-	}
-
-	private static bool IsPaintSpillAcceptable(in PaintFootprintMetrics metrics, float brushRadius)
-	{
-		if (metrics.Modified <= 0 || metrics.Gain <= 0)
-		{
-			return false;
-		}
-
-		if (metrics.Spill == 0)
-		{
-			return true;
-		}
-
-		double spillWeight = ComputePaintSpillWeight(brushRadius, metrics.HeightVariation);
-		return metrics.Gain > metrics.Spill * spillWeight;
-	}
-
-	private static double ComputePaintSelectionPenaltySeconds(in PaintFootprintMetrics metrics, float brushRadius)
-	{
-		if (metrics.Spill <= 0 || metrics.Gain <= 0)
-		{
-			return 0.0;
-		}
-
-		return metrics.Spill * ComputePaintSpillWeight(brushRadius, metrics.HeightVariation) * PaintSpillPenaltySecondsPerWeightedVertex;
-	}
-
-	private static float ComputeFloodFillHeightVariation(BuildContext context, List<int> component)
-	{
-		if (component.Count <= 1)
-		{
-			return 0f;
-		}
-
-		float minimumHeight = float.MaxValue;
-		float maximumHeight = float.MinValue;
-		float heightSum = 0f;
-		float heightSquareSum = 0f;
-		for (int componentIndex = 0; componentIndex < component.Count; componentIndex++)
-		{
-			float height = context.CurrentHeights[component[componentIndex]];
-			minimumHeight = MathF.Min(minimumHeight, height);
-			maximumHeight = MathF.Max(maximumHeight, height);
-			heightSum += height;
-			heightSquareSum += height * height;
-		}
-
-		float heightRange = maximumHeight - minimumHeight;
-		if (heightRange <= PaintHeightVariationMinimumRange)
-		{
-			return 0f;
-		}
-
-		float meanHeight = heightSum / component.Count;
-		float variance = MathF.Max(0f, heightSquareSum / component.Count - meanHeight * meanHeight);
-		float standardDeviation = MathF.Sqrt(variance);
-		return MathF.Min(
-			PaintMaximumHeightVariation,
-			MathF.Max(heightRange / TerrainCellTierHeight, standardDeviation / (TerrainCellTierHeight * 0.5f)));
-	}
-
-	private static void TryApplyFloodFillCandidates(
-		BuildContext context,
-		PaintChannel channel,
-		bool[] covered,
-		int[] cursorSizes,
-		int minimumVertexCount)
-	{
-		int[] currentMaterials = channel == PaintChannel.Ground ? context.CurrentGround : context.CurrentCliff;
-		int[] targetMaterials = channel == PaintChannel.Ground ? context.TargetGround : context.TargetCliff;
-		bool isCliff = channel == PaintChannel.Cliff;
-		var queue = new Queue<int>();
-		int[] componentVertexTags = new int[context.VertexCount];
-		int componentTag = 0;
-		int safety = context.VertexCount + 1;
-		while (safety-- > 0)
-		{
-			PlannedEdit? bestEdit = null;
-			List<int>? bestComponent = null;
-			double bestCost = double.MaxValue;
-			int bestSequence = int.MaxValue;
-			var visited = new bool[context.VertexCount];
-			for (int startVertex = 0; startVertex < context.VertexCount; startVertex++)
-			{
-				if (visited[startVertex] || !IsVertexVisible(context, channel, startVertex))
-				{
-					continue;
-				}
-
-				int sourceMaterial = currentMaterials[startVertex];
-				var component = new List<int>();
-				var targetCounts = new Dictionary<int, int>();
-				queue.Clear();
-				queue.Enqueue(startVertex);
-				visited[startVertex] = true;
-				componentTag++;
-				componentVertexTags[startVertex] = componentTag;
-				int clickVertex = -1;
-				int clickBoundaryDistance = -1;
-				int startX = startVertex % context.Stride;
-				int startZ = startVertex / context.Stride;
-				int minX = startX;
-				int maxX = startX;
-				int minZ = startZ;
-				int maxZ = startZ;
-				while (queue.Count > 0)
-				{
-					int vertex = queue.Dequeue();
-					component.Add(vertex);
-					componentVertexTags[vertex] = componentTag;
-					int x = vertex % context.Stride;
-					int z = vertex / context.Stride;
-					minX = Math.Min(minX, x);
-					maxX = Math.Max(maxX, x);
-					minZ = Math.Min(minZ, z);
-					maxZ = Math.Max(maxZ, z);
-					int targetMaterial = targetMaterials[vertex];
-					IncrementCount(targetCounts, targetMaterial);
-					int boundaryDistance = GetFloodClickBoundaryDistance(context, vertex, isCliff);
-					if (boundaryDistance > clickBoundaryDistance)
-					{
-						clickBoundaryDistance = boundaryDistance;
-						clickVertex = vertex;
-					}
-
-					TryEnqueueFloodNeighbor(context, currentMaterials, isCliff, visited, queue, vertex, x - 1, z);
-					TryEnqueueFloodNeighbor(context, currentMaterials, isCliff, visited, queue, vertex, x + 1, z);
-					TryEnqueueFloodNeighbor(context, currentMaterials, isCliff, visited, queue, vertex, x, z - 1);
-					TryEnqueueFloodNeighbor(context, currentMaterials, isCliff, visited, queue, vertex, x, z + 1);
-				}
-
-				if (clickVertex < 0 || component.Count < FloodFillExactMinimumVertices || targetCounts.Count == 0)
-				{
-					continue;
-				}
-
-				int dominantMaterial = GetMajorityKey(targetCounts);
-				if (dominantMaterial == sourceMaterial)
-				{
-					continue;
-				}
-
-				int dominantCount = targetCounts[dominantMaterial];
-				int corruptCount = component.Count - dominantCount;
-				float floodHeightVariation = ComputeFloodFillHeightVariation(context, component);
-				double floodHeightWeight = 1.0 + PaintHeightVariationSpillWeight * floodHeightVariation;
-				if (dominantCount == 0 || corruptCount > dominantCount * FloodFillMaxCorruptionToCorrectRatio / floodHeightWeight)
-				{
-					continue;
-				}
-
-				bool walledByOtherTargets = true;
-				for (int componentIndex = 0; componentIndex < component.Count && walledByOtherTargets; componentIndex++)
-				{
-					int vertex = component[componentIndex];
-					int vertexX = vertex % context.Stride;
-					int vertexZ = vertex / context.Stride;
-					if (vertexX > 0)
-					{
-						int neighbor = vertex - 1;
-						walledByOtherTargets = componentVertexTags[neighbor] == componentTag || targetMaterials[neighbor] != dominantMaterial;
-					}
-
-					if (walledByOtherTargets && vertexX < context.Width)
-					{
-						int neighbor = vertex + 1;
-						walledByOtherTargets = componentVertexTags[neighbor] == componentTag || targetMaterials[neighbor] != dominantMaterial;
-					}
-
-					if (walledByOtherTargets && vertexZ > 0)
-					{
-						int neighbor = vertex - context.Stride;
-						walledByOtherTargets = componentVertexTags[neighbor] == componentTag || targetMaterials[neighbor] != dominantMaterial;
-					}
-
-					if (walledByOtherTargets && vertexZ < context.Depth)
-					{
-						int neighbor = vertex + context.Stride;
-						walledByOtherTargets = componentVertexTags[neighbor] == componentTag || targetMaterials[neighbor] != dominantMaterial;
-					}
-				}
-
-				bool exactWalledComponent = corruptCount == 0 && walledByOtherTargets;
-				if (!exactWalledComponent)
-				{
-					if (component.Count < minimumVertexCount)
-					{
-						continue;
-					}
-
-					if (FloodFillAreaCloselyFitsCursor(context, component, minX, minZ, maxX, maxZ, cursorSizes))
-					{
-						continue;
-					}
-				}
-
-				int clickX = clickVertex % context.Stride;
-				int clickZ = clickVertex / context.Stride;
-				float worldX = (clickX - context.Width * 0.5f) * QuadSize;
-				float worldZ = (clickZ - context.Depth * 0.5f) * QuadSize;
-				var edit = new PlannedEdit
-				{
-					Kind = EditKind.PaintFloodFill,
-					Tool = "FloodFill",
-					ToolFamily = "FloodFill",
-					BlockMode = false,
-					BlockLevelHeight = 2f,
-					BrushRadius = context.Cursor.BrushRadius,
-					BrushStrength = context.Cursor.BrushStrength,
-					Square = context.Cursor.Square,
-					Channel = channel,
-					MaterialSwatch = dominantMaterial,
-					SwatchIndex = dominantMaterial,
-					CliffSwatchIndex = channel == PaintChannel.Cliff ? dominantMaterial : 0,
-					CellX = minX,
-					CellZ = minZ,
-					CellWidth = maxX - minX,
-					CellDepth = maxZ - minZ,
-					WorldX = worldX,
-					WorldY = context.CurrentHeights[clickVertex],
-					WorldZ = worldZ,
-					Sequence = NextSequence(context)
-				};
-				double cost = EstimateActionCostSeconds(context, context.Cursor, context.Timeline, edit, out _, out _);
-				if (cost < bestCost - 0.0001 || (Math.Abs(cost - bestCost) <= 0.0001 && edit.Sequence < bestSequence))
-				{
-					bestCost = cost;
-					bestSequence = edit.Sequence;
-					bestEdit = edit;
-					bestComponent = component;
-				}
-			}
-
-			if (bestEdit == null || bestComponent == null)
-			{
-				return;
-			}
-
-			TerrainTutorialPatch? patch = ApplyPaintFloodFill(context, bestEdit, bestComponent, covered);
-			if (patch == null)
-			{
-				continue;
-			}
-
-			EmitPatch(context, bestEdit, patch);
-			UpdateCursor(context.Cursor, bestEdit);
-		}
-	}
-
-	private static void TryEnqueueFloodNeighbor(
-		BuildContext context,
-		int[] currentMaterials,
-		bool isCliff,
-		bool[] visited,
-		Queue<int> queue,
-		int currentVertex,
-		int nextX,
-		int nextZ)
-	{
-		if (nextX < 0 || nextZ < 0 || nextX > context.Width || nextZ > context.Depth)
-		{
-			return;
-		}
-
-		int nextVertex = nextZ * context.Stride + nextX;
-		bool nextVisible = isCliff ? context.CliffVisible[nextVertex] : context.GroundVisible[nextVertex];
-		if (!nextVisible || visited[nextVertex] || currentMaterials[nextVertex] != currentMaterials[currentVertex])
-		{
-			return;
-		}
-
-		if (!isCliff && MathF.Abs(context.CurrentHeights[nextVertex] - context.CurrentHeights[currentVertex]) >= 1.0f)
-		{
-			return;
-		}
-
-		visited[nextVertex] = true;
-		queue.Enqueue(nextVertex);
-	}
-
-	private static int GetFloodClickBoundaryDistance(BuildContext context, int vertex, bool isCliff)
-	{
-		int vertexX = vertex % context.Stride;
-		int vertexZ = vertex / context.Stride;
-		int cellX = Math.Min(vertexX, context.Width - 1);
-		int cellZ = Math.Min(vertexZ, context.Depth - 1);
-		int nw = cellZ * context.Stride + cellX;
-		float hNw = context.CurrentHeights[nw];
-		float hNe = context.CurrentHeights[nw + 1];
-		float hSw = context.CurrentHeights[nw + context.Stride];
-		float hSe = context.CurrentHeights[nw + context.Stride + 1];
-		float maxH = MathF.Max(MathF.Max(hNw, hNe), MathF.Max(hSw, hSe));
-		float minH = MathF.Min(MathF.Min(hNw, hNe), MathF.Min(hSw, hSe));
-		bool cellIsCliff = maxH - minH > 1.5f;
-		if (cellIsCliff != isCliff)
-		{
-			return -1;
-		}
-
-		return Math.Min(Math.Min(cellX, context.Width - 1 - cellX), Math.Min(cellZ, context.Depth - 1 - cellZ));
-	}
-
-	private static bool FloodFillAreaCloselyFitsCursor(
-		BuildContext context,
-		List<int> component,
-		int minX,
-		int minZ,
-		int maxX,
-		int maxZ,
-		int[] cursorSizes)
-	{
-		int boundingWidth = maxX - minX + 1;
-		int boundingDepth = maxZ - minZ + 1;
-		for (int sizeIndex = 0; sizeIndex < cursorSizes.Length; sizeIndex++)
-		{
-			int size = cursorSizes[sizeIndex];
-			int maskSpan = size + 1;
-			if (boundingWidth > maskSpan || boundingDepth > maskSpan)
-			{
-				continue;
-			}
-
-			for (int shapeIndex = 0; shapeIndex < 2; shapeIndex++)
-			{
-				var candidate = new PlannedEdit
-				{
-					CellX = 0,
-					CellZ = 0,
-					CellWidth = size,
-					CellDepth = size,
-					Square = shapeIndex == 0
-				};
-				bool[] mask = BuildNodeMask(candidate);
-				int maskCount = 0;
-				for (int index = 0; index < mask.Length; index++)
-				{
-					if (mask[index])
-					{
-						maskCount++;
-					}
-				}
-
-				int maxOffsetX = maskSpan - boundingWidth;
-				int maxOffsetZ = maskSpan - boundingDepth;
-				for (int offsetZ = 0; offsetZ <= maxOffsetZ; offsetZ++)
-				{
-					for (int offsetX = 0; offsetX <= maxOffsetX; offsetX++)
-					{
-						int intersection = 0;
-						for (int index = 0; index < component.Count; index++)
-						{
-							int vertex = component[index];
-							int localX = vertex % context.Stride - minX + offsetX;
-							int localZ = vertex / context.Stride - minZ + offsetZ;
-							if (mask[localZ * maskSpan + localX])
-							{
-								intersection++;
-							}
-						}
-
-						float union = component.Count + maskCount - intersection;
-						float overlap = union > 0f ? intersection / union : 0f;
-						if (overlap >= FloodFillMaxCursorFitIoU)
-						{
-							return true;
-						}
-					}
-				}
-			}
-		}
-
-		return false;
-	}
-
-	private static TerrainTutorialPatch? ApplyPaintFloodFill(
-		BuildContext context,
-		PlannedEdit edit,
-		List<int> component,
-		bool[] covered)
-	{
-		int[] currentMaterials = edit.Channel == PaintChannel.Ground ? context.CurrentGround : context.CurrentCliff;
-		int[] targetMaterials = edit.Channel == PaintChannel.Ground ? context.TargetGround : context.TargetCliff;
-		bool changed = false;
-		for (int index = 0; index < component.Count; index++)
-		{
-			int vertex = component[index];
-			if (currentMaterials[vertex] == edit.MaterialSwatch)
-			{
-				continue;
-			}
-
-			bool matchedBefore = currentMaterials[vertex] == targetMaterials[vertex];
-			currentMaterials[vertex] = edit.MaterialSwatch;
-			bool matchedAfter = currentMaterials[vertex] == targetMaterials[vertex];
-			if (matchedBefore != matchedAfter)
-			{
-				if (edit.Channel == PaintChannel.Ground)
-				{
-					context.GroundMatchCount += matchedAfter ? 1 : -1;
-				}
-				else
-				{
-					context.CliffMatchCount += matchedAfter ? 1 : -1;
-				}
-			}
-
-			covered[vertex] = matchedAfter;
-			changed = true;
-		}
-
-		if (!changed)
-		{
-			return null;
-		}
-
-		int vertexWidth = edit.CellWidth + 1;
-		int vertexDepth = edit.CellDepth + 1;
-		var values = new int[vertexWidth * vertexDepth];
-		for (int localZ = 0; localZ < vertexDepth; localZ++)
-		{
-			int globalZ = edit.CellZ + localZ;
-			for (int localX = 0; localX < vertexWidth; localX++)
-			{
-				int globalVertex = globalZ * context.Stride + edit.CellX + localX;
-				values[localZ * vertexWidth + localX] = currentMaterials[globalVertex];
-			}
-		}
-
-		var patch = new TerrainTutorialPatch
-		{
-			CellX = edit.CellX,
-			CellZ = edit.CellZ,
-			CellWidth = edit.CellWidth,
-			CellDepth = edit.CellDepth
-		};
-		if (edit.Channel == PaintChannel.Ground)
-		{
-			patch.GroundMaterials = values;
-		}
-		else
-		{
-			patch.CliffMaterials = values;
-		}
-
-		return patch;
-	}
-
-	private static void BuildPaintRepair(BuildContext context, int fineSpan, bool[] groundCovered, bool[] cliffCovered)
-	{
-		int[] repairSizes = { Math.Max(2, fineSpan), 2, 1 };
-		for (int sizeIndex = 0; sizeIndex < repairSizes.Length; sizeIndex++)
-		{
-			bool groundDone = IsPaintMatchSufficient(context, PaintChannel.Ground);
-			bool cliffDone = IsPaintMatchSufficient(context, PaintChannel.Cliff);
-			if (groundDone && cliffDone)
-			{
-				return;
-			}
-
-			int size = repairSizes[sizeIndex];
-			var edits = new List<PlannedEdit>();
-			if (!groundDone)
-			{
-				CollectPaintRepairOps(context, PaintChannel.Ground, size, 0, edits);
-			}
-			if (!cliffDone)
-			{
-				CollectPaintRepairOps(context, PaintChannel.Cliff, size, context.DefaultCliff, edits);
-			}
-			SortAndExecutePaintUniform(context, edits, groundCovered, cliffCovered, true);
-			edits.Clear();
-			if (!IsPaintMatchSufficient(context, PaintChannel.Ground))
-			{
-				CollectPaintRepairOps(context, PaintChannel.Ground, size, -1, edits);
-			}
-			if (!IsPaintMatchSufficient(context, PaintChannel.Cliff))
-			{
-				CollectPaintRepairOps(context, PaintChannel.Cliff, size, -1, edits);
-			}
-			SortAndExecutePaintUniform(context, edits, groundCovered, cliffCovered, true);
-		}
-	}
-
-	private static void CollectPaintRepairOps(
-		BuildContext context,
-		PaintChannel channel,
-		int size,
-		int requiredSwatch,
-		List<PlannedEdit> edits)
-	{
-		int[] currentMaterials = channel == PaintChannel.Ground ? context.CurrentGround : context.CurrentCliff;
-		int[] targetMaterials = channel == PaintChannel.Ground ? context.TargetGround : context.TargetCliff;
-		int spanX = Math.Min(size, context.Width);
-		int spanZ = Math.Min(size, context.Depth);
-		int step = Math.Max(1, size / 2);
-		for (int rawZ = 0; rawZ < context.Depth; rawZ += step)
-		{
-			int cellZ = Math.Min(rawZ, context.Depth - spanZ);
-			for (int rawX = 0; rawX < context.Width; rawX += step)
-			{
-				int cellX = Math.Min(rawX, context.Width - spanX);
-				var candidate = new PlannedEdit
-				{
-					CellX = cellX,
-					CellZ = cellZ,
-					CellWidth = spanX,
-					CellDepth = spanZ,
-					Square = true
-				};
-				bool[] mask = BuildNodeMask(candidate);
-				int nodeWidth = spanX + 1;
-				int nodeHeight = spanZ + 1;
-				var counts = new Dictionary<int, int>();
-				int totalNodes = 0;
-				int mismatchBefore = 0;
-				float targetHeightSum = 0f;
-				bool hasMismatch = false;
-				for (int localZ = 0; localZ < nodeHeight; localZ++)
-				{
-					int globalZ = cellZ + localZ;
-					for (int localX = 0; localX < nodeWidth; localX++)
-					{
-						if (!mask[localZ * nodeWidth + localX])
-						{
-							continue;
-						}
-
-						int globalVertex = globalZ * context.Stride + cellX + localX;
-						if (!IsVertexVisible(context, channel, globalVertex))
-						{
-							continue;
-						}
-
-						int targetMaterial = targetMaterials[globalVertex];
-						totalNodes++;
-						targetHeightSum += context.TargetHeights[globalVertex];
-						if (counts.TryGetValue(targetMaterial, out int count))
-						{
-							counts[targetMaterial] = count + 1;
-						}
-						else
-						{
-							counts[targetMaterial] = 1;
-						}
-
-						if (currentMaterials[globalVertex] != targetMaterial)
-						{
-							mismatchBefore++;
-							hasMismatch = true;
-						}
-					}
-				}
-
-				if (!hasMismatch || totalNodes == 0 || counts.Count == 0)
-				{
-					continue;
-				}
-
-				int dominantMaterial = 0;
-				int dominantCount = -1;
-				foreach (KeyValuePair<int, int> pair in counts)
-				{
-					if (pair.Value > dominantCount || (pair.Value == dominantCount && pair.Key < dominantMaterial))
-					{
-						dominantMaterial = pair.Key;
-						dominantCount = pair.Value;
-					}
-				}
-
-				if (requiredSwatch >= 0 && dominantMaterial != requiredSwatch)
-				{
-					continue;
-				}
-
-				int mismatchAfter = totalNodes - dominantCount;
-				if (mismatchAfter >= mismatchBefore)
-				{
-					continue;
-				}
-
-				GetFootprintWorldCenter(context, cellX, cellZ, spanX, spanZ, out float worldX, out float worldZ);
-				PaintFootprintMetrics metrics = MeasureBlockPaintFootprint(context, channel, worldX, worldZ, size, true, dominantMaterial);
-				if (metrics.NetGain <= 0)
-				{
-					continue;
-				}
-
-				edits.Add(new PlannedEdit
-				{
-					Kind = EditKind.PaintUniform,
-					Tool = "PaintTexture",
-					ToolFamily = "PaintTexture",
-					BlockMode = true,
-					BrushRadius = size,
-					BrushStrength = 10f,
-					Square = true,
-					Channel = channel,
-					MaterialSwatch = dominantMaterial,
-					SwatchIndex = dominantMaterial,
-					CliffSwatchIndex = channel == PaintChannel.Cliff ? dominantMaterial : 0,
-					Gain = metrics.Gain,
-					Spill = metrics.Spill,
-					PaintHeightVariation = metrics.HeightVariation,
-					SelectionPenaltySeconds = ComputePaintSelectionPenaltySeconds(metrics, size),
-					CellX = cellX,
-					CellZ = cellZ,
-					CellWidth = spanX,
-					CellDepth = spanZ,
-					WorldX = worldX,
-					WorldY = targetHeightSum / totalNodes,
-					WorldZ = worldZ,
-					Sequence = NextSequence(context)
-				});
+				context.CliffMatchCount++;
 			}
 		}
 	}
-
-	private static void CollectPaintScaleOps(
-		BuildContext context,
-		PaintChannel channel,
-		int size,
-		bool square,
-		float threshold,
-		bool[] covered,
-		List<PlannedEdit> edits)
-	{
-		int[] currentMaterials = channel == PaintChannel.Ground ? context.CurrentGround : context.CurrentCliff;
-		int[] targetMaterials = channel == PaintChannel.Ground ? context.TargetGround : context.TargetCliff;
-		int spanX = Math.Min(size, context.Width);
-		int spanZ = Math.Min(size, context.Depth);
-		int step = Math.Max(1, size / 2);
-		for (int rawZ = 0; rawZ < context.Depth; rawZ += step)
-		{
-			int cellZ = Math.Min(rawZ, context.Depth - spanZ);
-			for (int rawX = 0; rawX < context.Width; rawX += step)
-			{
-				int cellX = Math.Min(rawX, context.Width - spanX);
-				var candidate = new PlannedEdit
-				{
-					CellX = cellX,
-					CellZ = cellZ,
-					CellWidth = spanX,
-					CellDepth = spanZ,
-					Square = square
-				};
-				bool[] mask = BuildNodeMask(candidate);
-				int nodeWidth = spanX + 1;
-				int nodeHeight = spanZ + 1;
-				var counts = new Dictionary<int, int>();
-				int totalNodes = 0;
-				float targetHeightSum = 0f;
-				for (int localZ = 0; localZ < nodeHeight; localZ++)
-				{
-					int globalZ = cellZ + localZ;
-					for (int localX = 0; localX < nodeWidth; localX++)
-					{
-						if (!mask[localZ * nodeWidth + localX])
-						{
-							continue;
-						}
-
-						int globalVertex = globalZ * context.Stride + cellX + localX;
-						if (!IsVertexVisible(context, channel, globalVertex))
-						{
-							continue;
-						}
-
-						int targetMaterial = targetMaterials[globalVertex];
-						totalNodes++;
-						targetHeightSum += context.TargetHeights[globalVertex];
-						if (counts.TryGetValue(targetMaterial, out int count))
-						{
-							counts[targetMaterial] = count + 1;
-						}
-						else
-						{
-							counts[targetMaterial] = 1;
-						}
-					}
-				}
-
-				if (totalNodes == 0 || counts.Count == 0)
-				{
-					continue;
-				}
-
-				int dominantMaterial = 0;
-				int dominantCount = -1;
-				foreach (KeyValuePair<int, int> pair in counts)
-				{
-					if (pair.Value > dominantCount || (pair.Value == dominantCount && pair.Key < dominantMaterial))
-					{
-						dominantMaterial = pair.Key;
-						dominantCount = pair.Value;
-					}
-				}
-
-				if (dominantCount < (int)MathF.Ceiling(totalNodes * threshold))
-				{
-					continue;
-				}
-
-				bool hasUncovered = false;
-				for (int localZ = 0; localZ < nodeHeight && !hasUncovered; localZ++)
-				{
-					int globalZ = cellZ + localZ;
-					for (int localX = 0; localX < nodeWidth; localX++)
-					{
-						if (!mask[localZ * nodeWidth + localX])
-						{
-							continue;
-						}
-
-						int globalVertex = globalZ * context.Stride + cellX + localX;
-						if (IsVertexVisible(context, channel, globalVertex)
-						    && targetMaterials[globalVertex] == dominantMaterial
-						    && currentMaterials[globalVertex] != dominantMaterial)
-						{
-							hasUncovered = true;
-							break;
-						}
-					}
-				}
-
-				if (!hasUncovered)
-				{
-					continue;
-				}
-
-				GetFootprintWorldCenter(context, cellX, cellZ, spanX, spanZ, out float worldX, out float worldZ);
-				PaintFootprintMetrics metrics = MeasureBlockPaintFootprint(context, channel, worldX, worldZ, size, square, dominantMaterial);
-				if (metrics.NetGain <= 0)
-				{
-					continue;
-				}
-
-				var edit = new PlannedEdit
-				{
-					Kind = EditKind.PaintUniform,
-					Tool = "PaintTexture",
-					ToolFamily = "PaintTexture",
-					BlockMode = true,
-					BrushRadius = size,
-					BrushStrength = 10f,
-					Square = square,
-					Channel = channel,
-					MaterialSwatch = dominantMaterial,
-					SwatchIndex = dominantMaterial,
-					CliffSwatchIndex = channel == PaintChannel.Cliff ? dominantMaterial : 0,
-					Gain = metrics.Gain,
-					Spill = metrics.Spill,
-					PaintHeightVariation = metrics.HeightVariation,
-					SelectionPenaltySeconds = ComputePaintSelectionPenaltySeconds(metrics, size),
-					CellX = cellX,
-					CellZ = cellZ,
-					CellWidth = spanX,
-					CellDepth = spanZ,
-					WorldX = worldX,
-					WorldY = targetHeightSum / totalNodes,
-					WorldZ = worldZ,
-					Sequence = NextSequence(context)
-				};
-				edits.Add(edit);
-			}
-		}
-	}
-
-
-	private static int GetMajorityKey(Dictionary<int, int> counts)
-	{
-		int dominantKey = 0;
-		int dominantCount = -1;
-		foreach (KeyValuePair<int, int> pair in counts)
-		{
-			if (pair.Value > dominantCount || (pair.Value == dominantCount && pair.Key < dominantKey))
-			{
-				dominantKey = pair.Key;
-				dominantCount = pair.Value;
-			}
-		}
-
-		return dominantKey;
-	}
-
-	private static void SortAndExecutePaintUniform(BuildContext context, List<PlannedEdit> edits, bool[] groundCovered, bool[] cliffCovered, bool allowRecoverySpill = false)
-	{
-		if (edits.Count == 0)
-		{
-			return;
-		}
-
-		List<PlannedEdit> sorted = SortEdits(context, edits);
-		foreach (PlannedEdit edit in sorted)
-		{
-			if (IsPaintMatchSufficient(context, edit.Channel))
-			{
-				continue;
-			}
-
-			bool[] covered = edit.Channel == PaintChannel.Ground ? groundCovered : cliffCovered;
-			TerrainTutorialPatch? patch = ApplyPaintUniform(context, edit, covered, allowRecoverySpill);
-			if (patch == null)
-			{
-				continue;
-			}
-
-			EmitPatch(context, edit, patch);
-			UpdateCursor(context.Cursor, edit);
-		}
-	}
-
-
-	private static TerrainTutorialPatch? ApplyPaintUniform(BuildContext context, PlannedEdit edit, bool[] covered, bool allowRecoverySpill = false)
-	{
-		return ApplyBlockPaintTool(context, edit, covered, true, allowRecoverySpill);
-	}
-
-
 
 	private static void BuildProps(BuildContext context)
 	{
@@ -2027,12 +535,13 @@ public static partial class TerrainTutorialPlanner
 		if (edit != null)
 		{
 			EstimateActionCostSeconds(context, context.Cursor, context.Timeline, edit, out _, out ActionCostBreakdown breakdown);
-			context.EstimatedVideoSeconds += breakdown.TotalSeconds;
-			context.EstimatedScheduleSeconds += breakdown.ScheduleSeconds;
-			context.EstimatedCursorGlideSeconds += breakdown.CursorGlideSeconds;
-			context.EstimatedUxPointerSeconds += breakdown.UxPointerSeconds;
-			context.EstimatedCameraPanSeconds += breakdown.CameraPanSeconds;
-			context.EstimatedCameraZoomSeconds += breakdown.CameraZoomSeconds;
+			double playbackScale = 1.0 / context.PlaybackSpeed;
+			context.EstimatedVideoSeconds += breakdown.TotalSeconds * playbackScale;
+			context.EstimatedScheduleSeconds += breakdown.ScheduleSeconds * playbackScale;
+			context.EstimatedCursorGlideSeconds += breakdown.CursorGlideSeconds * playbackScale;
+			context.EstimatedUxPointerSeconds += breakdown.UxPointerSeconds * playbackScale;
+			context.EstimatedCameraPanSeconds += breakdown.CameraPanSeconds * playbackScale;
+			context.EstimatedCameraZoomSeconds += breakdown.CameraZoomSeconds * playbackScale;
 			context.PlannedUxAdjustmentCount += breakdown.UxAdjustments;
 			context.PlannedHotkeyAdjustmentCount += breakdown.HotkeyAdjustments;
 		}
@@ -2153,6 +662,11 @@ public static partial class TerrainTutorialPlanner
 			{
 				target.CliffSwatchIndex = rawEvent.CliffSwatchIndex;
 			}
+
+			if (!string.IsNullOrEmpty(rawEvent.PaintChannel))
+			{
+				target.PaintChannel = rawEvent.PaintChannel;
+			}
 		}
 		else if (rawEvent.Tool == "HeightFill")
 		{
@@ -2165,11 +679,6 @@ public static partial class TerrainTutorialPlanner
 		}
 		else if (rawEvent.Tool == "Water")
 		{
-			target.BlockMode = false;
-			target.BlockLevelHeight = 2f;
-			target.BrushRadius = rawEvent.BrushRadius;
-			target.BrushStrength = rawEvent.BrushStrength;
-			target.Square = rawEvent.Square;
 			if (rawEvent.WaterProfileIndex >= 0)
 			{
 				target.WaterProfileIndex = rawEvent.WaterProfileIndex;
@@ -2275,10 +784,12 @@ public static partial class TerrainTutorialPlanner
 			if (edit.Channel == PaintChannel.Ground)
 			{
 				target.GroundSwatchIndex = edit.MaterialSwatch;
+				target.PaintChannel = "Ground";
 			}
 			else
 			{
 				target.CliffSwatchIndex = edit.MaterialSwatch;
+				target.PaintChannel = "Cliff";
 			}
 		}
 		else if (edit.Tool == "HeightFill")
@@ -2292,11 +803,6 @@ public static partial class TerrainTutorialPlanner
 		}
 		else if (edit.Tool == "Water")
 		{
-			target.BlockMode = false;
-			target.BlockLevelHeight = 2f;
-			target.BrushRadius = edit.BrushRadius;
-			target.BrushStrength = edit.BrushStrength;
-			target.Square = edit.Square;
 			if (edit.SwatchIndex >= 0)
 			{
 				target.WaterProfileIndex = edit.SwatchIndex;
@@ -2779,11 +1285,10 @@ public static partial class TerrainTutorialPlanner
 				}
 
 				double cost = EstimateActionCostSeconds(context, workingCursor, workingTimeline, edits[index], out TimelineSimulation candidateTimeline, out _);
-				double selectionCost = cost + Math.Max(0.0, edits[index].SelectionPenaltySeconds);
-				if (selectionCost < bestCost - 0.0001 || (Math.Abs(selectionCost - bestCost) <= 0.0001 && edits[index].Sequence < bestSequence))
+				if (cost < bestCost - 0.0001 || (Math.Abs(cost - bestCost) <= 0.0001 && edits[index].Sequence < bestSequence))
 				{
 					bestIndex = index;
-					bestCost = selectionCost;
+					bestCost = cost;
 					bestSequence = edits[index].Sequence;
 					bestTimeline = candidateTimeline;
 				}
@@ -2883,7 +1388,7 @@ public static partial class TerrainTutorialPlanner
 			? Math.Max(context.ActionDuration, WaterBasinDelaySeconds)
 			: context.ActionDuration;
 		double authoredSeconds = simulation.Time - transitionStartTime + rawEventDuration;
-		double scheduleSeconds = authoredSeconds / context.PlaybackSpeed;
+		double scheduleSeconds = authoredSeconds;
 		float startZoomHeight = ComputeCursorZoomHeight(context, timelineBefore.Config.BrushRadius);
 		float endZoomHeight = ComputeCursorZoomHeight(context, simulation.Config.BrushRadius);
 		double zoomSeconds = EstimateCameraZoomSeconds(startZoomHeight, endZoomHeight);
@@ -3005,54 +1510,4 @@ public static partial class TerrainTutorialPlanner
 		return Math.Max(1.0, speed);
 	}
 
-	private static bool[] BuildNodeMask(PlannedEdit edit)
-	{
-		int nodeWidth = edit.CellWidth + 1;
-		int nodeHeight = edit.CellDepth + 1;
-		var mask = new bool[nodeWidth * nodeHeight];
-		float centerCellX = edit.CellX + edit.CellWidth * 0.5f;
-		float centerCellZ = edit.CellZ + edit.CellDepth * 0.5f;
-		float radiusX = MathF.Max(0.5f, edit.CellWidth * 0.5f);
-		float radiusZ = MathF.Max(0.5f, edit.CellDepth * 0.5f);
-		for (int cellZ = 0; cellZ < edit.CellDepth; cellZ++)
-		{
-			int globalZ = edit.CellZ + cellZ;
-			for (int cellX = 0; cellX < edit.CellWidth; cellX++)
-			{
-				int globalX = edit.CellX + cellX;
-				bool inside = true;
-				if (!edit.Square)
-				{
-					float dx = (globalX + 0.5f - centerCellX) / radiusX;
-					float dz = (globalZ + 0.5f - centerCellZ) / radiusZ;
-					inside = dx * dx + dz * dz <= 1.05f;
-				}
-
-				if (!inside)
-				{
-					continue;
-				}
-
-				mask[cellZ * nodeWidth + cellX] = true;
-				mask[cellZ * nodeWidth + cellX + 1] = true;
-				mask[(cellZ + 1) * nodeWidth + cellX] = true;
-				mask[(cellZ + 1) * nodeWidth + cellX + 1] = true;
-			}
-		}
-
-		return mask;
-	}
-
-	private static void GetFootprintWorldCenter(
-		BuildContext context,
-		int cellX,
-		int cellZ,
-		int cellWidth,
-		int cellDepth,
-		out float worldX,
-		out float worldZ)
-	{
-		worldX = (cellX + cellWidth * 0.5f - context.Width * 0.5f) * QuadSize;
-		worldZ = (cellZ + cellDepth * 0.5f - context.Depth * 0.5f) * QuadSize;
-	}
 }

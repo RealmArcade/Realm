@@ -124,7 +124,15 @@ public static class TerrainTutorialVerifier
 				continue;
 			}
 
-			if (!targetWater || MathF.Abs(target.WaterSurfaceHeights[index] - start.WaterSurfaceHeights[index]) <= 0.06f)
+			if (!targetWater)
+			{
+				matched++;
+				continue;
+			}
+
+			float targetField = target.WaterSurfaceHeights[index] > 0.001f ? target.WaterSurfaceHeights[index] : 0.9f;
+			float startField = start.WaterSurfaceHeights[index] > 0.001f ? start.WaterSurfaceHeights[index] : 0.9f;
+			if (MathF.Abs(targetField - startField) <= 0.06f)
 			{
 				matched++;
 			}

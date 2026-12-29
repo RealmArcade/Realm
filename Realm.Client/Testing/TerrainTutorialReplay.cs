@@ -480,14 +480,14 @@ public partial class TerrainTutorialReplay : Node
 		CameraControl? camera = GameContext.Host?.MainCamera;
 		if (camera != null)
 		{
-			AdvanceReplayCameraZoom(camera, realDeltaSeconds);
+			AdvanceReplayCameraZoom(camera, deltaSeconds);
 		}
 
 		if (_eventIndex < _replay.Events.Count)
 		{
 			TerrainTutorialEvent nextEvent = _replay.Events[_eventIndex];
 			bool waitingForCamera = IsWorldTargetEvent(nextEvent)
-				&& !EnsureWorldTargetVisible(nextEvent, realDeltaSeconds, allowPan: true);
+				&& !EnsureWorldTargetVisible(nextEvent, deltaSeconds, allowPan: true);
 			if (waitingForCamera)
 			{
 				bool zoomOrSettleActive = camera != null
@@ -509,7 +509,7 @@ public partial class TerrainTutorialReplay : Node
 			else
 			{
 				Vector2 targetScreen = ResolveEventTargetScreen(nextEvent);
-				bool pointerArrived = UpdatePointerGlide(targetScreen, realDeltaSeconds);
+				bool pointerArrived = UpdatePointerGlide(targetScreen, deltaSeconds);
 				_elapsed += delta * _playbackSpeed;
 				if (!pointerArrived && _elapsed > nextEvent.Time)
 				{
@@ -521,7 +521,7 @@ public partial class TerrainTutorialReplay : Node
 				{
 					TerrainTutorialEvent currentEvent = _replay.Events[_eventIndex];
 					if (IsWorldTargetEvent(currentEvent)
-					    && !EnsureWorldTargetVisible(currentEvent, realDeltaSeconds, allowPan: false))
+					    && !EnsureWorldTargetVisible(currentEvent, deltaSeconds, allowPan: false))
 					{
 						break;
 					}
@@ -553,7 +553,7 @@ public partial class TerrainTutorialReplay : Node
 
 					TerrainTutorialEvent followingEvent = _replay.Events[_eventIndex];
 					if (IsWorldTargetEvent(followingEvent)
-					    && !EnsureWorldTargetVisible(followingEvent, realDeltaSeconds, allowPan: false))
+					    && !EnsureWorldTargetVisible(followingEvent, deltaSeconds, allowPan: false))
 					{
 						break;
 					}
@@ -609,7 +609,7 @@ public partial class TerrainTutorialReplay : Node
 		while (_pointerGlideActive)
 		{
 			await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-			float frameDelta = _lastProcessDelta > 0f ? _lastProcessDelta : 1f / 60f;
+			float frameDelta = (_lastProcessDelta > 0f ? _lastProcessDelta : 1f / 60f) * (float)_playbackSpeed;
 			UpdatePointerGlide(_pointerGlideTo, frameDelta);
 			if (_overlay != null)
 			{
@@ -633,7 +633,7 @@ public partial class TerrainTutorialReplay : Node
 
 		if (_playing)
 		{
-			_measuredPointerGlideSeconds += deltaSeconds;
+			_measuredPointerGlideSeconds += deltaSeconds / Math.Max(0.0001, _playbackSpeed);
 		}
 
 		_pointerGlideElapsed += deltaSeconds;
