@@ -108,6 +108,10 @@ public static class MapGlbOptimization
 		GameLog.LogToConsole($"[MapGlbOptimization] GLB asset '{fileName}' is missing realm_optimize_completed extras. Optimizing into workspace...");
 
 		glbBytes = ExtractAndStripAnimations(workspacePath, glbPath, fileName, glbBytes);
+		if (GlbSizeNormalizer.TryNormalizeToTargetSize(glbBytes, GlbSizeNormalizer.DefaultTargetSizeMeters, out byte[] normalizedGlbBytes))
+		{
+			glbBytes = normalizedGlbBytes;
+		}
 
 		return PerformGlbOptimization(glbPath, workspacePath, fileName, glbBytes, optimizer, options, lastWrite);
 	}
@@ -292,6 +296,10 @@ public static class MapGlbOptimization
 		GameLog.LogToConsole($"[MapGlbOptimization] GLB asset '{fileName}' ({index + 1}/{count}) is missing realm_optimize_completed extras. Optimizing into workspace...");
 
 		glbBytes = ExtractAndStripAnimations(workspacePath, glbPath, fileName, glbBytes);
+		if (GlbSizeNormalizer.TryNormalizeToTargetSize(glbBytes, GlbSizeNormalizer.DefaultTargetSizeMeters, out byte[] normalizedGlbBytes))
+		{
+			glbBytes = normalizedGlbBytes;
+		}
 
 		return TryOptimizeAndSaveGlb(workspacePath, glbPath, fileName, glbBytes, lastWrite, optimizer, options);
 	}

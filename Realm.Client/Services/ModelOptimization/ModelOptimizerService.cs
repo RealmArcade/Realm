@@ -106,6 +106,11 @@ public class ModelOptimizerService
 
 	public OptimizationResult OptimizeAndImportGlbDirect(byte[] glbBytes, int maxTextureResolution = 1024, float creaseAngleDegrees = GlbMeshSmoother.DefaultCreaseAngleDegrees, float allowedPixelError = 1.5f, bool forceReDecimate = false)
 	{
+		if (GlbSizeNormalizer.TryNormalizeToTargetSize(glbBytes, GlbSizeNormalizer.DefaultTargetSizeMeters, out byte[] normalizedGlbBytes))
+		{
+			glbBytes = normalizedGlbBytes;
+		}
+
 		var options = new OptimizationOptions
 		{
 			MaxTextureResolution = maxTextureResolution,

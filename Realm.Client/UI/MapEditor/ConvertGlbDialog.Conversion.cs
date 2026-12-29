@@ -239,11 +239,11 @@ public partial class ConvertGlbDialog
 
 		string fileName = Path.GetFileName(resultPath);
 		string subCategory = GetSubCategoryForApply();
-		float defaultScale = GetDefaultScaleForSubCategory(subCategory);
+		(float defaultScale, float collisionRadius) = ModelImportNormalization.CalculateDefaultPlacement(resultPath, subCategory);
 
 		try
 		{
-			CalculateAndSaveMetadata(resultPath, fileName, subCategory, defaultScale);
+			CalculateAndSaveMetadata(resultPath, fileName, subCategory, defaultScale, collisionRadius);
 		}
 		catch (Exception ex)
 		{

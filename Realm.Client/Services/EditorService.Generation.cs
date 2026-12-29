@@ -128,7 +128,8 @@ public partial class EditorService
 			["style"] = resolvedStyles,
 			["gender"] = resolvedGenders
 		};
-		List<string> prompts = ReferencePromptBuilder.Expand(kind, subject, selections, randomizeOrder: true, teamColorMask: teamColorMask)
+		string resolvedSubject = ReferencePromptBuilder.ResolveSubject(kind, subject);
+		List<string> prompts = ReferencePromptBuilder.Expand(kind, resolvedSubject, selections, randomizeOrder: true, teamColorMask: teamColorMask)
 			.Select(prompt => prompt.Trim())
 			.Where(prompt => prompt.Length > 0)
 			.ToList();
@@ -152,7 +153,10 @@ public partial class EditorService
 			workspacePath,
 			mapName,
 			kind,
-			prompts,
+			[resolvedSubject],
+			selections,
+			teamColorMask,
+			ReferencePromptBuilder.DefaultTeamColorHex,
 			riggedHumanoid: true,
 			width: 1024,
 			height: 1024,

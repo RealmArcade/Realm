@@ -13,6 +13,7 @@ public static class WorkflowIntermediateStore
 	public const string MeshExtension = ".rmesh";
 	public const string AudioExtension = ".raud";
 	public const string AnimationExtension = ".ranim";
+	private const string ComfyOutputSourcesSuffix = ".comfy_sources";
 	public static readonly string[] ProprietaryExtensions = [ImageExtension, MeshExtension, AudioExtension, AnimationExtension];
 
 	public static bool IsProprietaryExtension(string? extension)
@@ -39,7 +40,53 @@ public static class WorkflowIntermediateStore
 		if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path)) return;
 		try
 		{
+			foreach (string sourcesPath in Directory.EnumerateFiles(path, "*" + ComfyOutputSourcesSuffix))
+			{
+				CleanupComfyOutputSourcesFile(sourcesPath);
+			}
+		}
+		catch
+		{
+		}
+		try
+		{
 			Directory.Delete(path, true);
+		}
+		catch
+		{
+		}
+	}
+
+	public static void CleanupComfyOutputSources(string generatedOutputPath)
+	{
+		if (string.IsNullOrWhiteSpace(generatedOutputPath)) return;
+		CleanupComfyOutputSourcesFile(generatedOutputPath + ComfyOutputSourcesSuffix);
+	}
+
+	private static void CleanupComfyOutputSourcesFile(string sourcesFilePath)
+	{
+		if (!File.Exists(sourcesFilePath)) return;
+		try
+		{
+			foreach (string line in File.ReadAllLines(sourcesFilePath))
+			{
+				string sourcePath = line.Trim();
+				if (sourcePath.Length == 0) continue;
+				try
+				{
+					File.Delete(sourcePath);
+				}
+				catch
+				{
+				}
+			}
+		}
+		catch
+		{
+		}
+		try
+		{
+			File.Delete(sourcesFilePath);
 		}
 		catch
 		{
@@ -87,7 +134,9 @@ public static class WorkflowIntermediateStore
 				return new GenerationResult(false, Error: $"Could not decode image: {rawImagePath}");
 			}
 
-			return StoreImageBitmap(bitmap, outputRtexPath);
+			GenerationResult storeResult = StoreImageBitmap(bitmap, outputRtexPath);
+			if (storeResult.Success) CleanupComfyOutputSources(rawImagePath);
+			return storeResult;
 		}
 		catch (Exception ex)
 		{
@@ -239,6 +288,11 @@ public static class WorkflowIntermediateStore
 				return new GenerationResult(false, Error: $"Mesh output is not a GLB file: {rawGlbPath}");
 			}
 
+			if (GlbSizeNormalizer.TryNormalizeToTargetSize(glbBytes, GlbSizeNormalizer.DefaultTargetSizeMeters, out byte[] normalizedGlbBytes))
+			{
+				glbBytes = normalizedGlbBytes;
+			}
+
 			var metadata = new JsonObject
 			{
 				["format"] = RmeshFile.Format,
@@ -248,6 +302,7 @@ public static class WorkflowIntermediateStore
 			};
 			byte[] rmeshBytes = RmeshFile.Build(metadata.ToJsonString(), glbBytes, compressed: true);
 			AtomicFileWriter.WriteAllBytes(outputRmeshPath, rmeshBytes);
+			CleanupComfyOutputSources(rawGlbPath);
 			return new GenerationResult(true, outputRmeshPath);
 		}
 		catch (Exception ex)
@@ -302,6 +357,7 @@ public static class WorkflowIntermediateStore
 				return new GenerationResult(false, Error: string.IsNullOrWhiteSpace(result.ErrorMessage) ? "Audio conversion failed." : result.ErrorMessage);
 			}
 
+			CleanupComfyOutputSources(rawAudioPath);
 			return new GenerationResult(true, outputRaudPath);
 		}
 		catch (Exception ex)

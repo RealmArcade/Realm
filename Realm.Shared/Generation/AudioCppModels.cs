@@ -1,4 +1,5 @@
 using System.Globalization;
+using Realm.Shared.Generation.Workflows;
 
 namespace Realm.Shared.Generation;
 
@@ -83,6 +84,7 @@ public static class StableAudio3Model
 				return new GenerationResult(false, Error: $"Output audio was not created: {fullOutputPath}");
 			}
 
+			WorkflowIntermediateStore.CleanupComfyOutputSources(fullOutputPath);
 			return new GenerationResult(true, fullOutputPath);
 		}
 		catch (Exception ex)
@@ -152,6 +154,7 @@ public static class Qwen3TtsModel
 				return new GenerationResult(false, Error: $"Output speech was not created: {fullOutputPath}");
 			}
 
+			WorkflowIntermediateStore.CleanupComfyOutputSources(fullOutputPath);
 			return new GenerationResult(true, fullOutputPath);
 		}
 		catch (Exception ex)

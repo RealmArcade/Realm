@@ -440,8 +440,8 @@ public partial class AiAssetWorkflowDialog
 		_lblQueueDetailProgress.Text = BuildQueueItemProgressText(item);
 
 		string assetSignature = string.Join("|", item.Versions.Select(version => $"{version.VersionId}:{version.Stage}:{version.OutputPath}"));
-		item.Options.TryGetValue("FinalPrompt", out string? storedFinalPrompt);
-		string finalPrompt = storedFinalPrompt ?? string.Empty;
+		item.Options.TryGetValue("EnhancedPrompt", out string? storedEnhancedPrompt);
+		string enhancedPrompt = storedEnhancedPrompt ?? string.Empty;
 		item.Options.TryGetValue("InputMode", out string? storedInputMode);
 		bool usedSourceImage = string.Equals(storedInputMode, "source", StringComparison.Ordinal)
 			|| item.Versions.Any(version => string.Equals(version.Stage, AssetWorkflowService.ReferenceSourceStage, StringComparison.Ordinal));
@@ -454,7 +454,7 @@ public partial class AiAssetWorkflowDialog
 			}
 			originalPrompt = storedPrompt ?? string.Empty;
 		}
-		assetSignature += $"#{originalPrompt}#{finalPrompt}";
+		assetSignature += $"#{originalPrompt}#{enhancedPrompt}";
 		string stepSignature = string.Join("|", item.Steps.Where(step => step.State != AssetWorkflowStepState.Succeeded).Select(step => $"{step.StepId}:{step.DisplayName}:{step.State}:{step.Error}:{step.StatusText}:{step.StartedUtc}:{step.FinishedUtc}"));
 		string detailSignature = $"{item.ItemId}##{item.IsCancelled}##{assetSignature}##{stepSignature}";
 		if (string.Equals(detailSignature, _lastQueueDetailSignature, StringComparison.Ordinal))
@@ -466,8 +466,8 @@ public partial class AiAssetWorkflowDialog
 
 		ClearChildren(_queueDetailAssets);
 		bool hasOriginalPrompt = !string.IsNullOrWhiteSpace(originalPrompt);
-		bool hasFinalPrompt = !string.IsNullOrWhiteSpace(finalPrompt);
-		if (item.Versions.Count == 0 && !hasOriginalPrompt && !hasFinalPrompt)
+		bool hasEnhancedPrompt = !string.IsNullOrWhiteSpace(enhancedPrompt);
+		if (item.Versions.Count == 0 && !hasOriginalPrompt && !hasEnhancedPrompt)
 		{
 			Label noneLabel = MakeLabel(TranslationServer.Translate("No assets generated yet."), 10, ColorTextMuted, "QueueDetailAssetsEmpty_Label");
 			_queueDetailAssets.AddChild(noneLabel);
@@ -490,7 +490,7 @@ public partial class AiAssetWorkflowDialog
 				promptLabel.TooltipText = originalPrompt;
 				promptRowBox.AddChild(promptLabel);
 			}
-			if (hasFinalPrompt)
+			if (hasEnhancedPrompt)
 			{
 				PanelContainer promptRow = CreatePanel("QueueAssetPrompt_Row_PanelContainer", CreatePlate(ColorOptionsBackground, ColorSubtleBorder, 1, 4, 6, 4));
 				promptRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -501,9 +501,9 @@ public partial class AiAssetWorkflowDialog
 				Label promptIcon = MakeIconLabel(UnicodeIcons.WAND_SPARKLES, 10, ColorAccentText, "QueueAssetPrompt_Icon_Label");
 				promptIcon.VerticalAlignment = VerticalAlignment.Center;
 				promptRowBox.AddChild(promptIcon);
-				Label promptLabel = MakeWrappedLabel(string.Format(TranslationServer.Translate("Upscaled Prompt: {0}"), finalPrompt), 10, ColorText, 0);
+				Label promptLabel = MakeWrappedLabel(string.Format(TranslationServer.Translate("Upscaled Prompt: {0}"), enhancedPrompt), 10, ColorText, 0);
 				promptLabel.Name = "QueueAssetPrompt_Label";
-				promptLabel.TooltipText = finalPrompt;
+				promptLabel.TooltipText = enhancedPrompt;
 				promptRowBox.AddChild(promptLabel);
 			}
 			foreach (WorkflowVersion version in item.Versions)
@@ -526,10 +526,6 @@ public partial class AiAssetWorkflowDialog
 				label.VerticalAlignment = VerticalAlignment.Center;
 				label.TooltipText = versionPath;
 				rowBox.AddChild(label);
-				Button openButton = MakeFlatButton($"QueueAsset_{version.VersionId}_Button", TranslationServer.Translate("Open"), 9, ColorAccentText, new Vector2(44, 22));
-				ApplySecondaryButtonStyle(openButton);
-				openButton.Pressed += () => RevealFileInFolder(versionPath);
-				rowBox.AddChild(openButton);
 			}
 		}
 

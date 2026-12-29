@@ -4,6 +4,7 @@ using System.IO;
 using Godot;
 using Realm.Client.Network;
 using Realm.Client.Utils;
+using Realm.Shared;
 using Realm.Shared.Distribution;
 using Realm.Shared.Metadata;
 
@@ -134,8 +135,13 @@ public class MapAssetImportService
 				return false;
 			}
 
-			RealmMetadataHelper.EnsureMetadata(destinationPath);
 			string extension = Path.GetExtension(destinationPath).ToLowerInvariant();
+			if (extension is ".rmesh" or ".glb")
+			{
+				GlbSizeNormalizer.TryNormalizeModelFile(destinationPath);
+			}
+
+			RealmMetadataHelper.EnsureMetadata(destinationPath);
 			registeredHash = RealmMetadataHelper.ComputeBlake3(File.ReadAllBytes(destinationPath), extension);
 			return true;
 		}

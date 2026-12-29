@@ -72,9 +72,9 @@ public static class ModelPackageCatalog
 	private static readonly ModelPackage GameAssetTexPackage = new(
 		GameAssetTexId,
 		"GameAsset-Tex 4B",
-		"Texture painting model for generated 3D meshes. Includes FLUX.2 Klein base 4B diffusion weights, the GameAsset-Tex LoRA and decoder, VAE, empty conditioning, and the ComfyUI runtime.",
+		"Texture painting model for generated 3D meshes. Includes NVFP4 FLUX.2 Klein diffusion weights, the GameAsset-Tex LoRA and decoder, VAE, empty conditioning, and the ComfyUI runtime.",
 		[
-			new ModelPackageFile("ultratex", ModelCatalog.GameAssetTexDiffusion, Gigabytes(7.2)),
+			new ModelPackageFile("flux2-klein-4b", ModelCatalog.Flux2KleinDiffusion, Gigabytes(2.3)),
 			new ModelPackageFile("ultratex", ModelCatalog.GameAssetTexLora, Gigabytes(1.4)),
 			new ModelPackageFile("ultratex", ModelCatalog.GameAssetTexDecoder, Gigabytes(0.1)),
 			new ModelPackageFile("ultratex", ModelCatalog.GameAssetTexEmptyConditioning, Megabyte),

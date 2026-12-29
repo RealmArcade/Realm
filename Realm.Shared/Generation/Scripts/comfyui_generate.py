@@ -159,6 +159,12 @@ def save_output(source: Path, destination: Path) -> Path:
     return destination
 
 
+def register_cleanup_source(source: Path, context: dict) -> None:
+    cleanup_file = Path(f"{context['output_arg']}.comfy_sources")
+    with cleanup_file.open("a", encoding="utf-8") as handle:
+        handle.write(str(source.resolve()) + "\n")
+
+
 def write_audio(source: Path, destination: Path) -> None:
     destination = destination.resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -202,8 +208,8 @@ def task_flux2(args, context: dict) -> Path:
     graph["guider"] = {"class_type": "CFGGuider", "inputs": {"model": ["unet", 0], "positive": ["positive", 0], "negative": ["negative", 0], "cfg": cfg}}
     entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
     source = find_output(entry, "save", context["output_dir"], context["run_id"], ".png")
+    register_cleanup_source(source, context)
     destination = save_output(source, Path(args.output))
-    source.unlink(missing_ok=True)
     return destination
 
 
@@ -239,8 +245,8 @@ def task_flux2_edit(args, context: dict) -> Path:
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
         source = find_output(entry, "save", context["output_dir"], context["run_id"], ".png")
+        register_cleanup_source(source, context)
         destination = save_output(source, Path(args.output))
-        source.unlink(missing_ok=True)
         return destination
     finally:
         (context["input_dir"] / input_name).unlink(missing_ok=True)
@@ -275,8 +281,8 @@ def task_flux2_photoreal(args, context: dict) -> Path:
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
         source = find_output(entry, "save", context["output_dir"], context["run_id"], ".png")
+        register_cleanup_source(source, context)
         destination = save_output(source, Path(args.output))
-        source.unlink(missing_ok=True)
         return destination
     finally:
         (context["input_dir"] / input_name).unlink(missing_ok=True)
@@ -299,15 +305,16 @@ def task_ben3(args, context: dict) -> Path:
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
         source = find_output(entry, "save", context["output_dir"], context["run_id"], ".png")
+        register_cleanup_source(source, context)
         destination = save_output(source, Path(args.output))
         if args.mask:
             mask_source = find_output(entry, "save_mask", context["output_dir"], context["run_id"], ".png")
+            register_cleanup_source(mask_source, context)
             from PIL import Image
             mask_destination = Path(args.mask).resolve()
             mask_destination.parent.mkdir(parents=True, exist_ok=True)
             with Image.open(mask_source) as image:
                 image.convert("L").save(mask_destination)
-            mask_source.unlink(missing_ok=True)
         return destination
     finally:
         (context["input_dir"] / input_name).unlink(missing_ok=True)
@@ -372,36 +379,43 @@ def task_trellis2(args, context: dict) -> Path:
             "latent_image": ["shape_stage", 2],
             "denoise": 1.0,
         }},
-        "upsample": {"class_type": "Trellis2UpsampleStage", "inputs": {
-            "positive": ["shape_stage", 0],
-            "negative": ["shape_stage", 1],
-            "shape_latent": ["shape_512", 0],
-            "vae": ["shape_vae", 0],
-            "target_resolution": args.target_resolution,
-        }},
-        "shape_1024": {"class_type": "KSampler", "inputs": {
-            "model": ["unet", 0],
-            "seed": seed,
-            "steps": args.shape_steps,
-            "cfg": 1.0,
-            "sampler_name": "euler",
-            "scheduler": "simple",
-            "positive": ["upsample", 0],
-            "negative": ["upsample", 1],
-            "latent_image": ["upsample", 2],
-            "denoise": 1.0,
-        }},
         "decode_shape": {"class_type": "VaeDecodeShapeTrellis", "inputs": {
-            "samples": ["shape_1024", 0],
+            "samples": ["shape_512", 0],
             "vae": ["shape_vae", 0],
         }},
-        "save": {"class_type": "SaveGLB", "inputs": {"mesh": ["decode_shape", 0], "filename_prefix": prefix}},
+        "fill_holes": {"class_type": "FillHoles", "inputs": {
+            "max_perimeter": 0.03,
+            "weld_epsilon_rel": 0.00001,
+            "max_vertices": 16,
+            "fill_chains": False,
+            "mesh": ["decode_shape", 0],
+        }},
+        "weld": {"class_type": "WeldVertices", "inputs": {
+            "epsilon_rel": 0.00001,
+            "epsilon_abs": 0.0,
+            "mesh": ["fill_holes", 0],
+        }},
+        "remesh": {"class_type": "RemeshMesh", "inputs": {
+            "resolution": 512,
+            "sign_mode": "udf",
+            "sign_mode.qef": False,
+            "sign_mode.drop_inverted_components": False,
+            "sign_mode.drop_enclosed_components": False,
+            "band": 1,
+            "project_back": 0.1,
+            "fix_poles": True,
+            "smooth_iters": 2,
+            "drop_small_components": 0.01,
+            "precluster_max_verts": 20000000,
+            "mesh": ["weld", 0],
+        }},
+        "save": {"class_type": "SaveGLB", "inputs": {"mesh": ["remesh", 0], "filename_prefix": prefix}},
     }
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
         source = find_output(entry, "save", context["output_dir"], context["run_id"], ".glb")
+        register_cleanup_source(source, context)
         destination = save_output(source, Path(args.output))
-        source.unlink(missing_ok=True)
         return destination
     finally:
         (context["input_dir"] / input_name).unlink(missing_ok=True)
@@ -450,8 +464,8 @@ def task_mesh_postprocess(args, context: dict) -> Path:
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
         source = find_output(entry, "save", context["output_dir"], context["run_id"], ".glb")
+        register_cleanup_source(source, context)
         destination = save_output(source, Path(args.output))
-        source.unlink(missing_ok=True)
         return destination
     finally:
         (context["input_dir"] / mesh_relative_name).unlink(missing_ok=True)
@@ -517,9 +531,9 @@ def task_stable_audio(args, context: dict) -> Path:
     }
     entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
     source = find_output(entry, "save", context["output_dir"], context["run_id"], ".flac")
+    register_cleanup_source(source, context)
     destination = Path(args.output)
     write_audio(source, destination)
-    source.unlink(missing_ok=True)
     return destination.resolve()
 
 
@@ -579,9 +593,9 @@ def task_qwen3_tts(args, context: dict) -> Path:
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
         source = find_output(entry, "save", context["output_dir"], context["run_id"], ".flac")
+        register_cleanup_source(source, context)
         destination = Path(args.output)
         write_audio(source, destination)
-        source.unlink(missing_ok=True)
         return destination.resolve()
     finally:
         if input_name:
@@ -597,9 +611,7 @@ def task_gameasset_tex(args, context: dict) -> Path:
     input_dir = context["input_dir"]
     mesh_relative_name = copy_mesh_input(Path(args.mesh), input_dir, "gameasset_tex", run_id)
     reference_name = copy_input(Path(args.reference_image), input_dir, "gameasset_tex_ref", run_id)
-    pbr_reference_name = None
-    if args.pbr_reference_image:
-        pbr_reference_name = copy_input(Path(args.pbr_reference_image), input_dir, "gameasset_tex_pbr_ref", run_id)
+    pbr_reference_name = copy_input(Path(args.pbr_reference_image), input_dir, "gameasset_tex_pbr_ref", run_id) if args.pbr_reference_image else None
     prefix = f"realm_gameasset_tex/texture_{run_id}"
     seed = random_seed(args.seed)
     graph = {
@@ -611,29 +623,29 @@ def task_gameasset_tex(args, context: dict) -> Path:
         }},
         "unwrap": {"class_type": "UTXUnwrapMeshUVV25", "inputs": {
             "mesh": ["load_mesh", 0],
-            "atlas_size": args.texture_size,
+            "atlas_size": 4096,
             "uv_mode": "comfy_gpu",
             "padding": 4,
         }},
-        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux-2-klein-base-4b.safetensors", "weight_dtype": "fp8_e4m3fn"}},
+        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux-2-klein-4b-nvfp4.safetensors", "weight_dtype": "default"}},
         "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "flux2-vae.safetensors"}},
         "positive": {"class_type": "GameAssetTex4BEmptyConditioning", "inputs": {"empty_pos_file": "empty_pos_4b.pt"}},
         "load_ref": {"class_type": "LoadImage", "inputs": {"image": reference_name}},
-        "prepare_albedo": {"class_type": "UTXPrepareTextureV25", "inputs": {
+        "prepare": {"class_type": "UTXPrepareTextureV25", "inputs": {
             "mesh": ["unwrap", 0],
             "reference": ["load_ref", 0],
             "mask": ["load_ref", 1],
             "alignment": "front",
             "mask_polarity": "background",
             "normal_mode": "auto_smooth",
-            "normal_view_resolution": 2048,
-            "camera_fit": "native_mesh_fit",
+            "normal_view_resolution": 1024,
+            "camera_fit": "original",
             "image_margin_percent": 2.0,
             "image_padding_pixels": 8,
             "reference_zoom": 1.0,
         }},
         "generate_albedo": {"class_type": "UTXGenerateTextureViewsV23", "inputs": {
-            "source": ["prepare_albedo", 0],
+            "source": ["prepare", 0],
             "model": ["unet", 0],
             "vae": ["vae", 0],
             "positive": ["positive", 0],
@@ -650,20 +662,33 @@ def task_gameasset_tex(args, context: dict) -> Path:
             "sparse_retention": 0.2,
             "extra_angle_mode": "guided",
             "extra_denoise": 0.55,
-            "extra_steps": 6,
+            "extra_steps": args.steps,
             "tiled_decode": True,
             "fast_decode": True,
             "refine_denoise": 0.0,
             "refine_steps": 4,
         }},
-        "bake": {"class_type": "UTXFastSurfaceTextureBaker", "inputs": {
+        "bake_inputs": {"class_type": "UTXUltraTexBakeBridge", "inputs": {
             "albedo_setup": ["generate_albedo", 3],
             "albedo_views": ["generate_albedo", 0],
-            "texture_size": args.texture_size,
-            "upscale_mode": "Quality",
-            "device": "auto",
         }},
-        "save": {"class_type": "SaveGLB", "inputs": {"mesh": ["bake", 0], "filename_prefix": prefix}},
+        "bake": {"class_type": "UltraTexBake", "inputs": {
+            "prep": ["bake_inputs", 0],
+            "prep_2": ["bake_inputs", 1],
+            "albedo_views": ["bake_inputs", 2],
+            "albedo_views_2": ["bake_inputs", 3],
+            "views_2_use": "no top/bottom",
+            "texture_size": args.texture_size,
+            "filename_prefix": prefix,
+            "view_weight_power": 4.0,
+            "best_view_mix": 0.5,
+            "edge_feather_px": 6.0,
+            "fusion": "two_band",
+            "detail_sharpness": 32.0,
+            "exposure_match": True,
+            "hole_fill": "mesh",
+            "views_2_weight": 0.6,
+        }},
     }
     if pbr_reference_name:
         graph["load_pbr_ref"] = {"class_type": "LoadImage", "inputs": {"image": pbr_reference_name}}
@@ -674,8 +699,8 @@ def task_gameasset_tex(args, context: dict) -> Path:
             "alignment": "front",
             "mask_polarity": "background",
             "normal_mode": "auto_smooth",
-            "normal_view_resolution": 2048,
-            "camera_fit": "native_mesh_fit",
+            "normal_view_resolution": 1024,
+            "camera_fit": "original",
             "image_margin_percent": 2.0,
             "image_padding_pixels": 8,
             "reference_zoom": 1.0,
@@ -690,7 +715,7 @@ def task_gameasset_tex(args, context: dict) -> Path:
             "decoder_name": "gameasset_tex_4b_decoder.pt",
             "task": "mr",
             "view_resolution": args.pbr_resolution,
-            "view_count": 10,
+            "view_count": 6,
             "seed": seed,
             "steps": args.steps,
             "guidance": 4.0,
@@ -698,24 +723,22 @@ def task_gameasset_tex(args, context: dict) -> Path:
             "sparse_retention": 0.2,
             "extra_angle_mode": "guided",
             "extra_denoise": 0.55,
-            "extra_steps": 6,
+            "extra_steps": args.steps,
             "tiled_decode": True,
             "fast_decode": True,
             "refine_denoise": 0.0,
             "refine_steps": 4,
         }}
-        graph["upscale_mr"] = {"class_type": "UTXUpscaleMRBranch", "inputs": {
-            "mr_setup": ["generate_pbr", 3],
-            "mr_views": ["generate_pbr", 0],
-            "target_resolution": args.resolution,
-        }}
-        graph["bake"]["inputs"]["mr_setup"] = ["upscale_mr", 0]
-        graph["bake"]["inputs"]["mr_views"] = ["upscale_mr", 1]
+        graph["bake_inputs"]["inputs"]["mr_views"] = ["generate_pbr", 0]
+        graph["bake"]["inputs"]["metallic_roughness_views"] = ["bake_inputs", 4]
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
-        source = find_output(entry, "save", context["output_dir"], run_id, ".glb")
+        source = find_output(entry, "bake", context["output_dir"], run_id, ".glb")
+        register_cleanup_source(source, context)
+        for sibling in (source.with_name(source.stem + "_albedo.png"), source.with_name(source.stem + "_orm.png")):
+            if sibling.exists():
+                register_cleanup_source(sibling, context)
         destination = save_output(source, Path(args.output))
-        source.unlink(missing_ok=True)
         return destination
     finally:
         for name in (mesh_relative_name, reference_name, pbr_reference_name):
@@ -766,7 +789,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--reference-image", default="")
     parser.add_argument("--pbr-reference-image", default="")
     parser.add_argument("--pbr-resolution", type=int, default=512)
-    parser.add_argument("--texture-size", type=int, default=2048)
+    parser.add_argument("--texture-size", type=int, default=1024)
     return parser
 
 
@@ -786,6 +809,7 @@ def main() -> int:
         "output_dir": output_dir,
         "server_log": server_log,
         "run_id": uuid.uuid4().hex[:12],
+        "output_arg": args.output,
     }
     handlers = {
         "flux2": task_flux2,

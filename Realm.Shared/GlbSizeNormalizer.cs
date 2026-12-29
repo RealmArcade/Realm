@@ -1,11 +1,13 @@
 using System.Numerics;
 using System.Text.Json.Nodes;
+using Realm.Shared.ModelOptimization;
 
 namespace Realm.Shared;
 
 public static class GlbSizeNormalizer
 {
-	public const float DefaultTargetSizeMeters = 1.5f;
+	public const float DefaultTargetSizeMeters = 2f;
+	public const string CanonicalSizeRootName = "CanonicalSizeRoot";
 
 	private const float MinimumMeasuredExtent = 0.0001f;
 
@@ -17,16 +19,125 @@ public static class GlbSizeNormalizer
 		var (jsonNode, binChunk, version) = GlbManifestUtils.ParseGlb(glbBytes);
 		if (jsonNode is not JsonObject root || binChunk == null) return false;
 
+		GlbManifestUtils.EnsureAllNodesParentedOrInScene(root);
 		if (!TryMeasureWorldBounds(root, binChunk, out Vector3 boundsMin, out Vector3 boundsMax)) return false;
 
 		Vector3 extent = boundsMax - boundsMin;
-		float largestExtent = MathF.Max(extent.X, extent.Y);
+		float largestExtent = MathF.Max(extent.X, MathF.Max(extent.Y, extent.Z));
 		if (!float.IsFinite(largestExtent) || largestExtent <= MinimumMeasuredExtent) return false;
 
 		float scale = targetSizeMeters / largestExtent;
-		if (!TryWrapSceneRootsWithScale(root, scale)) return false;
+		if (MathF.Abs(scale - 1f) <= 0.0001f)
+		{
+			outputBytes = glbBytes;
+			return true;
+		}
+
+		if (!TryApplyUniformScale(root, scale)) return false;
 
 		outputBytes = GlbManifestUtils.BuildGlb(root, binChunk, version);
+		return true;
+	}
+
+	public static bool TryMeasureWorldBounds(byte[] glbBytes, out Vector3 boundsMin, out Vector3 boundsMax)
+	{
+		boundsMin = Vector3.Zero;
+		boundsMax = Vector3.Zero;
+		if (glbBytes == null || glbBytes.Length == 0) return false;
+
+		var (jsonNode, binChunk, _) = GlbManifestUtils.ParseGlb(glbBytes);
+		if (jsonNode is not JsonObject root || binChunk == null) return false;
+		return TryMeasureWorldBounds(root, binChunk, out boundsMin, out boundsMax);
+	}
+
+	public static bool TryNormalizeModelBytes(ReadOnlySpan<byte> inputBytes, out byte[] outputBytes, float targetSizeMeters = DefaultTargetSizeMeters)
+	{
+		outputBytes = inputBytes.ToArray();
+		if (inputBytes.Length == 0) return false;
+
+		if (RmeshFile.IsRmeshBytes(inputBytes))
+		{
+			var (metadataJson, glbBytes, _) = RmeshFile.Parse(inputBytes);
+			bool hasProfileImage = RmeshFile.TryGetSourceProfileImageWebp(inputBytes, out byte[] profileImageWebp);
+			if (!TryNormalizeToTargetSize(glbBytes, targetSizeMeters, out byte[] normalizedGlbBytes)) return false;
+			if (normalizedGlbBytes.AsSpan().SequenceEqual(glbBytes)) return true;
+
+			outputBytes = RmeshFile.Build(metadataJson, normalizedGlbBytes, compressed: true, sourceProfileImageWebp: hasProfileImage ? profileImageWebp : null);
+			return true;
+		}
+
+		return TryNormalizeToTargetSize(outputBytes, targetSizeMeters, out outputBytes);
+	}
+
+	public static bool TryNormalizeModelFile(string modelPath, float targetSizeMeters = DefaultTargetSizeMeters)
+	{
+		if (string.IsNullOrWhiteSpace(modelPath) || !File.Exists(modelPath)) return false;
+		string extension = Path.GetExtension(modelPath).ToLowerInvariant();
+		if (extension is not (".glb" or ".rmesh")) return false;
+
+		byte[] inputBytes = File.ReadAllBytes(modelPath);
+		if (!TryNormalizeModelBytes(inputBytes, out byte[] outputBytes, targetSizeMeters)) return false;
+		if (outputBytes.AsSpan().SequenceEqual(inputBytes)) return true;
+
+		string tempPath = $"{modelPath}.normalizing_{Guid.NewGuid():N}.tmp";
+		try
+		{
+			File.WriteAllBytes(tempPath, outputBytes);
+			File.Move(tempPath, modelPath, overwrite: true);
+			return true;
+		}
+		catch
+		{
+			return false;
+		}
+		finally
+		{
+			try
+			{
+				if (File.Exists(tempPath)) File.Delete(tempPath);
+			}
+			catch
+			{
+			}
+		}
+	}
+
+	private static bool TryApplyUniformScale(JsonObject root, float scale)
+	{
+		if (TryGetSingleSceneRoot(root, out JsonObject? rootNode)
+			&& rootNode != null
+			&& string.Equals(rootNode["name"]?.ToString(), CanonicalSizeRootName, StringComparison.Ordinal)
+			&& rootNode["scale"] is JsonArray existingScale
+			&& existingScale.Count == 3
+			&& rootNode["matrix"] == null
+			&& rootNode["rotation"] == null
+			&& rootNode["translation"] == null)
+		{
+			for (int i = 0; i < 3; i++)
+			{
+				if (!TryGetNumber(existingScale[i], out float component) || !float.IsFinite(component)) return false;
+				existingScale[i] = JsonValue.Create(component * scale);
+			}
+
+			return true;
+		}
+
+		return TryWrapSceneRootsWithScale(root, scale);
+	}
+
+	private static bool TryGetSingleSceneRoot(JsonObject root, out JsonObject? rootNode)
+	{
+		rootNode = null;
+		if (root["nodes"] is not JsonArray nodes) return false;
+		if (root["scenes"] is not JsonArray scenes || scenes.Count == 0) return false;
+
+		int sceneIndex = GetInt(root, "scene", 0);
+		if (sceneIndex < 0 || sceneIndex >= scenes.Count) sceneIndex = 0;
+		if (scenes[sceneIndex] is not JsonObject scene || scene["nodes"] is not JsonArray sceneNodes || sceneNodes.Count != 1) return false;
+		if (sceneNodes[0] is not JsonValue value || !value.TryGetValue(out int nodeIndex)) return false;
+		if (nodeIndex < 0 || nodeIndex >= nodes.Count || nodes[nodeIndex] is not JsonObject node) return false;
+
+		rootNode = node;
 		return true;
 	}
 
@@ -62,7 +173,7 @@ public static class GlbSizeNormalizer
 
 		var wrapperNode = new JsonObject
 		{
-			["name"] = "CanonicalSizeRoot",
+			["name"] = CanonicalSizeRootName,
 			["scale"] = scaleValues,
 			["children"] = children
 		};
@@ -73,7 +184,7 @@ public static class GlbSizeNormalizer
 		return true;
 	}
 
-	private static bool TryMeasureWorldBounds(JsonObject root, byte[] binChunk, out Vector3 boundsMin, out Vector3 boundsMax)
+	public static bool TryMeasureWorldBounds(JsonObject root, byte[] binChunk, out Vector3 boundsMin, out Vector3 boundsMax)
 	{
 		boundsMin = new Vector3(float.PositiveInfinity);
 		boundsMax = new Vector3(float.NegativeInfinity);

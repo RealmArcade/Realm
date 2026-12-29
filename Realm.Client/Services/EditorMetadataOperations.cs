@@ -36,21 +36,13 @@ public static class EditorMetadataOperations
 
 			if (!string.IsNullOrEmpty(subCategory) && category == "glb")
 			{
-				float defaultScale = subCategory.ToLowerInvariant() switch
-				{
-					"resources" => 2.75f,
-					"buildings" => 1.5f,
-					"props" => 1.25f,
-					"units" => 1.0f,
-					_ => 1.0f
-				};
-
 				string modelFullPath = Path.Combine(wsPath, "Assets", "models", subCategory, fileName);
 				if (!File.Exists(modelFullPath))
 				{
 					modelFullPath = Path.Combine(wsPath, "Assets", "glb", subCategory, fileName);
 				}
 
+				(float defaultScale, float collisionRadius) = ModelImportNormalization.CalculateDefaultPlacement(modelFullPath, subCategory);
 				var (minY, autoYOffset) = ModelCache.CalculateModelBounds(modelFullPath, defaultScale);
 				bool hasMeasuredMinY = float.IsFinite(minY) && Math.Abs(minY) > 0.0001f;
 				string subLower = subCategory.ToLowerInvariant();
@@ -70,6 +62,7 @@ public static class EditorMetadataOperations
 							TemplateID = unitId,
 							Name = unitId,
 							Scale = defaultScale,
+							CollisionCircle = collisionRadius,
 							YOffset = autoYOffset,
 							PathingType = (int)TerrainPathingFlags.Buildable,
 							ModelPath = fileName,
@@ -78,9 +71,10 @@ public static class EditorMetadataOperations
 						};
 						metadata.AddOrUpdateBuilding(b);
 					}
-					else if (hasMeasuredMinY)
+					else
 					{
-						b.YOffset = ModelCache.RestingOffsetFor(minY, b.Scale);
+						if (b.CollisionCircle <= 0f && collisionRadius > 0f) b.CollisionCircle = collisionRadius;
+						if (hasMeasuredMinY) b.YOffset = ModelCache.RestingOffsetFor(minY, b.Scale);
 					}
 				}
 				else if (subLower == "props")
@@ -93,6 +87,7 @@ public static class EditorMetadataOperations
 							TemplateID = unitId,
 							Name = unitId,
 							Scale = defaultScale,
+							CollisionCircle = collisionRadius,
 							YOffset = autoYOffset,
 							PathingType = 0xFF,
 							ModelPath = fileName,
@@ -101,9 +96,10 @@ public static class EditorMetadataOperations
 						};
 						metadata.AddOrUpdateProp(p);
 					}
-					else if (hasMeasuredMinY)
+					else
 					{
-						p.YOffset = ModelCache.RestingOffsetFor(minY, p.Scale);
+						if (p.CollisionCircle <= 0f && collisionRadius > 0f) p.CollisionCircle = collisionRadius;
+						if (hasMeasuredMinY) p.YOffset = ModelCache.RestingOffsetFor(minY, p.Scale);
 					}
 				}
 				else if (subLower == "resources")
@@ -116,6 +112,7 @@ public static class EditorMetadataOperations
 							TemplateID = unitId,
 							Name = unitId,
 							Scale = defaultScale,
+							CollisionCircle = collisionRadius,
 							YOffset = autoYOffset,
 							PathingType = 0xFF,
 							ModelPath = fileName,
@@ -124,9 +121,10 @@ public static class EditorMetadataOperations
 						};
 						metadata.AddOrUpdateResource(r);
 					}
-					else if (hasMeasuredMinY)
+					else
 					{
-						r.YOffset = ModelCache.RestingOffsetFor(minY, r.Scale);
+						if (r.CollisionCircle <= 0f && collisionRadius > 0f) r.CollisionCircle = collisionRadius;
+						if (hasMeasuredMinY) r.YOffset = ModelCache.RestingOffsetFor(minY, r.Scale);
 					}
 				}
 				else
@@ -139,6 +137,7 @@ public static class EditorMetadataOperations
 							TemplateID = unitId,
 							Name = unitId,
 							Scale = defaultScale,
+							CollisionCircle = collisionRadius,
 							YOffset = autoYOffset,
 							PathingType = (int)(TerrainPathingFlags.Ground | TerrainPathingFlags.ShallowWater),
 							ModelPath = fileName,
@@ -147,9 +146,10 @@ public static class EditorMetadataOperations
 						};
 						metadata.AddOrUpdateUnit(u);
 					}
-					else if (hasMeasuredMinY)
+					else
 					{
-						u.YOffset = ModelCache.RestingOffsetFor(minY, u.Scale);
+						if (u.CollisionCircle <= 0f && collisionRadius > 0f) u.CollisionCircle = collisionRadius;
+						if (hasMeasuredMinY) u.YOffset = ModelCache.RestingOffsetFor(minY, u.Scale);
 					}
 				}
 			}

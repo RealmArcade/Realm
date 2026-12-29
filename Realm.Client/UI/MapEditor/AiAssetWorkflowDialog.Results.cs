@@ -10,6 +10,7 @@ using Realm.Client.Utils;
 using Realm.Shared;
 using Realm.Shared.Audio;
 using Realm.Shared.Generation.Workflows;
+using Realm.Shared.Metadata;
 using Realm.Shared.ModelOptimization;
 
 namespace Realm.Client.UI.MapEditor;
@@ -20,7 +21,20 @@ public partial class AiAssetWorkflowDialog
 
 	private void Refresh3DState(AssetWorkflowItem? viewItem)
 	{
-		List<WorkflowVersion> referenceVersions = viewItem?.Versions.Where(version => version.Stage == AssetWorkflowService.ReferenceImageStage).ToList() ?? new List<WorkflowVersion>();
+		bool usedSourceImage = viewItem != null
+			&& ((viewItem.Options.TryGetValue("InputMode", out string? storedInputMode)
+					&& string.Equals(storedInputMode, "source", StringComparison.Ordinal))
+				|| viewItem.Versions.Any(version => string.Equals(version.Stage, AssetWorkflowService.ReferenceSourceStage, StringComparison.Ordinal)));
+		var referenceVersions = new List<WorkflowVersion>();
+		if (viewItem != null)
+		{
+			if (usedSourceImage)
+			{
+				referenceVersions.AddRange(viewItem.Versions.Where(version => string.Equals(version.Stage, AssetWorkflowService.ReferenceSourceStage, StringComparison.Ordinal)));
+			}
+			WorkflowVersion? processedReference = viewItem.Versions.LastOrDefault(version => string.Equals(version.Stage, AssetWorkflowService.ReferenceImageStage, StringComparison.Ordinal));
+			if (processedReference != null) referenceVersions.Add(processedReference);
+		}
 		if (_selectedReferenceVersionId == null || referenceVersions.All(version => !string.Equals(version.VersionId, _selectedReferenceVersionId, StringComparison.Ordinal)))
 		{
 			_selectedReferenceVersionId = referenceVersions.LastOrDefault()?.VersionId;
@@ -32,31 +46,14 @@ public partial class AiAssetWorkflowDialog
 			RebuildReferenceGallery(referenceVersions);
 			UpdateSelectedReferenceDisplay(referenceVersions);
 		}
-		List<WorkflowVersion> texturedVersions = viewItem?.Versions.Where(version => version.Stage == AssetWorkflowService.TexturedMeshStage).ToList() ?? new List<WorkflowVersion>();
-		string finalSignature = string.Join("|", texturedVersions.Select(version => $"{version.VersionId}:{version.OutputPath}"));
+		List<WorkflowVersion> finalVersions = viewItem?.Versions.Where(version => string.Equals(version.Stage, AssetWorkflowService.FinalizeStage, StringComparison.Ordinal)).ToList() ?? new List<WorkflowVersion>();
+		string finalSignature = string.Join("|", finalVersions.Select(version => $"{version.VersionId}:{version.OutputPath}:{version.Tags}:{BuildFileStateSignature(version.OutputPath)}"));
 		if (!string.Equals(finalSignature, _lastFinalSignature, StringComparison.Ordinal))
 		{
 			_lastFinalSignature = finalSignature;
-			RebuildFinalOutputList(texturedVersions);
+			RebuildFinalOutputList(finalVersions);
 		}
-		bool hasTextured = texturedVersions.Any(version => File.Exists(version.OutputPath));
-		if (hasTextured && !_autoSwitchedToModels)
-		{
-			_autoSwitchedToModels = true;
-			if (_resultsTab == 0)
-			{
-				_resultsTab = 1;
-				ApplyResultsTabSelection();
-			}
-		}
-		List<WorkflowVersion> finalizedVersions = viewItem?.Versions.Where(version => version.Stage == AssetWorkflowService.FinalizeStage).ToList() ?? new List<WorkflowVersion>();
-		string finalizeSignature = string.Join("|", finalizedVersions.Select(version => $"{version.VersionId}:{version.OutputPath}"));
-		if (!string.Equals(finalizeSignature, _lastFinalizeSignature, StringComparison.Ordinal))
-		{
-			_lastFinalizeSignature = finalizeSignature;
-			RebuildFinalizedOutputList(finalizedVersions, viewItem);
-		}
-		UpdateResultsTabButtons(referenceVersions.Count, texturedVersions.Count, finalizedVersions.Count);
+		UpdateResultsTabButtons(referenceVersions.Count, finalVersions.Count);
 		LoadFinalOutputPreview(_selectedTexturedOutputPath);
 		UpdatePrimaryButtonStates();
 	}
@@ -219,6 +216,20 @@ public partial class AiAssetWorkflowDialog
 		_lblReferencePreviewLabel.Text = string.IsNullOrWhiteSpace(selected.Tags) ? Path.GetFileName(selected.OutputPath) : selected.Tags;
 	}
 
+	private static string BuildFileStateSignature(string path)
+	{
+		if (string.IsNullOrWhiteSpace(path)) return "0:0";
+		try
+		{
+			var fileInfo = new FileInfo(path);
+			return fileInfo.Exists ? $"{fileInfo.LastWriteTimeUtc.Ticks}:{fileInfo.Length}" : "0:0";
+		}
+		catch
+		{
+			return "0:0";
+		}
+	}
+
 	private void RebuildFinalOutputList(List<WorkflowVersion> texturedVersions)
 	{
 		ClearChildren(_finalOutputList);
@@ -247,7 +258,10 @@ public partial class AiAssetWorkflowDialog
 			string path = version.OutputPath;
 			bool isSelected = string.Equals(path, _selectedTexturedOutputPath, StringComparison.OrdinalIgnoreCase);
 			Control leading = CreateIconLeading($"ModelRow_{version.VersionId}", UnicodeIcons.CUBE, isSelected ? ColorAccentText : ColorTextSecondary, new Vector2(22, 22));
-			PanelContainer row = CreateSelectableRow($"ModelRow_{version.VersionId}_PanelContainer", Path.GetFileName(path), FormatCreatedTime(version.CreatedUtc), isSelected, () => OnFinalOutputSelected(path), leading, null);
+			List<string> tags = RealmMetadataHelper.ExtractTags(path);
+			string createdText = FormatCreatedTime(version.CreatedUtc);
+			string subtitle = tags.Count > 0 ? $"{createdText} · {string.Join(", ", tags)}" : createdText;
+			PanelContainer row = CreateSelectableRow($"ModelRow_{version.VersionId}_PanelContainer", Path.GetFileName(path), subtitle, isSelected, () => OnFinalOutputSelected(path), leading, null);
 			row.TooltipText = path;
 			_finalOutputList.AddChild(row);
 		}
@@ -258,43 +272,6 @@ public partial class AiAssetWorkflowDialog
 		_selectedTexturedOutputPath = path;
 		_lastFinalSignature = string.Empty;
 		RefreshRuntimeState();
-	}
-
-	private void RebuildFinalizedOutputList(List<WorkflowVersion> finalizedVersions, AssetWorkflowItem? viewItem)
-	{
-		ClearChildren(_finalizedOutputList);
-		if (finalizedVersions.Count == 0)
-		{
-			_selectedFinalizedOutputPath = null;
-			AddEmptyListLabel(_finalizedOutputList, "FinalizedListEmpty_Label", TranslationServer.Translate("No finalized assets yet. Use Add to Asset Library to create one."));
-			return;
-		}
-		_selectedFinalizedOutputPath = finalizedVersions[^1].OutputPath;
-		string meta = BuildFinalizedMeta(viewItem);
-		for (int index = finalizedVersions.Count - 1; index >= 0; index--)
-		{
-			_finalizedOutputList.AddChild(CreateFinalizedRow("FinalizedOutput", finalizedVersions[index], meta));
-		}
-	}
-
-	private string BuildFinalizedMeta(AssetWorkflowItem? item)
-	{
-		string mapLabel = item == null || string.IsNullOrWhiteSpace(item.MapName) ? TranslationServer.Translate("Unknown map") : item.MapName;
-		return $"{GetWorkflowDisplayName(_selectedWorkflowKind)} · {mapLabel}";
-	}
-
-	private PanelContainer CreateFinalizedRow(string namePrefix, WorkflowVersion version, string meta)
-	{
-		string path = version.OutputPath;
-		Button revealButton = MakeFlatButton($"{namePrefix}Reveal_{version.VersionId}_Button", TranslationServer.Translate("Reveal"), 10, ColorAccentText, new Vector2(58, 24));
-		ApplySecondaryButtonStyle(revealButton);
-		revealButton.Pressed += () => RevealFileInFolder(path);
-		Control leading = CreateIconLeading($"{namePrefix}Icon_{version.VersionId}", UnicodeIcons.CHECK_CIRCLE, ColorSuccess, new Vector2(22, 22));
-		string subtitle = meta.Length > 0 ? $"{FormatCreatedTime(version.CreatedUtc)} · {meta}" : FormatCreatedTime(version.CreatedUtc);
-		PanelContainer row = CreateSelectableRow($"{namePrefix}_{version.VersionId}_PanelContainer", Path.GetFileName(path), subtitle, false, () => { }, leading, revealButton);
-		row.MouseDefaultCursorShape = CursorShape.Arrow;
-		row.TooltipText = path;
-		return row;
 	}
 
 	private static void AddEmptyListLabel(VBoxContainer parent, string name, string text)
@@ -314,20 +291,9 @@ public partial class AiAssetWorkflowDialog
 
 	private void OnOpenOutputFolderPressed()
 	{
-		string? outputPath = null;
-		if (_resultsTab == 2 && !string.IsNullOrWhiteSpace(_selectedFinalizedOutputPath) && File.Exists(_selectedFinalizedOutputPath))
-		{
-			outputPath = _selectedFinalizedOutputPath;
-		}
-		if (outputPath == null && !string.IsNullOrWhiteSpace(_selectedTexturedOutputPath) && File.Exists(_selectedTexturedOutputPath))
-		{
-			outputPath = _selectedTexturedOutputPath;
-		}
-		if (outputPath == null && !string.IsNullOrWhiteSpace(_selectedFinalizedOutputPath) && File.Exists(_selectedFinalizedOutputPath))
-		{
-			outputPath = _selectedFinalizedOutputPath;
-		}
-		outputPath ??= _latestTexturedOutputPath;
+		string? outputPath = !string.IsNullOrWhiteSpace(_selectedTexturedOutputPath) && File.Exists(_selectedTexturedOutputPath)
+			? _selectedTexturedOutputPath
+			: _latestTexturedOutputPath;
 		RevealFileInFolder(outputPath ?? string.Empty);
 	}
 
@@ -335,8 +301,63 @@ public partial class AiAssetWorkflowDialog
 	{
 		string? outputPath = !string.IsNullOrWhiteSpace(_latestGenericOutputPath) && File.Exists(_latestGenericOutputPath)
 			? _latestGenericOutputPath
-			: _selectedGenericFinalizedPath;
+			: null;
 		RevealFileInFolder(outputPath ?? string.Empty);
+	}
+
+	private void OnImportIntoMapPressed()
+	{
+		if (string.Equals(_selectedWorkflowKind, AssetWorkflowKinds.Reference3D, StringComparison.Ordinal))
+		{
+			Import3DResultIntoMap();
+			return;
+		}
+		ImportGenericResultIntoMap();
+	}
+
+	private void Import3DResultIntoMap()
+	{
+		string path = _selectedTexturedOutputPath ?? string.Empty;
+		if (path.Length == 0 || !File.Exists(path))
+		{
+			SetPromptStatus(TranslationServer.Translate("Select a result first."), isError: true);
+			return;
+		}
+		AssetWorkflowItem? item = _selectedQueueItemId != null ? AssetWorkflowQueueStore.GetItem(_selectedQueueItemId) : null;
+		string assetKind = item != null && item.Options.TryGetValue("AssetKind", out string? storedKind) ? storedKind : string.Empty;
+		string targetCategory = assetKind.Length > 0 ? MapAssetHelper.NormalizeCategoryKey(assetKind) : "Prop";
+		bool imported = Hud?.ImportAssetIntoMap(path, targetCategory) ?? false;
+		if (imported)
+		{
+			SetPromptStatus(string.Format(TranslationServer.Translate("Imported {0} into the map."), Path.GetFileName(path)));
+			return;
+		}
+		SetPromptStatus(TranslationServer.Translate("Could not import the result into the map."), isError: true);
+	}
+
+	private void ImportGenericResultIntoMap()
+	{
+		if (!AssetWorkflowDefinitions.TryGet(_selectedWorkflowKind, out AssetWorkflowDescriptor descriptor)) return;
+		AssetWorkflowItem? item = _selectedQueueItemId != null ? AssetWorkflowQueueStore.GetItem(_selectedQueueItemId) : null;
+		List<WorkflowVersion> generatedVersions = item?.Versions.Where(version => string.Equals(version.Stage, descriptor.OutputStage, StringComparison.Ordinal)).ToList() ?? new List<WorkflowVersion>();
+		WorkflowVersion? selectedVersion = generatedVersions.FirstOrDefault(version => string.Equals(version.VersionId, _selectedGenericVersionId, StringComparison.Ordinal) && File.Exists(version.OutputPath))
+			?? generatedVersions.LastOrDefault(version => File.Exists(version.OutputPath));
+		if (selectedVersion == null)
+		{
+			SetGenericPromptStatus(TranslationServer.Translate("Select a result first."), isError: true);
+			return;
+		}
+		string variant = selectedVersion.Metadata.TryGetValue("Variant", out string? storedVariant)
+			? AssetWorkflowDefinitions.NormalizeVariant(descriptor, storedVariant)
+			: string.Empty;
+		string targetCategory = AssetWorkflowDefinitions.ResolveManifestCategory(descriptor, variant);
+		bool imported = Hud?.ImportAssetIntoMap(selectedVersion.OutputPath, targetCategory) ?? false;
+		if (imported)
+		{
+			SetGenericPromptStatus(string.Format(TranslationServer.Translate("Imported {0} into the map."), Path.GetFileName(selectedVersion.OutputPath)));
+			return;
+		}
+		SetGenericPromptStatus(TranslationServer.Translate("Could not import the result into the map."), isError: true);
 	}
 
 	private void SelectCameraPreset(Button button, float yawDegrees, float pitchDegrees)
@@ -450,15 +471,9 @@ public partial class AiAssetWorkflowDialog
 		ApplyResultsTabSelection();
 	}
 
-	private void OnModelsTabPressed()
+	private void OnResultsTabPressed()
 	{
 		_resultsTab = 1;
-		ApplyResultsTabSelection();
-	}
-
-	private void OnFinalizedTabPressed()
-	{
-		_resultsTab = 2;
 		ApplyResultsTabSelection();
 	}
 
@@ -466,17 +481,14 @@ public partial class AiAssetWorkflowDialog
 	{
 		_referenceTabContent.Visible = _resultsTab == 0;
 		_modelsTabContent.Visible = _resultsTab == 1;
-		_finalizedTabContent.Visible = _resultsTab == 2;
 		ApplyTabButtonStyle(_btnTabReferences, _resultsTab == 0);
-		ApplyTabButtonStyle(_btnTabModels, _resultsTab == 1);
-		ApplyTabButtonStyle(_btnTabFinalized, _resultsTab == 2);
+		ApplyTabButtonStyle(_btnTabResults, _resultsTab == 1);
 	}
 
-	private void UpdateResultsTabButtons(int referenceCount, int modelCount, int finalizedCount)
+	private void UpdateResultsTabButtons(int referenceCount, int modelCount)
 	{
 		_btnTabReferences.Text = string.Format(TranslationServer.Translate("References ({0})"), referenceCount);
-		_btnTabModels.Text = string.Format(TranslationServer.Translate("3D models ({0})"), modelCount);
-		_btnTabFinalized.Text = string.Format(TranslationServer.Translate("Finalized ({0})"), finalizedCount);
+		_btnTabResults.Text = string.Format(TranslationServer.Translate("Results ({0})"), modelCount);
 	}
 
 	private void RefreshGenericState(AssetWorkflowItem? viewItem)
@@ -490,15 +502,8 @@ public partial class AiAssetWorkflowDialog
 			_lastGenericOutputSignature = outputSignature;
 			RebuildGenericOutputList(generatedVersions, descriptor);
 		}
-		List<WorkflowVersion> finalizedVersions = viewItem?.Versions.Where(version => string.Equals(version.Stage, AssetWorkflowService.FinalizeStage, StringComparison.Ordinal)).ToList() ?? new List<WorkflowVersion>();
-		string finalizedSignature = string.Join("|", finalizedVersions.Select(version => $"{version.VersionId}:{version.OutputPath}"));
-		if (!string.Equals(finalizedSignature, _lastGenericFinalizeSignature, StringComparison.Ordinal))
-		{
-			_lastGenericFinalizeSignature = finalizedSignature;
-			RebuildGenericFinalizedOutputList(finalizedVersions, viewItem);
-		}
 		UpdateGenericLiveStatus(viewItem);
-		UpdateGenericTabButtons(generatedVersions.Count, finalizedVersions.Count);
+		UpdateGenericTabButtons(generatedVersions.Count);
 		UpdatePrimaryButtonStates();
 	}
 
@@ -619,47 +624,20 @@ public partial class AiAssetWorkflowDialog
 		ResetGenericAudio();
 	}
 
-	private void RebuildGenericFinalizedOutputList(List<WorkflowVersion> finalizedVersions, AssetWorkflowItem? viewItem)
-	{
-		ClearChildren(_genericFinalizedOutputList);
-		if (finalizedVersions.Count == 0)
-		{
-			_selectedGenericFinalizedPath = null;
-			AddEmptyListLabel(_genericFinalizedOutputList, "GenericFinalizedListEmpty_Label", TranslationServer.Translate("No finalized assets yet. Use Add to Asset Library to create one."));
-			return;
-		}
-		_selectedGenericFinalizedPath = finalizedVersions[^1].OutputPath;
-		string meta = BuildFinalizedMeta(viewItem);
-		for (int index = finalizedVersions.Count - 1; index >= 0; index--)
-		{
-			_genericFinalizedOutputList.AddChild(CreateFinalizedRow("GenericFinalizedOutput", finalizedVersions[index], meta));
-		}
-	}
-
 	private void OnGenericResultsTabPressed()
 	{
-		_genericTab = 0;
-		ApplyGenericTabSelection();
-	}
-
-	private void OnGenericFinalizedTabPressed()
-	{
-		_genericTab = 1;
 		ApplyGenericTabSelection();
 	}
 
 	private void ApplyGenericTabSelection()
 	{
-		_genericResultsTabContent.Visible = _genericTab == 0;
-		_genericFinalizedTabContent.Visible = _genericTab == 1;
-		ApplyTabButtonStyle(_btnGenericTabResults, _genericTab == 0);
-		ApplyTabButtonStyle(_btnGenericTabFinalized, _genericTab == 1);
+		_genericResultsTabContent.Visible = true;
+		ApplyTabButtonStyle(_btnGenericTabResults, true);
 	}
 
-	private void UpdateGenericTabButtons(int resultsCount, int finalizedCount)
+	private void UpdateGenericTabButtons(int resultsCount)
 	{
 		_btnGenericTabResults.Text = string.Format(TranslationServer.Translate("Results ({0})"), resultsCount);
-		_btnGenericTabFinalized.Text = string.Format(TranslationServer.Translate("Finalized ({0})"), finalizedCount);
 	}
 
 	private void LoadGenericAudio(string path)

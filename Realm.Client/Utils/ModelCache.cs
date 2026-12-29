@@ -72,6 +72,73 @@ namespace Realm.Client.Utils
 			return (0f, 0f);
 		}
 
+		public static bool TryMeasureModelAabb(string modelPath, out Vector3 boundsMin, out Vector3 boundsMax)
+		{
+			boundsMin = Vector3.Zero;
+			boundsMax = Vector3.Zero;
+			if (string.IsNullOrEmpty(modelPath)) return false;
+
+			Node? node = null;
+			try
+			{
+				string? resolvedPath = ResolveModelPath(modelPath);
+				node = resolvedPath != null ? TryGenerateNodeFromRmesh(resolvedPath) : null;
+				if (node == null) node = GetModel(modelPath);
+				if (node == null) return false;
+
+				boundsMin = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+				boundsMax = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+				bool anyGeometry = false;
+				AccumulateModelAabb(node, Transform3D.Identity, ref boundsMin, ref boundsMax, ref anyGeometry);
+				return anyGeometry
+					&& float.IsFinite(boundsMin.X) && float.IsFinite(boundsMin.Y) && float.IsFinite(boundsMin.Z)
+					&& float.IsFinite(boundsMax.X) && float.IsFinite(boundsMax.Y) && float.IsFinite(boundsMax.Z);
+			}
+			catch (Exception ex)
+			{
+				GameLog.LogError($"[ModelCache] TryMeasureModelAabb error for '{modelPath}': {ex.Message}");
+				return false;
+			}
+			finally
+			{
+				node?.Free();
+			}
+		}
+
+		public static float CalculateHorizontalRadius(Vector3 boundsMin, Vector3 boundsMax)
+		{
+			float maxX = Math.Max(Math.Abs(boundsMin.X), Math.Abs(boundsMax.X));
+			float maxZ = Math.Max(Math.Abs(boundsMin.Z), Math.Abs(boundsMax.Z));
+			return MathF.Sqrt(maxX * maxX + maxZ * maxZ);
+		}
+
+		private static void AccumulateModelAabb(Node node, Transform3D parentTransform, ref Vector3 boundsMin, ref Vector3 boundsMax, ref bool anyGeometry)
+		{
+			Transform3D transform = parentTransform;
+			if (node is Node3D node3D) transform = parentTransform * node3D.Transform;
+
+			if (node is MeshInstance3D meshInstance && meshInstance.Mesh != null)
+			{
+				Aabb aabb = meshInstance.Mesh.GetAabb();
+				if (aabb.Size != Vector3.Zero)
+				{
+					for (int i = 0; i < 8; i++)
+					{
+						Vector3 corner = transform * aabb.GetEndpoint(i);
+						boundsMin = new Vector3(Math.Min(boundsMin.X, corner.X), Math.Min(boundsMin.Y, corner.Y), Math.Min(boundsMin.Z, corner.Z));
+						boundsMax = new Vector3(Math.Max(boundsMax.X, corner.X), Math.Max(boundsMax.Y, corner.Y), Math.Max(boundsMax.Z, corner.Z));
+					}
+
+					anyGeometry = true;
+				}
+			}
+
+			foreach (Node child in node.GetChildren())
+			{
+				AccumulateModelAabb(child, transform, ref boundsMin, ref boundsMax, ref anyGeometry);
+			}
+		}
+
 		public static Node? TryGenerateNodeFromRmeshOrGlbBytes(byte[] rmeshBytes)
 		{
 			var doc = new GltfDocument();

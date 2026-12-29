@@ -19,6 +19,7 @@ public static class AssetWorkflowService
 	public const string TexturedMeshStage = "textured_mesh";
 	public const string FinalizeStage = "finalize";
 	public const string PromptEnhanceStage = "prompt_enhance";
+	public const string PromptTranslateStage = "prompt_translate";
 	public const string GenerateImageStage = "generate_image";
 	public const string RemoveTextStage = "remove_text";
 	public const string ReposeImageStage = "repose_image";
@@ -48,6 +49,7 @@ public static class AssetWorkflowService
 	private static void RegisterStepExecutors()
 	{
 		AssetWorkflowQueue.RegisterStepExecutor(PromptEnhanceStage, ExecutePromptEnhance);
+		AssetWorkflowQueue.RegisterStepExecutor(PromptTranslateStage, ExecutePromptTranslate);
 		AssetWorkflowQueue.RegisterStepExecutor(GenerateImageStage, ExecuteGenerateImage);
 		AssetWorkflowQueue.RegisterStepExecutor(RemoveTextStage, ExecuteRemoveText);
 		AssetWorkflowQueue.RegisterStepExecutor(PrepareSourceImageStage, ExecutePrepareSourceImage);
@@ -85,7 +87,7 @@ public static class AssetWorkflowService
 		string mapName,
 		ReferenceAssetKind assetKind,
 		string? sourceImagePath,
-		string fallbackPrompt,
+		string initialPrompt,
 		bool riggedHumanoid,
 		bool applyPlayerColor,
 		string maskColor,
@@ -94,14 +96,15 @@ public static class AssetWorkflowService
 		int width = 1024,
 		int height = 1024,
 		WorkflowJobPriority priority = WorkflowJobPriority.Foreground,
-		bool improvePrompt = true)
+		bool improvePrompt = true,
+		IReadOnlyDictionary<string, IReadOnlyList<string>>? promptOptionSelections = null)
 	{
 		bool sourceImageMode = !string.IsNullOrWhiteSpace(sourceImagePath) && File.Exists(sourceImagePath);
 		bool isCharacter = assetKind == ReferenceAssetKind.Character;
 		bool isRiggedCharacter = isCharacter && riggedHumanoid;
 		string assetKindValue = assetKind.ToString();
-		string trimmedPrompt = fallbackPrompt?.Trim() ?? string.Empty;
-		if (!sourceImageMode && trimmedPrompt.Length == 0) return string.Empty;
+		string trimmedInitialPrompt = initialPrompt?.Trim() ?? string.Empty;
+		if (!sourceImageMode && trimmedInitialPrompt.Length == 0) return string.Empty;
 
 		string itemId = NewItemId();
 		var options = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -114,7 +117,8 @@ public static class AssetWorkflowService
 			["ApplyPlayerColor"] = applyPlayerColor.ToString(),
 			["MaskColor"] = maskColor ?? string.Empty,
 			["InputMode"] = sourceImageMode ? "source" : "prompt",
-			["Prompt"] = trimmedPrompt,
+			["Prompt"] = trimmedInitialPrompt,
+			["PromptOptions"] = SerializePromptOptionSelections(promptOptionSelections),
 			["Width"] = width.ToString(),
 			["Height"] = height.ToString()
 		};
@@ -140,6 +144,7 @@ public static class AssetWorkflowService
 			if (improvePrompt)
 			{
 				steps.Add(CreateStep(PromptEnhanceStage, AssetWorkflowModelKeys.Gemma, "Enhance prompt (Gemma 4)"));
+				steps.Add(CreateStep(PromptTranslateStage, AssetWorkflowModelKeys.Gemma, "Translate prompt (Gemma 4)"));
 			}
 			steps.Add(CreateStep(GenerateImageStage, AssetWorkflowModelKeys.Flux2, "Generate reference image (FLUX.2)"));
 			steps.Add(CreateStep(
@@ -182,7 +187,7 @@ public static class AssetWorkflowService
 
 		string displayName = sourceImageMode
 			? $"Reference image: {Truncate(Path.GetFileName(sourceImagePath!), 48)}"
-			: $"Reference image: {Truncate(trimmedPrompt, 48)}";
+			: $"Reference image: {Truncate(trimmedInitialPrompt, 48)}";
 
 		var item = new AssetWorkflowItem
 		{
@@ -215,13 +220,16 @@ public static class AssetWorkflowService
 		string workspacePath,
 		string mapName,
 		ReferenceAssetKind assetKind,
-		IReadOnlyList<string> fallbackPrompts,
+		IReadOnlyList<string> initialPrompts,
+		IReadOnlyDictionary<string, IReadOnlyList<string>>? promptOptionSelections,
+		bool teamColorMask,
+		string maskColor,
 		bool riggedHumanoid,
 		int width,
 		int height,
 		WorkflowJobPriority priority)
 	{
-		var cleanedPrompts = fallbackPrompts
+		var cleanedPrompts = initialPrompts
 			.Select(prompt => prompt?.Trim() ?? string.Empty)
 			.Where(prompt => prompt.Length > 0)
 			.ToList();
@@ -235,8 +243,11 @@ public static class AssetWorkflowService
 			["MapName"] = mapName ?? string.Empty,
 			["AssetKind"] = assetKindValue,
 			["RiggedHumanoid"] = riggedHumanoid.ToString(),
+			["ApplyPlayerColor"] = teamColorMask.ToString(),
+			["MaskColor"] = maskColor ?? string.Empty,
 			["InputMode"] = "prompt",
 			["Prompt"] = cleanedPrompts[0],
+			["PromptOptions"] = SerializePromptOptionSelections(promptOptionSelections),
 			["Width"] = width.ToString(),
 			["Height"] = height.ToString()
 		};
@@ -245,6 +256,7 @@ public static class AssetWorkflowService
 		foreach (string prompt in cleanedPrompts)
 		{
 			steps.Add(CreateStep(PromptEnhanceStage, AssetWorkflowModelKeys.Gemma, "Enhance prompt (Gemma 4)", ("PromptFallback", prompt)));
+			steps.Add(CreateStep(PromptTranslateStage, AssetWorkflowModelKeys.Gemma, "Translate prompt (Gemma 4)"));
 			steps.Add(CreateStep(GenerateImageStage, AssetWorkflowModelKeys.Flux2, "Generate reference image (FLUX.2)"));
 			steps.Add(CreateStep(
 				RemoveBackgroundStage,
@@ -507,7 +519,7 @@ public static class AssetWorkflowService
 		{
 			WorkflowVersion? version = item.Versions.FirstOrDefault(candidate =>
 				string.Equals(candidate.VersionId, versionId, StringComparison.Ordinal)
-				&& string.Equals(candidate.Stage, ReferenceImageStage, StringComparison.Ordinal));
+				&& candidate.Stage is ReferenceImageStage or ReferenceReposedStage or ReferenceSourceStage);
 			if (version == null) return false;
 			pathsToDelete.Add(version.OutputPath);
 			if (version.Metadata.TryGetValue("RawImagePath", out string? rawImagePath))
@@ -547,21 +559,21 @@ public static class AssetWorkflowService
 
 		if (string.Equals(item.WorkflowKind, Reference3DWorkflowKind, StringComparison.Ordinal))
 		{
-			string fallbackPrompt = GetStepParameter(step, "PromptFallback");
-			if (string.IsNullOrWhiteSpace(fallbackPrompt)) fallbackPrompt = GetOption(item, "Prompt");
-			if (string.IsNullOrWhiteSpace(fallbackPrompt))
+			string initialPrompt = GetStepParameter(step, "PromptFallback");
+			if (string.IsNullOrWhiteSpace(initialPrompt)) initialPrompt = GetOption(item, "Prompt");
+			if (string.IsNullOrWhiteSpace(initialPrompt))
 			{
 				return new GenerationResult(false, Error: "Prompt is empty.");
 			}
 
 			long enhanceStart = WorkflowTiming.Start();
 			long enhanceSeed = RandomSeed();
-			TextModelResult result = GemmaModel.Generate(new TextModelRequest(ReferencePromptBuilder.BuildEnhancementRequest(fallbackPrompt), Seed: enhanceSeed), log);
+			TextModelResult result = GemmaModel.Generate(new TextModelRequest(ReferencePromptBuilder.BuildEnhancementRequest(initialPrompt), Seed: enhanceSeed), log);
 			WorkflowTiming.Record("gemma.prompt_enhance", enhanceStart, $"seed={enhanceSeed}, success={result.Success}", item.ItemId);
-			string enhancedPrompt = result.Success && !string.IsNullOrWhiteSpace(result.Text) ? result.Text.Trim() : fallbackPrompt;
+			string enhancedSubject = result.Success && !string.IsNullOrWhiteSpace(result.Text) ? result.Text.Trim() : initialPrompt;
 			AssetWorkflowQueueStore.UpdateItem(item.ItemId, storedItem =>
 			{
-				storedItem.Options["FinalPrompt"] = enhancedPrompt;
+				storedItem.Options["EnhancedPrompt"] = enhancedSubject;
 				return true;
 			});
 			WorkflowTiming.Record("stage.prompt_enhance", startTimestamp, string.Empty, item.ItemId);
@@ -614,9 +626,49 @@ public static class AssetWorkflowService
 		string finalPrompt = AssetWorkflowPromptBuilder.BuildFinalPrompt(descriptor.Kind, subjectText, enhanced, variant);
 		AssetWorkflowQueueStore.UpdateItem(item.ItemId, storedItem =>
 		{
+			storedItem.Options["EnhancedPrompt"] = enhanced;
 			storedItem.Options["FinalPrompt"] = finalPrompt;
 			return true;
 		});
+		return new GenerationResult(true);
+	}
+
+	private static GenerationResult ExecutePromptTranslate(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
+	{
+		long startTimestamp = WorkflowTiming.Start();
+		AssetWorkflowQueue.WaitWhilePaused();
+		AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
+
+		string upscaledPrompt = GetOption(item, "EnhancedPrompt");
+		if (string.IsNullOrWhiteSpace(upscaledPrompt)) upscaledPrompt = GetOption(item, "Prompt");
+		if (string.IsNullOrWhiteSpace(upscaledPrompt))
+		{
+			return new GenerationResult(false, Error: "Prompt is empty.");
+		}
+
+		long translationSeed = RandomSeed();
+		string targetLanguage = ReferencePromptBuilder.GetSeedLanguage(translationSeed);
+		string translatedPrompt = string.Empty;
+		if (!string.Equals(targetLanguage, "English", StringComparison.OrdinalIgnoreCase))
+		{
+			long translateStart = WorkflowTiming.Start();
+			TextModelResult result = GemmaModel.Generate(
+				new TextModelRequest(
+					ReferencePromptBuilder.BuildTranslationRequest(upscaledPrompt, targetLanguage),
+					Seed: translationSeed),
+				log);
+			WorkflowTiming.Record("gemma.prompt_translate", translateStart, $"seed={translationSeed}, language={targetLanguage}, success={result.Success}", item.ItemId);
+			translatedPrompt = result.Success
+				? ReferencePromptBuilder.NormalizeTranslationResponse(result.Text, upscaledPrompt)
+				: upscaledPrompt;
+		}
+		AssetWorkflowQueueStore.UpdateItem(item.ItemId, storedItem =>
+		{
+			storedItem.Options["TranslationLanguage"] = targetLanguage;
+			storedItem.Options["TranslatedPrompt"] = translatedPrompt;
+			return true;
+		});
+		WorkflowTiming.Record("stage.prompt_translate", startTimestamp, $"language={targetLanguage}", item.ItemId);
 		return new GenerationResult(true);
 	}
 
@@ -627,8 +679,7 @@ public static class AssetWorkflowService
 		long seed = RandomSeed();
 		if (string.Equals(item.WorkflowKind, Reference3DWorkflowKind, StringComparison.Ordinal))
 		{
-			string finalPrompt = GetOption(item, "FinalPrompt");
-			if (string.IsNullOrWhiteSpace(finalPrompt)) finalPrompt = GetOption(item, "Prompt");
+			string finalPrompt = BuildReferenceFinalPrompt(item);
 			if (string.IsNullOrWhiteSpace(finalPrompt)) return new GenerationResult(false, Error: "Prompt is empty.");
 			int width = ParseIntOption(item, "Width", 1024);
 			int height = ParseIntOption(item, "Height", 1024);
@@ -1662,6 +1713,93 @@ public static class AssetWorkflowService
 			State = AssetWorkflowStepState.Pending,
 			Parameters = parameterMap
 		};
+	}
+
+	private static string BuildReferenceFinalPrompt(AssetWorkflowItem item)
+	{
+		string initialPrompt = GetOption(item, "Prompt");
+		if (string.IsNullOrWhiteSpace(initialPrompt)) return string.Empty;
+		string enhancedPrompt = GetOption(item, "EnhancedPrompt");
+		if (string.IsNullOrWhiteSpace(enhancedPrompt)) return BuildReferenceFluxPrompt(item, initialPrompt);
+		string hardCodedPrefixAndSuffix = BuildReferenceHardCodedPrefixAndSuffix(item);
+		string translationLanguage = GetOption(item, "TranslationLanguage");
+		string translatedPrompt = GetOption(item, "TranslatedPrompt");
+		bool hasTranslation = !string.IsNullOrWhiteSpace(translatedPrompt)
+			&& !string.Equals(translationLanguage, "English", StringComparison.OrdinalIgnoreCase);
+		return hasTranslation
+			? $"{translatedPrompt} {initialPrompt} {hardCodedPrefixAndSuffix} {enhancedPrompt}"
+			: $"{initialPrompt} {hardCodedPrefixAndSuffix} {enhancedPrompt}";
+	}
+
+	private static string BuildReferenceFluxPrompt(AssetWorkflowItem item, string subject)
+	{
+		ReferenceAssetKind assetKind = ResolveItemReferenceAssetKind(item);
+		bool teamColorMask = ResolveItemTeamColorMask(item);
+		string maskColor = GetOption(item, "MaskColor");
+		Dictionary<string, IReadOnlyList<string>> promptOptionSelections = DeserializePromptOptionSelections(GetOption(item, "PromptOptions"));
+		return ReferencePromptBuilder.BuildPrompt(assetKind, subject, promptOptionSelections, teamColorMask, maskColor);
+	}
+
+	private static string BuildReferenceHardCodedPrefixAndSuffix(AssetWorkflowItem item)
+	{
+		ReferenceAssetKind assetKind = ResolveItemReferenceAssetKind(item);
+		bool teamColorMask = ResolveItemTeamColorMask(item);
+		string maskColor = GetOption(item, "MaskColor");
+		Dictionary<string, IReadOnlyList<string>> promptOptionSelections = DeserializePromptOptionSelections(GetOption(item, "PromptOptions"));
+		return ReferencePromptBuilder.BuildHardCodedPrefixAndSuffix(assetKind, promptOptionSelections, teamColorMask, maskColor);
+	}
+
+	private static ReferenceAssetKind ResolveItemReferenceAssetKind(AssetWorkflowItem item)
+	{
+		return Enum.TryParse(GetOption(item, "AssetKind"), true, out ReferenceAssetKind parsedAssetKind)
+			? parsedAssetKind
+			: ReferenceAssetKind.Prop;
+	}
+
+	private static bool ResolveItemTeamColorMask(AssetWorkflowItem item)
+	{
+		return bool.TryParse(GetOption(item, "ApplyPlayerColor"), out bool parsedTeamColorMask) && parsedTeamColorMask;
+	}
+
+	private static string SerializePromptOptionSelections(IReadOnlyDictionary<string, IReadOnlyList<string>>? promptOptionSelections)
+	{
+		if (promptOptionSelections == null || promptOptionSelections.Count == 0) return string.Empty;
+		var serializableSelections = new Dictionary<string, string[]>(StringComparer.Ordinal);
+		foreach (KeyValuePair<string, IReadOnlyList<string>> selection in promptOptionSelections)
+		{
+			if (string.IsNullOrWhiteSpace(selection.Key) || selection.Value == null) continue;
+			string[] values = selection.Value
+				.Select(value => value?.Trim() ?? string.Empty)
+				.Where(value => value.Length > 0)
+				.ToArray();
+			if (values.Length > 0) serializableSelections[selection.Key] = values;
+		}
+		return serializableSelections.Count == 0 ? string.Empty : JsonSerializer.Serialize(serializableSelections);
+	}
+
+	private static Dictionary<string, IReadOnlyList<string>> DeserializePromptOptionSelections(string serializedSelections)
+	{
+		if (string.IsNullOrWhiteSpace(serializedSelections)) return new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+		try
+		{
+			Dictionary<string, string[]>? parsedSelections = JsonSerializer.Deserialize<Dictionary<string, string[]>>(serializedSelections);
+			if (parsedSelections == null) return new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+			var result = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+			foreach (KeyValuePair<string, string[]> selection in parsedSelections)
+			{
+				if (string.IsNullOrWhiteSpace(selection.Key) || selection.Value == null) continue;
+				string[] values = selection.Value
+					.Where(value => !string.IsNullOrWhiteSpace(value))
+					.Select(value => value.Trim())
+					.ToArray();
+				if (values.Length > 0) result[selection.Key] = values;
+			}
+			return result;
+		}
+		catch (JsonException)
+		{
+			return new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+		}
 	}
 
 	private static string GetOption(AssetWorkflowItem item, string key)

@@ -1,3 +1,5 @@
+using Realm.Shared.Generation.Workflows;
+
 namespace Realm.Shared.Generation;
 
 public record MeshTexturingRequest(
@@ -5,9 +7,9 @@ public record MeshTexturingRequest(
 	string ReferenceImagePath,
 	string OutputMeshPath,
 	long Seed = -1,
-	int Steps = 20,
+	int Steps = 4,
 	int Resolution = 1024,
-	int TextureSize = 2048,
+	int TextureSize = 1024,
 	string? PbrReferenceImagePath = null,
 	int PbrResolution = 512);
 
@@ -68,6 +70,7 @@ public static class GameAssetTexModel
 				return new GenerationResult(false, Error: $"Output textured mesh was not created: {fullOutputPath}");
 			}
 
+			WorkflowIntermediateStore.CleanupComfyOutputSources(fullOutputPath);
 			return new GenerationResult(true, fullOutputPath);
 		}
 		catch (Exception ex)

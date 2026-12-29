@@ -10,6 +10,7 @@ using Realm.Client.Core;
 using Realm.Client.Services;
 using Realm.Client.Services.Steam;
 using Realm.EditorAPI;
+using Realm.Shared;
 using Realm.Shared.Audio;
 using Realm.Shared.Textures;
 using Realm.Client.Utils;
@@ -143,6 +144,13 @@ public partial class AssetManagerDialog
 		Failed
 	}
 
+	public bool ImportAssetIntoMap(string sourceFilePath, string? preferredFileName = null, string? targetCategoryOverride = null)
+	{
+		if (string.IsNullOrEmpty(sourceFilePath) || !File.Exists(sourceFilePath)) return false;
+		AssetImportOutcome outcome = OnImportFileSelected(sourceFilePath, preferredFileName, showFeedback: true, targetCategoryOverride);
+		return outcome is AssetImportOutcome.Imported or AssetImportOutcome.Skipped;
+	}
+
 	private void OnImportFilesSelected(IReadOnlyList<AssetBrowserSelection> selections)
 	{
 		if (selections == null || selections.Count == 0) return;
@@ -195,7 +203,7 @@ public partial class AssetManagerDialog
 		Hud?.ShowFeedback(summary);
 	}
 
-	private AssetImportOutcome OnImportFileSelected(string sourceFilePath, string? preferredFileName = null, bool showFeedback = true)
+	private AssetImportOutcome OnImportFileSelected(string sourceFilePath, string? preferredFileName = null, bool showFeedback = true, string? targetCategoryOverride = null)
 	{
 		if (string.IsNullOrEmpty(sourceFilePath) || !File.Exists(sourceFilePath)) return AssetImportOutcome.Failed;
 
@@ -205,7 +213,7 @@ public partial class AssetManagerDialog
 
 		try
 		{
-			string targetCategory = DetermineImportTargetCategory(sourceFilePath, ext);
+			string targetCategory = DetermineImportTargetCategory(sourceFilePath, ext, targetCategoryOverride);
 			string subFolder = GetAssetSubFolder(targetCategory, targetCategory.ToLowerInvariant());
 
 			string destDir = Path.Combine(wsPath, "Assets", subFolder);
@@ -230,6 +238,11 @@ public partial class AssetManagerDialog
 			}
 
 			File.Copy(sourceFilePath, destPath, false);
+			if (ext is ".rmesh" or ".glb")
+			{
+				GlbSizeNormalizer.TryNormalizeModelFile(destPath);
+			}
+
 			RealmMetadataHelper.EnsureMetadata(destPath);
 
 			byte[] finalBytes = File.ReadAllBytes(destPath);
@@ -265,8 +278,13 @@ public partial class AssetManagerDialog
 			: (GameContext.AssetIndexService?.ResolvePrettyFileName(sourceFilePath, preferredFileName) ?? Path.GetFileName(sourceFilePath));
 	}
 
-	private string DetermineImportTargetCategory(string sourceFilePath, string ext)
+	private string DetermineImportTargetCategory(string sourceFilePath, string ext, string? targetCategoryOverride = null)
 	{
+		if (!string.IsNullOrWhiteSpace(targetCategoryOverride))
+		{
+			return MapAssetHelper.NormalizeCategoryKey(targetCategoryOverride);
+		}
+
 		string? embeddedAssetType = RealmMetadataHelper.ExtractAssetType(sourceFilePath);
 		if (!string.IsNullOrEmpty(embeddedAssetType))
 		{

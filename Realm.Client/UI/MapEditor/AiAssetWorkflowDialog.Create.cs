@@ -21,10 +21,8 @@ public partial class AiAssetWorkflowDialog
 		_selectedReferenceVersionId = null;
 		_latestTexturedOutputPath = null;
 		_selectedTexturedOutputPath = null;
-		_selectedFinalizedOutputPath = null;
 		_selectedGenericVersionId = null;
 		_latestGenericOutputPath = null;
-		_selectedGenericFinalizedPath = null;
 		_genericOutputCount = 0;
 		_previewedModelPath = string.Empty;
 		_previewModelRoot = null;
@@ -32,15 +30,10 @@ public partial class AiAssetWorkflowDialog
 		if (_referenceGallery == null) return;
 		ClearChildren(_referenceGallery);
 		ClearChildren(_finalOutputList);
-		ClearChildren(_finalizedOutputList);
 		ClearChildren(_genericOutputList);
-		ClearChildren(_genericFinalizedOutputList);
 		_lastReferenceSignature = string.Empty;
 		_lastFinalSignature = string.Empty;
-		_lastFinalizeSignature = string.Empty;
 		_lastGenericOutputSignature = string.Empty;
-		_lastGenericFinalizeSignature = string.Empty;
-		_autoSwitchedToModels = false;
 		_modelListCount = 0;
 		_promptStatusMessage = string.Empty;
 		_promptStatusIsError = false;
@@ -48,8 +41,6 @@ public partial class AiAssetWorkflowDialog
 		_genericPromptStatusIsError = false;
 		_genericLiveStatusMessage = string.Empty;
 		_genericLiveStatusIsError = false;
-		_genericFinalizeStatusMessage = string.Empty;
-		_genericFinalizeStatusIsError = false;
 		ResetGenericAudio();
 		if (_genericPreview != null)
 		{
@@ -77,8 +68,11 @@ public partial class AiAssetWorkflowDialog
 			_genericPreviewEmpty.Text = TranslationServer.Translate("No results yet. Generate an asset to see it here.");
 		}
 		ClearActiveCameraPreset();
-		UpdateResultsTabButtons(0, 0, 0);
-		UpdateGenericTabButtons(0, 0);
+		_resultsTab = 1;
+		ApplyResultsTabSelection();
+		ApplyGenericTabSelection();
+		UpdateResultsTabButtons(0, 0);
+		UpdateGenericTabButtons(0);
 		UpdateFinalizeAssetNameHelper();
 		UpdateGenericAssetNameHelper();
 		UpdatePipelinePreview();
@@ -168,11 +162,6 @@ public partial class AiAssetWorkflowDialog
 	private string GetSelectedMaskColorHex()
 	{
 		return _maskColorHex;
-	}
-
-	private IReadOnlyList<string> BuildExpandedPrompts(string maskColor)
-	{
-		return ReferencePromptBuilder.Expand(SelectedAssetKind, _txtSubject.Text, CollectSelectedOptionValues(), randomizeOrder: false, teamColorMask: _chkTeamColorMask.ButtonPressed, teamColorHex: maskColor);
 	}
 
 	private string ResolveInitialStyleValue(PromptOptionGroup styleGroup)
@@ -520,14 +509,6 @@ public partial class AiAssetWorkflowDialog
 		return _txtSubject.Text.Trim().Length == 0 ? TranslationServer.Translate("Enter a description first.") : string.Empty;
 	}
 
-	private string GetGenericFinalizeDisabledReason()
-	{
-		if (!string.IsNullOrWhiteSpace(_latestGenericOutputPath) && File.Exists(_latestGenericOutputPath)) return string.Empty;
-		return _genericOutputCount > 0
-			? TranslationServer.Translate("Select a generated asset first.")
-			: TranslationServer.Translate("Generate an asset first.");
-	}
-
 	private void UpdatePrimaryButtonStates()
 	{
 		if (_btnAddToAssetLibrary == null) return;
@@ -544,17 +525,6 @@ public partial class AiAssetWorkflowDialog
 			_lblPromptStatus.Text = showMessage ? _promptStatusMessage : reason3D;
 			_lblPromptStatus.AddThemeColorOverride("font_color", showMessage ? (_promptStatusIsError ? ColorError : ColorAccentText) : ColorTextMuted);
 		}
-		string reasonGeneric = GetGenericFinalizeDisabledReason();
-		_btnGenericFinalize.Disabled = reasonGeneric.Length > 0;
-		_btnGenericFinalize.TooltipText = reasonGeneric.Length > 0
-			? reasonGeneric
-			: TranslationServer.Translate("Convert to the canonical Realm format and import into the open map workspace");
-		if (_lblGenericFinalizeStatus != null)
-		{
-			bool showMessage = _genericFinalizeStatusMessage.Length > 0;
-			_lblGenericFinalizeStatus.Text = showMessage ? _genericFinalizeStatusMessage : reasonGeneric;
-			_lblGenericFinalizeStatus.AddThemeColorOverride("font_color", showMessage ? (_genericFinalizeStatusIsError ? ColorError : ColorAccentText) : ColorTextMuted);
-		}
 		if (_lblGenericPromptStatus != null)
 		{
 			bool showPromptMessage = _genericPromptStatusMessage.Length > 0 && (_genericPromptStatusIsError || _genericLiveStatusMessage.Length == 0);
@@ -564,14 +534,20 @@ public partial class AiAssetWorkflowDialog
 		}
 		bool hasModel = !string.IsNullOrWhiteSpace(_selectedTexturedOutputPath) && File.Exists(_selectedTexturedOutputPath);
 		bool hasTextured = !string.IsNullOrWhiteSpace(_latestTexturedOutputPath) && File.Exists(_latestTexturedOutputPath);
-		bool hasFinalized = !string.IsNullOrWhiteSpace(_selectedFinalizedOutputPath) && File.Exists(_selectedFinalizedOutputPath);
-		_btnOpenOutputFolder.Disabled = !(hasModel || hasTextured || hasFinalized);
+		_btnImportIntoMap.Disabled = !hasModel;
+		_btnImportIntoMap.TooltipText = _btnImportIntoMap.Disabled
+			? TranslationServer.Translate("No generated result yet.")
+			: TranslationServer.Translate("Import the selected result into the map");
+		_btnOpenOutputFolder.Disabled = !(hasModel || hasTextured);
 		_btnOpenOutputFolder.TooltipText = _btnOpenOutputFolder.Disabled
 			? TranslationServer.Translate("No generated result yet.")
 			: TranslationServer.Translate("Open the folder of the generated asset");
 		bool hasGenericOutput = !string.IsNullOrWhiteSpace(_latestGenericOutputPath) && File.Exists(_latestGenericOutputPath);
-		bool hasGenericFinalized = !string.IsNullOrWhiteSpace(_selectedGenericFinalizedPath) && File.Exists(_selectedGenericFinalizedPath);
-		_btnGenericOpenFolder.Disabled = !(hasGenericOutput || hasGenericFinalized);
+		_btnGenericImportIntoMap.Disabled = !hasGenericOutput;
+		_btnGenericImportIntoMap.TooltipText = _btnGenericImportIntoMap.Disabled
+			? TranslationServer.Translate("No generated result yet.")
+			: TranslationServer.Translate("Import the selected result into the map");
+		_btnGenericOpenFolder.Disabled = !hasGenericOutput;
 		_btnGenericOpenFolder.TooltipText = _btnGenericOpenFolder.Disabled
 			? TranslationServer.Translate("No generated result yet.")
 			: TranslationServer.Translate("Open the folder of the generated asset");
@@ -588,13 +564,6 @@ public partial class AiAssetWorkflowDialog
 	{
 		_genericPromptStatusMessage = text ?? string.Empty;
 		_genericPromptStatusIsError = isError;
-		UpdatePrimaryButtonStates();
-	}
-
-	private void SetGenericFinalizeStatus(string text, bool isError = false)
-	{
-		_genericFinalizeStatusMessage = text ?? string.Empty;
-		_genericFinalizeStatusIsError = isError;
 		UpdatePrimaryButtonStates();
 	}
 
@@ -636,23 +605,17 @@ public partial class AiAssetWorkflowDialog
 			return;
 		}
 		_txtFinalizeAssetName.Text = cleanName;
-		string fallbackPrompt = string.Empty;
+		string initialPrompt = string.Empty;
 		if (!sourceImageMode)
 		{
-			if (_txtSubject.Text.Trim().Length == 0)
+			initialPrompt = _txtSubject.Text.Trim();
+			if (initialPrompt.Length == 0)
 			{
 				SetPromptStatus(TranslationServer.Translate("Enter a description first."), isError: true);
 				return;
 			}
-			fallbackPrompt = BuildExpandedPrompts(maskColor)
-				.Select(prompt => prompt.Trim())
-				.FirstOrDefault(prompt => prompt.Length > 0) ?? string.Empty;
-			if (fallbackPrompt.Length == 0)
-			{
-				SetPromptStatus(TranslationServer.Translate("No prompts to generate."), isError: true);
-				return;
-			}
 		}
+		Dictionary<string, IReadOnlyList<string>> promptOptionSelections = CollectSelectedOptionValues();
 		Action<string>? onImported = _contextOnAssetGenerated == null
 			? null
 			: fileName => Callable.From(() => _contextOnAssetGenerated(fileName)).CallDeferred();
@@ -662,7 +625,7 @@ public partial class AiAssetWorkflowDialog
 			mapName,
 			assetKind,
 			sourceImageMode ? sourcePath : null,
-			fallbackPrompt,
+			initialPrompt,
 			riggedHumanoid,
 			applyPlayerColor,
 			maskColor,
@@ -671,7 +634,8 @@ public partial class AiAssetWorkflowDialog
 			ReferenceImageSize,
 			ReferenceImageSize,
 			WorkflowJobPriority.Foreground,
-			improvePrompt: _improvePrompt);
+			improvePrompt: _improvePrompt,
+			promptOptionSelections: promptOptionSelections);
 		if (string.IsNullOrEmpty(itemId))
 		{
 			SetPromptStatus(TranslationServer.Translate("Could not queue the workflow."), isError: true);
@@ -779,60 +743,6 @@ public partial class AiAssetWorkflowDialog
 		_lastQueueDetailSignature = string.Empty;
 		SetGenericPromptStatus(TranslationServer.Translate("Queued generation."));
 		ShowToast(TranslationServer.Translate("Queued generation."));
-		RefreshRuntimeState();
-	}
-
-	private void OnGenericFinalizePressed()
-	{
-		if (!AssetWorkflowDefinitions.TryGet(_selectedWorkflowKind, out AssetWorkflowDescriptor descriptor)
-			|| descriptor.OutputKind == AssetWorkflowOutputKind.Reference3D)
-		{
-			return;
-		}
-		AssetWorkflowItem? item = _selectedQueueItemId != null ? AssetWorkflowQueueStore.GetItem(_selectedQueueItemId) : null;
-		string workspacePath = MapWorkspaceService.GetActiveWorkspacePath();
-		if (string.IsNullOrWhiteSpace(workspacePath))
-		{
-			SetGenericFinalizeStatus(TranslationServer.Translate("No map workspace is open."), isError: true);
-			return;
-		}
-		if (item == null)
-		{
-			SetGenericFinalizeStatus(TranslationServer.Translate("Select a queued item first."), isError: true);
-			return;
-		}
-		WorkflowVersion? sourceVersion = item.Versions
-			.Where(version => string.Equals(version.Stage, descriptor.OutputStage, StringComparison.Ordinal))
-			.LastOrDefault(version => string.Equals(version.VersionId, _selectedGenericVersionId, StringComparison.Ordinal))
-			?? item.Versions.LastOrDefault(version => string.Equals(version.Stage, descriptor.OutputStage, StringComparison.Ordinal) && File.Exists(version.OutputPath));
-		if (sourceVersion == null || !File.Exists(sourceVersion.OutputPath))
-		{
-			SetGenericFinalizeStatus(TranslationServer.Translate("Select a generated asset first."), isError: true);
-			return;
-		}
-		string requestedName = _txtGenericAssetName.Text.Trim();
-		if (requestedName.Length == 0) requestedName = _txtGenericSubject.Text.Trim();
-		string cleanName = AssetFinalizeService.NormalizeAssetName(requestedName, sourceVersion.VersionId);
-		if (cleanName.Length == 0)
-		{
-			SetGenericFinalizeStatus(TranslationServer.Translate("Enter an asset name."), isError: true);
-			return;
-		}
-		_txtGenericAssetName.Text = cleanName;
-		Action<string>? onImported = _contextOnAssetGenerated == null
-			? null
-			: fileName => Callable.From(() => _contextOnAssetGenerated(fileName)).CallDeferred();
-		bool queued = AssetFinalizeService.QueueWorkflowFinalization(
-			item.ItemId,
-			sourceVersion.VersionId,
-			workspacePath,
-			cleanName,
-			WorkflowJobPriority.Foreground,
-			onImported,
-			out string error);
-		SetGenericFinalizeStatus(queued
-			? string.Format(TranslationServer.Translate("Queued finalization: {0}"), cleanName + descriptor.FinalizedExtension)
-			: error, isError: !queued);
 		RefreshRuntimeState();
 	}
 

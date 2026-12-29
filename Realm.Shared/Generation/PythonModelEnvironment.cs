@@ -9,7 +9,7 @@ public static class PythonModelEnvironment
 {
 	public const string ComfyUiEnvironmentId = "ultratex";
 
-	private const string ComfyUiReadyVersion = "trellis2-turbo-pbr-v1";
+	private const string ComfyUiReadyVersion = "trellis2-turbo-pbr-v2";
 
 	private const string ComfyUiRepositoryUrl = "https://github.com/comfyanonymous/ComfyUI.git";
 	private const string ComfyUiRepositoryCommit = "42fcf290e59d10fc02f0ffeda9a2be8232402b88";
@@ -19,6 +19,8 @@ public static class PythonModelEnvironment
 	private const string QwenTtsRepositoryCommit = "c159dc4eaf590165deace1a7c38a870a5cbdeb31";
 	private const string UltraTexNodesRepositoryUrl = "https://github.com/Mstafa-awad/UltraTex-ComfyUI-nodes.git";
 	private const string UltraTexNodesRepositoryCommit = "8b3715605fa5f08d4de7f858d3ba8c16f94e7b0c";
+	private const string UltraTexRepositoryUrl = "https://github.com/visualbruno/ComfyUI-UltraTex.git";
+	private const string UltraTexRepositoryCommit = "66108f9f897b7c828751c56e1902a074dee8f6b8";
 	private const string GameAssetTexRepositoryUrl = "https://github.com/studie-tech/GameAsset-Tex-4B.git";
 	private const string GameAssetTexRepositoryCommit = "ef766e81298774e88704bd7ca6ca88f0637b0339";
 	private const string SuperMatRepositoryUrl = "https://github.com/hyj542682306/SuperMat.git";
@@ -135,10 +137,10 @@ public static class PythonModelEnvironment
 		string customNodesDirectory = Path.Combine(comfyDirectory, "custom_nodes");
 		ClonePinnedRepository(Ben3RepositoryUrl, Ben3RepositoryCommit, Path.Combine(customNodesDirectory, "ben3-t8"), log);
 		ClonePinnedRepository(QwenTtsRepositoryUrl, QwenTtsRepositoryCommit, Path.Combine(customNodesDirectory, "ComfyUI-Qwen-TTS-5x"), log);
-		DeleteDirectory(Path.Combine(customNodesDirectory, "ComfyUI-UltraTex"));
+		ClonePinnedRepository(UltraTexRepositoryUrl, UltraTexRepositoryCommit, Path.Combine(customNodesDirectory, "ComfyUI-UltraTex"), log);
 		string ultraTexDirectory = Path.Combine(customNodesDirectory, "UltraTex-ComfyUI-nodes");
 		ClonePinnedRepository(UltraTexNodesRepositoryUrl, UltraTexNodesRepositoryCommit, ultraTexDirectory, log);
-		InstallUltraTexMrUpscaleNode(ultraTexDirectory);
+		InstallUltraTexRealmNodes(ultraTexDirectory);
 		ClonePinnedRepository(GameAssetTexRepositoryUrl, GameAssetTexRepositoryCommit, Path.Combine(customNodesDirectory, "GameAsset-Tex-4B"), log);
 		ClonePinnedRepository(SuperMatRepositoryUrl, SuperMatRepositoryCommit, Path.Combine(environmentDirectory, "supermat"), log);
 
@@ -196,7 +198,15 @@ public static class PythonModelEnvironment
 		InstallPackages(pythonPath, packageArguments, log);
 	}
 
-	private static void InstallUltraTexMrUpscaleNode(string ultraTexDirectory)
+	private static void InstallUltraTexRealmNodes(string ultraTexDirectory)
+	{
+		CopyEmbeddedScript("utx_mr_upscale.py", Path.Combine(ultraTexDirectory, "realm_mr_upscale.py"));
+		CopyEmbeddedScript("utx_ultratex_bake_bridge.py", Path.Combine(ultraTexDirectory, "realm_ultratex_bake_bridge.py"));
+		AppendUltraTexExtensionNode(ultraTexDirectory, "from .realm_mr_upscale import UpscaleMRBranch", "NODES.append(UpscaleMRBranch)");
+		AppendUltraTexExtensionNode(ultraTexDirectory, "from .realm_ultratex_bake_bridge import UltraTexBakeBridge", "NODES.append(UltraTexBakeBridge)");
+	}
+
+	private static void AppendUltraTexExtensionNode(string ultraTexDirectory, string importLine, string appendLine)
 	{
 		string extensionSourcePath = Path.Combine(ultraTexDirectory, "extension.py");
 		if (!File.Exists(extensionSourcePath))
@@ -204,10 +214,7 @@ public static class PythonModelEnvironment
 			throw new InvalidOperationException($"UltraTex extension module was not found in {extensionSourcePath}.");
 		}
 
-		CopyEmbeddedScript("utx_mr_upscale.py", Path.Combine(ultraTexDirectory, "realm_mr_upscale.py"));
 		string originalText = File.ReadAllText(extensionSourcePath).Replace("\r\n", "\n");
-		const string importLine = "from .realm_mr_upscale import UpscaleMRBranch";
-		const string appendLine = "NODES.append(UpscaleMRBranch)";
 		if (originalText.Contains(importLine, StringComparison.Ordinal))
 		{
 			return;

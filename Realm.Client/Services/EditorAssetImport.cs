@@ -11,6 +11,7 @@ using NSec.Cryptography;
 using Realm.Client.Animation;
 using Realm.Client.Core;
 using Realm.Client.Network;
+using Realm.Shared;
 using Realm.Shared.Distribution;
 using Realm.Shared.Services;
 using Realm.Shared.Textures;
@@ -30,6 +31,7 @@ public static class EditorAssetImport
 			return (false, importResult.ErrorMessage, null!, fileName);
 		}
 
+		GlbSizeNormalizer.TryNormalizeModelFile(importResult.StrippedGlbPath);
 		byte[] glbBytes = File.ReadAllBytes(importResult.StrippedGlbPath);
 		string glbBlake3 = RealmMetadataHelper.ComputeBlake3(glbBytes, ".glb");
 		updateMetadataAction("glb", fileName, glbBlake3, subCat);

@@ -301,7 +301,7 @@ public partial class NoiseTexturePanel : VBoxContainer
 		_btnSave = new Button();
 		_btnSave.Name = "BtnGenerateNoise_Button";
 		_btnSave.Set("icon_max_width", 0);
-		_btnSave.Text = "💾 " + TranslationServer.Translate("Generate & Save (.rtex)");
+		_btnSave.Text = TranslationServer.Translate("Import into Map");
 		_btnSave.CustomMinimumSize = new Vector2(180, 30);
 		_btnSave.FocusMode = FocusModeEnum.None;
 		_btnSave.Pressed += () => Save();

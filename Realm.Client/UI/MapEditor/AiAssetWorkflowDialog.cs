@@ -42,12 +42,10 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private string? _selectedReferenceVersionId;
 	private string? _latestTexturedOutputPath;
 	private string? _selectedTexturedOutputPath;
-	private string? _selectedFinalizedOutputPath;
 	private Node3D? _previewModelRoot;
 	private string _previewedModelPath = string.Empty;
 	private string? _selectedGenericVersionId;
 	private string? _latestGenericOutputPath;
-	private string? _selectedGenericFinalizedPath;
 	private int _genericOutputCount;
 	private string? _contextReferenceAssetPath;
 	private Action<string>? _contextOnAssetGenerated;
@@ -55,9 +53,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private string _contextDisplayName = string.Empty;
 	private string _lastReferenceSignature = string.Empty;
 	private string _lastFinalSignature = string.Empty;
-	private string _lastFinalizeSignature = string.Empty;
 	private string _lastGenericOutputSignature = string.Empty;
-	private string _lastGenericFinalizeSignature = string.Empty;
 	private readonly HashSet<string> _knownFinalizedVersionIds = new(StringComparer.Ordinal);
 	private bool _finalizedBaselineCaptured;
 	private string _lastWorkspacePath = string.Empty;
@@ -72,11 +68,9 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private string _selectedStyleValue = NoStyleOption;
 	private string _selectedGenderValue = string.Empty;
 	private readonly List<string> _styleOptionValues = new();
-	private int _resultsTab;
-	private int _genericTab;
+	private int _resultsTab = 1;
 	private int _vfxOrientation;
 	private bool _railCompact;
-	private bool _autoSwitchedToModels;
 	private int _modelListCount;
 	private bool _queueAssetsExpanded = true;
 	private bool _queueStepsExpanded = true;
@@ -90,8 +84,6 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private bool _genericPromptStatusIsError;
 	private string _genericLiveStatusMessage = string.Empty;
 	private bool _genericLiveStatusIsError;
-	private string _genericFinalizeStatusMessage = string.Empty;
-	private bool _genericFinalizeStatusIsError;
 	private string _statusMessage = string.Empty;
 	private bool _statusMessageIsError;
 	private string _lastStatusBarText = string.Empty;
@@ -116,7 +108,6 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 
 	private PanelContainer _workflowRail = null!;
 	private Label _railTitleLabel = null!;
-	private Label _noteRailLabel = null!;
 	private readonly List<WorkflowRailEntry> _workflowRailEntries = new();
 
 	private PanelContainer _noMapBanner = null!;
@@ -172,8 +163,8 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private Label _lblPromptStatus = null!;
 
 	private Button _btnTabReferences = null!;
-	private Button _btnTabModels = null!;
-	private Button _btnTabFinalized = null!;
+	private Button _btnTabResults = null!;
+	private Button _btnImportIntoMap = null!;
 	private Button _btnOpenOutputFolder = null!;
 	private VBoxContainer _referenceTabContent = null!;
 	private Label _lblReferenceEmpty = null!;
@@ -186,8 +177,6 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private PanelContainer _modelPreviewPanel = null!;
 	private Label _modelPreviewEmptyLabel = null!;
 	private VBoxContainer _modelPreviewStage = null!;
-	private VBoxContainer _finalizedTabContent = null!;
-	private VBoxContainer _finalizedOutputList = null!;
 
 	private Label _lblGenericHelper = null!;
 	private TextEdit _txtGenericSubject = null!;
@@ -198,10 +187,8 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private Label _lblGenericPromptStatus = null!;
 	private LineEdit _txtGenericAssetName = null!;
 	private Label _lblGenericAssetNameHelper = null!;
-	private Button _btnGenericFinalize = null!;
-	private Label _lblGenericFinalizeStatus = null!;
 	private Button _btnGenericTabResults = null!;
-	private Button _btnGenericTabFinalized = null!;
+	private Button _btnGenericImportIntoMap = null!;
 	private Button _btnGenericOpenFolder = null!;
 	private HBoxContainer _genericResultsTabContent = null!;
 	private VBoxContainer _genericOutputList = null!;
@@ -212,8 +199,6 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private Label _lblGenericAudioName = null!;
 	private Button _btnGenericAudioPlay = null!;
 	private Label _lblGenericAudioTime = null!;
-	private VBoxContainer _genericFinalizedTabContent = null!;
-	private VBoxContainer _genericFinalizedOutputList = null!;
 	private NoiseTexturePanel _noisePanel = null!;
 
 	private Control _queueResizeHandle = null!;
@@ -510,11 +495,6 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 			OnAddToAssetLibraryPressed();
 			return true;
 		}
-		if (!_btnGenericFinalize.Disabled)
-		{
-			OnGenericFinalizePressed();
-			return true;
-		}
 		if (_genericOutputCount == 0)
 		{
 			OnGenericGeneratePressed();
@@ -617,8 +597,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		ApplyWorkflowPanelVisibility(workflowKind);
 		UpdateRailSelection();
 		if (_workAreaScroll != null) _workAreaScroll.ScrollVertical = 0;
-		_resultsTab = 0;
-		_genericTab = 0;
+		_resultsTab = 1;
 		ApplyResultsTabSelection();
 		ApplyGenericTabSelection();
 		if (!preserveQueueSelection)
@@ -709,7 +688,6 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 			_railTitleLabel.Visible = !compact;
 			_railTitleLabel.HorizontalAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
 		}
-		if (_noteRailLabel != null) _noteRailLabel.Visible = !compact;
 		foreach (WorkflowRailEntry entry in _workflowRailEntries)
 		{
 			if (entry.TextLabel != null) entry.TextLabel.Visible = !compact;
@@ -802,7 +780,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		string workspacePath = MapWorkspaceService.GetActiveWorkspacePath();
 		if (string.IsNullOrWhiteSpace(workspacePath)) return TranslationServer.Translate("No map workspace is open.");
 		string mapName = AssetWorkflowService.ResolveMapName(workspacePath);
-		return string.Format(TranslationServer.Translate("Map: {0} · Ctrl+Enter adds to the Asset Library"), mapName);
+		return string.Format(TranslationServer.Translate("Map: {0}"), mapName);
 	}
 
 	private void SetStatusMessage(string text, bool isError = false)

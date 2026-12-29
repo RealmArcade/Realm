@@ -1,4 +1,5 @@
 import argparse
+import importlib.machinery
 import sys
 import types
 from pathlib import Path
@@ -32,7 +33,10 @@ def main() -> int:
     sys.path.insert(0, str(supermat_root))
 
     xformers_module = types.ModuleType("xformers")
+    xformers_module.__spec__ = importlib.machinery.ModuleSpec("xformers", loader=None, is_package=True)
+    xformers_module.__path__ = []
     xformers_ops_module = types.ModuleType("xformers.ops")
+    xformers_ops_module.__spec__ = importlib.machinery.ModuleSpec("xformers.ops", loader=None)
     xformers_module.ops = xformers_ops_module
     sys.modules["xformers"] = xformers_module
     sys.modules["xformers.ops"] = xformers_ops_module

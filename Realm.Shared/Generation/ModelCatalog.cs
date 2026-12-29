@@ -78,12 +78,6 @@ public static class ModelCatalog
 		"text_encoders/t5gemma_b_b_ul2.safetensors",
 		"t5gemma_b_b_ul2.safetensors");
 
-	public static readonly HuggingFaceFile GameAssetTexDiffusion = new(
-		"Comfy-Org/Flux-2-Klein-4B",
-		"5b3abca5c0dc1ecd4eaf3340868d09063fc1c965",
-		"split_files/diffusion_models/flux-2-klein-base-4b.safetensors",
-		"diffusion_models/flux-2-klein-base-4b.safetensors");
-
 	public static readonly HuggingFaceFile GameAssetTexLora = new(
 		"GameAsset-dev/GameAsset-Tex-4B",
 		"9aee3611cb70d55a79745618b7d938d7bd2a9a87",

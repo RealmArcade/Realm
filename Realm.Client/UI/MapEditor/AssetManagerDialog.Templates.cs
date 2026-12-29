@@ -28,7 +28,7 @@ public partial class AssetManagerDialog
 			string slug = TemplateIDHelper.GenerateSlug(fileName);
 			string normalizedCategory = MapAssetHelper.NormalizeCategoryKey(category);
 
-			GameContext.MetadataService.UpdateMetadata(wsPath, meta => { CreateTemplateMetadataForCategory(meta, normalizedCategory, slug, fileName); });
+			GameContext.MetadataService.UpdateMetadata(wsPath, meta => { CreateTemplateMetadataForCategory(meta, normalizedCategory, slug, fileName, wsPath); });
 
 			UpdateTerrainAndTexturesUI(normalizedCategory);
 		}
@@ -51,21 +51,21 @@ public partial class AssetManagerDialog
 		}
 	}
 
-	private static void CreateTemplateMetadataForCategory(MapMetadata meta, string normalizedCategory, string slug, string fileName)
+	private static void CreateTemplateMetadataForCategory(MapMetadata meta, string normalizedCategory, string slug, string fileName, string wsPath)
 	{
 		switch (normalizedCategory.ToLowerInvariant())
 		{
 			case "character" or "unit" or "characters" or "units":
-				CreateUnitTemplate(meta, slug, fileName, 1.0f, 9);
+				CreateUnitTemplate(meta, slug, fileName, GetDefaultPlacement(wsPath, "units", fileName, "characters", 1.0f), 9);
 				break;
 			case "building" or "buildings":
-				CreateUnitTemplate(meta, slug, fileName, 1.5f, 32);
+				CreateUnitTemplate(meta, slug, fileName, GetDefaultPlacement(wsPath, "buildings", fileName, "buildings", 1.5f), 32);
 				break;
 			case "prop" or "props":
-				CreatePropTemplate(meta, slug, fileName);
+				CreatePropTemplate(meta, slug, fileName, GetDefaultPlacement(wsPath, "props", fileName, "props", 1.25f));
 				break;
 			case "resource" or "resources":
-				CreateResourceTemplate(meta, slug, fileName);
+				CreateResourceTemplate(meta, slug, fileName, GetDefaultPlacement(wsPath, "resources", fileName, "resources", 2.75f));
 				break;
 			case "item" or "items":
 				CreateItemTemplate(meta, slug, fileName);
@@ -100,7 +100,17 @@ public partial class AssetManagerDialog
 		}
 	}
 
-	private static void CreateUnitTemplate(MapMetadata meta, string slug, string fileName, float scale, int pathingType)
+	private static (float Scale, float CollisionRadius) GetDefaultPlacement(string wsPath, string subFolder, string fileName, string category, float fallbackScale)
+	{
+		string modelFullPath = Path.Combine(wsPath, "Assets", "models", subFolder, fileName);
+		if (!File.Exists(modelFullPath)) modelFullPath = Path.Combine(wsPath, "Assets", "glb", subFolder, fileName);
+		if (!File.Exists(modelFullPath)) return (fallbackScale, 0f);
+
+		var (scale, collisionRadius) = ModelImportNormalization.CalculateDefaultPlacement(modelFullPath, category);
+		return (collisionRadius > 0f ? scale : fallbackScale, collisionRadius);
+	}
+
+	private static void CreateUnitTemplate(MapMetadata meta, string slug, string fileName, (float Scale, float CollisionRadius) placement, int pathingType)
 	{
 		string templateId = TemplateIDHelper.NormalizeTemplateID("unit", slug);
 		meta.Templates ??= new();
@@ -113,7 +123,8 @@ public partial class AssetManagerDialog
 				Name = slug,
 				Description = "",
 				ModelPath = fileName,
-				Scale = scale,
+				Scale = placement.Scale,
+				CollisionCircle = placement.CollisionRadius,
 				PathingType = pathingType,
 				DespillPlayerColor = false,
 				NormalizeLuminance = true
@@ -121,7 +132,7 @@ public partial class AssetManagerDialog
 		}
 	}
 
-	private static void CreatePropTemplate(MapMetadata meta, string slug, string fileName)
+	private static void CreatePropTemplate(MapMetadata meta, string slug, string fileName, (float Scale, float CollisionRadius) placement)
 	{
 		string templateId = TemplateIDHelper.NormalizeTemplateID("prop", slug);
 		meta.Templates ??= new();
@@ -134,7 +145,8 @@ public partial class AssetManagerDialog
 				Name = slug,
 				Description = "",
 				ModelPath = fileName,
-				Scale = 1.25f,
+				Scale = placement.Scale,
+				CollisionCircle = placement.CollisionRadius,
 				PathingType = 255,
 				DespillPlayerColor = false,
 				NormalizeLuminance = true,
@@ -143,7 +155,7 @@ public partial class AssetManagerDialog
 		}
 	}
 
-	private static void CreateResourceTemplate(MapMetadata meta, string slug, string fileName)
+	private static void CreateResourceTemplate(MapMetadata meta, string slug, string fileName, (float Scale, float CollisionRadius) placement)
 	{
 		string templateId = TemplateIDHelper.NormalizeTemplateID("resource", slug);
 		meta.Templates ??= new();
@@ -156,7 +168,8 @@ public partial class AssetManagerDialog
 				Name = slug,
 				Description = "",
 				ModelPath = fileName,
-				Scale = 2.75f,
+				Scale = placement.Scale,
+				CollisionCircle = placement.CollisionRadius,
 				PathingType = 255,
 				DespillPlayerColor = false,
 				NormalizeLuminance = true,

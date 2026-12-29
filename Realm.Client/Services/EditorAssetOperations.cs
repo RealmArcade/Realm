@@ -13,6 +13,7 @@ using Realm.Client.Core;
 using Realm.Client.Network;
 using Realm.Client.Utils;
 using Realm.EditorAPI;
+using Realm.Shared;
 using Realm.Shared.Distribution;
 using Realm.Shared.Metadata;
 using Realm.Shared.Services;
@@ -298,14 +299,20 @@ public static partial class EditorAssetOperations
 			Directory.CreateDirectory(targetDir);
 
 			string targetFilePath = Path.Combine(targetDir, asset.FileName);
+			string effectiveHash = normalizedHash;
 			if (!File.Exists(targetFilePath))
 			{
 				File.Copy(casPath, targetFilePath, true);
+				string extension = Path.GetExtension(targetFilePath).ToLowerInvariant();
+				if (extension is ".rmesh" or ".glb" && GlbSizeNormalizer.TryNormalizeModelFile(targetFilePath))
+				{
+					effectiveHash = RealmMetadataHelper.ComputeBlake3(File.ReadAllBytes(targetFilePath), extension);
+				}
 			}
 
-			MapAssetHelper.UpdateManifestAsset(wsPath, category, asset.FileName, normalizedHash);
-			seenHashes.Add(normalizedHash);
-			existingAssetsDict[asset.FileName] = normalizedHash;
+			MapAssetHelper.UpdateManifestAsset(wsPath, category, asset.FileName, effectiveHash);
+			seenHashes.Add(effectiveHash);
+			existingAssetsDict[asset.FileName] = effectiveHash;
 		}
 	}
 

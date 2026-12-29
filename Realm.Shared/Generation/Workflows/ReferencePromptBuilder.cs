@@ -33,6 +33,18 @@ public record PromptOptionGroup(string Key, string DisplayNameKey, IReadOnlyList
 
 public static class ReferencePromptBuilder
 {
+	//NOTE: Need to be supported by both LLM model (gemma) and image generation model (Flux 2)
+	public static readonly string[] SupportedLanguages = new[]
+	{
+		"English",
+		"Japanese",
+		"Chinese",
+		"German",
+		"French",
+		"Spanish",
+		"Russian"
+	};
+
 	public const string TaggingInstruction = "List 8 to 15 short, lowercase search tags for this game asset image. Include the object type, materials, colors and style. Return only the tags separated by commas. Do not write a sentence.";
 
 	public const string TextTaggingInstruction = "List 8 to 15 short, lowercase search tags for this game asset. Use the asset name and asset type to infer the object, materials, colors, style and function. Return only the tags separated by commas. Do not write a sentence.";
@@ -52,11 +64,11 @@ public static class ReferencePromptBuilder
 		Use a plain pure white background, even flat lighting with no cast shadows, no ground plane, no extra objects and no text.
 		""";
 
-	private const string EnhanceInstruction = "You rewrite prompts for a game asset reference image generator. Rewrite the prompt below into one vivid, detailed prompt. Keep all hard requirements: isolated object, plain pure white background, centered, full object visible, no text, no watermark, no additional objects, and any team-color accent color requirement. Do not add scenery, borders or characters that are not in the prompt. Return only the rewritten prompt with no extra words.";
+	private const string EnhanceInstruction = "You rewrite subject descriptions for a game asset image generator. Rewrite the description below into one vivid, detailed description of the subject only. Keep any requirement already present in the description. Do not add background, scenery, borders, framing, lighting, pose, camera, rendering instructions or additional objects that were not in the description. Return only the rewritten description with no extra words.";
 
 	private const string QualitySuffix = "Plain pure white background, no ground plane, no cast shadow, no border, no text, no watermark, no additional objects, soft even studio lighting, crisp focus, game asset reference image.";
 	private const string ModelRenderPrefix = "Front-facing orthographic render of a 3d RTS model game asset with centered composition filling frame against transparent background with even ambient diffuse lighting rendering albedo without shadows or highlights, using vibrant bold limited palette high-contrast colors, exaggerated proportions, clean lines, stylized, simplified textures, matte surface.";
-	private const string DefaultTeamColorHex = "#FF00FF";
+	public const string DefaultTeamColorHex = "#FF00FF";
 
 	private const string SciFiStylePrefix = "Sci-Fi style:";
 	private const string MedievalFantasyStylePrefix = "Medieval_Fantasy style:";
@@ -78,7 +90,7 @@ public static class ReferencePromptBuilder
 		])
 	];
 
-	public static string BuildBasePrompt(ReferenceAssetKind kind, string subject, bool teamColorMask = true, string teamColorHex = DefaultTeamColorHex)
+	public static string ResolveSubject(ReferenceAssetKind kind, string? subject)
 	{
 		string defaultSubject = kind switch
 		{
@@ -88,38 +100,34 @@ public static class ReferencePromptBuilder
 			ReferenceAssetKind.Projectile => "a fantasy projectile",
 			_ => "a fantasy game prop"
 		};
-		string cleanSubject = string.IsNullOrWhiteSpace(subject) ? defaultSubject : subject.Trim();
-		string normalizedTeamColorHex = NormalizeHexColor(teamColorHex);
-		string teamColorAccent = teamColorMask && kind is ReferenceAssetKind.Character or ReferenceAssetKind.Building
-			? " " + BuildTeamColorInstruction(normalizedTeamColorHex)
-			: string.Empty;
+		return string.IsNullOrWhiteSpace(subject) ? defaultSubject : subject.Trim();
+	}
 
-		if (kind == ReferenceAssetKind.Character)
-		{
-			return $"{ModelRenderPrefix} T-pose with arms extended straight out to the sides horizontally, parallel to the ground, open empty hands, facing directly forward. Create a full-body character for a fantasy RTS game, for 3D reconstruction: {cleanSubject}. The character faces the camera, full body from head to feet visible, centered.{teamColorAccent}";
-		}
-
-		if (kind == ReferenceAssetKind.Building)
-		{
-			return $"{ModelRenderPrefix} Create a complete building for a fantasy RTS game, for 3D reconstruction: {cleanSubject}. The building is isolated, fully visible, centered, seen from a raised front three-quarter angle with clear roof and wall silhouettes.{teamColorAccent}";
-		}
-
-		if (kind == ReferenceAssetKind.Weapon)
-		{
-			return $"{ModelRenderPrefix} Single isolated standalone combat equipment gear, centered, floating upright, with no character or hands holding it. Create a single fantasy RTS game weapon for 3D reconstruction: {cleanSubject}.";
-		}
-
-		if (kind == ReferenceAssetKind.Projectile)
-		{
-			return $"{ModelRenderPrefix} Single isolated projectile or missile, centered, floating upright, with no character or launcher holding it. Create a single fantasy RTS game projectile for 3D reconstruction: {cleanSubject}.";
-		}
-
-		return $"{ModelRenderPrefix} Create a single fantasy RTS game prop for 3D reconstruction: {cleanSubject}. The object is centered, fully visible, seen from the front with a slight three-quarter turn.";
+	public static string BuildBasePrompt(ReferenceAssetKind kind, string subject, bool teamColorMask = true, string teamColorHex = DefaultTeamColorHex)
+	{
+		string cleanSubject = ResolveSubject(kind, subject);
+		return $"{BuildPromptPrefix(kind)} {cleanSubject}{BuildPromptSuffix(kind, teamColorMask, teamColorHex)}";
 	}
 
 	public static IReadOnlyList<string> Expand(ReferenceAssetKind kind, string subject, IReadOnlyDictionary<string, IReadOnlyList<string>> selectedOptionValues, bool randomizeOrder = false, bool teamColorMask = true, string teamColorHex = DefaultTeamColorHex)
 	{
+		return [BuildPrompt(kind, subject, selectedOptionValues, teamColorMask, teamColorHex)];
+	}
+
+	public static string BuildPrompt(ReferenceAssetKind kind, string subject, IReadOnlyDictionary<string, IReadOnlyList<string>> selectedOptionValues, bool teamColorMask = true, string teamColorHex = DefaultTeamColorHex)
+	{
 		string basePrompt = BuildBasePrompt(kind, subject, teamColorMask, teamColorHex);
+		return AppendPromptOptions(basePrompt, kind, selectedOptionValues);
+	}
+
+	public static string BuildHardCodedPrefixAndSuffix(ReferenceAssetKind kind, IReadOnlyDictionary<string, IReadOnlyList<string>> selectedOptionValues, bool teamColorMask = true, string teamColorHex = DefaultTeamColorHex)
+	{
+		string basePrompt = $"{BuildPromptPrefix(kind)} {BuildPromptSuffix(kind, teamColorMask, teamColorHex)}";
+		return AppendPromptOptions(basePrompt, kind, selectedOptionValues);
+	}
+
+	private static string AppendPromptOptions(string basePrompt, ReferenceAssetKind kind, IReadOnlyDictionary<string, IReadOnlyList<string>> selectedOptionValues)
+	{
 		var fragments = new List<string>();
 		if (kind == ReferenceAssetKind.Character)
 		{
@@ -161,10 +169,89 @@ public static class ReferencePromptBuilder
 		var parts = new List<string> { basePrompt };
 		parts.AddRange(fragments.Where(fragment => fragment.Length > 0));
 		parts.Add(QualitySuffix);
-		return [string.Join(" ", parts)];
+		return string.Join(" ", parts);
+	}
+
+	private static string BuildPromptPrefix(ReferenceAssetKind kind)
+	{
+		if (kind == ReferenceAssetKind.Character)
+		{
+			return $"{ModelRenderPrefix} T-pose with arms extended straight out to the sides horizontally, parallel to the ground, open empty hands, facing directly forward. Create a full-body character for a fantasy RTS game, for 3D reconstruction:";
+		}
+
+		if (kind == ReferenceAssetKind.Building)
+		{
+			return $"{ModelRenderPrefix} Create a complete building for a fantasy RTS game, for 3D reconstruction:";
+		}
+
+		if (kind == ReferenceAssetKind.Weapon)
+		{
+			return $"{ModelRenderPrefix} Single isolated standalone combat equipment gear, centered, floating upright, with no character or hands holding it. Create a single fantasy RTS game weapon for 3D reconstruction:";
+		}
+
+		if (kind == ReferenceAssetKind.Projectile)
+		{
+			return $"{ModelRenderPrefix} Single isolated projectile or missile, centered, floating upright, with no character or launcher holding it. Create a single fantasy RTS game projectile for 3D reconstruction:";
+		}
+
+		return $"{ModelRenderPrefix} Create a single fantasy RTS game prop for 3D reconstruction:";
+	}
+
+	private static string BuildPromptSuffix(ReferenceAssetKind kind, bool teamColorMask, string teamColorHex)
+	{
+		string normalizedTeamColorHex = NormalizeHexColor(teamColorHex);
+		string teamColorAccent = teamColorMask && kind is ReferenceAssetKind.Character or ReferenceAssetKind.Building
+			? " " + BuildTeamColorInstruction(normalizedTeamColorHex)
+			: string.Empty;
+
+		if (kind == ReferenceAssetKind.Character)
+		{
+			return $". The character faces the camera, full body from head to feet visible, centered.{teamColorAccent}";
+		}
+
+		if (kind == ReferenceAssetKind.Building)
+		{
+			return $". The building is isolated, fully visible, centered, seen from a raised front three-quarter angle with clear roof and wall silhouettes.{teamColorAccent}";
+		}
+
+		if (kind is ReferenceAssetKind.Weapon or ReferenceAssetKind.Projectile)
+		{
+			return ".";
+		}
+
+		return ". The object is centered, fully visible, seen from the front with a slight three-quarter turn.";
 	}
 
 	public static string BuildEnhancementRequest(string prompt) => $"{EnhanceInstruction}\n\nPrompt: {prompt}";
+
+	public static string GetSeedLanguage(long seed) => SupportedLanguages[(int)(Math.Abs(seed) % SupportedLanguages.Length)];
+
+	public static string BuildTranslationRequest(string text, string language)
+	{
+		return $@"Translate the following phrase into {language}. Output ONLY the translated phrase without commentary, explanation, or quotation marks.
+
+Phrase to translate:
+{text}";
+	}
+
+	public static string NormalizeTranslationResponse(string response, string fallback)
+	{
+		if (string.IsNullOrWhiteSpace(response)) return fallback;
+		string result = response.Trim();
+		if (result.StartsWith("```") && result.EndsWith("```"))
+		{
+			string[] lines = result.Split('\n');
+			if (lines.Length >= 3)
+			{
+				result = string.Join('\n', lines.Skip(1).Take(lines.Length - 2)).Trim();
+			}
+		}
+		if (result.Length >= 2 && result.StartsWith("\"") && result.EndsWith("\"") && !fallback.StartsWith("\""))
+		{
+			result = result.Substring(1, result.Length - 2).Trim();
+		}
+		return string.IsNullOrWhiteSpace(result) ? fallback : result;
+	}
 
 	private static string NormalizeHexColor(string? colorHex)
 	{

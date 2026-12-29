@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Realm.Shared.Generation.Workflows;
 using Realm.Shared.Services;
 using Realm.Shared.Textures;
 using SkiaSharp;
@@ -49,6 +50,8 @@ public static class Ben3BackgroundRemovalModel
 			{
 				return new GenerationResult(false, Error: $"Output cutout was not created: {fullOutputPath}");
 			}
+
+			WorkflowIntermediateStore.CleanupComfyOutputSources(fullOutputPath);
 
 			try
 			{

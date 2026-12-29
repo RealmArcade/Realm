@@ -12,7 +12,7 @@ public struct OptimizationOptions
 	public ModelOptimization.LodDecimationProfile? DecimationProfile { get; set; } = null;
 	public bool ReduceUvIslands { get; set; } = true;
 	public float UvChartMergeTolerance { get; set; } = ModelOptimization.UvChartReducer.DefaultTexCoordTolerance;
-	public float CanonicalSizeTargetMeters { get; set; } = 0f;
+	public float CanonicalSizeTargetMeters { get; set; } = GlbSizeNormalizer.DefaultTargetSizeMeters;
 
 	public OptimizationOptions()
 	{

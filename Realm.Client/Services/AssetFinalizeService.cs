@@ -1027,31 +1027,20 @@ public static class AssetFinalizeService
 		};
 	}
 
-	private static float GetDefaultScale(ReferenceAssetKind assetKind)
-	{
-		return assetKind switch
-		{
-			ReferenceAssetKind.Character => 1.0f,
-			ReferenceAssetKind.Building => 1.5f,
-			ReferenceAssetKind.Weapon or ReferenceAssetKind.Projectile => 1.0f,
-			_ => 1.25f
-		};
-	}
-
 	private static void ApplyFinalizedAsset(AssetFinalizationOutcome outcome, Action<string>? onImported)
 	{
 		if (AssetWorkflowQueueStore.GetItem(outcome.ItemId) == null) return;
 		try
 		{
 			long importStartTimestamp = WorkflowTiming.Start();
-			float defaultScale = GetDefaultScale(outcome.AssetKind);
+			(float defaultScale, float collisionRadius) = ModelImportNormalization.CalculateDefaultPlacement(outcome.DestinationPath, outcome.AssetKind.ToString());
 			string fileName = Path.GetFileName(outcome.DestinationPath);
 			string templateBaseName = Path.GetFileNameWithoutExtension(fileName);
 			var (minY, autoYOffset) = ModelCache.CalculateModelBounds(outcome.DestinationPath, defaultScale);
 
 			GameContext.MetadataService.UpdateMetadata(outcome.WorkspacePath, metadata =>
 			{
-				UpdateMetadataForKind(metadata, outcome.AssetKind, templateBaseName, fileName, defaultScale, autoYOffset, minY);
+				UpdateMetadataForKind(metadata, outcome.AssetKind, templateBaseName, fileName, defaultScale, defaultCollisionRadius: collisionRadius, autoYOffset, minY);
 			});
 			GameContext.MetadataService.CleanMetadata(outcome.WorkspacePath);
 
@@ -1083,6 +1072,7 @@ public static class AssetFinalizeService
 		string templateBaseName,
 		string fileName,
 		float defaultScale,
+		float defaultCollisionRadius,
 		float autoYOffset,
 		float minY)
 	{
@@ -1092,6 +1082,7 @@ public static class AssetFinalizeService
 			bool updated = metadata.UpdateUnit(templateId, unit =>
 			{
 				unit.VisualMode = "Mesh";
+				if (unit.CollisionCircle <= 0f && defaultCollisionRadius > 0f) unit.CollisionCircle = defaultCollisionRadius;
 				if (float.IsFinite(minY) && Math.Abs(minY) > 0.0001f) unit.YOffset = ModelCache.RestingOffsetFor(minY, unit.Scale);
 				return unit;
 			});
@@ -1105,6 +1096,7 @@ public static class AssetFinalizeService
 					ModelPath = fileName,
 					VisualMode = "Mesh",
 					Scale = defaultScale,
+					CollisionCircle = defaultCollisionRadius,
 					YOffset = autoYOffset,
 					PathingType = 9,
 					DespillPlayerColor = false,
@@ -1120,6 +1112,7 @@ public static class AssetFinalizeService
 			bool updated = metadata.UpdateBuilding(templateId, building =>
 			{
 				building.VisualMode = "Mesh";
+				if (building.CollisionCircle <= 0f && defaultCollisionRadius > 0f) building.CollisionCircle = defaultCollisionRadius;
 				if (float.IsFinite(minY) && Math.Abs(minY) > 0.0001f) building.YOffset = ModelCache.RestingOffsetFor(minY, building.Scale);
 				return building;
 			});
@@ -1133,6 +1126,7 @@ public static class AssetFinalizeService
 					ModelPath = fileName,
 					VisualMode = "Mesh",
 					Scale = defaultScale,
+					CollisionCircle = defaultCollisionRadius,
 					YOffset = autoYOffset,
 					PathingType = 32,
 					DespillPlayerColor = false,
@@ -1169,6 +1163,7 @@ public static class AssetFinalizeService
 		bool propUpdated = metadata.UpdateProp(propTemplateId, prop =>
 		{
 			prop.VisualMode = "Mesh";
+			if (prop.CollisionCircle <= 0f && defaultCollisionRadius > 0f) prop.CollisionCircle = defaultCollisionRadius;
 			if (float.IsFinite(minY) && Math.Abs(minY) > 0.0001f) prop.YOffset = ModelCache.RestingOffsetFor(minY, prop.Scale);
 			return prop;
 		});
@@ -1182,6 +1177,7 @@ public static class AssetFinalizeService
 				ModelPath = fileName,
 				VisualMode = "Mesh",
 				Scale = defaultScale,
+				CollisionCircle = defaultCollisionRadius,
 				YOffset = autoYOffset,
 				PathingType = 255,
 				DespillPlayerColor = false,

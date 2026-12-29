@@ -189,13 +189,6 @@ public partial class AiAssetWorkflowDialog
 		railContent.AddChild(dividerMargin);
 
 		AddRailButton(railContent, GenerateNoiseWorkflowKind, UnicodeIcons.NOISE);
-
-		var noteMargin = new MarginContainer { Name = "WorkflowRailNoteMargin_MarginContainer" };
-		noteMargin.AddThemeConstantOverride("margin_top", 8);
-		_noteRailLabel = MakeWrappedLabel(TranslationServer.Translate("Generate Noise is procedural. It saves directly and is not queued."), 10, ColorTextMuted, 0);
-		_noteRailLabel.Name = "WorkflowRailNoiseNote_Label";
-		noteMargin.AddChild(_noteRailLabel);
-		railContent.AddChild(noteMargin);
 	}
 
 	private void AddRailButton(VBoxContainer parent, string workflowKind, string iconGlyph)
@@ -675,11 +668,13 @@ public partial class AiAssetWorkflowDialog
 		column.AddChild(headerRow);
 		_btnTabReferences = CreateTabButton("BtnTabReferenceImages_Button", OnReferenceTabPressed);
 		headerRow.AddChild(_btnTabReferences);
-		_btnTabModels = CreateTabButton("BtnTabModels_Button", OnModelsTabPressed);
-		headerRow.AddChild(_btnTabModels);
-		_btnTabFinalized = CreateTabButton("BtnTabFinalized_Button", OnFinalizedTabPressed);
-		headerRow.AddChild(_btnTabFinalized);
+		_btnTabResults = CreateTabButton("BtnTabResults_Button", OnResultsTabPressed);
+		headerRow.AddChild(_btnTabResults);
 		headerRow.AddChild(new Control { Name = "ResultsHeaderSpacer_Control", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+		_btnImportIntoMap = MakeFlatButton("BtnImportIntoMap_Button", TranslationServer.Translate("Import into Map"), 10, ColorText, new Vector2(120, 28));
+		ApplySecondaryButtonStyle(_btnImportIntoMap);
+		_btnImportIntoMap.Pressed += OnImportIntoMapPressed;
+		headerRow.AddChild(_btnImportIntoMap);
 		_btnOpenOutputFolder = MakeFlatButton("BtnOpenOutputFolder_Button", TranslationServer.Translate("Open Output Folder"), 10, ColorText, new Vector2(132, 28));
 		ApplySecondaryButtonStyle(_btnOpenOutputFolder);
 		_btnOpenOutputFolder.Pressed += OnOpenOutputFolderPressed;
@@ -773,13 +768,6 @@ public partial class AiAssetWorkflowDialog
 		modelPreviewViewport.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		modelPreviewViewport.SizeFlagsVertical = SizeFlags.ExpandFill;
 		_modelPreviewStage.AddChild(BuildCameraPresetToolbar());
-
-		_finalizedTabContent = new VBoxContainer { Name = "FinalizedTabContent_VBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false };
-		_finalizedTabContent.AddThemeConstantOverride("separation", 6);
-		column.AddChild(_finalizedTabContent);
-		_finalizedOutputList = new VBoxContainer { Name = "FinalizedOutputList_VBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		_finalizedOutputList.AddThemeConstantOverride("separation", 4);
-		_finalizedTabContent.AddChild(_finalizedOutputList);
 	}
 
 	private HFlowContainer BuildCameraPresetToolbar()
@@ -887,15 +875,6 @@ public partial class AiAssetWorkflowDialog
 		_lblGenericAssetNameHelper.Visible = false;
 		nameGroup.AddChild(_lblGenericAssetNameHelper);
 
-		_btnGenericFinalize = CreatePrimaryButton("BtnGenericFinalize_Button", TranslationServer.Translate("Add to Asset Library"), out _);
-		_btnGenericFinalize.TooltipText = TranslationServer.Translate("Convert to the canonical Realm format and import into the open map workspace");
-		_btnGenericFinalize.Pressed += OnGenericFinalizePressed;
-		createColumn.AddChild(_btnGenericFinalize);
-		_lblGenericFinalizeStatus = MakeWrappedLabel(string.Empty, 11, ColorTextSecondary, 0);
-		_lblGenericFinalizeStatus.Name = "LblGenericFinalizeStatus_Label";
-		_lblGenericFinalizeStatus.HorizontalAlignment = HorizontalAlignment.Center;
-		createColumn.AddChild(_lblGenericFinalizeStatus);
-
 		var resultsCard = CreatePanel("ResultsCardGeneric_PanelContainer", CreatePlate(ColorCardBackground, ColorBorder, 1, 8, 18, 14));
 		resultsCard.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		parent.AddChild(resultsCard);
@@ -908,9 +887,11 @@ public partial class AiAssetWorkflowDialog
 		resultsColumn.AddChild(headerRow);
 		_btnGenericTabResults = CreateTabButton("BtnGenericTabResults_Button", OnGenericResultsTabPressed);
 		headerRow.AddChild(_btnGenericTabResults);
-		_btnGenericTabFinalized = CreateTabButton("BtnGenericTabFinalized_Button", OnGenericFinalizedTabPressed);
-		headerRow.AddChild(_btnGenericTabFinalized);
 		headerRow.AddChild(new Control { Name = "GenericResultsHeaderSpacer_Control", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+		_btnGenericImportIntoMap = MakeFlatButton("BtnGenericImportIntoMap_Button", TranslationServer.Translate("Import into Map"), 10, ColorText, new Vector2(120, 28));
+		ApplySecondaryButtonStyle(_btnGenericImportIntoMap);
+		_btnGenericImportIntoMap.Pressed += OnImportIntoMapPressed;
+		headerRow.AddChild(_btnGenericImportIntoMap);
 		_btnGenericOpenFolder = MakeFlatButton("BtnGenericOpenFolder_Button", TranslationServer.Translate("Open Output Folder"), 10, ColorText, new Vector2(132, 28));
 		ApplySecondaryButtonStyle(_btnGenericOpenFolder);
 		_btnGenericOpenFolder.Pressed += OnGenericOpenFolderPressed;
@@ -978,13 +959,6 @@ public partial class AiAssetWorkflowDialog
 		audioControls.AddChild(_btnGenericAudioPlay);
 		_lblGenericAudioTime = MakeLabel("0:00 / 0:00", 11, ColorTextSecondary, "GenericAudioTime_Label");
 		audioControls.AddChild(_lblGenericAudioTime);
-
-		_genericFinalizedTabContent = new VBoxContainer { Name = "GenericFinalizedTabContent_VBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false };
-		_genericFinalizedTabContent.AddThemeConstantOverride("separation", 6);
-		resultsColumn.AddChild(_genericFinalizedTabContent);
-		_genericFinalizedOutputList = new VBoxContainer { Name = "GenericFinalizedOutputList_VBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		_genericFinalizedOutputList.AddThemeConstantOverride("separation", 4);
-		_genericFinalizedTabContent.AddChild(_genericFinalizedOutputList);
 	}
 
 	private void BuildNoiseWorkflowPanel(VBoxContainer parent)

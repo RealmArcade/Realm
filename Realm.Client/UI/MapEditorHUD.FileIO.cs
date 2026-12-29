@@ -795,6 +795,11 @@ namespace Realm.Client.UI
 			_assetBrowserDialog.OpenForImport(title, allowedExtensions, onAssetsSelected, requireRealmMetadata, requiredAssetType, allowMultiSelect);
 		}
 
+		public bool ImportAssetIntoMap(string sourceFilePath, string? targetCategory = null)
+		{
+			return _assetManagerDialog != null && _assetManagerDialog.ImportAssetIntoMap(sourceFilePath, targetCategoryOverride: targetCategory);
+		}
+
 		public void OpenImportFromMapDialog(Action? onImportCompleted = null)
 		{
 			if (_importFromMapDialog == null)

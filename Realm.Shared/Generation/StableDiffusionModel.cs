@@ -1,4 +1,5 @@
 using System.Globalization;
+using Realm.Shared.Generation.Workflows;
 
 namespace Realm.Shared.Generation;
 
@@ -104,6 +105,7 @@ public static class Flux2KleinImageModel
 				return new GenerationResult(false, Error: $"Output image was not created: {fullOutputPath}");
 			}
 
+			WorkflowIntermediateStore.CleanupComfyOutputSources(fullOutputPath);
 			return new GenerationResult(true, fullOutputPath);
 		}
 		catch (Exception ex)
@@ -158,6 +160,7 @@ public static class Flux2KleinImageModel
 				return new GenerationResult(false, Error: $"Output image was not created: {fullOutputPath}");
 			}
 
+			WorkflowIntermediateStore.CleanupComfyOutputSources(fullOutputPath);
 			return PbrReferenceImageProcessor.AttachAlphaChannel(fullOutputPath, fullReferencePath, fullOutputPath);
 		}
 		catch (Exception ex)
