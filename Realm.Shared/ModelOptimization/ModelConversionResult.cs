@@ -17,4 +17,5 @@ public class ModelConversionResult
 	public int UvIslandCountAfter { get; set; }
 	public float UvChartMergeTolerance { get; set; }
 	public byte[]? OutputBytes { get; set; }
+	public byte[]? OptimizedGlbBytes { get; set; }
 }

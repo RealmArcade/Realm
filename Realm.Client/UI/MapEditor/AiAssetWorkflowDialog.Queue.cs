@@ -412,6 +412,8 @@ public partial class AiAssetWorkflowDialog
 			AssetWorkflowService.MeshRawStage => TranslationServer.Translate("Raw Mesh"),
 			AssetWorkflowService.MeshStage => TranslationServer.Translate("Mesh"),
 			AssetWorkflowService.TexturedMeshStage => TranslationServer.Translate("Textured Mesh"),
+			AssetWorkflowService.RiggedMeshStage => TranslationServer.Translate("Rig Bones"),
+			AssetWorkflowService.LodMeshStage => TranslationServer.Translate("LOD (decimate & mip-map)"),
 			AssetWorkflowService.FinalizeStage => TranslationServer.Translate("Finalized Asset"),
 			_ => stage
 		};

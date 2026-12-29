@@ -834,6 +834,9 @@ public static class AssetFinalizeService
 				{
 					return FailFinalization($"Auto-rigging failed: {rigResult.ErrorMessage}");
 				}
+				string riggedOutputPath = AssetWorkflowQueueStore.CreateStageOutputPath(itemId, AssetWorkflowService.RiggedMeshStage, WorkflowIntermediateStore.MeshExtension);
+				File.Copy(riggedPath, riggedOutputPath, overwrite: true);
+				AddStageVersion(itemId, AssetWorkflowService.RiggedMeshStage, texturedVersion, riggedOutputPath, assetName);
 				currentPath = riggedPath;
 			}
 
@@ -892,6 +895,13 @@ public static class AssetFinalizeService
 			{
 				return FailFinalization($"Conversion failed: {conversionResult.ErrorMessage}");
 			}
+			if (conversionResult.OptimizedGlbBytes == null || conversionResult.OptimizedGlbBytes.Length == 0)
+			{
+				return FailFinalization("Conversion failed: optimized GLB output is missing.");
+			}
+			string lodOutputPath = AssetWorkflowQueueStore.CreateStageOutputPath(itemId, AssetWorkflowService.LodMeshStage, WorkflowIntermediateStore.MeshExtension);
+			File.WriteAllBytes(lodOutputPath, conversionResult.OptimizedGlbBytes);
+			AddStageVersion(itemId, AssetWorkflowService.LodMeshStage, texturedVersion, lodOutputPath, assetName);
 
 			long writeStartTimestamp = WorkflowTiming.Start();
 			byte[] finalRmeshBytes = conversionResult.OutputBytes != null && conversionResult.OutputBytes.Length > 0
@@ -976,6 +986,30 @@ public static class AssetFinalizeService
 	private static AssetFinalizationOutcome FailFinalization(string message)
 	{
 		throw new InvalidOperationException(message);
+	}
+
+	private static void AddStageVersion(string itemId, string stage, WorkflowVersion texturedVersion, string outputPath, string assetName)
+	{
+		var version = new WorkflowVersion
+		{
+			VersionId = Guid.NewGuid().ToString("N"),
+			Stage = stage,
+			ParentVersionId = texturedVersion.VersionId,
+			OutputPath = outputPath,
+			Prompt = texturedVersion.Prompt,
+			Tags = string.Empty,
+			CreatedUtc = DateTime.UtcNow.ToString("O"),
+			Metadata = new Dictionary<string, string>
+			{
+				["TexturedVersionId"] = texturedVersion.VersionId,
+				["AssetName"] = assetName
+			}
+		};
+		AssetWorkflowQueueStore.UpdateItem(itemId, storedItem =>
+		{
+			storedItem.Versions.Add(version);
+			return true;
+		});
 	}
 
 	private static string ResolveReferenceImagePath(string itemId, WorkflowVersion texturedVersion)

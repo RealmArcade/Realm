@@ -218,6 +218,7 @@ public static class ModelConverter
 			result.AssetType = convRes.AssetType;
 			result.Author = convRes.Author;
 			result.PreferredFileName = convRes.PreferredFileName;
+			result.OptimizedGlbBytes = convRes.OptimizedGlbBytes;
 			result.LodTriangleCounts = convRes.LodTriangleCounts;
 			result.UvIslandCountBefore = convRes.UvIslandCountBefore;
 			result.UvIslandCountAfter = convRes.UvIslandCountAfter;
@@ -413,6 +414,7 @@ public static class ModelConverter
 			UpdateMetadataObject(metaObj, inputFileName, effectiveAssetType, author, chromaKey, finalGlbBytes, supportsTeamColor, effectiveSourceProfileImage);
 
 			var finalResult = BuildFinalRmeshResult(result, metaObj, finalGlbBytes, supportsTeamColor, effectiveAssetType, effectiveSourceProfileImage);
+			finalResult.OptimizedGlbBytes = finalGlbBytes;
 			finalResult.LodTriangleCounts = optRes.LodTriangleCounts;
 			finalResult.UvIslandCountBefore = optRes.UvIslandCountBefore;
 			finalResult.UvIslandCountAfter = optRes.UvIslandCountAfter;

@@ -17,6 +17,8 @@ public static class AssetWorkflowService
 	public const string MeshRawStage = "mesh_raw";
 	public const string MeshStage = "mesh";
 	public const string TexturedMeshStage = "textured_mesh";
+	public const string RiggedMeshStage = "rigged_mesh";
+	public const string LodMeshStage = "lod_mesh";
 	public const string FinalizeStage = "finalize";
 	public const string PromptEnhanceStage = "prompt_enhance";
 	public const string PromptTranslateStage = "prompt_translate";
