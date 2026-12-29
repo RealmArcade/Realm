@@ -463,17 +463,6 @@ public partial class AiAssetWorkflowDialog
 		_optionsCard.AddChild(optionsColumn);
 		optionsColumn.AddChild(MakeLabel(TranslationServer.Translate("Options"), 12, ColorText, "OptionsGroupTitle_Label"));
 
-		_improvePromptRow = new HBoxContainer { Name = "ImprovePromptRow_HBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		_improvePromptRow.AddThemeConstantOverride("separation", 8);
-		optionsColumn.AddChild(_improvePromptRow);
-		var improvePromptLabel = MakeLabel(TranslationServer.Translate("Improve Prompt"), 11, ColorTextSecondary, "ImprovePromptLabel_Label");
-		improvePromptLabel.CustomMinimumSize = new Vector2(92, 0);
-		_improvePromptRow.AddChild(improvePromptLabel);
-		_chkImprovePrompt = new CheckButton { Name = "ChkImprovePrompt_CheckButton", Text = string.Empty, ButtonPressed = _improvePrompt, FocusMode = FocusModeEnum.None };
-		_chkImprovePrompt.TooltipText = TranslationServer.Translate("Enhance the prompt with Gemma before generating the reference image.");
-		_chkImprovePrompt.Toggled += OnImprovePromptToggled;
-		_improvePromptRow.AddChild(_chkImprovePrompt);
-
 		_styleRow = new HBoxContainer { Name = "StyleRow_HBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		_styleRow.AddThemeConstantOverride("separation", 8);
 		optionsColumn.AddChild(_styleRow);
@@ -807,10 +796,7 @@ public partial class AiAssetWorkflowDialog
 		createColumn.AddThemeConstantOverride("separation", 10);
 		createCard.AddChild(createColumn);
 
-		_lblGenericHelper = MakeWrappedLabel(string.Empty, 12, ColorTextSecondary, 0);
-		_lblGenericHelper.Name = "GenericHelper_Label";
-		createColumn.AddChild(_lblGenericHelper);
-		createColumn.AddChild(MakeLabel(TranslationServer.Translate("Subject"), 11, ColorTextSecondary, "GenericSubjectLabel_Label"));
+		createColumn.AddChild(MakeLabel(TranslationServer.Translate("Prompt"), 11, ColorTextSecondary, "GenericSubjectLabel_Label"));
 		_txtGenericSubject = new TextEdit
 		{
 			Name = "TxtGenericSubject_TextEdit",

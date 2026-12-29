@@ -294,7 +294,21 @@ public partial class AiAssetWorkflowDialog
 		string? outputPath = !string.IsNullOrWhiteSpace(_selectedTexturedOutputPath) && File.Exists(_selectedTexturedOutputPath)
 			? _selectedTexturedOutputPath
 			: _latestTexturedOutputPath;
-		RevealFileInFolder(outputPath ?? string.Empty);
+		if (string.IsNullOrWhiteSpace(outputPath)) return;
+		RevealFileInFolder(ResolveWorkflowOutputPath(outputPath));
+	}
+
+	private string ResolveWorkflowOutputPath(string versionOutputPath)
+	{
+		AssetWorkflowItem? item = _selectedQueueItemId != null ? AssetWorkflowQueueStore.GetItem(_selectedQueueItemId) : null;
+		WorkflowVersion? version = item?.Versions.FirstOrDefault(candidate => string.Equals(candidate.OutputPath, versionOutputPath, StringComparison.OrdinalIgnoreCase));
+		if (version != null
+			&& version.Metadata.TryGetValue("QueueRmeshPath", out string? queuePath)
+			&& !string.IsNullOrWhiteSpace(queuePath))
+		{
+			return queuePath;
+		}
+		return versionOutputPath;
 	}
 
 	private void OnGenericOpenFolderPressed()

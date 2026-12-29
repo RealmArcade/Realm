@@ -45,26 +45,22 @@ public static class ReferencePromptBuilder
 		"Russian"
 	};
 
-	public const string TaggingInstruction = "List 8 to 15 short, lowercase search tags for this game asset image. Include the object type, materials, colors and style. Return only the tags separated by commas. Do not write a sentence.";
-
-	public const string TextTaggingInstruction = "List 8 to 15 short, lowercase search tags for this game asset. Use the asset name and asset type to infer the object, materials, colors, style and function. Return only the tags separated by commas. Do not write a sentence.";
+	public const string TaggingInstruction = "List a set of short search tags. Include the object type, materials, colors style, and function. Return only the tags in CSV format.";
 
 	public static string BuildTextTaggingRequest(string assetName, string assetType)
 	{
-		return $"{TextTaggingInstruction}\n\nAsset name: {assetName}\nAsset type: {assetType}";
+		return $"{TaggingInstruction}\n\nAsset name: {assetName}\nAsset type: {assetType}";
 	}
 
-	public const string PhotorealReferencePrompt = "Photorealistic live-action photo of the same subject as the reference image, exact same pose, silhouette, proportions, framing, colors, markings, outfit design and accessories. Realistic surface detail and physically based materials: visible skin pores and natural hair strands, woven cloth fibers, worn leather grain, aged steel with realistic metallic reflections, glossy gemstones, detailed wood grain and stone. Soft neutral studio lighting with natural specular highlights and shadows, full subject centered on a plain white background, sharp focus, 85mm photo, high detail, unreal engine 5 metaHuman render quality.";
-
-	public const string PhotorealReferenceNegativePrompt = "cartoon, illustration, anime, comic, drawing, painting, cel shading, flat colors, line art, outline, stylized, deformed, different pose, different outfit, extra limbs, multiple characters, multiple objects, text, watermark, logo, blurry, low quality";
+	public const string PhotorealReferencePrompt = "Photorealistic photo of the same subject as the reference image, exact same pose, silhouette, proportions, framing, colors, markings, outfit design and accessories. Realistic surface detail and physically based materials. Soft neutral studio lighting with natural specular highlights and shadows, full subject centered on a plain white background, sharp focus, 85mm photo, high detail.";
 
 	public const string CharacterReferenceRepairPrompt = """
-		Edit this character reference image to fix the pose for image-to-3D reconstruction. Keep the same character identity, face, hair, body shape, outfit, colors, materials, markings and art style. Stand upright, face directly forward toward the camera, and extend both arms straight out to the sides horizontally and parallel to the ground. Show open hands with empty palms, and remove any object the character holds. Make the whole body visible from head to feet, centered in the frame.
+		Edit this character reference image to fix the pose. Keep the same character identity, face, hair, body shape, outfit, colors, materials, markings and art style. A-Pose. Stand upright, face directly forward toward the camera, and extend both arms straight out to the sides horizontally and parallel to the ground. Show open hands with empty palms, and remove any object the character holds. Make the whole body visible from head to feet, centered in the frame.
 
 		Use a plain pure white background, even flat lighting with no cast shadows, no ground plane, no extra objects and no text.
 		""";
 
-	private const string EnhanceInstruction = "You rewrite subject descriptions for a game asset image generator. Rewrite the description below into one vivid, detailed description of the subject only. Keep any requirement already present in the description. Do not add background, scenery, borders, framing, lighting, pose, camera, rendering instructions or additional objects that were not in the description. Return only the rewritten description with no extra words.";
+	private const string EnhanceInstruction = "Rewrite into a detailed flux prompt. Do not add background scenery or additional objects that were not in the description.";
 
 	private const string QualitySuffix = "Plain pure white background, no ground plane, no cast shadow, no border, no text, no watermark, no additional objects, soft even studio lighting, crisp focus, game asset reference image.";
 	private const string ModelRenderPrefix = "Front-facing orthographic render of a 3d RTS model game asset with centered composition filling frame against transparent background with even ambient diffuse lighting rendering albedo without shadows or highlights, using vibrant bold limited palette high-contrast colors, exaggerated proportions, clean lines, stylized, simplified textures, matte surface.";
@@ -80,9 +76,9 @@ public static class ReferencePromptBuilder
 		new PromptOptionGroup("style", "Style", [
 			new PromptOption("None", string.Empty),
 			new PromptOption("Sci-Fi", SciFiStylePrefix + " futuristic science fiction design with advanced technology and sleek metallic surfaces."),
-			new PromptOption("Medieval_Fantasy", MedievalFantasyStylePrefix + " classic medieval high fantasy design with hand-crafted materials and heraldic details."),
+			new PromptOption("Medieval_Fantasy", MedievalFantasyStylePrefix + " classic medieval high fantasy design with hand-crafted materials and heraldic details. Vibrant bold limited palette high-contrast colors, exaggerated proportions, clean lines, stylized, simplified textures, matte surface."),
 			new PromptOption("Anime", AnimeStylePrefix + " cel-shaded anime illustration with clean linework, expressive shapes and vibrant colors."),
-			new PromptOption("Gothic", GothicStylePrefix + " dark gothic design with ornate pointed stonework and dramatic mood.")
+			new PromptOption("Gothic", GothicStylePrefix + " dark gothic design with dramatic mood.")
 		]),
 		new PromptOptionGroup("gender", "Gender", [
 			new PromptOption("Male", "Male character."),
@@ -199,27 +195,13 @@ public static class ReferencePromptBuilder
 
 	private static string BuildPromptSuffix(ReferenceAssetKind kind, bool teamColorMask, string teamColorHex)
 	{
-		string normalizedTeamColorHex = NormalizeHexColor(teamColorHex);
-		string teamColorAccent = teamColorMask && kind is ReferenceAssetKind.Character or ReferenceAssetKind.Building
-			? " " + BuildTeamColorInstruction(normalizedTeamColorHex)
-			: string.Empty;
-
+		var result = "Front-facing orthographic render of a 3d RTS model game asset with centered composition filling frame against transparent background with even ambient diffuse lighting rendering albedo without shadows or highlights. ";
 		if (kind == ReferenceAssetKind.Character)
 		{
-			return $". The character faces the camera, full body from head to feet visible, centered.{teamColorAccent}";
+			result += $"T-pose with arms extended straight out to the sides horizontally, parallel to the ground, open empty hands, facing directly forward. ";
 		}
 
-		if (kind == ReferenceAssetKind.Building)
-		{
-			return $". The building is isolated, fully visible, centered, seen from a raised front three-quarter angle with clear roof and wall silhouettes.{teamColorAccent}";
-		}
-
-		if (kind is ReferenceAssetKind.Weapon or ReferenceAssetKind.Projectile)
-		{
-			return ".";
-		}
-
-		return ". The object is centered, fully visible, seen from the front with a slight three-quarter turn.";
+		return result;
 	}
 
 	public static string BuildEnhancementRequest(string prompt) => $"{EnhanceInstruction}\n\nPrompt: {prompt}";
@@ -228,7 +210,7 @@ public static class ReferencePromptBuilder
 
 	public static string BuildTranslationRequest(string text, string language)
 	{
-		return $@"Translate the following phrase into {language}. Output ONLY the translated phrase without commentary, explanation, or quotation marks.
+		return $@"Translate the following phrase into {language} language.
 
 Phrase to translate:
 {text}";
@@ -266,13 +248,15 @@ Phrase to translate:
 		return "#" + withoutHash.ToUpperInvariant();
 	}
 
-	private static string BuildTeamColorInstruction(string teamColorHex)
+	public static string BuildTeamColorInstruction(string? teamColorHex)
 	{
-		if (string.Equals(teamColorHex, DefaultTeamColorHex, StringComparison.Ordinal))
+		string normalizedTeamColorHex = NormalizeHexColor(teamColorHex);
+		if (string.Equals(normalizedTeamColorHex, DefaultTeamColorHex, StringComparison.Ordinal))
 		{
-			return "Pick one specific small minor accent piece of the composition to act as the team-color placeholder and specify that this piece exclusively is to be colored in vibrant neon magenta (#FF00FF).";
+			normalizedTeamColorHex = "vibrant neon magenta (#FF00FF)";
 		}
-		return $"Pick one specific small minor accent piece of the composition to act as the team-color placeholder and specify that this piece exclusively is to be colored in vibrant {teamColorHex}. Do not use #FF00FF anywhere in the image.";
+
+		return $"Pick one specific small minor accent piece of the composition to act as the team-color placeholder and specify that this piece exclusively is to be colored in {normalizedTeamColorHex}.";
 	}
 
 	public static string NormalizeTags(string rawTags)

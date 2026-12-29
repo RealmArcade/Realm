@@ -1,12 +1,10 @@
 using System.Globalization;
-using Realm.Shared.Generation.Workflows;
 
 namespace Realm.Shared.Generation;
 
 public record ImageGenerationRequest(
 	string Prompt,
 	string OutputPath,
-	string? NegativePrompt = null,
 	string? InitImagePath = null,
 	string? ReferenceImagePath = null,
 	int Width = 1024,
@@ -21,7 +19,6 @@ public record PhotorealReferenceRequest(
 	string Prompt,
 	string OutputPath,
 	string ReferenceImagePath,
-	string? NegativePrompt = null,
 	int Width = 512,
 	int Height = 512,
 	int Steps = 8,
@@ -92,11 +89,6 @@ public static class Flux2KleinImageModel
 					"--seed", resolvedSeed.ToString()
 				];
 			}
-			if (!string.IsNullOrWhiteSpace(request.NegativePrompt))
-			{
-				arguments.Add("--negative");
-				arguments.Add(request.NegativePrompt);
-			}
 
 			GenerationResult result = ComfyUiRuntime.RunTask(task, arguments, log);
 			if (!result.Success) return result;
@@ -105,7 +97,6 @@ public static class Flux2KleinImageModel
 				return new GenerationResult(false, Error: $"Output image was not created: {fullOutputPath}");
 			}
 
-			WorkflowIntermediateStore.CleanupComfyOutputSources(fullOutputPath);
 			return new GenerationResult(true, fullOutputPath);
 		}
 		catch (Exception ex)
@@ -147,11 +138,6 @@ public static class Flux2KleinImageModel
 				"--denoise", request.Denoise.ToString(CultureInfo.InvariantCulture),
 				"--seed", resolvedSeed.ToString()
 			];
-			if (!string.IsNullOrWhiteSpace(request.NegativePrompt))
-			{
-				arguments.Add("--negative");
-				arguments.Add(request.NegativePrompt);
-			}
 
 			GenerationResult result = ComfyUiRuntime.RunTask("flux2_photoreal", arguments, log);
 			if (!result.Success) return result;
@@ -160,7 +146,6 @@ public static class Flux2KleinImageModel
 				return new GenerationResult(false, Error: $"Output image was not created: {fullOutputPath}");
 			}
 
-			WorkflowIntermediateStore.CleanupComfyOutputSources(fullOutputPath);
 			return PbrReferenceImageProcessor.AttachAlphaChannel(fullOutputPath, fullReferencePath, fullOutputPath);
 		}
 		catch (Exception ex)

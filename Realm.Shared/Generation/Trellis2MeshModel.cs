@@ -1,5 +1,4 @@
 using System.Globalization;
-using Realm.Shared.Generation.Workflows;
 
 namespace Realm.Shared.Generation;
 
@@ -57,7 +56,6 @@ public static class Trellis2MeshModel
 				return new GenerationResult(false, Error: $"Output mesh was not created: {fullOutputPath}");
 			}
 
-			WorkflowIntermediateStore.CleanupComfyOutputSources(fullOutputPath);
 			return new GenerationResult(true, fullOutputPath);
 		}
 		catch (Exception ex)
@@ -96,7 +94,6 @@ public static class Trellis2MeshModel
 				return new GenerationResult(false, Error: $"Output mesh was not created: {fullOutputPath}");
 			}
 
-			WorkflowIntermediateStore.CleanupComfyOutputSources(fullOutputPath);
 			return new GenerationResult(true, fullOutputPath);
 		}
 		catch (Exception ex)

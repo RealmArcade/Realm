@@ -141,9 +141,6 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private Label _lblSourceFilePath = null!;
 	private Label _lblSourceError = null!;
 	private PanelContainer _optionsCard = null!;
-	private HBoxContainer _improvePromptRow = null!;
-	private CheckButton _chkImprovePrompt = null!;
-	private bool _improvePrompt = true;
 	private HBoxContainer _styleRow = null!;
 	private readonly List<OptionChip> _styleChipButtons = new();
 	private HBoxContainer _genderRow = null!;
@@ -178,7 +175,6 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private Label _modelPreviewEmptyLabel = null!;
 	private VBoxContainer _modelPreviewStage = null!;
 
-	private Label _lblGenericHelper = null!;
 	private TextEdit _txtGenericSubject = null!;
 	private HBoxContainer _genericVfxOrientationRow = null!;
 	private Button _btnVfxRadial = null!;
@@ -936,7 +932,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	{
 		if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return null;
 		Image? image;
-		if (string.Equals(Path.GetExtension(path), WorkflowIntermediateStore.ImageExtension, StringComparison.OrdinalIgnoreCase))
+		if (string.Equals(Path.GetExtension(path), ".rtex", StringComparison.OrdinalIgnoreCase))
 		{
 			byte[]? layerBytes = Realm.Shared.Textures.RtexFile.GetLayerFromFile(path, 0);
 			if (layerBytes == null || layerBytes.Length == 0) return null;

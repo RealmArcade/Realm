@@ -985,10 +985,52 @@ public static class AssetFinalizeService
 		string? referenceVersionId = texturedVersion.Metadata.TryGetValue("ReferenceVersionId", out string? storedReferenceId)
 			? storedReferenceId
 			: texturedVersion.ParentVersionId;
-		WorkflowVersion? referenceVersion = referenceVersionId == null
-			? null
-			: item.Versions.FirstOrDefault(version => string.Equals(version.VersionId, referenceVersionId, StringComparison.Ordinal));
-		return referenceVersion != null && File.Exists(referenceVersion.OutputPath) ? referenceVersion.OutputPath : string.Empty;
+		WorkflowVersion? referenceVersion = FindVersion(item, referenceVersionId);
+		WorkflowVersion? reposedVersion = ResolveReposedReferenceVersion(item, referenceVersion);
+		if (reposedVersion != null && File.Exists(reposedVersion.OutputPath)) return reposedVersion.OutputPath;
+		WorkflowVersion? resolvedReference = ResolveReferenceStageVersion(item, referenceVersion);
+		return resolvedReference != null && File.Exists(resolvedReference.OutputPath) ? resolvedReference.OutputPath : string.Empty;
+	}
+
+	private static WorkflowVersion? ResolveReposedReferenceVersion(AssetWorkflowItem item, WorkflowVersion? referenceVersion)
+	{
+		WorkflowVersion? current = referenceVersion;
+		for (int depth = 0; current != null && depth < item.Versions.Count; depth++)
+		{
+			if (string.Equals(current.Stage, AssetWorkflowService.ReferenceReposedStage, StringComparison.Ordinal)) return current;
+			current = FindVersion(item, current.ParentVersionId);
+		}
+
+		return item.Versions.LastOrDefault(version =>
+			string.Equals(version.Stage, AssetWorkflowService.ReferenceReposedStage, StringComparison.Ordinal)
+			&& File.Exists(version.OutputPath));
+	}
+
+	private static WorkflowVersion? ResolveReferenceStageVersion(AssetWorkflowItem item, WorkflowVersion? version)
+	{
+		WorkflowVersion? current = version;
+		for (int depth = 0; current != null && depth < item.Versions.Count; depth++)
+		{
+			if (string.Equals(current.Stage, AssetWorkflowService.ReferenceImageStage, StringComparison.Ordinal)
+				|| string.Equals(current.Stage, AssetWorkflowService.ReferenceReposedStage, StringComparison.Ordinal)
+				|| string.Equals(current.Stage, AssetWorkflowService.ReferenceSourceStage, StringComparison.Ordinal)
+				|| string.Equals(current.Stage, AssetWorkflowService.ReferenceRawStage, StringComparison.Ordinal))
+			{
+				return current;
+			}
+
+			current = current.Metadata.TryGetValue("ReferenceVersionId", out string? storedId) && !string.IsNullOrWhiteSpace(storedId)
+				? FindVersion(item, storedId)
+				: FindVersion(item, current.ParentVersionId);
+		}
+
+		return null;
+	}
+
+	private static WorkflowVersion? FindVersion(AssetWorkflowItem item, string? versionId)
+	{
+		if (string.IsNullOrWhiteSpace(versionId)) return null;
+		return item.Versions.FirstOrDefault(version => string.Equals(version.VersionId, versionId, StringComparison.Ordinal));
 	}
 
 	private static byte[]? EncodeReferenceImage(string referenceImagePath)

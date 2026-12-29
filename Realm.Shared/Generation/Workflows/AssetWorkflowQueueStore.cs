@@ -120,9 +120,9 @@ public static class AssetWorkflowQueueStore
 
 	public static string CreateStageOutputPath(string itemId, string stage, string extension)
 	{
-		if (!WorkflowIntermediateStore.IsProprietaryExtension(extension))
+		if (!WorkflowIntermediateStore.IsSupportedOutputExtension(extension))
 		{
-			throw new ArgumentException("Workflow output files must use proprietary formats (.rtex, .rmesh, .raud, .ranim).", nameof(extension));
+			throw new ArgumentException("Workflow output files must use a supported format (.png, .glb, .wav, .rtex, .rmesh, .raud, .ranim).", nameof(extension));
 		}
 
 		string stageDirectory = Path.Combine(ItemDirectory(itemId), stage);

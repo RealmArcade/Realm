@@ -159,12 +159,6 @@ def save_output(source: Path, destination: Path) -> Path:
     return destination
 
 
-def register_cleanup_source(source: Path, context: dict) -> None:
-    cleanup_file = Path(f"{context['output_arg']}.comfy_sources")
-    with cleanup_file.open("a", encoding="utf-8") as handle:
-        handle.write(str(source.resolve()) + "\n")
-
-
 def write_audio(source: Path, destination: Path) -> None:
     destination = destination.resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -201,14 +195,10 @@ def task_flux2(args, context: dict) -> Path:
         "decode": {"class_type": "VAEDecode", "inputs": {"samples": ["sample", 0], "vae": ["vae", 0]}},
         "save": {"class_type": "SaveImage", "inputs": {"images": ["decode", 0], "filename_prefix": prefix}},
     }
-    if abs(cfg - 1.0) > 0.0001:
-        graph["negative"] = {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": args.negative or ""}}
-    else:
-        graph["negative"] = {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["positive", 0]}}
+    graph["negative"] = {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["positive", 0]}}
     graph["guider"] = {"class_type": "CFGGuider", "inputs": {"model": ["unet", 0], "positive": ["positive", 0], "negative": ["negative", 0], "cfg": cfg}}
     entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
     source = find_output(entry, "save", context["output_dir"], context["run_id"], ".png")
-    register_cleanup_source(source, context)
     destination = save_output(source, Path(args.output))
     return destination
 
@@ -235,17 +225,13 @@ def task_flux2_edit(args, context: dict) -> Path:
         "decode": {"class_type": "VAEDecode", "inputs": {"samples": ["sample", 0], "vae": ["vae", 0]}},
         "save": {"class_type": "SaveImage", "inputs": {"images": ["decode", 0], "filename_prefix": prefix}},
     }
-    if abs(cfg - 1.0) > 0.0001:
-        graph["negative"] = {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": args.negative or ""}}
-    else:
-        graph["negative"] = {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["positive", 0]}}
+    graph["negative"] = {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["positive", 0]}}
     graph["positive_ref"] = {"class_type": "ReferenceLatent", "inputs": {"conditioning": ["positive", 0], "latent": ["encode", 0]}}
     graph["negative_ref"] = {"class_type": "ReferenceLatent", "inputs": {"conditioning": ["negative", 0], "latent": ["encode", 0]}}
     graph["guider"] = {"class_type": "CFGGuider", "inputs": {"model": ["unet", 0], "positive": ["positive_ref", 0], "negative": ["negative_ref", 0], "cfg": cfg}}
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
         source = find_output(entry, "save", context["output_dir"], context["run_id"], ".png")
-        register_cleanup_source(source, context)
         destination = save_output(source, Path(args.output))
         return destination
     finally:
@@ -266,7 +252,7 @@ def task_flux2_photoreal(args, context: dict) -> Path:
         "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "flux2-vae.safetensors"}},
         "encode": {"class_type": "VAEEncode", "inputs": {"pixels": ["scale", 0], "vae": ["vae", 0]}},
         "positive": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": args.prompt}},
-        "negative": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": args.negative or ""}},
+        "negative": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["positive", 0]}},
         "positive_ref": {"class_type": "ReferenceLatent", "inputs": {"conditioning": ["positive", 0], "latent": ["encode", 0]}},
         "negative_ref": {"class_type": "ReferenceLatent", "inputs": {"conditioning": ["negative", 0], "latent": ["encode", 0]}},
         "guider": {"class_type": "CFGGuider", "inputs": {"model": ["unet", 0], "positive": ["positive_ref", 0], "negative": ["negative_ref", 0], "cfg": args.cfg}},
@@ -281,7 +267,6 @@ def task_flux2_photoreal(args, context: dict) -> Path:
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
         source = find_output(entry, "save", context["output_dir"], context["run_id"], ".png")
-        register_cleanup_source(source, context)
         destination = save_output(source, Path(args.output))
         return destination
     finally:
@@ -305,11 +290,9 @@ def task_ben3(args, context: dict) -> Path:
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
         source = find_output(entry, "save", context["output_dir"], context["run_id"], ".png")
-        register_cleanup_source(source, context)
         destination = save_output(source, Path(args.output))
         if args.mask:
             mask_source = find_output(entry, "save_mask", context["output_dir"], context["run_id"], ".png")
-            register_cleanup_source(mask_source, context)
             from PIL import Image
             mask_destination = Path(args.mask).resolve()
             mask_destination.parent.mkdir(parents=True, exist_ok=True)
@@ -414,7 +397,6 @@ def task_trellis2(args, context: dict) -> Path:
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
         source = find_output(entry, "save", context["output_dir"], context["run_id"], ".glb")
-        register_cleanup_source(source, context)
         destination = save_output(source, Path(args.output))
         return destination
     finally:
@@ -464,7 +446,6 @@ def task_mesh_postprocess(args, context: dict) -> Path:
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
         source = find_output(entry, "save", context["output_dir"], context["run_id"], ".glb")
-        register_cleanup_source(source, context)
         destination = save_output(source, Path(args.output))
         return destination
     finally:
@@ -523,7 +504,7 @@ def task_stable_audio(args, context: dict) -> Path:
         "checkpoint": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": checkpoint}},
         "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "t5gemma_b_b_ul2.safetensors", "type": "stable_audio", "device": "default"}},
         "positive": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": args.prompt}},
-        "negative": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": args.negative or ""}},
+        "negative": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["positive", 0]}},
         "latent": {"class_type": "EmptyLatentAudio", "inputs": {"seconds": seconds, "batch_size": 1}},
         "sample": {"class_type": "KSampler", "inputs": {"model": ["checkpoint", 0], "positive": ["positive", 0], "negative": ["negative", 0], "latent_image": ["latent", 0], "seed": seed, "steps": args.steps, "cfg": args.cfg, "sampler_name": "lcm", "scheduler": "simple", "denoise": 1.0}},
         "decode": {"class_type": "VAEDecodeAudio", "inputs": {"samples": ["sample", 0], "vae": ["checkpoint", 2]}},
@@ -531,7 +512,6 @@ def task_stable_audio(args, context: dict) -> Path:
     }
     entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
     source = find_output(entry, "save", context["output_dir"], context["run_id"], ".flac")
-    register_cleanup_source(source, context)
     destination = Path(args.output)
     write_audio(source, destination)
     return destination.resolve()
@@ -593,7 +573,6 @@ def task_qwen3_tts(args, context: dict) -> Path:
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
         source = find_output(entry, "save", context["output_dir"], context["run_id"], ".flac")
-        register_cleanup_source(source, context)
         destination = Path(args.output)
         write_audio(source, destination)
         return destination.resolve()
@@ -734,10 +713,6 @@ def task_gameasset_tex(args, context: dict) -> Path:
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
         source = find_output(entry, "bake", context["output_dir"], run_id, ".glb")
-        register_cleanup_source(source, context)
-        for sibling in (source.with_name(source.stem + "_albedo.png"), source.with_name(source.stem + "_orm.png")):
-            if sibling.exists():
-                register_cleanup_source(sibling, context)
         destination = save_output(source, Path(args.output))
         return destination
     finally:
@@ -755,7 +730,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--timeout", type=float, default=1800.0)
 
     parser.add_argument("--prompt", default="")
-    parser.add_argument("--negative", default="")
     parser.add_argument("--output", required=True)
     parser.add_argument("--seed", type=int, default=-1)
     parser.add_argument("--width", type=int, default=1024)
@@ -809,7 +783,6 @@ def main() -> int:
         "output_dir": output_dir,
         "server_log": server_log,
         "run_id": uuid.uuid4().hex[:12],
-        "output_arg": args.output,
     }
     handlers = {
         "flux2": task_flux2,

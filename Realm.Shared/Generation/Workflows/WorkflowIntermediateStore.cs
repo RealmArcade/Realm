@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using Realm.Shared.Audio;
 using Realm.Shared.ModelOptimization;
 using Realm.Shared.Services;
 using Realm.Shared.Textures;
@@ -9,18 +8,31 @@ namespace Realm.Shared.Generation.Workflows;
 
 public static class WorkflowIntermediateStore
 {
-	public const string ImageExtension = ".rtex";
-	public const string MeshExtension = ".rmesh";
-	public const string AudioExtension = ".raud";
+	public const string ImageExtension = ".png";
+	public const string MeshExtension = ".glb";
+	public const string AudioExtension = ".wav";
 	public const string AnimationExtension = ".ranim";
-	private const string ComfyOutputSourcesSuffix = ".comfy_sources";
-	public static readonly string[] ProprietaryExtensions = [ImageExtension, MeshExtension, AudioExtension, AnimationExtension];
+	private const string RtexExtension = ".rtex";
+	private const string RmeshExtension = ".rmesh";
+	private const string RaudExtension = ".raud";
+	public static readonly string[] ProprietaryExtensions = [RtexExtension, RmeshExtension, RaudExtension, AnimationExtension];
+	public static readonly string[] StandardExtensions = [ImageExtension, MeshExtension, AudioExtension];
 
 	public static bool IsProprietaryExtension(string? extension)
 	{
+		return MatchesExtension(ProprietaryExtensions, extension);
+	}
+
+	public static bool IsSupportedOutputExtension(string? extension)
+	{
+		return MatchesExtension(ProprietaryExtensions, extension) || MatchesExtension(StandardExtensions, extension);
+	}
+
+	private static bool MatchesExtension(string[] candidates, string? extension)
+	{
 		if (string.IsNullOrWhiteSpace(extension)) return false;
 		string normalized = extension.StartsWith('.') ? extension : "." + extension;
-		foreach (string candidate in ProprietaryExtensions)
+		foreach (string candidate in candidates)
 		{
 			if (string.Equals(candidate, normalized, StringComparison.OrdinalIgnoreCase)) return true;
 		}
@@ -40,16 +52,6 @@ public static class WorkflowIntermediateStore
 		if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path)) return;
 		try
 		{
-			foreach (string sourcesPath in Directory.EnumerateFiles(path, "*" + ComfyOutputSourcesSuffix))
-			{
-				CleanupComfyOutputSourcesFile(sourcesPath);
-			}
-		}
-		catch
-		{
-		}
-		try
-		{
 			Directory.Delete(path, true);
 		}
 		catch
@@ -57,43 +59,7 @@ public static class WorkflowIntermediateStore
 		}
 	}
 
-	public static void CleanupComfyOutputSources(string generatedOutputPath)
-	{
-		if (string.IsNullOrWhiteSpace(generatedOutputPath)) return;
-		CleanupComfyOutputSourcesFile(generatedOutputPath + ComfyOutputSourcesSuffix);
-	}
-
-	private static void CleanupComfyOutputSourcesFile(string sourcesFilePath)
-	{
-		if (!File.Exists(sourcesFilePath)) return;
-		try
-		{
-			foreach (string line in File.ReadAllLines(sourcesFilePath))
-			{
-				string sourcePath = line.Trim();
-				if (sourcePath.Length == 0) continue;
-				try
-				{
-					File.Delete(sourcePath);
-				}
-				catch
-				{
-				}
-			}
-		}
-		catch
-		{
-		}
-		try
-		{
-			File.Delete(sourcesFilePath);
-		}
-		catch
-		{
-		}
-	}
-
-	public static GenerationResult ImportImage(string sourceImagePath, string outputRtexPath)
+	public static GenerationResult ImportImage(string sourceImagePath, string outputPngPath)
 	{
 		try
 		{
@@ -102,16 +68,13 @@ public static class WorkflowIntermediateStore
 				return new GenerationResult(false, Error: $"Source image not found: {sourceImagePath}");
 			}
 
-			string extension = Path.GetExtension(sourceImagePath).ToLowerInvariant();
-			using SKBitmap? bitmap = extension == ImageExtension
-				? TextureConverter.ExtractImageFromRtex(sourceImagePath)
-				: SKBitmap.Decode(sourceImagePath);
+			using SKBitmap? bitmap = DecodeImage(sourceImagePath);
 			if (bitmap == null)
 			{
 				return new GenerationResult(false, Error: $"Could not decode source image: {Path.GetFileName(sourceImagePath)}");
 			}
 
-			return StoreImageBitmap(bitmap, outputRtexPath);
+			return WritePng(bitmap, outputPngPath);
 		}
 		catch (Exception ex)
 		{
@@ -119,7 +82,7 @@ public static class WorkflowIntermediateStore
 		}
 	}
 
-	public static GenerationResult StoreImage(string rawImagePath, string outputRtexPath)
+	public static GenerationResult StoreImage(string rawImagePath, string outputPngPath)
 	{
 		try
 		{
@@ -128,15 +91,20 @@ public static class WorkflowIntermediateStore
 				return new GenerationResult(false, Error: $"Image not found: {rawImagePath}");
 			}
 
-			using SKBitmap? bitmap = SKBitmap.Decode(rawImagePath);
+			string extension = Path.GetExtension(rawImagePath);
+			if (string.Equals(extension, ImageExtension, StringComparison.OrdinalIgnoreCase))
+			{
+				CopyFileIfDifferent(rawImagePath, outputPngPath);
+				return new GenerationResult(true, outputPngPath);
+			}
+
+			using SKBitmap? bitmap = DecodeImage(rawImagePath);
 			if (bitmap == null)
 			{
 				return new GenerationResult(false, Error: $"Could not decode image: {rawImagePath}");
 			}
 
-			GenerationResult storeResult = StoreImageBitmap(bitmap, outputRtexPath);
-			if (storeResult.Success) CleanupComfyOutputSources(rawImagePath);
-			return storeResult;
+			return WritePng(bitmap, outputPngPath);
 		}
 		catch (Exception ex)
 		{
@@ -144,20 +112,27 @@ public static class WorkflowIntermediateStore
 		}
 	}
 
-	private static GenerationResult StoreImageBitmap(SKBitmap bitmap, string outputRtexPath)
+	private static SKBitmap? DecodeImage(string imagePath)
+	{
+		string extension = Path.GetExtension(imagePath);
+		if (string.Equals(extension, RtexExtension, StringComparison.OrdinalIgnoreCase))
+		{
+			return TextureConverter.ExtractImageFromRtex(imagePath);
+		}
+
+		return SKBitmap.Decode(imagePath);
+	}
+
+	private static GenerationResult WritePng(SKBitmap bitmap, string outputPngPath)
 	{
 		try
 		{
-			byte[] layer = TextureConverter.EncodeWebp(bitmap, lossless: true);
-			var metadata = new JsonObject
-			{
-				["format"] = RtexFile.Format,
-				["type"] = "workflow_intermediate",
-				["layers"] = 1
-			};
-			byte[] rtexBytes = RtexFile.Build(metadata.ToJsonString(), [layer]);
-			AtomicFileWriter.WriteAllBytes(outputRtexPath, rtexBytes);
-			return new GenerationResult(true, outputRtexPath);
+			string? directory = Path.GetDirectoryName(outputPngPath);
+			if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+			using SKImage image = SKImage.FromBitmap(bitmap);
+			using SKData data = image.Encode(SKEncodedImageFormat.Png, 100);
+			AtomicFileWriter.WriteAllBytes(outputPngPath, data.ToArray());
+			return new GenerationResult(true, outputPngPath);
 		}
 		catch (Exception ex)
 		{
@@ -174,26 +149,20 @@ public static class WorkflowIntermediateStore
 				return new GenerationResult(false, Error: $"Image not found: {sourceImagePath}");
 			}
 
-			string extension = Path.GetExtension(sourceImagePath).ToLowerInvariant();
-			if (extension != ImageExtension)
+			string extension = Path.GetExtension(sourceImagePath);
+			if (string.Equals(extension, ImageExtension, StringComparison.OrdinalIgnoreCase))
 			{
 				CopyFileIfDifferent(sourceImagePath, outputPngPath);
 				return new GenerationResult(true, outputPngPath);
 			}
 
-			using SKBitmap? image = TextureConverter.ExtractImageFromRtex(sourceImagePath);
+			using SKBitmap? image = DecodeImage(sourceImagePath);
 			if (image == null)
 			{
 				return new GenerationResult(false, Error: $"Could not decode workflow image: {sourceImagePath}");
 			}
 
-			string? directory = Path.GetDirectoryName(outputPngPath);
-			if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-			using SKImage skImage = SKImage.FromBitmap(image);
-			using SKData data = skImage.Encode(SKEncodedImageFormat.Png, 100);
-			using FileStream stream = File.Create(outputPngPath);
-			data.SaveTo(stream);
-			return new GenerationResult(true, outputPngPath);
+			return WritePng(image, outputPngPath);
 		}
 		catch (Exception ex)
 		{
@@ -259,13 +228,7 @@ public static class WorkflowIntermediateStore
 				canvas.DrawImage(sourceImage, sourceRect, destinationRect, new SKSamplingOptions(SKCubicResampler.Mitchell));
 			}
 
-			string? directory = Path.GetDirectoryName(outputImagePath);
-			if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-			using SKImage framedImage = SKImage.FromBitmap(output);
-			using SKData data = framedImage.Encode(SKEncodedImageFormat.Png, 100);
-			using FileStream stream = File.Create(outputImagePath);
-			data.SaveTo(stream);
-			return new GenerationResult(true, outputImagePath);
+			return WritePng(output, outputImagePath);
 		}
 		catch (Exception ex)
 		{
@@ -273,7 +236,7 @@ public static class WorkflowIntermediateStore
 		}
 	}
 
-	public static GenerationResult StoreMesh(string rawGlbPath, string outputRmeshPath)
+	public static GenerationResult StoreMesh(string rawGlbPath, string outputGlbPath)
 	{
 		try
 		{
@@ -293,17 +256,8 @@ public static class WorkflowIntermediateStore
 				glbBytes = normalizedGlbBytes;
 			}
 
-			var metadata = new JsonObject
-			{
-				["format"] = RmeshFile.Format,
-				["asset_type"] = "Prop",
-				["is_compressed"] = true,
-				["team_color"] = false
-			};
-			byte[] rmeshBytes = RmeshFile.Build(metadata.ToJsonString(), glbBytes, compressed: true);
-			AtomicFileWriter.WriteAllBytes(outputRmeshPath, rmeshBytes);
-			CleanupComfyOutputSources(rawGlbPath);
-			return new GenerationResult(true, outputRmeshPath);
+			AtomicFileWriter.WriteAllBytes(outputGlbPath, glbBytes);
+			return new GenerationResult(true, outputGlbPath);
 		}
 		catch (Exception ex)
 		{
@@ -320,20 +274,12 @@ public static class WorkflowIntermediateStore
 				return new GenerationResult(false, Error: $"Mesh not found: {sourceMeshPath}");
 			}
 
-			string extension = Path.GetExtension(sourceMeshPath).ToLowerInvariant();
-			if (extension != MeshExtension)
+			if (!string.Equals(Path.GetExtension(sourceMeshPath), MeshExtension, StringComparison.OrdinalIgnoreCase))
 			{
-				CopyFileIfDifferent(sourceMeshPath, outputGlbPath);
-				return new GenerationResult(true, outputGlbPath);
+				return new GenerationResult(false, Error: $"Expected a GLB mesh: {sourceMeshPath}");
 			}
 
-			byte[]? glbBytes = RmeshFile.GetGlbBytesFromFile(sourceMeshPath);
-			if (glbBytes == null || glbBytes.Length == 0)
-			{
-				return new GenerationResult(false, Error: $"Could not decode workflow mesh: {sourceMeshPath}");
-			}
-
-			AtomicFileWriter.WriteAllBytes(outputGlbPath, glbBytes);
+			CopyFileIfDifferent(sourceMeshPath, outputGlbPath);
 			return new GenerationResult(true, outputGlbPath);
 		}
 		catch (Exception ex)
@@ -342,7 +288,7 @@ public static class WorkflowIntermediateStore
 		}
 	}
 
-	public static GenerationResult StoreAudio(string rawAudioPath, string outputRaudPath, string assetType)
+	public static GenerationResult StoreAudio(string rawAudioPath, string outputAudioPath)
 	{
 		try
 		{
@@ -351,14 +297,13 @@ public static class WorkflowIntermediateStore
 				return new GenerationResult(false, Error: $"Audio not found: {rawAudioPath}");
 			}
 
-			AudioConversionResult result = AudioConverter.ConvertToRaud(rawAudioPath, outputRaudPath, assetType);
-			if (!result.Success)
+			if (!string.Equals(Path.GetExtension(rawAudioPath), Path.GetExtension(outputAudioPath), StringComparison.OrdinalIgnoreCase))
 			{
-				return new GenerationResult(false, Error: string.IsNullOrWhiteSpace(result.ErrorMessage) ? "Audio conversion failed." : result.ErrorMessage);
+				return new GenerationResult(false, Error: $"Audio format mismatch: {Path.GetFileName(rawAudioPath)} -> {Path.GetFileName(outputAudioPath)}");
 			}
 
-			CleanupComfyOutputSources(rawAudioPath);
-			return new GenerationResult(true, outputRaudPath);
+			CopyFileIfDifferent(rawAudioPath, outputAudioPath);
+			return new GenerationResult(true, outputAudioPath);
 		}
 		catch (Exception ex)
 		{

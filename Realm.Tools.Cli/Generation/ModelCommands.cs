@@ -34,7 +34,6 @@ public static class ImageGenerateCommand
 		var request = new ImageGenerationRequest(
 			options.Prompt,
 			options.Output,
-			options.NegativePrompt,
 			options.InitImagePath,
 			options.ReferenceImagePath,
 			options.Width,
@@ -74,7 +73,6 @@ public static class AudioGenerateCommand
 			options.Steps,
 			options.GuidanceScale,
 			options.Seed,
-			options.NegativePrompt,
 			options.Backend);
 		var result = StableAudio3Model.Generate(request);
 		if (!result.Success)

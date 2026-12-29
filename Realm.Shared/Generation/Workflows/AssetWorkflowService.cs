@@ -35,7 +35,6 @@ public static class AssetWorkflowService
 	public const string Finalize3DStage = "finalize_3d";
 	public const string FinalizeAssetStage = "finalize_asset";
 
-	private const string ReferenceNegativePrompt = "text, watermark, border, frame, multiple objects, blurry, low quality, cast shadow, scenery";
 
 	static AssetWorkflowService()
 	{
@@ -96,7 +95,6 @@ public static class AssetWorkflowService
 		int width = 1024,
 		int height = 1024,
 		WorkflowJobPriority priority = WorkflowJobPriority.Foreground,
-		bool improvePrompt = true,
 		IReadOnlyDictionary<string, IReadOnlyList<string>>? promptOptionSelections = null)
 	{
 		bool sourceImageMode = !string.IsNullOrWhiteSpace(sourceImagePath) && File.Exists(sourceImagePath);
@@ -141,11 +139,8 @@ public static class AssetWorkflowService
 		}
 		else
 		{
-			if (improvePrompt)
-			{
-				steps.Add(CreateStep(PromptEnhanceStage, AssetWorkflowModelKeys.Gemma, "Enhance prompt (Gemma 4)"));
-				steps.Add(CreateStep(PromptTranslateStage, AssetWorkflowModelKeys.Gemma, "Translate prompt (Gemma 4)"));
-			}
+			steps.Add(CreateStep(PromptEnhanceStage, AssetWorkflowModelKeys.Gemma, "Enhance prompt (Gemma 4)"));
+			steps.Add(CreateStep(PromptTranslateStage, AssetWorkflowModelKeys.Gemma, "Translate prompt (Gemma 4)"));
 			steps.Add(CreateStep(GenerateImageStage, AssetWorkflowModelKeys.Flux2, "Generate reference image (FLUX.2)"));
 			steps.Add(CreateStep(
 				RemoveBackgroundStage,
@@ -566,9 +561,10 @@ public static class AssetWorkflowService
 				return new GenerationResult(false, Error: "Prompt is empty.");
 			}
 
+			string enhancementPrompt = BuildReferenceEnhancementPrompt(item, initialPrompt);
 			long enhanceStart = WorkflowTiming.Start();
 			long enhanceSeed = RandomSeed();
-			TextModelResult result = GemmaModel.Generate(new TextModelRequest(ReferencePromptBuilder.BuildEnhancementRequest(initialPrompt), Seed: enhanceSeed), log);
+			TextModelResult result = GemmaModel.Generate(new TextModelRequest(ReferencePromptBuilder.BuildEnhancementRequest(enhancementPrompt), Seed: enhanceSeed), log);
 			WorkflowTiming.Record("gemma.prompt_enhance", enhanceStart, $"seed={enhanceSeed}, success={result.Success}", item.ItemId);
 			string enhancedSubject = result.Success && !string.IsNullOrWhiteSpace(result.Text) ? result.Text.Trim() : initialPrompt;
 			AssetWorkflowQueueStore.UpdateItem(item.ItemId, storedItem =>
@@ -693,7 +689,6 @@ public static class AssetWorkflowService
 					new ImageGenerationRequest(
 						Prompt: finalPrompt,
 						OutputPath: rawPath,
-						NegativePrompt: ReferenceNegativePrompt,
 						Width: width,
 						Height: height,
 						Steps: 4,
@@ -751,7 +746,6 @@ public static class AssetWorkflowService
 				new ImageGenerationRequest(
 					Prompt: prompt,
 					OutputPath: rawPath,
-					NegativePrompt: GetWorkflowNegativePrompt(descriptor.Kind),
 					Width: descriptor.ImageWidth,
 					Height: descriptor.ImageHeight,
 					Steps: 4,
@@ -1296,7 +1290,6 @@ public static class AssetWorkflowService
 					Prompt: ReferencePromptBuilder.PhotorealReferencePrompt,
 					OutputPath: rawOutputPath,
 					ReferenceImagePath: rawInputPath,
-					NegativePrompt: ReferencePromptBuilder.PhotorealReferenceNegativePrompt,
 					Width: PbrReferenceImageProcessor.ReferenceResolution,
 					Height: PbrReferenceImageProcessor.ReferenceResolution,
 					Steps: 8,
@@ -1501,7 +1494,7 @@ public static class AssetWorkflowService
 					Seed: seed),
 				log);
 			if (!audioResult.Success) return audioResult;
-			GenerationResult storeResult = WorkflowIntermediateStore.StoreAudio(rawOutputPath, outputPath, kind == AudioModelKind.Music ? "Music" : "SoundEffect");
+			GenerationResult storeResult = WorkflowIntermediateStore.StoreAudio(rawOutputPath, outputPath);
 			if (!storeResult.Success) return storeResult;
 		}
 		finally
@@ -1586,7 +1579,7 @@ public static class AssetWorkflowService
 						Seed: seed),
 					log);
 				if (!speechResult.Success) return speechResult;
-				GenerationResult storeResult = WorkflowIntermediateStore.StoreAudio(rawOutputPath, outputPath, "SoundEffect");
+				GenerationResult storeResult = WorkflowIntermediateStore.StoreAudio(rawOutputPath, outputPath);
 				if (!storeResult.Success) return storeResult;
 				lastOutputPath = outputPath;
 				var version = new WorkflowVersion
@@ -1761,6 +1754,18 @@ public static class AssetWorkflowService
 		return bool.TryParse(GetOption(item, "ApplyPlayerColor"), out bool parsedTeamColorMask) && parsedTeamColorMask;
 	}
 
+	private static string BuildReferenceEnhancementPrompt(AssetWorkflowItem item, string initialPrompt)
+	{
+		ReferenceAssetKind assetKind = ResolveItemReferenceAssetKind(item);
+		bool teamColorMask = ResolveItemTeamColorMask(item);
+		if (!teamColorMask || assetKind is not (ReferenceAssetKind.Character or ReferenceAssetKind.Building))
+		{
+			return initialPrompt;
+		}
+		string teamColorInstruction = ReferencePromptBuilder.BuildTeamColorInstruction(GetOption(item, "MaskColor"));
+		return $"{teamColorInstruction} {initialPrompt}";
+	}
+
 	private static string SerializePromptOptionSelections(IReadOnlyDictionary<string, IReadOnlyList<string>>? promptOptionSelections)
 	{
 		if (promptOptionSelections == null || promptOptionSelections.Count == 0) return string.Empty;
@@ -1816,20 +1821,6 @@ public static class AssetWorkflowService
 	{
 		string value = GetOption(item, key);
 		return int.TryParse(value, out int parsed) ? parsed : fallback;
-	}
-
-	private static string? GetWorkflowNegativePrompt(string workflowKind)
-	{
-		return workflowKind switch
-		{
-			AssetWorkflowKinds.Decals => "text, watermark, border, frame, multiple objects, blurry, low quality, cast shadow",
-			AssetWorkflowKinds.Icons => "text, watermark, border, frame, multiple objects, blurry, low quality, cast shadow, scenery",
-			AssetWorkflowKinds.SpellSpritesheets => "text, watermark, border, frame, blurry, low quality, scenery",
-			AssetWorkflowKinds.Skyboxes => "text, watermark, border, frame, terrain, buildings, trees, ground, blurry, low quality",
-			AssetWorkflowKinds.Ribbons => "text, watermark, multiple objects, blurry, low quality, white background",
-			AssetWorkflowKinds.Vfx => "text, watermark, multiple objects, blurry, low quality, white background",
-			_ => "text, watermark, border, frame, multiple objects, blurry, low quality"
-		};
 	}
 
 	private static string GetWorkflowJobTitle(string workflowKind)

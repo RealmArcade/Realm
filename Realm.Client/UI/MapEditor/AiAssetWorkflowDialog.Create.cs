@@ -134,7 +134,6 @@ public partial class AiAssetWorkflowDialog
 		bool usesStyle = _selectedAssetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building;
 		bool usesTeamColorMask = _selectedAssetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building;
 		bool promptMode = _inputMode == 0;
-		if (_improvePromptRow != null) _improvePromptRow.Visible = promptMode;
 		if (_styleRow != null) _styleRow.Visible = promptMode && usesStyle;
 		if (_genderRow != null) _genderRow.Visible = promptMode && isCharacter;
 		if (_teamColorContainer != null) _teamColorContainer.Visible = usesTeamColorMask;
@@ -240,12 +239,6 @@ public partial class AiAssetWorkflowDialog
 	{
 		UpdateOptionVisibility();
 		UpdateMaskDetectedInfo();
-		UpdatePipelinePreview();
-	}
-
-	private void OnImprovePromptToggled(bool pressed)
-	{
-		_improvePrompt = pressed;
 		UpdatePipelinePreview();
 	}
 
@@ -634,7 +627,6 @@ public partial class AiAssetWorkflowDialog
 			ReferenceImageSize,
 			ReferenceImageSize,
 			WorkflowJobPriority.Foreground,
-			improvePrompt: _improvePrompt,
 			promptOptionSelections: promptOptionSelections);
 		if (string.IsNullOrEmpty(itemId))
 		{
@@ -653,8 +645,7 @@ public partial class AiAssetWorkflowDialog
 	private void ApplyGenericTextsForWorkflow()
 	{
 		if (!AssetWorkflowDefinitions.TryGet(_selectedWorkflowKind, out AssetWorkflowDescriptor descriptor)) return;
-		_lblGenericHelper.Text = GetGenericHelperText(_selectedWorkflowKind);
-		_txtGenericSubject.PlaceholderText = GetGenericSubjectPlaceholder(_selectedWorkflowKind);
+		_txtGenericSubject.PlaceholderText = GetGenericHelperText(_selectedWorkflowKind);
 		_genericVfxOrientationRow.Visible = descriptor.SupportsVfxOrientation;
 		UpdateVramUi();
 	}
@@ -674,24 +665,6 @@ public partial class AiAssetWorkflowDialog
 			AssetWorkflowKinds.Music => TranslationServer.Translate("Describe the music track, such as a slow heroic battle theme with drums. The track is generated and you can play it here before adding it to the library."),
 			AssetWorkflowKinds.VoiceLines => TranslationServer.Translate("Describe the character and the line to speak, such as an old wizard greeting the player. Voice lines are generated and you can play them here before adding them to the library."),
 			_ => TranslationServer.Translate("Describe the asset to generate, then add it to the asset library.")
-		};
-	}
-
-	private static string GetGenericSubjectPlaceholder(string workflowKind)
-	{
-		return workflowKind switch
-		{
-			AssetWorkflowKinds.Decals => TranslationServer.Translate("Describe the decal, e.g. cracked stone floor rune"),
-			AssetWorkflowKinds.Tilesheets => TranslationServer.Translate("Describe the texture, e.g. mossy cobblestone"),
-			AssetWorkflowKinds.Icons => TranslationServer.Translate("Describe the icon, e.g. roaring lion head"),
-			AssetWorkflowKinds.SpellSpritesheets => TranslationServer.Translate("Describe the spell, e.g. fiery meteor burst"),
-			AssetWorkflowKinds.Skyboxes => TranslationServer.Translate("Describe the sky, e.g. stormy dusk over distant peaks"),
-			AssetWorkflowKinds.Ribbons => TranslationServer.Translate("Describe the trail, e.g. golden ember stream"),
-			AssetWorkflowKinds.Vfx => TranslationServer.Translate("Describe the effect, e.g. swirling blue frost nova"),
-			AssetWorkflowKinds.SoundEffects => TranslationServer.Translate("Describe the sound, e.g. heavy sword clang"),
-			AssetWorkflowKinds.Music => TranslationServer.Translate("Describe the music, e.g. slow heroic battle theme with drums"),
-			AssetWorkflowKinds.VoiceLines => TranslationServer.Translate("Describe the character and line, e.g. old wizard greeting the player"),
-			_ => TranslationServer.Translate("Describe the asset to generate")
 		};
 	}
 

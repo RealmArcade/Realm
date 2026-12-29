@@ -1,5 +1,4 @@
 using System.Globalization;
-using Realm.Shared.Generation.Workflows;
 
 namespace Realm.Shared.Generation;
 
@@ -17,7 +16,6 @@ public record AudioGenerationRequest(
 	int Steps = 8,
 	double GuidanceScale = 1.0,
 	long Seed = -1,
-	string? NegativePrompt = "low quality, average quality, noise, distortion",
 	string? Backend = null);
 
 public enum VoiceModelKind
@@ -71,11 +69,6 @@ public static class StableAudio3Model
 				"--cfg", request.GuidanceScale.ToString(CultureInfo.InvariantCulture),
 				"--seed", seed.ToString()
 			];
-			if (!string.IsNullOrWhiteSpace(request.NegativePrompt))
-			{
-				arguments.Add("--negative");
-				arguments.Add(request.NegativePrompt);
-			}
 
 			GenerationResult result = ComfyUiRuntime.RunTask("stable_audio", arguments, log);
 			if (!result.Success) return result;
@@ -84,7 +77,6 @@ public static class StableAudio3Model
 				return new GenerationResult(false, Error: $"Output audio was not created: {fullOutputPath}");
 			}
 
-			WorkflowIntermediateStore.CleanupComfyOutputSources(fullOutputPath);
 			return new GenerationResult(true, fullOutputPath);
 		}
 		catch (Exception ex)
@@ -154,7 +146,6 @@ public static class Qwen3TtsModel
 				return new GenerationResult(false, Error: $"Output speech was not created: {fullOutputPath}");
 			}
 
-			WorkflowIntermediateStore.CleanupComfyOutputSources(fullOutputPath);
 			return new GenerationResult(true, fullOutputPath);
 		}
 		catch (Exception ex)

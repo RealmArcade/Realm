@@ -26,9 +26,6 @@ public class AudioGenerateOptions
 	[Option('s', "seed", Required = false, Default = -1L, HelpText = "Seed; negative means random (default: -1).")]
 	public long Seed { get; set; } = -1;
 
-	[Option("negative", Required = false, HelpText = "Negative prompt.")]
-	public string? NegativePrompt { get; set; }
-
 	[Option("backend", Required = false, HelpText = "Unused; kept for command compatibility.")]
 	public string? Backend { get; set; }
 }

@@ -11,9 +11,6 @@ public class ImageGenerateOptions
 	[Option('o', "output", Required = true, HelpText = "Output PNG path.")]
 	public string Output { get; set; } = string.Empty;
 
-	[Option('n', "negative", Required = false, HelpText = "Negative prompt.")]
-	public string? NegativePrompt { get; set; }
-
 	[Option("init-image", Required = false, HelpText = "Unused; use --ref-image for FLUX.2 latent edit.")]
 	public string? InitImagePath { get; set; }
 
