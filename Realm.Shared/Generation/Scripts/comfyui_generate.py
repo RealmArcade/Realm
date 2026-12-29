@@ -662,7 +662,7 @@ def task_gameasset_tex(args, context: dict) -> Path:
             "view_weight_power": 4.0,
             "best_view_mix": 0.5,
             "edge_feather_px": 6.0,
-            "fusion": "two_band",
+            "fusion": "legacy",
             "detail_sharpness": 32.0,
             "exposure_match": True,
             "hole_fill": "mesh",
