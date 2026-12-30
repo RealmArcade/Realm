@@ -1953,6 +1953,7 @@
   "Projection Height:": "Projection Height:",
   "Projection Size:": "Projection Size:",
   "Prompt": "Prompt",
+  "Prompt-driven skeletal animation for rigged creatures and characters. Includes Wan 2.2 TI2V-5B NVFP4 4-step video diffusion, the Wan 2.2 VAE, the UMT5-XXL INT8 ConvRot text encoder, the Chimera ComfyUI nodes, and the ComfyUI runtime. Based on Wan 2.2 (Apache-2.0); the 4-step NVFP4 checkpoint is a community quantization by auswolf. NVFP4 requires an NVIDIA Blackwell GPU (RTX 50 series).": "Prompt-driven skeletal animation for rigged creatures and characters. Includes Wan 2.2 TI2V-5B NVFP4 4-step video diffusion, the Wan 2.2 VAE, the UMT5-XXL INT8 ConvRot text encoder, the Chimera ComfyUI nodes, and the ComfyUI runtime. Based on Wan 2.2 (Apache-2.0); the 4-step NVFP4 checkpoint is a community quantization by auswolf. NVFP4 requires an NVIDIA Blackwell GPU (RTX 50 series).",
   "Prop": "Prop",
   "Props": "Props",
   "Props (models/props)": "Props (models/props)",

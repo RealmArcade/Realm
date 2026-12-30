@@ -96,35 +96,23 @@ public static class ModelCatalog
 		"comfyui/empty_pos_4b.pt",
 		"empty_pos_4b.pt");
 
-	public static readonly HuggingFaceFile Ltx25Transformer = new(
-		"Lightricks/LTX-2.5",
-		"69ecadd4932572caf956135d41cbcdbd697aa442",
-		"diffusion_models/ltx-2.5-22b-distilled-transformer-nvfp4.safetensors",
-		"ltx-2.5-22b-distilled-transformer-nvfp4.safetensors");
+	public static readonly HuggingFaceFile Wan22Ti2vTransformer = new(
+		"auswolf/Wan2.2-TI2V-5B-4step-nvfp4",
+		"9e52e46ac2668153d7e1d72ed8a04787845011a7",
+		"Wan2.2-ti2v-5b-4step-nvfp4.safetensors",
+		"Wan2.2-ti2v-5b-4step-nvfp4.safetensors");
 
-	public static readonly HuggingFaceFile Ltx25VideoVae = new(
-		"Lightricks/LTX-2.5",
-		"69ecadd4932572caf956135d41cbcdbd697aa442",
-		"vae/ltx-2.5-video-vae-bf16.safetensors",
-		"ltx-2.5-video-vae-bf16.safetensors");
+	public static readonly HuggingFaceFile Wan22Ti2vVae = new(
+		"Comfy-Org/Wan_2.2_ComfyUI_Repackaged",
+		"5df3a4a3ed0628002308022198249dbbbd045d09",
+		"split_files/vae/wan2.2_vae.safetensors",
+		"wan2.2_vae.safetensors");
 
-	public static readonly HuggingFaceFile Ltx25AudioVae = new(
-		"Lightricks/LTX-2.5",
-		"69ecadd4932572caf956135d41cbcdbd697aa442",
-		"vae/ltx-2.5-audio-vae-bf16.safetensors",
-		"ltx-2.5-audio-vae-bf16.safetensors");
-
-	public static readonly HuggingFaceFile Ltx25TextEncoder = new(
-		"Lightricks/LTX-2.5",
-		"69ecadd4932572caf956135d41cbcdbd697aa442",
-		"text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors",
-		"gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors");
-
-	public static readonly HuggingFaceFile Qwen38TextEncoder = new(
-		"Comfy-Org/Qwen3.8-27B",
-		"a5cd28c6adbf5e84d2367db27ce7ca8ba136b003",
-		"text_encoders/qwen3.8_27b_w4a8.safetensors",
-		"qwen3.8_27b_w4a8.safetensors");
+	public static readonly HuggingFaceFile Wan22Ti2vTextEncoder = new(
+		"Comfy-Org/Wan_2.2_ComfyUI_Repackaged",
+		"5df3a4a3ed0628002308022198249dbbbd045d09",
+		"split_files/text_encoders/umt5_xxl_int8_convrot.safetensors",
+		"umt5_xxl_int8_convrot.safetensors");
 
 	public const string SuperMatBaseDirectoryId = "supermat-sd21";
 

@@ -10,7 +10,7 @@ public static class PythonModelEnvironment
 	public const string ComfyUiEnvironmentId = "ultratex";
 	public const string GpuBenchmarkEnvironmentId = "gpu_benchmark";
 
-	private const string ComfyUiReadyVersion = "chimera-animation-v6";
+	private const string ComfyUiReadyVersion = "chimera-animation-v7";
 	private const string GpuBenchmarkReadyVersion = "torch-cu130-v1";
 
 	private const string ComfyUiRepositoryUrl = "https://github.com/comfyanonymous/ComfyUI.git";
@@ -192,7 +192,9 @@ public static class PythonModelEnvironment
 		string comfyDirectory = Path.Combine(environmentDirectory, "comfyui");
 		ClonePinnedRepository(ComfyUiRepositoryUrl, ComfyUiRepositoryCommit, comfyDirectory, log);
 		string customNodesDirectory = Path.Combine(comfyDirectory, "custom_nodes");
-		ClonePinnedRepository(Ben3RepositoryUrl, Ben3RepositoryCommit, Path.Combine(customNodesDirectory, "ben3-t8"), log);
+		string ben3Directory = Path.Combine(customNodesDirectory, "ben3-t8");
+		ClonePinnedRepository(Ben3RepositoryUrl, Ben3RepositoryCommit, ben3Directory, log);
+		PatchBen3VideoContainer(ben3Directory);
 		ClonePinnedRepository(QwenTtsRepositoryUrl, QwenTtsRepositoryCommit, Path.Combine(customNodesDirectory, "ComfyUI-Qwen-TTS-5x"), log);
 		string ultraTexRendererDirectory = Path.Combine(customNodesDirectory, "ComfyUI-UltraTex");
 		ClonePinnedRepository(UltraTexRepositoryUrl, UltraTexRepositoryCommit, ultraTexRendererDirectory, log);
@@ -269,6 +271,51 @@ public static class PythonModelEnvironment
 		{
 			RunTool(pythonPath, ["download.py", "--model"], skinTokensDirectory, log);
 		}
+	}
+
+	private static void PatchBen3VideoContainer(string ben3Directory)
+	{
+		string videoPath = Path.Combine(ben3Directory, "video.py");
+		if (!File.Exists(videoPath))
+		{
+			throw new InvalidOperationException($"BEN3 video module was not found in {videoPath}.");
+		}
+
+		const string marker = "if format == VideoContainer.MP4:\n";
+		string originalText = File.ReadAllText(videoPath).Replace("\r\n", "\n");
+		if (!originalText.Contains("VideoContainer.MOV", StringComparison.Ordinal))
+		{
+			return;
+		}
+
+		var replacements = new (string Old, string New)[]
+		{
+			("    VideoContainer.MOV: \"mov\",\n", string.Empty),
+			("\".mov\": VideoContainer.MOV,", "\".mov\": VideoContainer.MP4,"),
+			("{VideoCodec.PRORES: VideoContainer.MOV, VideoCodec.VP9: VideoContainer.WEBM}", "{VideoCodec.PRORES: VideoContainer.MKV, VideoCodec.VP9: VideoContainer.WEBM}"),
+			("if codec == VideoCodec.PRORES and format not in (VideoContainer.MOV, VideoContainer.MKV):\n        raise ValueError(\"ProRes output requires a MOV or MKV container\")", "if codec == VideoCodec.PRORES and format != VideoContainer.MKV:\n        raise ValueError(\"ProRes output requires an MKV container\")"),
+			("if format in (VideoContainer.MP4, VideoContainer.MOV):", marker.TrimEnd('\n')),
+			("if container_format in (VideoContainer.MP4, VideoContainer.MOV):", "if container_format == VideoContainer.MP4:"),
+			("if output_format in (VideoContainer.MP4, VideoContainer.MOV) and video_encoding in (\"vp8\", \"vp9\")", "if output_format == VideoContainer.MP4 and video_encoding in (\"vp8\", \"vp9\")"),
+			("self.save_to(buffer, format=VideoContainer.MOV, codec=VideoCodec.PRORES, chroma_subsampling=\"444\")", "self.save_to(buffer, format=VideoContainer.MKV, codec=VideoCodec.PRORES, chroma_subsampling=\"444\")")
+		};
+		string patchedText = originalText;
+		foreach ((string oldText, string newText) in replacements)
+		{
+			if (!patchedText.Contains(oldText, StringComparison.Ordinal))
+			{
+				throw new InvalidOperationException($"BEN3 video module layout was not recognized in {videoPath}.");
+			}
+
+			patchedText = patchedText.Replace(oldText, newText, StringComparison.Ordinal);
+		}
+
+		if (patchedText.Contains("VideoContainer.MOV", StringComparison.Ordinal))
+		{
+			throw new InvalidOperationException($"BEN3 video module still references VideoContainer.MOV in {videoPath}.");
+		}
+
+		File.WriteAllText(videoPath, patchedText, new UTF8Encoding(false));
 	}
 
 	private static void PatchUltraTexRenderer(string ultraTexDirectory)

@@ -61,6 +61,7 @@ public partial class UIManager
 			ModelPackageCatalog.StableAudioMusicId => TranslationServer.Translate("Local music generation model. Includes Stable Audio 3 Medium weights, the T5Gemma text encoder, and the ComfyUI runtime."),
 			ModelPackageCatalog.Qwen3TtsVoiceDesignId => TranslationServer.Translate("Local text-to-speech model for voiced lines. Includes Qwen3 TTS VoiceDesign weights, tokenizer files, and the ComfyUI runtime."),
 			ModelPackageCatalog.Qwen3TtsBaseId => TranslationServer.Translate("Local voice-cloning text-to-speech model. Includes Qwen3 TTS Base weights, tokenizer files, and the ComfyUI runtime."),
+			ModelPackageCatalog.ChimeraAnimationId => TranslationServer.Translate("Prompt-driven skeletal animation for rigged creatures and characters. Includes Wan 2.2 TI2V-5B NVFP4 4-step video diffusion, the Wan 2.2 VAE, the UMT5-XXL INT8 ConvRot text encoder, the Chimera ComfyUI nodes, and the ComfyUI runtime. Based on Wan 2.2 (Apache-2.0); the 4-step NVFP4 checkpoint is a community quantization by auswolf. NVFP4 requires an NVIDIA Blackwell GPU (RTX 50 series)."),
 			_ => fallbackDescription
 		};
 	}

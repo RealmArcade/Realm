@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 
 namespace Realm.Shared.Generation;
 
@@ -44,6 +45,7 @@ public static class ChimeraAnimationModel
 				"--clip-name", clipName,
 				"--seed", seed.ToString(CultureInfo.InvariantCulture)
 			];
+			if (!HasSkeleton(fullMeshPath)) arguments.Add("--auto-rig");
 
 			GenerationResult result = ComfyUiRuntime.RunTask("chimera_animate", arguments, log);
 			if (!result.Success) return result;
@@ -57,6 +59,26 @@ public static class ChimeraAnimationModel
 		catch (Exception ex)
 		{
 			return new GenerationResult(false, Error: ex.Message);
+		}
+	}
+
+	private static bool HasSkeleton(string meshPath)
+	{
+		try
+		{
+			if (!File.Exists(meshPath)) return false;
+			byte[] glbBytes = File.ReadAllBytes(meshPath);
+			(JsonNode? json, _, _) = GlbManifestUtils.ParseGlb(glbBytes);
+			if (json?["skins"] is not JsonArray skins) return false;
+			foreach (JsonNode? skinNode in skins)
+			{
+				if (skinNode?["joints"] is JsonArray joints && joints.Count > 0) return true;
+			}
+			return false;
+		}
+		catch
+		{
+			return false;
 		}
 	}
 }

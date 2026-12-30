@@ -28,7 +28,7 @@ public static class AssetWorkflowEstimates
 	private const double MusicTeraflops = 1801.0;
 	private const double VoiceTeraflops = 5998.2;
 	private const double RiggingTeraflops = 18361.4;
-	private const double AnimationGenerationTeraflops = 45000.0;
+	private const double AnimationGenerationTeraflops = 8000.0;
 	private const double Finalize3DTeraflops = 108.6;
 	private const double FinalizeGenericTeraflops = 188.3;
 

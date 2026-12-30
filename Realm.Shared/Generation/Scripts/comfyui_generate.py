@@ -140,6 +140,20 @@ def history_file(entry: dict, node_id: str, output_dir: Path, extension: str | N
     return files[0] if files else None
 
 
+def history_output_file(entry: dict, node_id: str, output_dir: Path, filename: str) -> Path | None:
+    node_output = entry.get("outputs", {}).get(str(node_id), {})
+    for value in node_output.values():
+        if not isinstance(value, list):
+            continue
+        for item in value:
+            if not isinstance(item, dict) or item.get("filename") != filename:
+                continue
+            candidate = output_dir / (item.get("subfolder") or "") / filename
+            if candidate.exists():
+                return candidate
+    return None
+
+
 def find_output(entry: dict, node_id: str, output_dir: Path, run_id: str, extension: str) -> Path:
     candidate = history_file(entry, node_id, output_dir, extension)
     if candidate is None:
@@ -450,7 +464,7 @@ def task_gemma(args, context: dict) -> Path:
     seed = random_seed(args.seed)
     graph = {
         "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "gemma4_e2b_it_int8_convrot.safetensors", "type": "stable_diffusion", "device": "default"}},
-        "generate": {"class_type": "TextGenerateV2", "inputs": {
+        "generate": {"class_type": "TextGenerate", "inputs": {
             "clip": ["clip", 0],
             "prompt": args.prompt,
             "max_length": 4096,
@@ -470,7 +484,7 @@ def task_gemma(args, context: dict) -> Path:
     if args.image:
         input_name = copy_input(Path(args.image), context["input_dir"], "gemma", context["run_id"])
         graph["load"] = {"class_type": "LoadImage", "inputs": {"image": input_name}}
-        graph["generate"]["inputs"]["images.image1"] = ["load", 0]
+        graph["generate"]["inputs"]["image"] = ["load", 0]
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
         outputs = entry.get("outputs", {}).get("preview", {})
@@ -721,82 +735,71 @@ def task_chimera_animate(args, context: dict) -> Path:
     mesh_relative_name = copy_mesh_input(Path(args.mesh), context["input_dir"], "chimera", context["run_id"])
     seed = random_seed(args.seed)
     clip_name = "".join(character if character.isalnum() or character in "_-" else "_" for character in (args.clip_name or "motion")) or "motion"
+    motion_prompt = args.prompt.strip()
+    if motion_prompt and motion_prompt[-1] not in ".!?":
+        motion_prompt += "."
+    wan_prompt = f"{motion_prompt} Side profile view, the creature stays in place and faces the same direction for the whole clip, static locked camera, plain studio background, 3D render."
     graph = {
         "creature": {"class_type": "ChimeraLoadCreature", "inputs": {
             "model_file": mesh_relative_name,
             "start_action": "",
             "start_frame": 0,
             "grounded": False,
-            "auto_rig": True,
+            "auto_rig": bool(args.auto_rig),
             "split_screen": False,
         }},
         "unet": {"class_type": "UNETLoader", "inputs": {
-            "unet_name": "ltx-2.5-22b-distilled-transformer-nvfp4.safetensors",
+            "unet_name": "Wan2.2-ti2v-5b-4step-nvfp4.safetensors",
             "weight_dtype": "default",
         }},
-        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "ltx-2.5-video-vae-bf16.safetensors"}},
-        "avae": {"class_type": "VAELoader", "inputs": {"vae_name": "ltx-2.5-audio-vae-bf16.safetensors"}},
+        "model": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["unet", 0], "shift": 8}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "wan2.2_vae.safetensors"}},
         "clip": {"class_type": "CLIPLoader", "inputs": {
-            "clip_name": "gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors",
-            "type": "ltxv",
+            "clip_name": "umt5_xxl_int8_convrot.safetensors",
+            "type": "wan",
         }},
-        "pre": {"class_type": "LTXVPreprocess", "inputs": {"image": ["creature", 1], "img_compression": 18}},
-        "rw_clip": {"class_type": "CLIPLoader", "inputs": {
-            "clip_name": "qwen3.8_27b_w4a8.safetensors",
-            "type": "stable_diffusion",
-        }},
-        "rw_sys": {"class_type": "PrimitiveStringMultiline", "inputs": {
-            "value": "You write action descriptions for an image-to-video model that animates a 3D character or creature. The image is the first frame of the video. Rewrite the user's action as two to four plain sentences that preserve the requested action, sequence, pace, intensity and number of repetitions; describe only visible body parts and which direction each moves; default to one clear controlled action that returns to the starting pose unless the user specifies otherwise; keep the subject in the same spot and facing the same way; do not mention cameras, views, backgrounds or style. Start with the subject's name or \"The creature\". Output only the description.",
-        }},
-        "rewrite": {"class_type": "TextGenerate", "inputs": {
-            "clip": ["rw_clip", 0],
-            "prompt": f"Action: {args.prompt}",
-            "image": ["creature", 1],
-            "max_length": 400,
-            "sampling_mode": "off",
-            "system_prompt": ["rw_sys", 0],
-        }},
-        "framing": {"class_type": "PrimitiveStringMultiline", "inputs": {
-            "value": "{action} Side view, static locked camera, plain studio background, 3D render.",
-        }},
-        "prompt": {"class_type": "StringReplace", "inputs": {"string": ["framing", 0], "find": "{action}", "replace": ["rewrite", 0]}},
-        "pos": {"class_type": "CLIPTextEncode", "inputs": {"text": ["prompt", 0], "clip": ["clip", 0]}},
+        "pos": {"class_type": "CLIPTextEncode", "inputs": {"text": wan_prompt, "clip": ["clip", 0]}},
         "neg": {"class_type": "CLIPTextEncode", "inputs": {
-            "text": "blurry, low quality, camera motion, camera shake, zoom, background change, extra limbs, extra wings, extra heads, deformed anatomy, morphing, text, watermark",
+            "text": "blurry, low quality, static, frozen frame, camera motion, camera shake, zoom, background change, turning around, turning to face the camera, facing the camera, front view, rotating body, changing facing direction, extra limbs, extra wings, extra heads, deformed anatomy, morphing, text, watermark, subtitles",
             "clip": ["clip", 0],
         }},
-        "cond": {"class_type": "LTXVConditioning", "inputs": {"positive": ["pos", 0], "negative": ["neg", 0], "frame_rate": 24}},
         "size": {"class_type": "GetImageSize", "inputs": {"image": ["creature", 1]}},
-        "lat": {"class_type": "EmptyLTXVLatentVideo", "inputs": {"width": ["size", 0], "height": ["size", 1], "length": 97, "batch_size": 1}},
-        "g0": {"class_type": "LTXVAddGuide", "inputs": {
-            "positive": ["cond", 0], "negative": ["cond", 1], "vae": ["vae", 0], "latent": ["lat", 0], "image": ["pre", 0],
-            "frame_idx": 0, "strength": 1.0,
+        "latent": {"class_type": "Wan22ImageToVideoLatent", "inputs": {
+            "vae": ["vae", 0], "width": ["size", 0], "height": ["size", 1], "length": 121, "batch_size": 1, "start_image": ["creature", 1],
         }},
-        "g1": {"class_type": "LTXVAddGuide", "inputs": {
-            "positive": ["g0", 0], "negative": ["g0", 1], "vae": ["vae", 0], "latent": ["g0", 2], "image": ["pre", 0],
-            "frame_idx": -1, "strength": 0.3,
+        "sample": {"class_type": "KSampler", "inputs": {
+            "model": ["model", 0], "positive": ["pos", 0], "negative": ["neg", 0], "latent_image": ["latent", 0],
+            "seed": seed, "steps": 4, "cfg": 1.0, "sampler_name": "uni_pc", "scheduler": "simple", "denoise": 1.0,
         }},
-        "alat": {"class_type": "LTXVEmptyLatentAudio", "inputs": {"frames_number": 97, "frame_rate": 24, "batch_size": 1, "audio_vae": ["avae", 0]}},
-        "av": {"class_type": "LTXVConcatAVLatent", "inputs": {"video_latent": ["g1", 2], "audio_latent": ["alat", 0]}},
-        "guider": {"class_type": "LTXVDualCFGGuider", "inputs": {"model": ["unet", 0], "positive": ["g1", 0], "negative": ["g1", 1], "video_cfg": 1, "audio_cfg": 1}},
-        "noise": {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}},
-        "sampler": {"class_type": "SamplerEulerAncestral", "inputs": {"eta": 0, "s_noise": 1}},
-        "sigmas": {"class_type": "ManualSigmas", "inputs": {"sigmas": "1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0"}},
-        "sample": {"class_type": "SamplerCustomAdvanced", "inputs": {
-            "noise": ["noise", 0], "guider": ["guider", 0], "sampler": ["sampler", 0], "sigmas": ["sigmas", 0], "latent_image": ["av", 0],
-        }},
-        "sep": {"class_type": "LTXVSeparateAVLatent", "inputs": {"av_latent": ["sample", 1]}},
-        "crop": {"class_type": "LTXVCropGuides", "inputs": {"positive": ["g1", 0], "negative": ["g1", 1], "latent": ["sep", 0]}},
-        "dec": {"class_type": "VAEDecodeTiled", "inputs": {
-            "samples": ["crop", 2], "vae": ["vae", 0], "tile_size": 512, "overlap": 64, "temporal_size": 64, "temporal_overlap": 16,
-        }},
+        "dec": {"class_type": "VAEDecode", "inputs": {"samples": ["sample", 0], "vae": ["vae", 0]}},
         "video": {"class_type": "CreateVideo", "inputs": {"images": ["dec", 0], "fps": 24}},
         "capture": {"class_type": "ChimeraCaptureMotion", "inputs": {"run": ["creature", 0], "video": ["video", 0]}},
-        "cleanup": {"class_type": "ChimeraCleanupMotion", "inputs": {"run": ["capture", 0], "loop": True}},
+        "cleanup": {"class_type": "ChimeraCleanupMotion", "inputs": {"run": ["capture", 0], "loop": False}},
         "export": {"class_type": "ChimeraExportAnimation", "inputs": {"run": ["cleanup", 0], "clip_name": clip_name}},
     }
     try:
         entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
+        check_path = history_output_file(entry, "cleanup", context["output_dir"], "check.json")
+        report = {}
+        if check_path is not None:
+            report = json.loads(check_path.read_text(encoding="utf-8"))
+            text_path = check_path.with_name("check.txt")
+            check_text = text_path.read_text(encoding="utf-8").strip() if text_path.exists() else ""
+        else:
+            cleanup_outputs = entry.get("outputs", {}).get("cleanup", {})
+            text_value = cleanup_outputs.get("text")
+            if isinstance(text_value, (list, tuple)):
+                check_text = str(text_value[0]) if text_value else ""
+            else:
+                check_text = str(text_value) if text_value else ""
+        if "ok" in report:
+            if not report["ok"]:
+                raise RuntimeError(f"Chimera motion check failed: {check_text or json.dumps(report)}")
+            log(check_text or f"Chimera motion check passed: {json.dumps(report)}")
+        elif check_text.startswith("Check passed"):
+            log(check_text)
+        else:
+            raise RuntimeError(f"Chimera motion check failed: {check_text or 'no check result returned'}")
         source = history_file(entry, "export", context["output_dir"], ".glb")
         if source is None:
             matches = sorted(context["output_dir"].rglob(f"*{clip_name}*.glb"), key=lambda p: p.stat().st_mtime, reverse=True)
@@ -849,6 +852,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--language", default="English")
     parser.add_argument("--mesh", default="")
     parser.add_argument("--clip-name", default="motion")
+    parser.add_argument("--auto-rig", action="store_true")
     parser.add_argument("--reference-image", default="")
     parser.add_argument("--pbr-reference-image", default="")
     parser.add_argument("--pbr-resolution", type=int, default=512)

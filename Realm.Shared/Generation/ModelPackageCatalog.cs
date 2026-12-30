@@ -38,13 +38,11 @@ public static class ModelPackageCatalog
 	private static readonly ModelPackage ChimeraAnimationPackage = new(
 		ChimeraAnimationId,
 		"Chimera Animation",
-		"Prompt-driven skeletal animation for rigged creatures and characters. Includes LTX-2.5 NVFP4 video diffusion, Gemma 4 12B INT8 ConvRot and Qwen3.8 27B text encoders, both LTX VAEs, the Chimera ComfyUI nodes, and the ComfyUI runtime. LTX-2.5 requires accepting the Lightricks community license on Hugging Face.",
+		"Prompt-driven skeletal animation for rigged creatures and characters. Includes Wan 2.2 TI2V-5B NVFP4 4-step video diffusion, the Wan 2.2 VAE, the UMT5-XXL INT8 ConvRot text encoder, the Chimera ComfyUI nodes, and the ComfyUI runtime. Based on Wan 2.2 (Apache-2.0); the 4-step NVFP4 checkpoint is a community quantization by auswolf. NVFP4 requires an NVIDIA Blackwell GPU (RTX 50 series).",
 		[
-			new ModelPackageFile("ltx-2.5", ModelCatalog.Ltx25Transformer, Gigabytes(13.5)),
-			new ModelPackageFile("ltx-2.5", ModelCatalog.Ltx25VideoVae, Gigabytes(0.9)),
-			new ModelPackageFile("ltx-2.5", ModelCatalog.Ltx25AudioVae, Gigabytes(0.4)),
-			new ModelPackageFile("ltx-2.5", ModelCatalog.Ltx25TextEncoder, Gigabytes(12.0)),
-			new ModelPackageFile("qwen3.8", ModelCatalog.Qwen38TextEncoder, Gigabytes(16.0))
+			new ModelPackageFile("wan2.2-ti2v-5b", ModelCatalog.Wan22Ti2vTransformer, Gigabytes(3.0)),
+			new ModelPackageFile("wan2.2-ti2v-5b", ModelCatalog.Wan22Ti2vVae, Gigabytes(1.4)),
+			new ModelPackageFile("wan2.2-ti2v-5b", ModelCatalog.Wan22Ti2vTextEncoder, Gigabytes(5.7))
 		],
 		null,
 		PythonModelEnvironment.ComfyUiEnvironmentId,

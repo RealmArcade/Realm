@@ -56,7 +56,7 @@ public static class AssetWorkflowVramRequirements
 
 	private static readonly WorkflowVramModel[] AnimationModels =
 	[
-		new("chimera-animation", "Chimera Animation (LTX-2.5 + Gemma 4 12B + Qwen3.8)", ChimeraAnimationModel.RecommendedVramMegabytes),
+		new("chimera-animation", "Chimera Animation (Wan 2.2 TI2V-5B NVFP4)", ChimeraAnimationModel.RecommendedVramMegabytes),
 		new("gemma4", "Gemma 4 E2B", GemmaModel.RecommendedVramMegabytes)
 	];
 
