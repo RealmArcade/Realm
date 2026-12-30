@@ -1,9 +1,16 @@
 using Godot;
+using Realm.Client.Services.ModelOptimization;
 
 namespace Realm.Client.UI.MapEditor;
 
 public static class ModelPreviewFraming
 {
+	public static void ApplyLod0Only(Node root)
+	{
+		if (root == null) return;
+		GltfDocumentExtensionMsftLod.ApplyLod0Only(root);
+	}
+
 	public const float DefaultYawDegrees = 45.0f;
 	public const float DefaultPitchDegrees = 25.0f;
 	public const float MinimumCameraDistance = 0.5f;

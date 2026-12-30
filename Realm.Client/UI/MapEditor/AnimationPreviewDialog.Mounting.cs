@@ -60,6 +60,7 @@ public partial class AnimationPreviewDialog
 
 		PreviewSubViewport.AddChild(clonedNode);
 		_previewModelRoot = clonedNode;
+		ModelPreviewFraming.ApplyLod0Only(clonedNode);
 
 		if (_previewModelRoot.IsInsideTree())
 		{
@@ -179,6 +180,7 @@ public partial class AnimationPreviewDialog
 
 		Node3D? loaded = Unit3D.ResolveAndInstantiateAttachment(entry.AttachmentId, out _, out _, out _);
 		if (loaded == null) return;
+		ModelPreviewFraming.ApplyLod0Only(loaded);
 
 		string key = ObjectAttachmentDialog.GetAttachmentKey(normSocket, entry.AttachmentId, entry.Index, entry.Orientation.ParentAttachmentId);
 

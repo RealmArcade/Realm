@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using Godot;
 using Realm.Client.Services;
+using Realm.Client.Services.ModelOptimization;
 
 namespace Realm.Client.VFX;
 
@@ -368,6 +369,7 @@ public partial class SpellParticleInstance3D : Node3D
 			{
 				try
 				{
+					GltfDocumentExtensionMsftLod.ApplyLod0Only(node);
 					Mesh? foundMesh = FindFirstMesh(node);
 					if (foundMesh != null) return foundMesh;
 				}
@@ -388,7 +390,7 @@ public partial class SpellParticleInstance3D : Node3D
 
 	private Mesh? FindFirstMesh(Node node)
 	{
-		if (node is MeshInstance3D mi && mi.Mesh != null)
+		if (node is MeshInstance3D mi && mi.Mesh != null && mi.Visible)
 		{
 			Mesh mesh = mi.Mesh;
 			if (mi.MaterialOverride != null)

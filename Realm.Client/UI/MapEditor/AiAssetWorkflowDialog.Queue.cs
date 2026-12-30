@@ -407,6 +407,7 @@ public partial class AiAssetWorkflowDialog
 			AssetWorkflowService.ReferenceReposedStage => TranslationServer.Translate("Re-posed Image"),
 			AssetWorkflowService.ReferenceImageStage => TranslationServer.Translate("Background Removal"),
 			AssetWorkflowService.RemoveTextStage => TranslationServer.Translate("Text-Removed Image"),
+			AssetWorkflowService.SeamlessStage => TranslationServer.Translate("Seamless Image"),
 			AssetWorkflowService.PbrAlbedoStage => TranslationServer.Translate("Downscaled Reference"),
 			AssetWorkflowService.PhotorealReferenceStage => TranslationServer.Translate("Photoreal Reference"),
 			AssetWorkflowService.PbrReferenceStage => TranslationServer.Translate("PBR Reference"),

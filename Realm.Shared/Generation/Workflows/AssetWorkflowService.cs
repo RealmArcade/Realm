@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Realm.Shared.Distribution;
 using Realm.Shared.Services;
@@ -24,6 +25,7 @@ public static class AssetWorkflowService
 	public const string PromptTranslateStage = "prompt_translate";
 	public const string GenerateImageStage = "generate_image";
 	public const string RemoveTextStage = "remove_text";
+	public const string SeamlessStage = "seamless_image";
 	public const string ReposeImageStage = "repose_image";
 	public const string PrepareSourceImageStage = "prepare_source_image";
 	public const string RemoveBackgroundStage = "remove_background";
@@ -53,6 +55,7 @@ public static class AssetWorkflowService
 		AssetWorkflowQueue.RegisterStepExecutor(PromptTranslateStage, ExecutePromptTranslate);
 		AssetWorkflowQueue.RegisterStepExecutor(GenerateImageStage, ExecuteGenerateImage);
 		AssetWorkflowQueue.RegisterStepExecutor(RemoveTextStage, ExecuteRemoveText);
+		AssetWorkflowQueue.RegisterStepExecutor(SeamlessStage, ExecuteMakeSeamless);
 		AssetWorkflowQueue.RegisterStepExecutor(PrepareSourceImageStage, ExecutePrepareSourceImage);
 		AssetWorkflowQueue.RegisterStepExecutor(ReposeImageStage, ExecuteReposeImage);
 		AssetWorkflowQueue.RegisterStepExecutor(RemoveBackgroundStage, ExecuteRemoveBackground);
@@ -407,6 +410,14 @@ public static class AssetWorkflowService
 					"Remove text (FLUX.2)",
 					("InputStage", rawStage)));
 			}
+			if (workflowKind == AssetWorkflowKinds.Tilesheets)
+			{
+				steps.Add(CreateStep(
+					SeamlessStage,
+					AssetWorkflowModelKeys.Flux2,
+					"Make seamless (FLUX.2)",
+					("InputStage", rawStage)));
+			}
 			if (descriptor.RemoveBackground)
 			{
 				string backgroundInputStage = workflowKind == AssetWorkflowKinds.Icons ? RemoveTextStage : rawStage;
@@ -738,7 +749,7 @@ public static class AssetWorkflowService
 		if (string.IsNullOrWhiteSpace(prompt)) prompt = GetOption(item, "Subject");
 		string variant = GetOption(item, "Variant");
 		string rawStage = $"{descriptor.Kind}_raw";
-		string outputStage = descriptor.RemoveBackground ? rawStage : descriptor.OutputStage;
+		string outputStage = descriptor.RemoveBackground || item.WorkflowKind == AssetWorkflowKinds.Tilesheets ? rawStage : descriptor.OutputStage;
 		string outputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, outputStage, WorkflowIntermediateStore.ImageExtension);
 		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
 		try
@@ -778,6 +789,94 @@ public static class AssetWorkflowService
 				Metadata = metadata
 			};
 			AddVersion(item, step, version);
+			return new GenerationResult(true, outputPath);
+		}
+		finally
+		{
+			WorkflowIntermediateStore.DeleteTempDirectory(tempDirectory);
+		}
+	}
+
+	private static GenerationResult ExecuteMakeSeamless(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
+	{
+		long jobStartTimestamp = WorkflowTiming.Start();
+		AssetWorkflowQueue.WaitWhilePaused();
+		AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
+		if (!AssetWorkflowDefinitions.TryGet(item.WorkflowKind, out AssetWorkflowDescriptor descriptor))
+		{
+			return new GenerationResult(false, Error: $"Unknown workflow kind '{item.WorkflowKind}'.");
+		}
+
+		string inputStage = GetStepParameter(step, "InputStage");
+		if (string.IsNullOrWhiteSpace(inputStage)) inputStage = $"{descriptor.Kind}_raw";
+		WorkflowVersion? inputVersion = FindLatestVersion(item, inputStage);
+		if (inputVersion == null || !File.Exists(inputVersion.OutputPath))
+		{
+			return new GenerationResult(false, Error: "Skipped seamless pass because the generated image is missing.");
+		}
+
+		string prompt = GetOption(item, "FinalPrompt");
+		if (string.IsNullOrWhiteSpace(prompt)) prompt = GetOption(item, "Subject");
+		if (string.IsNullOrWhiteSpace(prompt))
+		{
+			return new GenerationResult(false, Error: "Prompt is empty.");
+		}
+
+		long seed = RandomSeed();
+		string outputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, descriptor.OutputStage, WorkflowIntermediateStore.ImageExtension);
+		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
+		try
+		{
+			string sourcePngPath = Path.Combine(tempDirectory, "source.png");
+			GenerationResult prepareResult = WorkflowIntermediateStore.ExtractImageAsPng(inputVersion.OutputPath, sourcePngPath);
+			if (!prepareResult.Success) return prepareResult;
+
+			string maskedImagePath = Path.Combine(tempDirectory, "stitched_alpha.png");
+			GenerationResult maskResult = SeamlessTextureProcessor.CreateMaskedSeamlessInput(sourcePngPath, maskedImagePath, seed);
+			if (!maskResult.Success) return maskResult;
+
+			string inpaintRawPath = Path.Combine(tempDirectory, "inpaint.png");
+			long inpaintStartTimestamp = WorkflowTiming.Start();
+			GenerationResult inpaintResult = Flux2KleinImageModel.Inpaint(
+				new ImageGenerationRequest(
+					Prompt: prompt,
+					OutputPath: inpaintRawPath,
+					ReferenceImagePath: maskedImagePath,
+					Steps: 4,
+					CfgScale: 1.0,
+					Seed: seed,
+					Strength: 0.8),
+				log);
+			WorkflowTiming.Record("flux2.seamless_inpaint", inpaintStartTimestamp, $"seed={seed}", item.ItemId);
+			if (!inpaintResult.Success) return inpaintResult;
+
+			string finalPngPath = Path.Combine(tempDirectory, "seamless.png");
+			GenerationResult compositeResult = SeamlessTextureProcessor.CompositeSeamlessResult(sourcePngPath, inpaintRawPath, finalPngPath, seed);
+			if (!compositeResult.Success) return compositeResult;
+
+			GenerationResult storeResult = WorkflowIntermediateStore.StoreImage(finalPngPath, outputPath);
+			if (!storeResult.Success) return storeResult;
+
+			var metadata = new Dictionary<string, string>(inputVersion.Metadata, StringComparer.Ordinal)
+			{
+				["RawImagePath"] = inputVersion.OutputPath,
+				["Seamless"] = "True",
+				["SeamThickness"] = SeamlessTextureProcessor.DefaultSeamThickness.ToString(),
+				["MaskBlurRadius"] = SeamlessTextureProcessor.DefaultMaskBlurRadius.ToString(CultureInfo.InvariantCulture)
+			};
+			var version = new WorkflowVersion
+			{
+				VersionId = NewVersionId(),
+				Stage = descriptor.OutputStage,
+				ParentVersionId = inputVersion.VersionId,
+				OutputPath = outputPath,
+				Prompt = prompt,
+				Seed = seed,
+				CreatedUtc = DateTime.UtcNow.ToString("O"),
+				Metadata = metadata
+			};
+			AddVersion(item, step, version);
+			WorkflowTiming.Record("stage.make_seamless", jobStartTimestamp, $"seed={seed}", item.ItemId);
 			return new GenerationResult(true, outputPath);
 		}
 		finally

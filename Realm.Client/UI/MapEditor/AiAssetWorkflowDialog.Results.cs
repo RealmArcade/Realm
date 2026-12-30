@@ -455,6 +455,7 @@ public partial class AiAssetWorkflowDialog
 			}
 			_previewModelRoot = modelRoot;
 			PreviewSceneRoot.AddChild(modelRoot);
+			ModelPreviewFraming.ApplyLod0Only(modelRoot);
 			FrameCameraOnNode(modelRoot);
 			ClearActiveCameraPreset();
 			_modelPreviewStage.Visible = true;

@@ -498,6 +498,7 @@ public partial class ObjectAttachmentDialog : FloatingPreview3DDialogBase
 
 		Node3D? loaded = Unit3D.ResolveAndInstantiateAttachment(attachmentId, out _, out _, out _);
 		if (loaded == null) return null;
+		ModelPreviewFraming.ApplyLod0Only(loaded);
 
 		ConfigureLoadedVisual(loaded, attachmentId, key, pos, rot, scale, normalOffset);
 		Node3D attachTarget = GetAttachTarget(targetAnchor, parentAttachmentId);

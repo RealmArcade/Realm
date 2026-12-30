@@ -79,6 +79,7 @@ public partial class ObjectAttachmentDialog
 		_previewModel.Rotation = Vector3.Zero;
 		_previewModel.Scale = Vector3.One;
 		PreviewSceneRoot.AddChild(_previewModel);
+		ModelPreviewFraming.ApplyLod0Only(_previewModel);
 
 		SetupSockets(sourceModel);
 		FinalizeModelLoading();

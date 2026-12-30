@@ -503,6 +503,7 @@ public partial class ShaderEditorDialog : FloatingPreview3DDialogBase
 		if (loadedNode3D != null)
 		{
 			_currentModelRoot.AddChild(loadedNode3D);
+			ModelPreviewFraming.ApplyLod0Only(loadedNode3D);
 			AnimationRetargetingService.TryApplyRiggedIdlePose(loadedNode3D, modelPath ?? key);
 			CenterAndFrameNode(loadedNode3D);
 		}

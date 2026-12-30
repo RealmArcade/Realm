@@ -378,6 +378,7 @@ public partial class GlbThumbnailRenderer : Node
 			}
 
 			GltfDocumentExtensionMsftLod.ProcessImportedScene(state, scene);
+			GltfDocumentExtensionMsftLod.ApplyLod0Only(scene);
 			StopAnimations(scene);
 
 			_modelContainer.AddChild(scene);

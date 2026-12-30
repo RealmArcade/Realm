@@ -105,6 +105,52 @@ public static class Flux2KleinImageModel
 		}
 	}
 
+	public static GenerationResult Inpaint(ImageGenerationRequest request, Action<string>? log = null)
+	{
+		if (string.IsNullOrWhiteSpace(request.Prompt))
+		{
+			return new GenerationResult(false, Error: "Prompt is empty.");
+		}
+
+		if (string.IsNullOrWhiteSpace(request.ReferenceImagePath) || !File.Exists(request.ReferenceImagePath))
+		{
+			return new GenerationResult(false, Error: $"Masked image not found: {request.ReferenceImagePath}");
+		}
+
+		try
+		{
+			ModelStore.EnsureModelPackage(ModelPackageCatalog.Flux2KleinId, log);
+			string fullOutputPath = Path.GetFullPath(request.OutputPath);
+			string? outputDirectory = Path.GetDirectoryName(fullOutputPath);
+			if (!string.IsNullOrEmpty(outputDirectory)) Directory.CreateDirectory(outputDirectory);
+
+			long resolvedSeed = request.Seed >= 0 ? request.Seed : Random.Shared.NextInt64(0, long.MaxValue);
+			List<string> arguments =
+			[
+				"--input", Path.GetFullPath(request.ReferenceImagePath!),
+				"--prompt", request.Prompt,
+				"--output", fullOutputPath,
+				"--steps", request.Steps.ToString(),
+				"--cfg", request.CfgScale.ToString(CultureInfo.InvariantCulture),
+				"--denoise", request.Strength.ToString(CultureInfo.InvariantCulture),
+				"--seed", resolvedSeed.ToString()
+			];
+
+			GenerationResult result = ComfyUiRuntime.RunTask("flux2_inpaint", arguments, log);
+			if (!result.Success) return result;
+			if (!ModelStore.IsFileReady(fullOutputPath))
+			{
+				return new GenerationResult(false, Error: $"Output image was not created: {fullOutputPath}");
+			}
+
+			return new GenerationResult(true, fullOutputPath);
+		}
+		catch (Exception ex)
+		{
+			return new GenerationResult(false, Error: ex.Message);
+		}
+	}
+
 	public static GenerationResult GeneratePhotorealReference(PhotorealReferenceRequest request, Action<string>? log = null)
 	{
 		if (string.IsNullOrWhiteSpace(request.Prompt))

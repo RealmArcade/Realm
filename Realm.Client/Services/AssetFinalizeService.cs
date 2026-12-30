@@ -13,6 +13,7 @@ using Realm.Shared.Generation.Workflows;
 using Realm.Shared.Metadata;
 using Realm.Shared.ModelOptimization;
 using Realm.Shared.Textures;
+using SkiaSharp;
 
 namespace Realm.Client.Services;
 
@@ -48,6 +49,7 @@ public class GenericAssetFinalizationOutcome
 public static class AssetFinalizeService
 {
 	private const string DefaultMaskColor = "#FF00FF";
+	private const int SourceProfileImageResolution = 1024;
 
 	public static void EnsureStepExecutorsRegistered()
 	{
@@ -881,7 +883,7 @@ public static class AssetFinalizeService
 			string tempRmeshPath = Path.Combine(tempWorkingDirectory, destinationFileName);
 
 			long encodeReferenceStartTimestamp = WorkflowTiming.Start();
-			byte[]? sourceProfileImageWebp = EncodeReferenceImage(ResolveReferenceImagePath(itemId, texturedVersion));
+			byte[]? sourceProfileImageWebp = EncodeReferenceImage(ResolveReferenceImagePath(itemId, texturedVersion), tempWorkingDirectory);
 			WorkflowTiming.Record("finalize.encode_reference_webp", encodeReferenceStartTimestamp);
 			long convertStartTimestamp = WorkflowTiming.Start();
 			ModelConversionResult conversionResult = ModelConverter.ConvertToRmesh(
@@ -1031,28 +1033,63 @@ public static class AssetFinalizeService
 	{
 		AssetWorkflowItem? item = AssetWorkflowQueueStore.GetItem(itemId);
 		if (item == null) return string.Empty;
-		string? referenceVersionId = texturedVersion.Metadata.TryGetValue("ReferenceVersionId", out string? storedReferenceId)
+		string? referenceVersionId = texturedVersion.Metadata.TryGetValue("ReferenceVersionId", out string? storedReferenceId) && !string.IsNullOrWhiteSpace(storedReferenceId)
 			? storedReferenceId
 			: texturedVersion.ParentVersionId;
-		WorkflowVersion? referenceVersion = FindVersion(item, referenceVersionId);
-		WorkflowVersion? reposedVersion = ResolveReposedReferenceVersion(item, referenceVersion);
-		if (reposedVersion != null && File.Exists(reposedVersion.OutputPath)) return reposedVersion.OutputPath;
-		WorkflowVersion? resolvedReference = ResolveReferenceStageVersion(item, referenceVersion);
-		return resolvedReference != null && File.Exists(resolvedReference.OutputPath) ? resolvedReference.OutputPath : string.Empty;
+		WorkflowVersion? referenceVersion = FindVersion(item, referenceVersionId) ?? ResolveReferenceStageVersion(item, texturedVersion);
+		WorkflowVersion? cutoutVersion = ResolveReferenceCutoutVersion(item, referenceVersion);
+		return cutoutVersion != null && File.Exists(cutoutVersion.OutputPath) ? cutoutVersion.OutputPath : string.Empty;
 	}
 
-	private static WorkflowVersion? ResolveReposedReferenceVersion(AssetWorkflowItem item, WorkflowVersion? referenceVersion)
+	private static WorkflowVersion? ResolveReferenceCutoutVersion(AssetWorkflowItem item, WorkflowVersion? referenceVersion)
 	{
-		WorkflowVersion? current = referenceVersion;
-		for (int depth = 0; current != null && depth < item.Versions.Count; depth++)
+		WorkflowVersion? chainRoot = FindReferenceChainRoot(item, referenceVersion);
+		if (chainRoot != null)
 		{
-			if (string.Equals(current.Stage, AssetWorkflowService.ReferenceReposedStage, StringComparison.Ordinal)) return current;
-			current = FindVersion(item, current.ParentVersionId);
+			WorkflowVersion? reposedCutout = null;
+			WorkflowVersion? cutout = null;
+			foreach (WorkflowVersion candidate in item.Versions)
+			{
+				if (!string.Equals(candidate.Stage, AssetWorkflowService.ReferenceImageStage, StringComparison.Ordinal)) continue;
+				if (!File.Exists(candidate.OutputPath)) continue;
+				WorkflowVersion? candidateRoot = FindReferenceChainRoot(item, candidate);
+				if (candidateRoot == null || !string.Equals(candidateRoot.VersionId, chainRoot.VersionId, StringComparison.Ordinal)) continue;
+				if (HasReposedAncestor(item, candidate)) reposedCutout = candidate;
+				else cutout = candidate;
+			}
+
+			WorkflowVersion? selectedCutout = reposedCutout ?? cutout;
+			if (selectedCutout != null) return selectedCutout;
 		}
 
 		return item.Versions.LastOrDefault(version =>
-			string.Equals(version.Stage, AssetWorkflowService.ReferenceReposedStage, StringComparison.Ordinal)
+			string.Equals(version.Stage, AssetWorkflowService.ReferenceImageStage, StringComparison.Ordinal)
 			&& File.Exists(version.OutputPath));
+	}
+
+	private static WorkflowVersion? FindReferenceChainRoot(AssetWorkflowItem item, WorkflowVersion? version)
+	{
+		WorkflowVersion? current = version;
+		WorkflowVersion? root = null;
+		for (int depth = 0; current != null && depth <= item.Versions.Count; depth++)
+		{
+			root = current;
+			current = FindVersion(item, current.ParentVersionId);
+		}
+
+		return root;
+	}
+
+	private static bool HasReposedAncestor(AssetWorkflowItem item, WorkflowVersion version)
+	{
+		WorkflowVersion? current = FindVersion(item, version.ParentVersionId);
+		for (int depth = 0; current != null && depth <= item.Versions.Count; depth++)
+		{
+			if (string.Equals(current.Stage, AssetWorkflowService.ReferenceReposedStage, StringComparison.Ordinal)) return true;
+			current = FindVersion(item, current.ParentVersionId);
+		}
+
+		return false;
 	}
 
 	private static WorkflowVersion? ResolveReferenceStageVersion(AssetWorkflowItem item, WorkflowVersion? version)
@@ -1082,12 +1119,34 @@ public static class AssetFinalizeService
 		return item.Versions.FirstOrDefault(version => string.Equals(version.VersionId, versionId, StringComparison.Ordinal));
 	}
 
-	private static byte[]? EncodeReferenceImage(string referenceImagePath)
+	private static byte[]? EncodeReferenceImage(string referenceImagePath, string tempDirectory)
 	{
 		if (string.IsNullOrWhiteSpace(referenceImagePath) || !File.Exists(referenceImagePath)) return null;
 		try
 		{
-			return ImageFormatConverter.EncodeWebpBytes(referenceImagePath, RmeshFile.SourceProfileImageQuality);
+			string encodePath = referenceImagePath;
+			using (SKBitmap? bitmap = SKBitmap.Decode(referenceImagePath))
+			{
+				if (bitmap == null)
+				{
+					GameLog.LogError($"[AssetFinalizeService] Failed to decode reference image: {referenceImagePath}");
+					return null;
+				}
+
+				if (bitmap.Width != SourceProfileImageResolution || bitmap.Height != SourceProfileImageResolution)
+				{
+					string resizedPath = Path.Combine(tempDirectory, "source_profile_1024.png");
+					GenerationResult resizeResult = PbrReferenceImageProcessor.ResizeSquare(referenceImagePath, resizedPath, SourceProfileImageResolution);
+					if (!resizeResult.Success)
+					{
+						GameLog.LogError($"[AssetFinalizeService] Failed to resize reference image: {resizeResult.Error}");
+						return null;
+					}
+					encodePath = resizedPath;
+				}
+			}
+
+			return ImageFormatConverter.EncodeWebpBytes(encodePath, RmeshFile.SourceProfileImageQuality);
 		}
 		catch (Exception ex)
 		{

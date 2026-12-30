@@ -215,6 +215,7 @@ public partial class ProceduralAnimationStudioDialog
 	private void SetupLoadedModel(Node3D loadedNode3D, TemplateItemInfo template)
 	{
 		_currentModelRoot.AddChild(loadedNode3D);
+		ModelPreviewFraming.ApplyLod0Only(loadedNode3D);
 		ModelShaderManager.RefreshShaderMaterialsForNode(loadedNode3D, false);
 
 		if (GameContext.Host != null && !string.IsNullOrEmpty(template.Id))

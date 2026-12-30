@@ -219,6 +219,7 @@ public partial class TemplateManagerDialog
 		if (loadedNode3D != null)
 		{
 			_currentModelRoot.AddChild(loadedNode3D);
+			ModelPreviewFraming.ApplyLod0Only(loadedNode3D);
 			AnimationRetargetingService.TryApplyRiggedIdlePose(loadedNode3D, meshKey);
 
 			_currentShaderConfig = SpawnDeathShaderManager.GetShaderConfig(item.TemplateID);
@@ -357,6 +358,7 @@ public partial class TemplateManagerDialog
 			if (mesh != null)
 			{
 				_currentModelRoot.AddChild(mesh);
+				ModelPreviewFraming.ApplyLod0Only(mesh);
 				float s = item.Scale > 0 ? item.Scale : 1.0f;
 				_currentModelRoot.Scale = new Vector3(s, s, s);
 			}
@@ -400,6 +402,7 @@ public partial class TemplateManagerDialog
 				Callable.From(() => RestartPreviewWeaponProjectile(weapon)).CallDeferred();
 			}
 		});
+		ModelPreviewFraming.ApplyLod0Only(_previewProjectile);
 	}
 
 	private void ClearPreviewProjectile()

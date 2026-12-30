@@ -516,4 +516,37 @@ public partial class GltfDocumentExtensionMsftLod : GltfDocumentExtension
 		CollectMeshInstances(rootNode, meshInstances);
 		ApplyLodSettingsToAll(meshInstances, scaleMultiplier);
 	}
+
+	public static void ApplyLod0Only(Node rootNode)
+	{
+		if (rootNode == null)
+		{
+			return;
+		}
+
+		var meshInstances = new List<MeshInstance3D>();
+		CollectMeshInstances(rootNode, meshInstances);
+		foreach (MeshInstance3D meshInstance in meshInstances)
+		{
+			var lodInfo = TryParseLodInfo(meshInstance.Name.ToString());
+			if (!lodInfo.HasValue)
+			{
+				continue;
+			}
+
+			if (lodInfo.Value.Level == 0)
+			{
+				meshInstance.Visible = true;
+				meshInstance.VisibilityRangeBegin = 0f;
+				meshInstance.VisibilityRangeEnd = 0f;
+				meshInstance.VisibilityRangeBeginMargin = 0f;
+				meshInstance.VisibilityRangeEndMargin = 0f;
+				meshInstance.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Disabled;
+			}
+			else
+			{
+				meshInstance.Visible = false;
+			}
+		}
+	}
 }

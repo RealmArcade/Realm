@@ -238,6 +238,44 @@ def task_flux2_edit(args, context: dict) -> Path:
         (context["input_dir"] / input_name).unlink(missing_ok=True)
 
 
+def task_flux2_inpaint(args, context: dict) -> Path:
+    input_name = copy_input(Path(args.input), context["input_dir"], "flux", context["run_id"])
+    prefix = f"realm_flux/inpaint_{context['run_id']}"
+    seed = random_seed(args.seed)
+    graph = {
+        "load": {"class_type": "LoadImage", "inputs": {"image": input_name}},
+        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux-2-klein-4b-nvfp4.safetensors", "weight_dtype": "default"}},
+        "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_3_4b_fp4_flux2.safetensors", "type": "flux2", "device": "default"}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "flux2-vae.safetensors"}},
+        "encode": {"class_type": "VAEEncode", "inputs": {"pixels": ["load", 0], "vae": ["vae", 0]}},
+        "masked": {"class_type": "SetLatentNoiseMask", "inputs": {"samples": ["encode", 0], "mask": ["load", 1]}},
+        "positive": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": args.prompt}},
+        "guidance": {"class_type": "FluxGuidance", "inputs": {"conditioning": ["positive", 0], "guidance": 4.0}},
+        "negative": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["positive", 0]}},
+        "sample": {"class_type": "KSampler", "inputs": {
+            "model": ["unet", 0],
+            "positive": ["guidance", 0],
+            "negative": ["negative", 0],
+            "latent_image": ["masked", 0],
+            "seed": seed,
+            "steps": args.steps,
+            "cfg": args.cfg,
+            "sampler_name": "euler",
+            "scheduler": "simple",
+            "denoise": args.denoise,
+        }},
+        "decode": {"class_type": "VAEDecode", "inputs": {"samples": ["sample", 0], "vae": ["vae", 0]}},
+        "save": {"class_type": "SaveImage", "inputs": {"images": ["decode", 0], "filename_prefix": prefix}},
+    }
+    try:
+        entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
+        source = find_output(entry, "save", context["output_dir"], context["run_id"], ".png")
+        destination = save_output(source, Path(args.output))
+        return destination
+    finally:
+        (context["input_dir"] / input_name).unlink(missing_ok=True)
+
+
 def task_flux2_photoreal(args, context: dict) -> Path:
     width = max(64, int(round(args.width / 16.0)) * 16)
     height = max(64, int(round(args.height / 16.0)) * 16)
@@ -724,7 +762,7 @@ def task_gameasset_tex(args, context: dict) -> Path:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run Realm generation tasks through a shared ComfyUI server.")
-    parser.add_argument("--task", required=True, choices=["flux2", "flux2_edit", "flux2_photoreal", "ben3", "trellis2", "mesh_postprocess", "gemma", "stable_audio", "qwen3_tts", "gameasset_tex"])
+    parser.add_argument("--task", required=True, choices=["flux2", "flux2_edit", "flux2_inpaint", "flux2_photoreal", "ben3", "trellis2", "mesh_postprocess", "gemma", "stable_audio", "qwen3_tts", "gameasset_tex"])
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--input-dir", required=True)
     parser.add_argument("--output-dir", required=True)
@@ -789,6 +827,7 @@ def main() -> int:
     handlers = {
         "flux2": task_flux2,
         "flux2_edit": task_flux2_edit,
+        "flux2_inpaint": task_flux2_inpaint,
         "flux2_photoreal": task_flux2_photoreal,
         "ben3": task_ben3,
         "trellis2": task_trellis2,

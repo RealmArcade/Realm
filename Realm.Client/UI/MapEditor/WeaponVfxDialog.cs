@@ -482,6 +482,7 @@ public partial class WeaponVfxDialog : FloatingPreview3DDialogBase
 			}
 		});
 
+		ModelPreviewFraming.ApplyLod0Only(_previewProjectile);
 		_previewProjectile.TimeScale = _previewSpeed;
 		_previewProjectile.IsPaused = _isPlaybackPaused;
 	}

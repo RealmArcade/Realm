@@ -93,7 +93,7 @@ public static class AssetWorkflowDefinitions
 	private static readonly AssetWorkflowDescriptor TilesheetsDescriptor = new(
 		AssetWorkflowKinds.Tilesheets,
 		AssetWorkflowOutputKind.Image,
-		"tilesheet_image",
+		AssetWorkflowService.SeamlessStage,
 		AssetWorkflowService.FinalizeStage,
 		"Terrain",
 		"textures",

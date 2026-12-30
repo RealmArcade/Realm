@@ -14,6 +14,7 @@ public static class AssetWorkflowEstimates
 	private const double PromptEnhanceTeraflops = 1170.5;
 	private const double PromptTranslateTeraflops = 1170.5;
 	private const double RemoveTextTeraflops = 2624.9;
+	private const double SeamlessTeraflops = 2624.9;
 	private const double ReposeTeraflops = 2624.9;
 	private const int ImageEditVramMegabytes = 7319;
 	private const double PhotorealReferenceTeraflops = 1542.3;
@@ -155,6 +156,10 @@ public static class AssetWorkflowEstimates
 			if (workflowKind == AssetWorkflowKinds.Icons)
 			{
 				steps.Add(new WorkflowEstimateStep(ImageEditVramMegabytes, RemoveTextTeraflops));
+			}
+			if (workflowKind == AssetWorkflowKinds.Tilesheets)
+			{
+				steps.Add(new WorkflowEstimateStep(ImageEditVramMegabytes, SeamlessTeraflops));
 			}
 			if (descriptor.RemoveBackground)
 			{
