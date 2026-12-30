@@ -203,7 +203,7 @@ public static class MapQuantizer
 					{
 						int vertexX = anchorX + footprint.VertexDx[index];
 						int vertexZ = anchorZ + footprint.VertexDz[index];
-						scratch[index] = output[vertexZ * stride + vertexX];
+						scratch[index] = input[vertexZ * stride + vertexX];
 					}
 
 					if (!evaluateRegion(scratch.AsSpan(0, footprint.VertexDx.Length), mapping.QuantizationLevel, out T replacement))
