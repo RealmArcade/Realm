@@ -411,7 +411,6 @@ public partial class AiAssetWorkflowDialog
 			AssetWorkflowService.PbrAlbedoStage => TranslationServer.Translate("Downscaled Reference"),
 			AssetWorkflowService.PhotorealReferenceStage => TranslationServer.Translate("Photoreal Reference"),
 			AssetWorkflowService.PbrReferenceStage => TranslationServer.Translate("PBR Reference"),
-			AssetWorkflowService.MeshRawStage => TranslationServer.Translate("Raw Mesh"),
 			AssetWorkflowService.MeshStage => TranslationServer.Translate("Mesh"),
 			AssetWorkflowService.TexturedMeshStage => TranslationServer.Translate("Textured Mesh"),
 			AssetWorkflowService.RiggedMeshStage => TranslationServer.Translate("Rig Bones"),

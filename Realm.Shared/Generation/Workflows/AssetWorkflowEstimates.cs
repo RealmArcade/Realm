@@ -21,7 +21,7 @@ public static class AssetWorkflowEstimates
 	private const int PhotorealReferenceVramMegabytes = 6614;
 	private const double RemoveBackgroundTeraflops = 680.7;
 	private const double MeshGenerationTeraflops = 7909.7;
-	private const double MeshPostprocessTeraflops = 4546.4;
+	private const double MeshDecimationTeraflops = 4546.4;
 	private const double PbrEstimationTeraflops = 6493.1;
 	private const double PaintTextureTeraflops = 16786.5;
 	private const double SoundEffectTeraflops = 1710.5;
@@ -124,8 +124,7 @@ public static class AssetWorkflowEstimates
 			steps.Add(new WorkflowEstimateStep(ImageEditVramMegabytes, ReposeTeraflops));
 			steps.Add(new WorkflowEstimateStep(Ben3BackgroundRemovalModel.RecommendedVramMegabytes, RemoveBackgroundTeraflops));
 		}
-		steps.Add(new WorkflowEstimateStep(Trellis2MeshModel.RecommendedVramMegabytes, MeshGenerationTeraflops));
-		steps.Add(new WorkflowEstimateStep(0, MeshPostprocessTeraflops));
+		steps.Add(new WorkflowEstimateStep(Trellis2MeshModel.RecommendedVramMegabytes, MeshGenerationTeraflops + MeshDecimationTeraflops));
 		steps.Add(new WorkflowEstimateStep(0, 0.0));
 		steps.Add(new WorkflowEstimateStep(PhotorealReferenceVramMegabytes, PhotorealReferenceTeraflops));
 		steps.Add(new WorkflowEstimateStep(SuperMatModel.RecommendedVramMegabytes, PbrEstimationTeraflops));

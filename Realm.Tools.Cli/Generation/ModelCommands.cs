@@ -106,32 +106,16 @@ public static class MeshGenerateCommand
 {
 	public static int Execute(MeshGenerateOptions options)
 	{
-		string rawMeshPath = Path.ChangeExtension(options.Output, ".raw.glb");
-		try
+		var generateRequest = new MeshGenerationRequest(options.Input, options.Output, options.Seed, options.StructureSteps, options.StructureGuidanceScale, options.ShapeSteps, options.TargetResolution, options.TargetFaceCount);
+		var generateResult = Trellis2MeshModel.GenerateMesh(generateRequest);
+		if (!generateResult.Success)
 		{
-			var generateRequest = new MeshGenerationRequest(options.Input, rawMeshPath, options.Seed, options.StructureSteps, options.StructureGuidanceScale, options.ShapeSteps, options.TargetResolution);
-			var generateResult = Trellis2MeshModel.GenerateMesh(generateRequest);
-			if (!generateResult.Success)
-			{
-				Console.Error.WriteLine($"Error: {generateResult.Error}");
-				return 1;
-			}
-
-			var postprocessRequest = new MeshPostprocessRequest(rawMeshPath, options.Output, options.TargetFaceCount);
-			var postprocessResult = Trellis2MeshModel.PostprocessMesh(postprocessRequest);
-			if (!postprocessResult.Success)
-			{
-				Console.Error.WriteLine($"Error: {postprocessResult.Error}");
-				return 1;
-			}
-
-			Console.WriteLine($"Saved mesh to {postprocessResult.OutputPath}");
-			return 0;
+			Console.Error.WriteLine($"Error: {generateResult.Error}");
+			return 1;
 		}
-		finally
-		{
-			if (File.Exists(rawMeshPath)) File.Delete(rawMeshPath);
-		}
+
+		Console.WriteLine($"Saved mesh to {generateResult.OutputPath}");
+		return 0;
 	}
 }
 

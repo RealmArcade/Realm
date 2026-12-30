@@ -430,54 +430,10 @@ def task_trellis2(args, context: dict) -> Path:
             "precluster_max_verts": 20000000,
             "mesh": ["weld", 0],
         }},
-        "save": {"class_type": "SaveGLB", "inputs": {"mesh": ["remesh", 0], "filename_prefix": prefix}},
-    }
-    try:
-        entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
-        source = find_output(entry, "save", context["output_dir"], context["run_id"], ".glb")
-        destination = save_output(source, Path(args.output))
-        return destination
-    finally:
-        (context["input_dir"] / input_name).unlink(missing_ok=True)
-
-
-def task_mesh_postprocess(args, context: dict) -> Path:
-    if not args.input:
-        raise RuntimeError("Mesh post-processing needs an input mesh file.")
-    mesh_relative_name = copy_mesh_input(Path(args.input), context["input_dir"], "mesh", context["run_id"])
-    prefix = f"3d/realm_process_{context['run_id']}"
-    graph = {
-        "load": {"class_type": "Load3DAdvanced", "inputs": {
-            "model_file": mesh_relative_name,
-            "viewport_state": {},
-            "width": 1024,
-            "height": 1024,
-        }},
-        "components": {"class_type": "Get3DComponents", "inputs": {"model_3d": ["load", 0]}},
-        "remesh": {"class_type": "RemeshMesh", "inputs": {
-            "resolution": 512,
-            "sign_mode": "sdf",
-            "sign_mode.qef": False,
-            "sign_mode.manifold": True,
-            "band": 1,
-            "project_back": 0.1,
-            "fix_poles": True,
-            "smooth_iters": 2,
-            "drop_small_components": 0.01,
-            "precluster_max_verts": 20000000,
-            "mesh": ["components", 0],
-        }},
-        "fill": {"class_type": "FillHoles", "inputs": {
-            "max_perimeter": 0.03,
-            "weld_epsilon_rel": 0.00001,
-            "max_vertices": 16,
-            "fill_chains": False,
-            "mesh": ["remesh", 0],
-        }},
         "decimate": {"class_type": "DecimateMesh", "inputs": {
             "target_face_count": args.target_face_count,
             "placement_mode": "midpoint",
-            "mesh": ["fill", 0],
+            "mesh": ["remesh", 0],
         }},
         "save": {"class_type": "SaveGLB", "inputs": {"mesh": ["decimate", 0], "filename_prefix": prefix}},
     }
@@ -487,7 +443,7 @@ def task_mesh_postprocess(args, context: dict) -> Path:
         destination = save_output(source, Path(args.output))
         return destination
     finally:
-        (context["input_dir"] / mesh_relative_name).unlink(missing_ok=True)
+        (context["input_dir"] / input_name).unlink(missing_ok=True)
 
 
 def task_gemma(args, context: dict) -> Path:
@@ -762,7 +718,7 @@ def task_gameasset_tex(args, context: dict) -> Path:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run Realm generation tasks through a shared ComfyUI server.")
-    parser.add_argument("--task", required=True, choices=["flux2", "flux2_edit", "flux2_inpaint", "flux2_photoreal", "ben3", "trellis2", "mesh_postprocess", "gemma", "stable_audio", "qwen3_tts", "gameasset_tex"])
+    parser.add_argument("--task", required=True, choices=["flux2", "flux2_edit", "flux2_inpaint", "flux2_photoreal", "ben3", "trellis2", "gemma", "stable_audio", "qwen3_tts", "gameasset_tex"])
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--input-dir", required=True)
     parser.add_argument("--output-dir", required=True)
@@ -831,7 +787,6 @@ def main() -> int:
         "flux2_photoreal": task_flux2_photoreal,
         "ben3": task_ben3,
         "trellis2": task_trellis2,
-        "mesh_postprocess": task_mesh_postprocess,
         "gemma": task_gemma,
         "stable_audio": task_stable_audio,
         "qwen3_tts": task_qwen3_tts,

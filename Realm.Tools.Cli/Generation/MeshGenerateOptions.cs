@@ -26,6 +26,6 @@ public class MeshGenerateOptions
 	[Option("target-resolution", Required = false, Default = 1024, HelpText = "Shape target resolution (default: 1024).")]
 	public int TargetResolution { get; set; } = 1024;
 
-	[Option("target-face-count", Required = false, Default = 10000, HelpText = "Output face count for mesh post-processing (default: 10000).")]
+	[Option("target-face-count", Required = false, Default = 10000, HelpText = "Output face count for mesh decimation (default: 10000).")]
 	public int TargetFaceCount { get; set; } = 10000;
 }

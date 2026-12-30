@@ -15,7 +15,6 @@ public static class AssetWorkflowService
 	public const string PbrAlbedoStage = "pbr_albedo_512";
 	public const string PhotorealReferenceStage = "photoreal_reference_512";
 	public const string PbrReferenceStage = "pbr_reference_512";
-	public const string MeshRawStage = "mesh_raw";
 	public const string MeshStage = "mesh";
 	public const string TexturedMeshStage = "textured_mesh";
 	public const string RiggedMeshStage = "rigged_mesh";
@@ -30,7 +29,6 @@ public static class AssetWorkflowService
 	public const string PrepareSourceImageStage = "prepare_source_image";
 	public const string RemoveBackgroundStage = "remove_background";
 	public const string GenerateMeshStage = "generate_mesh";
-	public const string PostprocessMeshStage = "postprocess_mesh";
 	public const string PaintTextureStage = "texture_mesh";
 	public const string GenerateAudioStage = "generate_audio";
 	public const string GenerateVoiceStage = "generate_voice";
@@ -60,7 +58,6 @@ public static class AssetWorkflowService
 		AssetWorkflowQueue.RegisterStepExecutor(ReposeImageStage, ExecuteReposeImage);
 		AssetWorkflowQueue.RegisterStepExecutor(RemoveBackgroundStage, ExecuteRemoveBackground);
 		AssetWorkflowQueue.RegisterStepExecutor(GenerateMeshStage, ExecuteGenerateMesh);
-		AssetWorkflowQueue.RegisterStepExecutor(PostprocessMeshStage, ExecutePostprocessMesh);
 		AssetWorkflowQueue.RegisterStepExecutor(PbrAlbedoStage, ExecutePreparePbrReference);
 		AssetWorkflowQueue.RegisterStepExecutor(PhotorealReferenceStage, ExecutePhotorealReference);
 		AssetWorkflowQueue.RegisterStepExecutor(PbrReferenceStage, ExecuteEstimatePbrMaterials);
@@ -167,7 +164,6 @@ public static class AssetWorkflowService
 		}
 
 		steps.Add(CreateStep(GenerateMeshStage, AssetWorkflowModelKeys.Trellis2Turbo, "Generate mesh (TRELLIS.2 Turbo)"));
-		steps.Add(CreateStep(PostprocessMeshStage, AssetWorkflowModelKeys.Trellis2Turbo, "Postprocess mesh (remesh, fill holes, decimate)"));
 		steps.Add(CreateStep(PbrAlbedoStage, AssetWorkflowModelKeys.LocalIo, "Downscale PBR reference (512)"));
 		steps.Add(CreateStep(PhotorealReferenceStage, AssetWorkflowModelKeys.Flux2, "Photoreal pre-pass (FLUX.2)"));
 		steps.Add(CreateStep(PbrReferenceStage, AssetWorkflowModelKeys.SuperMat, "Estimate PBR maps (SuperMat)"));
@@ -326,12 +322,6 @@ public static class AssetWorkflowService
 				GenerateMeshStage,
 				AssetWorkflowModelKeys.Trellis2Turbo,
 				"Generate mesh (TRELLIS.2 Turbo)",
-				("ReferenceVersionId", referenceVersion.VersionId),
-				("AssetKind", assetKind.ToString())),
-			CreateStep(
-				PostprocessMeshStage,
-				AssetWorkflowModelKeys.Trellis2Turbo,
-				"Postprocess mesh (remesh, fill holes, decimate)",
 				("ReferenceVersionId", referenceVersion.VersionId),
 				("AssetKind", assetKind.ToString())),
 			CreateStep(
@@ -1172,8 +1162,9 @@ public static class AssetWorkflowService
 		}
 
 		ReferenceAssetKind assetKind = ResolveReferenceAssetKind(referenceVersion, fallbackAssetKind);
+		int targetFaceCount = ReferenceAssetRules.GetTargetFaceCount(assetKind);
 		long meshSeed = RandomSeed();
-		string meshPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, MeshRawStage, WorkflowIntermediateStore.MeshExtension);
+		string meshPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, MeshStage, WorkflowIntermediateStore.MeshExtension);
 		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
 		try
 		{
@@ -1187,9 +1178,10 @@ public static class AssetWorkflowService
 					rawInputPath,
 					rawMeshPath,
 					meshSeed,
-					TargetResolution: ReferenceAssetRules.MeshResolution),
+					TargetResolution: ReferenceAssetRules.MeshResolution,
+					TargetFaceCount: targetFaceCount),
 				log);
-			WorkflowTiming.Record("mesh.trellis2", meshStartTimestamp, $"resolution={ReferenceAssetRules.MeshResolution}", item.ItemId);
+			WorkflowTiming.Record("mesh.trellis2", meshStartTimestamp, $"resolution={ReferenceAssetRules.MeshResolution}, targetFaces={targetFaceCount}", item.ItemId);
 			if (!meshResult.Success) return meshResult;
 			GenerationResult storeResult = WorkflowIntermediateStore.StoreMesh(rawMeshPath, meshPath);
 			if (!storeResult.Success) return storeResult;
@@ -1202,7 +1194,7 @@ public static class AssetWorkflowService
 		var version = new WorkflowVersion
 		{
 			VersionId = NewVersionId(),
-			Stage = MeshRawStage,
+			Stage = MeshStage,
 			ParentVersionId = referenceVersion.VersionId,
 			OutputPath = meshPath,
 			Seed = meshSeed,
@@ -1210,103 +1202,13 @@ public static class AssetWorkflowService
 			Metadata = new Dictionary<string, string>
 			{
 				["ReferenceVersionId"] = referenceVersion.VersionId,
-				["AssetKind"] = assetKind.ToString()
-			}
-		};
-		AddVersion(item, step, version);
-		WorkflowTiming.Record("stage.mesh", jobStartTimestamp, $"resolution={ReferenceAssetRules.MeshResolution}", item.ItemId);
-		return new GenerationResult(true, meshPath);
-	}
-
-	private static GenerationResult ExecutePostprocessMesh(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
-	{
-		long jobStartTimestamp = WorkflowTiming.Start();
-		AssetWorkflowQueue.WaitWhilePaused();
-		AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
-		string referenceVersionId = GetStepParameter(step, "ReferenceVersionId");
-		WorkflowVersion? rawMeshVersion = !string.IsNullOrWhiteSpace(referenceVersionId)
-			? item.Versions.LastOrDefault(version => string.Equals(version.Stage, MeshRawStage, StringComparison.Ordinal)
-				&& version.Metadata.TryGetValue("ReferenceVersionId", out string? meshReferenceId)
-				&& string.Equals(meshReferenceId, referenceVersionId, StringComparison.Ordinal))
-			: FindLatestVersion(item, MeshRawStage);
-		if (rawMeshVersion == null)
-		{
-			rawMeshVersion = FindLatestVersion(item, MeshRawStage);
-		}
-
-		if (rawMeshVersion == null || !File.Exists(rawMeshVersion.OutputPath))
-		{
-			return new GenerationResult(false, Error: "Skipped mesh post-processing because the generated mesh is missing.");
-		}
-
-		ReferenceAssetKind assetKind = ResolveMeshAssetKind(rawMeshVersion, GetStepParameter(step, "AssetKind"));
-		int targetFaceCount = ReferenceAssetRules.GetTargetFaceCount(assetKind);
-		long postprocessSeed = RandomSeed();
-		string processedPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, MeshStage, WorkflowIntermediateStore.MeshExtension);
-		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
-		try
-		{
-			string rawInputPath = Path.Combine(tempDirectory, "input.glb");
-			GenerationResult prepareResult = WorkflowIntermediateStore.ExtractMeshAsGlb(rawMeshVersion.OutputPath, rawInputPath);
-			if (!prepareResult.Success) return prepareResult;
-			string rawOutputPath = Path.Combine(tempDirectory, "output.glb");
-			long postprocessStartTimestamp = WorkflowTiming.Start();
-			GenerationResult postprocessResult = Trellis2MeshModel.PostprocessMesh(
-				new MeshPostprocessRequest(rawInputPath, rawOutputPath, targetFaceCount, postprocessSeed),
-				log);
-			WorkflowTiming.Record("mesh.postprocess", postprocessStartTimestamp, $"targetFaces={targetFaceCount}, seed={postprocessSeed}", item.ItemId);
-			if (!postprocessResult.Success) return postprocessResult;
-			GenerationResult storeResult = WorkflowIntermediateStore.StoreMesh(rawOutputPath, processedPath);
-			if (!storeResult.Success) return storeResult;
-		}
-		finally
-		{
-			WorkflowIntermediateStore.DeleteTempDirectory(tempDirectory);
-		}
-
-		string resolvedReferenceVersionId = !string.IsNullOrWhiteSpace(referenceVersionId)
-			? referenceVersionId
-			: rawMeshVersion.Metadata.TryGetValue("ReferenceVersionId", out string? storedReferenceVersionId)
-				? storedReferenceVersionId
-				: string.Empty;
-		var version = new WorkflowVersion
-		{
-			VersionId = NewVersionId(),
-			Stage = MeshStage,
-			ParentVersionId = rawMeshVersion.VersionId,
-			OutputPath = processedPath,
-			Prompt = rawMeshVersion.Prompt,
-			Seed = postprocessSeed,
-			CreatedUtc = DateTime.UtcNow.ToString("O"),
-			Metadata = new Dictionary<string, string>
-			{
-				["ReferenceVersionId"] = resolvedReferenceVersionId,
-				["RawMeshVersionId"] = rawMeshVersion.VersionId,
 				["AssetKind"] = assetKind.ToString(),
 				["TargetFaceCount"] = targetFaceCount.ToString()
 			}
 		};
 		AddVersion(item, step, version);
-		WorkflowTiming.Record("stage.mesh_postprocess", jobStartTimestamp, $"targetFaces={targetFaceCount}, seed={postprocessSeed}", item.ItemId);
-		return new GenerationResult(true, processedPath);
-	}
-
-	private static ReferenceAssetKind ResolveMeshAssetKind(WorkflowVersion rawMeshVersion, string stepAssetKind)
-	{
-		if (rawMeshVersion.Metadata.TryGetValue("AssetKind", out string? storedKind)
-			&& !string.IsNullOrWhiteSpace(storedKind)
-			&& Enum.TryParse(storedKind, true, out ReferenceAssetKind storedAssetKind))
-		{
-			return storedAssetKind;
-		}
-
-		if (!string.IsNullOrWhiteSpace(stepAssetKind)
-			&& Enum.TryParse(stepAssetKind, true, out ReferenceAssetKind parsedAssetKind))
-		{
-			return parsedAssetKind;
-		}
-
-		return ReferenceAssetKind.Prop;
+		WorkflowTiming.Record("stage.mesh", jobStartTimestamp, $"resolution={ReferenceAssetRules.MeshResolution}, targetFaces={targetFaceCount}", item.ItemId);
+		return new GenerationResult(true, meshPath);
 	}
 
 	private static GenerationResult ExecutePreparePbrReference(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
