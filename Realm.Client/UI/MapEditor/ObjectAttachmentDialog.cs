@@ -85,7 +85,7 @@ public partial class ObjectAttachmentDialog : FloatingPreview3DDialogBase
 		new SocketDefinition("Hips", "Hips (Pelvis Bone)", false, HumanoidBone.Hips),
 		new SocketDefinition("Head", "Head (Head Bone)", false, HumanoidBone.Head),
 		new SocketDefinition("LeftFoot", "Left Foot", false, HumanoidBone.LeftFoot),
-		new SocketDefinition("RightFoot", "Right Foot", false, HumanoidBone.RightFoot)
+		new SocketDefinition("RightFoot", "Right Foot", false, HumanoidBone.RightFoot),
 	};
 
 	private readonly List<PseudoSocketAnchor> _workingPseudoSockets = new();
@@ -326,7 +326,7 @@ public partial class ObjectAttachmentDialog : FloatingPreview3DDialogBase
 		if (string.IsNullOrEmpty(socket)) return "RightHand";
 		string s = socket.ToLowerInvariant().Replace("_", "").Replace(" ", "");
 
-		return PseudoSocketCache.NormalizeSocketId(socket) ?? TryMatchExactSocket(s) ?? TryMatchContainsSocket(s) ?? "RightHand";
+		return PseudoSocketCache.NormalizeSocketId(socket) ?? TryMatchExactSocket(s) ?? TryMatchContainsSocket(s) ?? socket.Trim();
 	}
 
 	private static string? TryMatchExactSocket(string s)
@@ -342,6 +342,7 @@ public partial class ObjectAttachmentDialog : FloatingPreview3DDialogBase
 		{ "Ground", new[] { "ground", "footprint" } },
 		{ "Overhead", new[] { "overhead", "crown" } },
 		{ "Chest", new[] { "chest" } },
+		{ "Spine", new[] { "spine" } },
 		{ "Center", new[] { "center", "centerofmass", "middle" } },
 		{ "LeftHand", new[] { "lefthand" } },
 		{ "RightHand", new[] { "righthand" } },
@@ -353,6 +354,7 @@ public partial class ObjectAttachmentDialog : FloatingPreview3DDialogBase
 
 	private static string? TryMatchContainsSocket(string s)
 	{
+		if (!s.StartsWith("mixamorig", StringComparison.Ordinal) && !s.StartsWith("bip01", StringComparison.Ordinal) && !s.StartsWith("bip001", StringComparison.Ordinal)) return null;
 		foreach (var kvp in _socketMappings)
 		{
 			foreach (var match in kvp.Value)

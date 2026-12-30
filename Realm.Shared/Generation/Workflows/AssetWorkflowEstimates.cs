@@ -28,6 +28,7 @@ public static class AssetWorkflowEstimates
 	private const double MusicTeraflops = 1801.0;
 	private const double VoiceTeraflops = 5998.2;
 	private const double RiggingTeraflops = 18361.4;
+	private const double AnimationGenerationTeraflops = 45000.0;
 	private const double Finalize3DTeraflops = 108.6;
 	private const double FinalizeGenericTeraflops = 188.3;
 
@@ -176,6 +177,10 @@ public static class AssetWorkflowEstimates
 		else if (workflowKind == AssetWorkflowKinds.SoundEffects)
 		{
 			steps.Add(new WorkflowEstimateStep(StableAudio3Model.RecommendedVramMegabytes(AudioModelKind.Sfx), SoundEffectTeraflops));
+		}
+		else if (descriptor.OutputKind == AssetWorkflowOutputKind.Animation)
+		{
+			steps.Add(new WorkflowEstimateStep(ChimeraAnimationModel.RecommendedVramMegabytes, AnimationGenerationTeraflops));
 		}
 		steps.Add(new WorkflowEstimateStep(0, FinalizeGenericTeraflops));
 		return steps;

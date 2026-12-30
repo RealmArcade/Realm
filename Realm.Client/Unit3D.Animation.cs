@@ -81,6 +81,12 @@ public partial class Unit3D
 
 		if (_animationPlayer == null || !GodotObject.IsInstanceValid(_animationPlayer)) return;
 
+		if (_animationLayerTree != null && GodotObject.IsInstanceValid(_animationLayerTree))
+		{
+			_animationLayerTree.ProcessMode = (frozen || _isCulled) ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
+			_animationLayerTree.Active = !frozen && _animationLayers.Count > 0;
+		}
+
 		if (frozen)
 		{
 			_animationPlayer.Pause();
@@ -88,7 +94,10 @@ public partial class Unit3D
 		}
 		else
 		{
-			_animationPlayer.Play();
+			if (!IsAnimationLayerTreeActive())
+			{
+				_animationPlayer.Play();
+			}
 			if (HasProceduralAnimation)
 			{
 				GameContext.Host?.ReapplyProceduralAnimation(this);
@@ -181,6 +190,7 @@ public partial class Unit3D
 		if (_currentAnimation == resolvedStr && animationPlayer.IsPlaying()) return;
 
 		_currentAnimation = resolvedStr;
+		SyncAnimationLayerBase(resolvedStr);
 
 		var animResource = animationPlayer.GetAnimation(resolved);
 		if (animResource != null)
@@ -201,10 +211,13 @@ public partial class Unit3D
 			animationPlayer.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual;
 		}
 		animationPlayer.ProcessMode = _isCulled ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
-		animationPlayer.Play(resolved, AnimationTransitionSeconds);
-		if (!_isCulled)
+		if (!IsAnimationLayerTreeActive())
 		{
-			animationPlayer.Advance(0.0);
+			animationPlayer.Play(resolved, AnimationTransitionSeconds);
+			if (!_isCulled)
+			{
+				animationPlayer.Advance(0.0);
+			}
 		}
 	}
 

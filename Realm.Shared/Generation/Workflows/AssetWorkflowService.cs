@@ -1,12 +1,17 @@
 using System.Globalization;
 using System.Text.Json;
 using Realm.Shared.Distribution;
+using Realm.Shared.ModelOptimization;
 using Realm.Shared.Services;
 
 namespace Realm.Shared.Generation.Workflows;
 
 public static class AssetWorkflowService
 {
+	private const string RigModeNone = "None";
+	private const string RigModeHumanoid = "Humanoid";
+	private const string RigModeCreature = "Creature";
+
 	public const string Reference3DWorkflowKind = AssetWorkflowKinds.Reference3D;
 	public const string ReferenceSourceStage = "reference_source";
 	public const string ReferenceRawStage = "reference_raw";
@@ -31,6 +36,7 @@ public static class AssetWorkflowService
 	public const string GenerateMeshStage = "generate_mesh";
 	public const string PaintTextureStage = "texture_mesh";
 	public const string GenerateAudioStage = "generate_audio";
+	public const string AnimationMotionStage = "animation_motion";
 	public const string GenerateVoiceStage = "generate_voice";
 	public const string ReferenceAnalysisStage = "reference_analysis";
 	public const string SearchTagsStage = "search_tags";
@@ -63,6 +69,7 @@ public static class AssetWorkflowService
 		AssetWorkflowQueue.RegisterStepExecutor(PbrReferenceStage, ExecuteEstimatePbrMaterials);
 		AssetWorkflowQueue.RegisterStepExecutor(PaintTextureStage, ExecutePaintTexture);
 		AssetWorkflowQueue.RegisterStepExecutor(GenerateAudioStage, ExecuteGenerateAudio);
+		AssetWorkflowQueue.RegisterStepExecutor(AnimationMotionStage, ExecuteGenerateAnimation);
 		AssetWorkflowQueue.RegisterStepExecutor(GenerateVoiceStage, ExecuteGenerateVoice);
 		AssetWorkflowQueue.RegisterStepExecutor(ReferenceAnalysisStage, ExecuteReferenceAnalysis);
 	}
@@ -97,11 +104,14 @@ public static class AssetWorkflowService
 		int width = 1024,
 		int height = 1024,
 		WorkflowJobPriority priority = WorkflowJobPriority.Foreground,
-		IReadOnlyDictionary<string, IReadOnlyList<string>>? promptOptionSelections = null)
+		IReadOnlyDictionary<string, IReadOnlyList<string>>? promptOptionSelections = null,
+		string? rigMode = null)
 	{
 		bool sourceImageMode = !string.IsNullOrWhiteSpace(sourceImagePath) && File.Exists(sourceImagePath);
 		bool isCharacter = assetKind == ReferenceAssetKind.Character;
-		bool isRiggedCharacter = isCharacter && riggedHumanoid;
+		string normalizedRigMode = NormalizeRigModeOption(rigMode, riggedHumanoid);
+		bool isRiggedCharacter = isCharacter && normalizedRigMode != RigModeNone;
+		bool rigCreature = normalizedRigMode == RigModeCreature;
 		string assetKindValue = assetKind.ToString();
 		string trimmedInitialPrompt = initialPrompt?.Trim() ?? string.Empty;
 		if (!sourceImageMode && trimmedInitialPrompt.Length == 0) return string.Empty;
@@ -113,7 +123,8 @@ public static class AssetWorkflowService
 			["MapName"] = mapName ?? string.Empty,
 			["AssetKind"] = assetKindValue,
 			["AssetName"] = assetName ?? string.Empty,
-			["RiggedHumanoid"] = riggedHumanoid.ToString(),
+			["RiggedHumanoid"] = (normalizedRigMode == RigModeHumanoid).ToString(),
+			["RigMode"] = normalizedRigMode,
 			["ApplyPlayerColor"] = applyPlayerColor.ToString(),
 			["MaskColor"] = maskColor ?? string.Empty,
 			["InputMode"] = sourceImageMode ? "source" : "prompt",
@@ -177,6 +188,8 @@ public static class AssetWorkflowService
 			("AssetName", assetName ?? string.Empty),
 			("AssetKind", assetKindValue),
 			("AutoRig", isRiggedCharacter.ToString()),
+			("RigMode", isRiggedCharacter ? normalizedRigMode : RigModeNone),
+			("RigCreature", (isRiggedCharacter && rigCreature).ToString()),
 			("ApplyPlayerColor", applyPlayerColor.ToString()),
 			("MaskColor", maskColor ?? string.Empty));
 		steps.Add(finalizeStep);
@@ -211,6 +224,185 @@ public static class AssetWorkflowService
 		return AssetWorkflowQueue.EnqueueItem(item);
 	}
 
+	private static string NormalizeRigModeOption(string? rigMode, bool legacyRiggedHumanoid)
+	{
+		if (!string.IsNullOrWhiteSpace(rigMode))
+		{
+			if (rigMode.Trim().Equals(RigModeCreature, StringComparison.OrdinalIgnoreCase)) return RigModeCreature;
+			if (rigMode.Trim().Equals(RigModeHumanoid, StringComparison.OrdinalIgnoreCase)) return RigModeHumanoid;
+			return RigModeNone;
+		}
+
+		return legacyRiggedHumanoid ? RigModeHumanoid : RigModeNone;
+	}
+
+	public static string QueueAnimationWorkflow(
+		string workspacePath,
+		string mapName,
+		string referenceMeshPath,
+		string initialPrompt,
+		string assetName,
+		Action<string>? onImported = null,
+		WorkflowJobPriority priority = WorkflowJobPriority.Foreground,
+		string? existingItemId = null)
+	{
+		string trimmedPrompt = initialPrompt?.Trim() ?? string.Empty;
+		if (trimmedPrompt.Length == 0) return string.Empty;
+		if (string.IsNullOrWhiteSpace(referenceMeshPath) || !File.Exists(referenceMeshPath)) return string.Empty;
+		string cleanAssetName = NormalizeAssetName(string.IsNullOrWhiteSpace(assetName) ? trimmedPrompt : assetName, Guid.NewGuid().ToString("N"));
+
+		var options = new Dictionary<string, string>(StringComparer.Ordinal)
+		{
+			["WorkspacePath"] = workspacePath ?? string.Empty,
+			["MapName"] = mapName ?? string.Empty,
+			["Subject"] = trimmedPrompt,
+			["AssetName"] = cleanAssetName,
+			["ReferenceMeshPath"] = Path.GetFullPath(referenceMeshPath)
+		};
+
+		AssetWorkflowStep finalizeStep = CreateStep(
+			FinalizeAssetStage,
+			AssetWorkflowModelKeys.AssetFinalize,
+			$"Finalizing asset: {cleanAssetName}",
+			("VersionId", string.Empty),
+			("WorkspacePath", workspacePath ?? string.Empty),
+			("AssetName", cleanAssetName));
+		var steps = new List<AssetWorkflowStep>
+		{
+			CreateStep(PromptEnhanceStage, AssetWorkflowModelKeys.Gemma, "Enhance motion prompt (Gemma 4)"),
+			CreateStep(AnimationMotionStage, AssetWorkflowModelKeys.ChimeraAnimation, "Generate animation (Chimera)"),
+			finalizeStep
+		};
+
+		if (onImported != null)
+		{
+			AssetWorkflowQueue.RegisterStepCompletionCallback(finalizeStep.StepId, result =>
+			{
+				if (result.Success && !string.IsNullOrWhiteSpace(result.OutputPath))
+				{
+					onImported(Path.GetFileName(result.OutputPath));
+				}
+			});
+		}
+
+		if (!string.IsNullOrWhiteSpace(existingItemId))
+		{
+			AssetWorkflowItem? existingItem = AssetWorkflowQueueStore.GetItem(existingItemId);
+			if (existingItem == null || existingItem.IsCancelled
+				|| !string.Equals(existingItem.WorkflowKind, AssetWorkflowKinds.Animation, StringComparison.Ordinal))
+			{
+				return string.Empty;
+			}
+
+			bool updated = AssetWorkflowQueueStore.UpdateItem(existingItem.ItemId, storedItem =>
+			{
+				foreach (KeyValuePair<string, string> option in options) storedItem.Options[option.Key] = option.Value;
+				storedItem.Steps.AddRange(steps);
+				return true;
+			});
+			if (!updated) return string.Empty;
+			AssetWorkflowQueue.Wake();
+			return existingItem.ItemId;
+		}
+
+		var item = new AssetWorkflowItem
+		{
+			ItemId = NewItemId(),
+			WorkflowKind = AssetWorkflowKinds.Animation,
+			DisplayName = $"{GetWorkflowJobTitle(AssetWorkflowKinds.Animation)}: {Truncate(trimmedPrompt, 48)}",
+			MapName = mapName ?? string.Empty,
+			WorkspacePath = workspacePath ?? string.Empty,
+			Priority = priority,
+			Steps = steps,
+			Options = options
+		};
+		return AssetWorkflowQueue.EnqueueItem(item);
+	}
+
+	private static GenerationResult ExecuteGenerateAnimation(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
+	{
+		long jobStartTimestamp = WorkflowTiming.Start();
+		AssetWorkflowQueue.WaitWhilePaused();
+		AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
+
+		string referenceMeshPath = GetOption(item, "ReferenceMeshPath");
+		if (string.IsNullOrWhiteSpace(referenceMeshPath) || !File.Exists(referenceMeshPath))
+		{
+			return new GenerationResult(false, Error: $"Reference mesh not found: {referenceMeshPath}");
+		}
+
+		string prompt = GetOption(item, "FinalPrompt");
+		if (string.IsNullOrWhiteSpace(prompt)) prompt = GetOption(item, "EnhancedPrompt");
+		if (string.IsNullOrWhiteSpace(prompt)) prompt = GetOption(item, "Subject");
+		if (string.IsNullOrWhiteSpace(prompt))
+		{
+			return new GenerationResult(false, Error: "Prompt is empty.");
+		}
+
+		string clipName = GetOption(item, "AssetName");
+		if (string.IsNullOrWhiteSpace(clipName)) clipName = "motion";
+		long seed = RandomSeed();
+		string outputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, AnimationMotionStage, WorkflowIntermediateStore.MeshExtension);
+		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
+		try
+		{
+			string tempGlbPath = Path.Combine(tempDirectory, "creature.glb");
+			string referenceExtension = Path.GetExtension(referenceMeshPath).ToLowerInvariant();
+			if (referenceExtension is ".glb" or ".gltf")
+			{
+				File.Copy(referenceMeshPath, tempGlbPath, true);
+			}
+			else if (referenceExtension == ".rmesh")
+			{
+				byte[]? glbBytes = RmeshFile.GetGlbBytesFromFile(referenceMeshPath);
+				if (glbBytes == null || glbBytes.Length == 0)
+				{
+					return new GenerationResult(false, Error: $"Reference mesh has no embedded GLB data: {referenceMeshPath}");
+				}
+				File.WriteAllBytes(tempGlbPath, glbBytes);
+			}
+			else
+			{
+				GenerationResult prepareResult = WorkflowIntermediateStore.ExtractMeshAsGlb(referenceMeshPath, tempGlbPath);
+				if (!prepareResult.Success) return prepareResult;
+			}
+
+			string rawOutputPath = Path.Combine(tempDirectory, "motion.glb");
+			long generateStartTimestamp = WorkflowTiming.Start();
+			GenerationResult generateResult = ChimeraAnimationModel.GenerateAnimation(
+				new AnimationGenerationRequest(tempGlbPath, prompt, rawOutputPath, clipName, seed),
+				log);
+			WorkflowTiming.Record("animation.chimera", generateStartTimestamp, $"seed={seed}", item.ItemId);
+			if (!generateResult.Success) return generateResult;
+
+			GenerationResult storeResult = WorkflowIntermediateStore.StoreRawGlb(rawOutputPath, outputPath);
+			if (!storeResult.Success) return storeResult;
+
+			var version = new WorkflowVersion
+			{
+				VersionId = NewVersionId(),
+				Stage = AnimationMotionStage,
+				OutputPath = outputPath,
+				Prompt = prompt,
+				Seed = seed,
+				CreatedUtc = DateTime.UtcNow.ToString("O"),
+				Metadata = new Dictionary<string, string>
+				{
+					["WorkflowKind"] = AssetWorkflowKinds.Animation,
+					["ReferenceMeshPath"] = referenceMeshPath,
+					["ClipName"] = clipName
+				}
+			};
+			AddVersion(item, step, version);
+			WorkflowTiming.Record("stage.animation_motion", jobStartTimestamp, $"seed={seed}", item.ItemId);
+			return new GenerationResult(true, outputPath);
+		}
+		finally
+		{
+			WorkflowIntermediateStore.DeleteTempDirectory(tempDirectory);
+		}
+	}
+
 	public static string QueueReference3DReferenceStages(
 		string? existingItemId,
 		string workspacePath,
@@ -223,7 +415,8 @@ public static class AssetWorkflowService
 		bool riggedHumanoid,
 		int width,
 		int height,
-		WorkflowJobPriority priority)
+		WorkflowJobPriority priority,
+		string? rigMode = null)
 	{
 		var cleanedPrompts = initialPrompts
 			.Select(prompt => prompt?.Trim() ?? string.Empty)
@@ -231,14 +424,16 @@ public static class AssetWorkflowService
 			.ToList();
 		if (cleanedPrompts.Count == 0) return string.Empty;
 		string assetKindValue = assetKind.ToString();
-		bool isRiggedCharacter = assetKind == ReferenceAssetKind.Character && riggedHumanoid;
+		string normalizedRigMode = NormalizeRigModeOption(rigMode, riggedHumanoid);
+		bool isRiggedCharacter = assetKind == ReferenceAssetKind.Character && normalizedRigMode != RigModeNone;
 
 		var options = new Dictionary<string, string>(StringComparer.Ordinal)
 		{
 			["WorkspacePath"] = workspacePath ?? string.Empty,
 			["MapName"] = mapName ?? string.Empty,
 			["AssetKind"] = assetKindValue,
-			["RiggedHumanoid"] = riggedHumanoid.ToString(),
+			["RiggedHumanoid"] = (normalizedRigMode == RigModeHumanoid).ToString(),
+			["RigMode"] = normalizedRigMode,
 			["ApplyPlayerColor"] = teamColorMask.ToString(),
 			["MaskColor"] = maskColor ?? string.Empty,
 			["InputMode"] = "prompt",
@@ -399,7 +594,7 @@ public static class AssetWorkflowService
 		string assetName = "")
 	{
 		if (!AssetWorkflowDefinitions.TryGet(workflowKind, out AssetWorkflowDescriptor descriptor)
-			|| descriptor.OutputKind == AssetWorkflowOutputKind.Reference3D)
+			|| descriptor.OutputKind is AssetWorkflowOutputKind.Reference3D or AssetWorkflowOutputKind.Animation)
 		{
 			return string.Empty;
 		}
@@ -1882,6 +2077,7 @@ public static class AssetWorkflowService
 			AssetWorkflowKinds.Skyboxes => "Generating skybox",
 			AssetWorkflowKinds.Ribbons => "Generating ribbon",
 			AssetWorkflowKinds.Vfx => "Generating VFX texture",
+			AssetWorkflowKinds.Animation => "Generating animation",
 			_ => "Generating asset"
 		};
 	}

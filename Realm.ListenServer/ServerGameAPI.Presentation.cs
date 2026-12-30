@@ -538,6 +538,45 @@ public partial class ServerGameAPI
 			Vector3.Zero, Vector3.Zero, Vector3.Zero, 0, 0, 0f, 0f, 0f, false);
 	}
 
+	public void SetUnitSocketAttachment(UnitId unit, string socket, string? attachmentId)
+	{
+		Entity entity = ResolveUnit(unit);
+		if (entity == Entity.Null) return;
+		if (string.IsNullOrWhiteSpace(socket)) return;
+
+		_presentation.Write(PresentationKind.UnitSocketAttachmentSet, AllPlayers, unit.Value, socket, attachmentId ?? string.Empty, string.Empty, string.Empty, null,
+			Vector3.Zero, Vector3.Zero, Vector3.Zero, 0, 0, 0f, 0f, 0f, false);
+	}
+
+	public void SetUnitAnimationLayer(UnitId unit, string layerName, string animationName, float weight)
+	{
+		Entity entity = ResolveUnit(unit);
+		if (entity == Entity.Null) return;
+		if (string.IsNullOrWhiteSpace(layerName)) return;
+
+		_presentation.Write(PresentationKind.UnitAnimationLayerSet, AllPlayers, unit.Value, layerName, animationName ?? string.Empty, string.Empty, string.Empty, null,
+			Vector3.Zero, Vector3.Zero, Vector3.Zero, 0, 0, weight, 0f, 0f, false);
+	}
+
+	public void ClearUnitAnimationLayer(UnitId unit, string layerName)
+	{
+		Entity entity = ResolveUnit(unit);
+		if (entity == Entity.Null) return;
+		if (string.IsNullOrWhiteSpace(layerName)) return;
+
+		_presentation.Write(PresentationKind.UnitAnimationLayerCleared, AllPlayers, unit.Value, layerName, string.Empty, string.Empty, string.Empty, null,
+			Vector3.Zero, Vector3.Zero, Vector3.Zero, 0, 0, 0f, 0f, 0f, false);
+	}
+
+	public void ClearUnitAnimationLayers(UnitId unit)
+	{
+		Entity entity = ResolveUnit(unit);
+		if (entity == Entity.Null) return;
+
+		_presentation.Write(PresentationKind.UnitAnimationLayersCleared, AllPlayers, unit.Value, string.Empty, string.Empty, string.Empty, string.Empty, null,
+			Vector3.Zero, Vector3.Zero, Vector3.Zero, 0, 0, 0f, 0f, 0f, false);
+	}
+
 	public void TriggerMeshImpulse(UnitId unit, float strength = 1.0f, float duration = 0.5f, float frequency = 12.0f)
 	{
 		Entity entity = ResolveUnit(unit);

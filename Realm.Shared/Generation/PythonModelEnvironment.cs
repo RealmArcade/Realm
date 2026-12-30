@@ -10,11 +10,11 @@ public static class PythonModelEnvironment
 	public const string ComfyUiEnvironmentId = "ultratex";
 	public const string GpuBenchmarkEnvironmentId = "gpu_benchmark";
 
-	private const string ComfyUiReadyVersion = "trellis2-turbo-pbr-v4";
+	private const string ComfyUiReadyVersion = "chimera-animation-v6";
 	private const string GpuBenchmarkReadyVersion = "torch-cu130-v1";
 
 	private const string ComfyUiRepositoryUrl = "https://github.com/comfyanonymous/ComfyUI.git";
-	private const string ComfyUiRepositoryCommit = "42fcf290e59d10fc02f0ffeda9a2be8232402b88";
+	private const string ComfyUiRepositoryCommit = "bc5f880dbdd43e426077f42ccec53bb577ffee9f";
 	private const string Ben3RepositoryUrl = "https://github.com/T8mars/Comfyui-BEN3-T8.git";
 	private const string Ben3RepositoryCommit = "bd8991b9f22f19fe312fc5425d6bd8cf36a97b0e";
 	private const string QwenTtsRepositoryUrl = "https://github.com/jesse890423/ComfyUI-Qwen-TTS-5x.git";
@@ -27,6 +27,12 @@ public static class PythonModelEnvironment
 	private const string GameAssetTexRepositoryCommit = "ef766e81298774e88704bd7ca6ca88f0637b0339";
 	private const string SuperMatRepositoryUrl = "https://github.com/hyj542682306/SuperMat.git";
 	private const string SuperMatRepositoryCommit = "4fe25bc6cb8cb7a3ed81ce74512f760dd33f80f4";
+	private const string ChimeraRepositoryUrl = "https://github.com/0xC4LL3/chimera.git";
+	private const string ChimeraRepositoryCommit = "ac02edb40c75f2ba3a38298b9f07906b601d1abc";
+	private const string SkinTokensRepositoryUrl = "https://github.com/VAST-AI-Research/SkinTokens.git";
+	private const string SkinTokensRepositoryCommit = "273b691d35989d71cd17ff2895fdc735097b92d1";
+	private const string AllTrackerRepositoryUrl = "https://github.com/aharley/alltracker.git";
+	private const string AllTrackerRepositoryCommit = "e7553135e7b361590dbccd10e2b274b024f41cd6";
 
 	private const string TorchCu130Index = "https://download.pytorch.org/whl/cu130";
 
@@ -196,6 +202,10 @@ public static class PythonModelEnvironment
 		InstallUltraTexRealmNodes(ultraTexDirectory);
 		ClonePinnedRepository(GameAssetTexRepositoryUrl, GameAssetTexRepositoryCommit, Path.Combine(customNodesDirectory, "GameAsset-Tex-4B"), log);
 		ClonePinnedRepository(SuperMatRepositoryUrl, SuperMatRepositoryCommit, Path.Combine(environmentDirectory, "supermat"), log);
+		string chimeraDirectory = Path.Combine(customNodesDirectory, "Chimera");
+		ClonePinnedRepository(ChimeraRepositoryUrl, ChimeraRepositoryCommit, chimeraDirectory, log);
+		ClonePinnedRepository(SkinTokensRepositoryUrl, SkinTokensRepositoryCommit, Path.Combine(chimeraDirectory, "third_party", "SkinTokens"), log);
+		ClonePinnedRepository(AllTrackerRepositoryUrl, AllTrackerRepositoryCommit, Path.Combine(chimeraDirectory, "third_party", "alltracker"), log);
 
 		if (!File.Exists(pythonPath))
 		{
@@ -244,11 +254,21 @@ public static class PythonModelEnvironment
 			"scikit-learn",
 			"scikit-image",
 			"pybind11",
-			"meshlib"
+			"meshlib",
+			"bpy==5.2.2",
+			"av==19.0.2",
+			"lightning==2.6.6",
+			"bottle==0.13.4",
+			"tornado==6.6"
 		];
 		if (OperatingSystem.IsWindows()) packageArguments.Add("triton-windows==3.6.0.post26");
 		else if (OperatingSystem.IsLinux()) packageArguments.Add("triton==3.6.0");
 		InstallPackages(pythonPath, packageArguments, log);
+		string skinTokensDirectory = Path.Combine(chimeraDirectory, "third_party", "SkinTokens");
+		if (File.Exists(Path.Combine(skinTokensDirectory, "download.py")))
+		{
+			RunTool(pythonPath, ["download.py", "--model"], skinTokensDirectory, log);
+		}
 	}
 
 	private static void PatchUltraTexRenderer(string ultraTexDirectory)

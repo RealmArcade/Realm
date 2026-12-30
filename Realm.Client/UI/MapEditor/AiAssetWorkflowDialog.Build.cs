@@ -199,6 +199,7 @@ public partial class AiAssetWorkflowDialog
 		string[] railOrder =
 		[
 			AssetWorkflowKinds.Reference3D,
+			AssetWorkflowKinds.Animation,
 			AssetWorkflowKinds.Decals,
 			AssetWorkflowKinds.Tilesheets,
 			AssetWorkflowKinds.Icons,
@@ -585,15 +586,21 @@ public partial class AiAssetWorkflowDialog
 		var riggedRow = new HBoxContainer { Name = "RiggedHumanoidRow_HBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		riggedRow.AddThemeConstantOverride("separation", 8);
 		_riggedColumn.AddChild(riggedRow);
-		var riggedLabel = MakeLabel(TranslationServer.Translate("Rigged Humanoid"), 11, ColorTextSecondary, "RiggedHumanoidLabel_Label");
+		var riggedLabel = MakeLabel(TranslationServer.Translate("Rig Model"), 11, ColorTextSecondary, "RiggedHumanoidLabel_Label");
 		riggedLabel.CustomMinimumSize = new Vector2(92, 0);
 		riggedRow.AddChild(riggedLabel);
 		_chkRiggedHumanoid = new CheckButton { Name = "ChkRiggedHumanoid_CheckButton", Text = string.Empty, ButtonPressed = true, FocusMode = FocusModeEnum.None };
 		_chkRiggedHumanoid.Toggled += OnRiggedHumanoidToggled;
 		riggedRow.AddChild(_chkRiggedHumanoid);
+		_optRigMode = new OptionButton { Name = "OptRigMode_OptionButton", CustomMinimumSize = new Vector2(128, 28), FocusMode = FocusModeEnum.None };
+		_optRigMode.AddItem(TranslationServer.Translate("Humanoid"), 0);
+		_optRigMode.AddItem(TranslationServer.Translate("Creature"), 1);
+		_optRigMode.Selected = 0;
+		_optRigMode.ItemSelected += OnRigModeSelected;
+		riggedRow.AddChild(_optRigMode);
 		var riggedHelperMargin = new MarginContainer { Name = "RiggedHumanoidHelperMargin_MarginContainer" };
 		riggedHelperMargin.AddThemeConstantOverride("margin_left", 100);
-		Label riggedHelperLabel = MakeWrappedLabel(TranslationServer.Translate("The model will be rigged and ready to animate."), 10, ColorTextMuted, 0);
+		Label riggedHelperLabel = MakeWrappedLabel(TranslationServer.Translate("Humanoid uses standard humanoid bones. Creature uses universal predicted bones kept from the model rig."), 10, ColorTextMuted, 0);
 		riggedHelperLabel.Name = "RiggedHumanoidHelper_Label";
 		riggedHelperMargin.AddChild(riggedHelperLabel);
 		_riggedColumn.AddChild(riggedHelperMargin);
@@ -845,6 +852,16 @@ public partial class AiAssetWorkflowDialog
 		_txtGenericSubject.TextChanged += OnGenericSubjectTextChanged;
 		createColumn.AddChild(_txtGenericSubject);
 
+		_genericAnimationMeshRow = new HBoxContainer { Name = "GenericAnimationMeshRow_HBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+		_genericAnimationMeshRow.AddThemeConstantOverride("separation", 8);
+		createColumn.AddChild(_genericAnimationMeshRow);
+		var animationMeshLabel = MakeLabel(TranslationServer.Translate("Reference .rmesh"), 11, ColorTextSecondary, "GenericAnimationMeshLabel_Label");
+		animationMeshLabel.CustomMinimumSize = new Vector2(92, 0);
+		_genericAnimationMeshRow.AddChild(animationMeshLabel);
+		_optGenericAnimationMesh = new OptionButton { Name = "OptGenericAnimationMesh_OptionButton", SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 28), FocusMode = FocusModeEnum.None };
+		_optGenericAnimationMesh.ItemSelected += OnAnimationMeshSelected;
+		_genericAnimationMeshRow.AddChild(_optGenericAnimationMesh);
+
 		_genericVfxOrientationRow = new HBoxContainer { Name = "GenericVfxOrientationRow_HBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		_genericVfxOrientationRow.AddThemeConstantOverride("separation", 8);
 		createColumn.AddChild(_genericVfxOrientationRow);
@@ -971,6 +988,11 @@ public partial class AiAssetWorkflowDialog
 		_genericAudioPanel = new VBoxContainer { Name = "GenericAudioPanel_VBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center, Visible = false };
 		_genericAudioPanel.AddThemeConstantOverride("separation", 10);
 		previewStack.AddChild(_genericAudioPanel);
+		_btnGenericAnimationPreview = MakeFlatButton("BtnGenericAnimationPreview_Button", TranslationServer.Translate("Preview Animation"), 11, Colors.White, new Vector2(0, 30));
+		ApplySecondaryButtonStyle(_btnGenericAnimationPreview);
+		_btnGenericAnimationPreview.Visible = false;
+		_btnGenericAnimationPreview.Pressed += OnGenericAnimationPreviewPressed;
+		previewStack.AddChild(_btnGenericAnimationPreview);
 		var audioIcon = MakeIconLabel(UnicodeIcons.AUDIO, 32, ColorTextSecondary, "GenericAudioIcon_Label");
 		audioIcon.HorizontalAlignment = HorizontalAlignment.Center;
 		_genericAudioPanel.AddChild(audioIcon);
@@ -1453,6 +1475,7 @@ public partial class AiAssetWorkflowDialog
 		return workflowKind switch
 		{
 			AssetWorkflowKinds.Reference3D => UnicodeIcons.CUBE,
+			AssetWorkflowKinds.Animation => UnicodeIcons.PLAY,
 			AssetWorkflowKinds.Decals => UnicodeIcons.PAINT_BRUSH,
 			AssetWorkflowKinds.Tilesheets => UnicodeIcons.GRID_QUAD,
 			AssetWorkflowKinds.Icons => UnicodeIcons.STAR,

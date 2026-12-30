@@ -16,7 +16,7 @@ public partial class ObjectAttachmentDialog
 		string cleanAtt = attachmentId.StartsWith("vfx:", StringComparison.OrdinalIgnoreCase)
 			? attachmentId
 			: Path.GetFileNameWithoutExtension(attachmentId);
-		string normSocket = NormalizeSocketId(socketId);
+		string normSocket = string.IsNullOrWhiteSpace(socketId) ? "RightHand" : socketId.Trim();
 		string parentPart = string.IsNullOrEmpty(parentAttachmentId) ? "" : $"_p_{Path.GetFileNameWithoutExtension(parentAttachmentId)}";
 		return index >= 0
 			? $"{normSocket}_{index}_{cleanAtt}{parentPart}"
@@ -72,7 +72,7 @@ public partial class ObjectAttachmentDialog
 
 		foreach (var socketEntry in customSocketLists)
 		{
-			CollectToEntryList(list, socketEntry.Key, socketEntry.Value);
+			CollectToEntryList(list, socketEntry.Key, socketEntry.Value, normalizeSocket: false);
 		}
 	}
 
@@ -92,7 +92,7 @@ public partial class ObjectAttachmentDialog
 		CollectCustomSocketAttachments(list, atts);
 	}
 
-	private static void CollectToEntryList(List<ConfiguredAttachmentEntry> list, string socket, List<Dictionary<string, HandAttachmentOrientation>>? sockList)
+	private static void CollectToEntryList(List<ConfiguredAttachmentEntry> list, string socket, List<Dictionary<string, HandAttachmentOrientation>>? sockList, bool normalizeSocket = true)
 	{
 		if (sockList == null) return;
 		for (int i = 0; i < sockList.Count; i++)
@@ -104,7 +104,7 @@ public partial class ObjectAttachmentDialog
 				list.Add(new ConfiguredAttachmentEntry
 				{
 					Index = i,
-					SocketId = NormalizeSocketId(socket),
+					SocketId = normalizeSocket ? NormalizeSocketId(socket) : socket,
 					AttachmentId = kvp.Key,
 					Orientation = kvp.Value
 				});

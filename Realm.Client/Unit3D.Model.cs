@@ -165,6 +165,9 @@ public partial class Unit3D
 		_currentLeftAttachmentId = null;
 		_boneAttachments.Clear();
 		_currentBoneAttachmentIds.Clear();
+		_customBoneAttachments.Clear();
+		_currentCustomBoneAttachmentIds.Clear();
+		ClearScriptAnimationLayers();
 		_pseudoSockets.Clear();
 		_currentPseudoSocketAttachmentIds.Clear();
 		_pseudoSocketGlows.Clear();

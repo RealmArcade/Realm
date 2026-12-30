@@ -56,7 +56,7 @@ public class UnitObjectAttachments
 		if (upper != null) return upper;
 		var lower = GetLowerSocketList(s);
 		if (lower != null) return lower;
-		return GetMiscSocketList(s) ?? GetCustomSocketList(s) ?? right_hand;
+		return GetMiscSocketList(s) ?? GetCustomSocketList(s);
 	}
 
 	public List<Dictionary<string, HandAttachmentOrientation>>? GetCustomSocketList(string socket)
@@ -81,7 +81,7 @@ public class UnitObjectAttachments
 
 	private List<Dictionary<string, HandAttachmentOrientation>>? GetUpperSocketList(string s) => s switch
 	{
-		"chest" or "spine" => chest,
+		"chest" => chest,
 		"head" => head,
 		"lefthand" => left_hand,
 		"righthand" => right_hand,
@@ -134,7 +134,6 @@ public class UnitObjectAttachments
 		switch (s)
 		{
 			case "chest":
-			case "spine":
 				chest = list;
 				return true;
 			case "head":

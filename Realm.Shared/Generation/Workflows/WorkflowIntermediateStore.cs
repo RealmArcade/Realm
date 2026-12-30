@@ -265,6 +265,30 @@ public static class WorkflowIntermediateStore
 		}
 	}
 
+	public static GenerationResult StoreRawGlb(string rawGlbPath, string outputGlbPath)
+	{
+		try
+		{
+			if (string.IsNullOrWhiteSpace(rawGlbPath) || !File.Exists(rawGlbPath))
+			{
+				return new GenerationResult(false, Error: $"Mesh not found: {rawGlbPath}");
+			}
+
+			byte[] glbBytes = File.ReadAllBytes(rawGlbPath);
+			if (glbBytes.Length < 4 || glbBytes[0] != (byte)'g' || glbBytes[1] != (byte)'l' || glbBytes[2] != (byte)'T' || glbBytes[3] != (byte)'F')
+			{
+				return new GenerationResult(false, Error: $"Mesh output is not a GLB file: {rawGlbPath}");
+			}
+
+			AtomicFileWriter.WriteAllBytes(outputGlbPath, glbBytes);
+			return new GenerationResult(true, outputGlbPath);
+		}
+		catch (Exception ex)
+		{
+			return new GenerationResult(false, Error: ex.Message);
+		}
+	}
+
 	public static GenerationResult ExtractMeshAsGlb(string sourceMeshPath, string outputGlbPath)
 	{
 		try

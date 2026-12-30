@@ -141,10 +141,28 @@ public partial class ObjectAttachmentDialog
 
 	private void AddBoneSockets(Skeleton3D skeleton)
 	{
+		var addedBoneIndices = new HashSet<int>();
+		var addedSocketIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 		foreach (var socketDefinition in BoneSockets)
 		{
+			int boneIdx = skeleton.FindBoneInSkeleton(socketDefinition.AssociatedBone!.Value);
+			if (boneIdx < 0) boneIdx = Unit3D.FindBoneIndexByName(skeleton, socketDefinition.SocketId);
+			if (boneIdx < 0 || !addedBoneIndices.Add(boneIdx)) continue;
 			_currentAvailableSockets.Add(socketDefinition);
+			addedSocketIds.Add(socketDefinition.SocketId);
 			CreateBoneAttachmentAnchor(socketDefinition, skeleton);
+		}
+
+		int boneCount = skeleton.GetBoneCount();
+		for (int i = 0; i < boneCount; i++)
+		{
+			if (addedBoneIndices.Contains(i)) continue;
+			string boneName = skeleton.GetBoneName(i);
+			if (string.IsNullOrWhiteSpace(boneName)) continue;
+			if (!addedSocketIds.Add(boneName)) continue;
+			var definition = new SocketDefinition(boneName, boneName, false);
+			_currentAvailableSockets.Add(definition);
+			CreateBoneAttachmentAnchor(definition, skeleton);
 		}
 	}
 
@@ -188,18 +206,18 @@ public partial class ObjectAttachmentDialog
 
 	private void CreateBoneAttachmentAnchor(SocketDefinition sock, Skeleton3D skeleton)
 	{
-		int boneIdx = skeleton.FindBoneInSkeleton(sock.AssociatedBone!.Value);
-		if (boneIdx >= 0)
+		int boneIdx = sock.AssociatedBone.HasValue ? skeleton.FindBoneInSkeleton(sock.AssociatedBone.Value) : -1;
+		if (boneIdx < 0) boneIdx = Unit3D.FindBoneIndexByName(skeleton, sock.SocketId);
+		if (boneIdx < 0) return;
+		string boneName = skeleton.GetBoneName(boneIdx);
+		var ba = new BoneAttachment3D
 		{
-			var ba = new BoneAttachment3D
-			{
-				Name = $"BoneAttachment_{sock.AssociatedBone.Value}",
-				BoneName = skeleton.GetBoneName(boneIdx),
-				BoneIdx = boneIdx
-			};
-			skeleton.AddChild(ba);
-			_socketAnchorNodes[sock.SocketId] = ba;
-		}
+			Name = $"BoneAttachment_{boneName}",
+			BoneName = boneName,
+			BoneIdx = boneIdx
+		};
+		skeleton.AddChild(ba);
+		_socketAnchorNodes[sock.SocketId] = ba;
 	}
 
 	private void FinalizeModelLoading()

@@ -7,7 +7,7 @@ public class RanimFile : RealmContainerFile
 {
 	public static readonly byte[] MagicBytes = "RANM"u8.ToArray();
 	public static byte[] Magic => MagicBytes;
-	public const uint CurrentVersion = 1;
+	public const uint CurrentVersion = 2;
 	public const string Format = "ranim";
 	public const string Name = "RANIM";
 

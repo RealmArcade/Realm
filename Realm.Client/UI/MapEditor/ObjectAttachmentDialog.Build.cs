@@ -52,7 +52,7 @@ public partial class ObjectAttachmentDialog
 
 		AddButton(infoRow, $"{UnicodeIcons.COPY} " + TranslationServer.Translate("Copy Code"), () =>
 		{
-			string code = $"api.SetUnitHandAttachment(unit, \"{_currentSocketId}\", \"{_currentAttachmentId}\");";
+			string code = $"api.SetUnitSocketAttachment(unit, \"{_currentSocketId}\", \"{_currentAttachmentId}\");";
 			DisplayServer.ClipboardSet(code);
 			Hud?.ShowFeedback(TranslationServer.Translate("Copied script code to clipboard"));
 		}, "Copy C# MapScript code reference to clipboard", 10, new Vector2(0, 20));

@@ -54,6 +54,12 @@ public static class AssetWorkflowVramRequirements
 		new("gemma4", "Gemma 4 E2B", GemmaModel.RecommendedVramMegabytes)
 	];
 
+	private static readonly WorkflowVramModel[] AnimationModels =
+	[
+		new("chimera-animation", "Chimera Animation (LTX-2.5 + Gemma 4 12B + Qwen3.8)", ChimeraAnimationModel.RecommendedVramMegabytes),
+		new("gemma4", "Gemma 4 E2B", GemmaModel.RecommendedVramMegabytes)
+	];
+
 	public static WorkflowVramReport GetReport(string workflowKind)
 	{
 		IReadOnlyList<WorkflowVramModel> models = workflowKind switch
@@ -64,6 +70,7 @@ public static class AssetWorkflowVramRequirements
 			AssetWorkflowKinds.SoundEffects => SoundEffectModels,
 			AssetWorkflowKinds.Music => MusicModels,
 			AssetWorkflowKinds.VoiceLines => VoiceModels,
+			AssetWorkflowKinds.Animation => AnimationModels,
 			_ => Array.Empty<WorkflowVramModel>()
 		};
 

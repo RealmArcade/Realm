@@ -26,6 +26,8 @@ interface game-api {
     clear-player-key-bindings: func(player-index: s32);
     clear-player-selection: func(player-index: s32);
     clear-summary-table: func();
+    clear-unit-animation-layer: func(unit-id: s32, layer-name: string);
+    clear-unit-animation-layers: func(unit-id: s32);
     collect-loot-item: func(loot-item-id: s32, unit-id: s32) -> bool;
     collect-loot-item-by-player: func(loot-item-id: s32, player-index: s32) -> bool;
     count-units-owned-by-player: func(player-index: s32) -> s32;
@@ -231,6 +233,7 @@ interface game-api {
     set-summary-table-row: func(row-key: string, cell-values: list<string>);
     set-time-of-day: func(time: f32);
     set-unit-animation: func(unit-id: s32, animation-name: string);
+    set-unit-animation-layer: func(unit-id: s32, layer-name: string, animation-name: string, weight: f32);
     set-unit-animations-frozen: func(unit-id: s32, value: bool);
     set-unit-armor: func(unit-id: s32, value: f32);
     set-unit-attack-speed: func(unit-id: s32, value: f32);
@@ -267,6 +270,7 @@ interface game-api {
     set-unit-route-state: func(unit-id: s32, state: s32);
     set-unit-scale: func(unit-id: s32, value: f32);
     set-unit-selection-circle: func(unit-id: s32, value: f32);
+    set-unit-socket-attachment: func(unit-id: s32, socket: string, attachment-id: string);
     set-unit-speed: func(unit-id: s32, value: f32);
     set-unit-spell-immune: func(unit-id: s32, immune: bool);
     set-unit-standard-commands-hidden: func(unit-id: s32, value: bool);

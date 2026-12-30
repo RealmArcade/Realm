@@ -12,6 +12,7 @@ public static class AssetWorkflowModelKeys
 	public const string StableAudioMusic = "stable-audio-music";
 	public const string Qwen3Tts = "qwen3-tts";
 	public const string SkinTokens = "skintokens";
+	public const string ChimeraAnimation = "chimera-animation";
 	public const string AssetFinalize = "asset_finalize";
 	public const string LocalIo = "local_io";
 }
@@ -67,6 +68,12 @@ public static class AssetWorkflowModels
 		AssetWorkflowModelKeys.Qwen3Tts
 	];
 
+	private static readonly string[] AnimationWorkflowModels =
+	[
+		AssetWorkflowModelKeys.Gemma,
+		AssetWorkflowModelKeys.ChimeraAnimation
+	];
+
 	public static IReadOnlyList<string> GetWorkflowModels(string workflowKind)
 	{
 		return workflowKind switch
@@ -78,6 +85,7 @@ public static class AssetWorkflowModels
 			AssetWorkflowKinds.SoundEffects => SoundEffectWorkflowModels,
 			AssetWorkflowKinds.Music => MusicWorkflowModels,
 			AssetWorkflowKinds.VoiceLines => VoiceWorkflowModels,
+			AssetWorkflowKinds.Animation => AnimationWorkflowModels,
 			_ => Array.Empty<string>()
 		};
 	}

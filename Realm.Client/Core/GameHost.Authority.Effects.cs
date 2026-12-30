@@ -170,6 +170,43 @@ public partial class GameHost
 		Callable.From(() => unit3D.SetHandAttachment(hand, attachmentId)).CallDeferred();
 	}
 
+	private void PresentUnitSocketAttachment(PresentationMessage message)
+	{
+		if (string.IsNullOrWhiteSpace(message.Key)) return;
+		if (!TryPresentUnit(message.Handle, out Unit3D? unit3D)) return;
+
+		string socket = message.Key;
+		string? attachmentId = string.IsNullOrWhiteSpace(message.Text) ? null : message.Text;
+		Callable.From(() => unit3D.SetScriptSocketAttachment(socket, attachmentId)).CallDeferred();
+	}
+
+	private void PresentUnitAnimationLayer(PresentationMessage message)
+	{
+		if (string.IsNullOrWhiteSpace(message.Key)) return;
+		if (!TryPresentUnit(message.Handle, out Unit3D? unit3D)) return;
+
+		string layerName = message.Key;
+		string animationName = message.Text ?? string.Empty;
+		float weight = message.Value;
+		Callable.From(() => unit3D.SetScriptAnimationLayer(layerName, animationName, weight)).CallDeferred();
+	}
+
+	private void PresentUnitAnimationLayerCleared(PresentationMessage message)
+	{
+		if (string.IsNullOrWhiteSpace(message.Key)) return;
+		if (!TryPresentUnit(message.Handle, out Unit3D? unit3D)) return;
+
+		string layerName = message.Key;
+		Callable.From(() => unit3D.ClearScriptAnimationLayer(layerName)).CallDeferred();
+	}
+
+	private void PresentUnitAnimationLayersCleared(PresentationMessage message)
+	{
+		if (!TryPresentUnit(message.Handle, out Unit3D? unit3D)) return;
+
+		Callable.From(() => unit3D.ClearScriptAnimationLayers()).CallDeferred();
+	}
+
 	private static HumanoidBone ResolveHandBone(string hand)
 	{
 		if (hand.Equals("LeftHand", StringComparison.OrdinalIgnoreCase)

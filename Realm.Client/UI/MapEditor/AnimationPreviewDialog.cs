@@ -185,7 +185,7 @@ public partial class AnimationPreviewDialog : FloatingPreview3DDialogBase
 			modelRoot = prop.GetNodeOrNull<Node3D>("VisualModel") ?? selectedObject;
 		}
 
-		var validation = SkeletonValidator.Validate(modelRoot);
+		var validation = SkeletonValidator.ValidateAny(modelRoot);
 		if (!validation.IsValid)
 		{
 			Hud?.ShowFeedback(TranslationServer.Translate("Selected model is not a compatible rigged mesh."));
@@ -261,6 +261,39 @@ public partial class AnimationPreviewDialog : FloatingPreview3DDialogBase
 		RebuildConfiguredAttachmentsUI();
 
 		SelectFirstAvailableOrAssignedAnimation();
+		RebuildActionListUI();
+	}
+
+	public void OpenForModelPathAndRanim(string modelPath, string ranimPath)
+	{
+		if (string.IsNullOrWhiteSpace(modelPath) || !File.Exists(modelPath)) return;
+		_currentUnitId = string.Empty;
+		_currentPreviewRanim = ranimPath ?? string.Empty;
+		TitleLabel.Text = $"{TranslationServer.Translate("Animation Preview")} - {Path.GetFileNameWithoutExtension(modelPath)}";
+
+		InitWorkingAnimations();
+		ClearPreviewModel();
+		OpenDialog();
+		ResetCameraDefault();
+
+		Node3D? loadedModel = null;
+		var loaded = ModelCache.GetModel(modelPath);
+		if (loaded is Node3D node3D) loadedModel = node3D;
+		else if (loaded != null) loaded.QueueFree();
+
+		if (loadedModel != null)
+		{
+			SetupPreviewModel(loadedModel);
+			loadedModel.QueueFree();
+		}
+
+		RebuildConfiguredAttachmentsUI();
+		SelectFirstAvailableOrAssignedAnimation();
+		if (!string.IsNullOrWhiteSpace(_currentPreviewRanim) && File.Exists(_currentPreviewRanim))
+		{
+			_setPreviewRanimValue?.Invoke(_currentPreviewRanim);
+			PlayAnimationFile(_currentPreviewRanim);
+		}
 		RebuildActionListUI();
 	}
 
@@ -757,11 +790,20 @@ public partial class AnimationPreviewDialog : FloatingPreview3DDialogBase
 
 		RealmAnimationData? animData = LoadOrGetFallbackAnimationData(animFileName, animName);
 
-		if (animData != null && AnimationRetargetingService.RetargetAndBind(animData, _previewModelRoot, animName, out _))
+		if (animData == null)
 		{
-			_animPlayer = AnimationRetargetingService.FindOrCreateAnimationPlayer(_previewModelRoot);
-			PlayExistingAnimation(animName);
+			Hud?.ShowFeedback(TranslationServer.Translate("Animation data could not be loaded."));
+			return;
 		}
+
+		if (!AnimationRetargetingService.RetargetAndBind(animData, _previewModelRoot, animName, out string retargetError))
+		{
+			Hud?.ShowFeedback(retargetError);
+			return;
+		}
+
+		_animPlayer = AnimationRetargetingService.FindOrCreateAnimationPlayer(_previewModelRoot);
+		PlayExistingAnimation(animName);
 	}
 
 	protected override void OnApply()

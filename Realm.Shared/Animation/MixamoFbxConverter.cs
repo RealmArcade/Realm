@@ -97,7 +97,7 @@ public static class MixamoFbxConverter
 
 		var realmAnim = new RealmAnimationData
 		{
-			FormatVersion = 1,
+			FormatVersion = 2,
 			Name = animName,
 			Duration = duration,
 			FrameRate = (float)ticksPerSecond,

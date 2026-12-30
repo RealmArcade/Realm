@@ -220,7 +220,8 @@ public static class ComfyUiRuntime
 				"--user-directory", userDirectory,
 				"--extra-model-paths-config", extraPathsPath,
 				"--disable-auto-launch",
-				"--dont-print-server"
+				"--dont-print-server",
+				"--cache-ram", "12"
 			})
 			{
 				psi.ArgumentList.Add(argument);
@@ -353,9 +354,9 @@ public static class ComfyUiRuntime
 		string root = ModelStore.Root.Replace('\\', '/');
 		var sections = new (string Name, string[] Directories)[]
 		{
-			("diffusion_models", ["flux2-klein-4b", "ultratex/diffusion_models", "trellis2-turbo"]),
-			("text_encoders", ["qwen3-4b", "gemma4", "stable-audio-3"]),
-			("vae", ["flux2-vae", "trellis2-turbo"]),
+			("diffusion_models", ["flux2-klein-4b", "ultratex/diffusion_models", "trellis2-turbo", "ltx-2.5"]),
+			("text_encoders", ["qwen3-4b", "gemma4", "stable-audio-3", "ltx-2.5", "qwen3.8"]),
+			("vae", ["flux2-vae", "trellis2-turbo", "ltx-2.5"]),
 			("clip_vision", ["trellis2-turbo"]),
 			("checkpoints", ["stable-audio-3"]),
 			("background_removal", ["ben3"]),

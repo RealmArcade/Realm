@@ -6,7 +6,8 @@ public enum AssetWorkflowOutputKind
 {
 	Reference3D,
 	Image,
-	Audio
+	Audio,
+	Animation
 }
 
 public record AssetWorkflowDescriptor(
@@ -30,6 +31,7 @@ public record AssetWorkflowDescriptor(
 {
 	public bool IsImageWorkflow => OutputKind == AssetWorkflowOutputKind.Image;
 	public bool IsAudioWorkflow => OutputKind == AssetWorkflowOutputKind.Audio;
+	public bool IsAnimationWorkflow => OutputKind == AssetWorkflowOutputKind.Animation;
 }
 
 public static class AssetWorkflowKinds
@@ -45,6 +47,7 @@ public static class AssetWorkflowKinds
 	public const string Skyboxes = "skyboxes";
 	public const string Ribbons = "ribbons";
 	public const string Vfx = "vfx";
+	public const string Animation = "animation";
 }
 
 public static class AssetWorkflowDefinitions
@@ -261,9 +264,29 @@ public static class AssetWorkflowDefinitions
 		false,
 		false);
 
+	private static readonly AssetWorkflowDescriptor AnimationDescriptor = new(
+		AssetWorkflowKinds.Animation,
+		AssetWorkflowOutputKind.Animation,
+		AssetWorkflowService.AnimationMotionStage,
+		AssetWorkflowService.FinalizeStage,
+		"Animation",
+		"animations",
+		".glb",
+		".ranim",
+		0,
+		0,
+		false,
+		0,
+		false,
+		false,
+		false,
+		false,
+		false);
+
 	private static readonly AssetWorkflowDescriptor[] AllDescriptors =
 	[
 		Reference3DDescriptor,
+		AnimationDescriptor,
 		DecalsDescriptor,
 		TilesheetsDescriptor,
 		IconsDescriptor,
@@ -353,6 +376,8 @@ public static class AssetWorkflowPromptBuilder
 				return $"Generate a detailed music generation AI prompt for a video game music track with this description: {description}. Output ONLY the prompt.";
 			case AssetWorkflowKinds.VoiceLines:
 				return BuildVoiceLinesRequest(description);
+			case AssetWorkflowKinds.Animation:
+				return $"Rewrite the requested creature or character motion as one vivid description of a short skeletal animation for a 3D game model. Requested motion: '{description}'. Describe which body parts move, in which direction, with what timing and repetitions, and state that the motion ends in the starting pose. Return only the rewritten motion description with no extra words.";
 			default:
 				return $"{EnhanceInstruction}\n\nPrompt: {description}";
 		}
@@ -392,7 +417,7 @@ public static class AssetWorkflowPromptBuilder
 	public static string ParseEnhancedPrompt(string workflowKind, string response, string fallback)
 	{
 		if (string.IsNullOrWhiteSpace(response)) return fallback;
-		if (workflowKind is not (AssetWorkflowKinds.SoundEffects or AssetWorkflowKinds.Music or AssetWorkflowKinds.VoiceLines))
+		if (workflowKind is not (AssetWorkflowKinds.SoundEffects or AssetWorkflowKinds.Music or AssetWorkflowKinds.VoiceLines or AssetWorkflowKinds.Animation))
 		{
 			string? jsonPrompt = ParseFluxPromptResponse(response);
 			if (!string.IsNullOrWhiteSpace(jsonPrompt)) return jsonPrompt.Trim();
@@ -419,6 +444,7 @@ public static class AssetWorkflowPromptBuilder
 			AssetWorkflowKinds.Skyboxes => "a panoramic skybox background",
 			AssetWorkflowKinds.Ribbons => "a horizontal particle ribbon trail texture",
 			AssetWorkflowKinds.Vfx => "a game visual effect texture",
+			AssetWorkflowKinds.Animation => "a skeletal animation motion",
 			_ => "a game asset"
 		};
 

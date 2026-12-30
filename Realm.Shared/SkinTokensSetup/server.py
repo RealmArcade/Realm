@@ -250,8 +250,11 @@ def align_mixamo_joint_indices(parents):
     return mapping
 
 
-def assign_joint_names(asset, detokenize_output):
+def assign_joint_names(asset, detokenize_output, creature_mode=False):
     predicted_names = detokenize_output.joint_names if detokenize_output is not None else None
+    if creature_mode and predicted_names:
+        asset.joint_names = list(predicted_names)
+        return
     if detokenize_output is not None and detokenize_output.parents is not None:
         parents = [int(parent) for parent in detokenize_output.parents]
         mapping = align_mixamo_joint_indices(parents)
@@ -344,7 +347,7 @@ def main():
             timing = _timing("predict", predict_start)
             asset = preds[0].asset
             assert asset is not None
-            assign_joint_names(asset, preds[0].detokenize_output)
+            assign_joint_names(asset, preds[0].detokenize_output, bool(params.get("creature_mode", False)))
 
             if bool(params.get("postprocess", False)):
                 from src.data.vertex_group import voxel_skin

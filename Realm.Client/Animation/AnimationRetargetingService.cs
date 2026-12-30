@@ -293,6 +293,14 @@ public static class AnimationRetargetingService
 		return null;
 	}
 
+	public static bool IsCompatibleRig(RealmAnimationData animData, Skeleton3D skeleton)
+	{
+		if (animData == null || skeleton == null) return false;
+		if (animData.RigKind != RealmAnimationRigKind.Creature) return true;
+		if (string.IsNullOrEmpty(animData.SkeletonSignature)) return true;
+		return RealmSkeletonSignature.Matches(animData.SkeletonSignature, RealmAnimationRigBuilder.ComputeSignature(skeleton));
+	}
+
 	public static GAnimation? RetargetAnimation(
 		RealmAnimationData animData,
 		Skeleton3D targetSkeleton,
@@ -300,11 +308,18 @@ public static class AnimationRetargetingService
 		string? animationName = null)
 	{
 		if (animData == null || targetSkeleton == null) return null;
+		if (!IsCompatibleRig(animData, targetSkeleton)) return null;
 
 		var godotAnim = CreateBaseAnimation(animData);
-		var boneMap = targetSkeleton.BuildSkeletonBoneMap();
 		string skelPathStr = GetSkeletonPathString(targetSkeleton, skeletonRelativePath);
 		bool isDeath = !string.IsNullOrEmpty(animationName) && animationName.StartsWith("Death", StringComparison.OrdinalIgnoreCase);
+
+		if (animData.RigKind != RealmAnimationRigKind.Humanoid || !RealmAnimationRigBuilder.IsHumanoidSkeleton(targetSkeleton))
+		{
+			return RetargetCreatureAnimation(godotAnim, animData, targetSkeleton, skelPathStr, isDeath) ? godotAnim : null;
+		}
+
+		var boneMap = targetSkeleton.BuildSkeletonBoneMap();
 		var retargeter = new HumanoidAnimationRetargeter(animData, targetSkeleton, boneMap);
 		float hipHeightRatio = retargeter.ComputeHipHeightRatio();
 		Vector3 hipRestOrigin = boneMap.TryGetValue(HumanoidBone.Hips, out int hipBoneIndex)
@@ -532,6 +547,195 @@ public static class AnimationRetargetingService
 		}
 	}
 
+	private static bool RetargetCreatureAnimation(GAnimation godotAnim, RealmAnimationData animData, Skeleton3D targetSkeleton, string skelPathStr, bool isDeath)
+	{
+		bool matchedAny = false;
+		var sourceRestByBone = new Dictionary<string, RealmAnimationBoneRestPose>(StringComparer.OrdinalIgnoreCase);
+		foreach (var restPose in animData.BoneRestPoses)
+		{
+			if (restPose != null && !string.IsNullOrEmpty(restPose.BoneName))
+			{
+				sourceRestByBone[restPose.BoneName] = restPose;
+			}
+		}
+
+		string rootBoneName = animData.RootBoneName;
+		if (string.IsNullOrEmpty(rootBoneName)) rootBoneName = RealmAnimationRigBuilder.MountRootBoneName(targetSkeleton);
+
+		foreach (var track in animData.Tracks)
+		{
+			if (track == null || string.IsNullOrEmpty(track.BoneName)) continue;
+
+			int targetBoneIndex = FindTargetBoneByName(targetSkeleton, track.BoneName);
+			if (targetBoneIndex < 0) continue;
+
+			string targetBoneName = targetSkeleton.GetBoneName(targetBoneIndex);
+			if (string.IsNullOrEmpty(targetBoneName)) continue;
+
+			NodePath boneTrackPath = new NodePath($"{skelPathStr}:{targetBoneName}");
+			Transform3D targetRest = targetSkeleton.GetBoneRest(targetBoneIndex);
+			sourceRestByBone.TryGetValue(track.BoneName, out var sourceRest);
+			bool isRootTrack = string.Equals(track.BoneName, rootBoneName, StringComparison.OrdinalIgnoreCase) || targetSkeleton.GetBoneParent(targetBoneIndex) < 0;
+
+			if (track.PositionKeys != null && track.PositionKeys.Length > 0)
+			{
+				ProcessGenericPositionTrack(godotAnim, track, boneTrackPath, targetRest, sourceRest, isRootTrack, isDeath, animData);
+				matchedAny = true;
+			}
+
+			if (track.RotationKeys != null && track.RotationKeys.Length > 0)
+			{
+				ProcessGenericRotationTrack(godotAnim, track, boneTrackPath, targetRest, sourceRest);
+				matchedAny = true;
+			}
+
+			if (track.ScaleKeys != null && track.ScaleKeys.Length > 0)
+			{
+				ProcessGenericScaleTrack(godotAnim, track, boneTrackPath, targetRest, sourceRest);
+				matchedAny = true;
+			}
+		}
+
+		return matchedAny;
+	}
+
+	private static int FindTargetBoneByName(Skeleton3D skeleton, string boneName)
+	{
+		int boneIndex = skeleton.FindBone(boneName);
+		if (boneIndex >= 0) return boneIndex;
+
+		int boneCount = skeleton.GetBoneCount();
+		for (int i = 0; i < boneCount; i++)
+		{
+			if (string.Equals(skeleton.GetBoneName(i), boneName, StringComparison.OrdinalIgnoreCase)) return i;
+		}
+
+		if (HumanoidBoneMapper.TryMapToCanonical(boneName, out HumanoidBone canonicalBone))
+		{
+			boneIndex = skeleton.FindBoneInSkeleton(canonicalBone);
+			if (boneIndex >= 0) return boneIndex;
+		}
+
+		return -1;
+	}
+
+	private static Vector3 GetSourceRestOrigin(RealmAnimationBoneRestPose? sourceRest, RealmKeyframeVector3 fallback)
+	{
+		return sourceRest != null ? new Vector3(sourceRest.PositionX, sourceRest.PositionY, sourceRest.PositionZ) : new Vector3(fallback.X, fallback.Y, fallback.Z);
+	}
+
+	private static Quaternion GetSourceRestRotation(RealmAnimationBoneRestPose? sourceRest)
+	{
+		if (sourceRest == null) return Quaternion.Identity;
+		var rotation = new Quaternion(sourceRest.RotationX, sourceRest.RotationY, sourceRest.RotationZ, sourceRest.RotationW);
+		return rotation.LengthSquared() > 0.0001f ? rotation.Normalized() : Quaternion.Identity;
+	}
+
+	private static Vector3 GetSourceRestScale(RealmAnimationBoneRestPose? sourceRest)
+	{
+		return sourceRest != null ? new Vector3(sourceRest.ScaleX, sourceRest.ScaleY, sourceRest.ScaleZ) : Vector3.One;
+	}
+
+	private static float ComputeBoneLengthRatio(Vector3 sourceRestOrigin, Vector3 targetRestOrigin)
+	{
+		float sourceLength = sourceRestOrigin.Length();
+		if (sourceLength <= 0.001f) return 1f;
+		float ratio = targetRestOrigin.Length() / sourceLength;
+		return Math.Clamp(ratio, 0.01f, 100f);
+	}
+
+	private static void ProcessGenericPositionTrack(
+		GAnimation godotAnim,
+		RealmAnimationBoneTrack track,
+		NodePath boneTrackPath,
+		Transform3D targetRest,
+		RealmAnimationBoneRestPose? sourceRest,
+		bool isRootTrack,
+		bool isDeath,
+		RealmAnimationData animData)
+	{
+		int trackIndex = godotAnim.AddTrack(GAnimation.TrackType.Position3D);
+		godotAnim.TrackSetPath(trackIndex, boneTrackPath);
+		godotAnim.TrackSetInterpolationType(trackIndex, GAnimation.InterpolationType.Linear);
+
+		var keys = track.PositionKeys;
+		var firstKey = keys[0];
+		var lastKey = keys[^1];
+		Vector3 targetOrigin = targetRest.Origin;
+		Vector3 sourceOrigin = GetSourceRestOrigin(sourceRest, firstKey);
+		float ratio = sourceRest != null ? ComputeBoneLengthRatio(sourceOrigin, targetOrigin) : 1f;
+		float driftX = isRootTrack && !isDeath && keys.Length > 1 ? lastKey.X - firstKey.X : 0f;
+		float driftZ = isRootTrack && !isDeath && keys.Length > 1 ? lastKey.Z - firstKey.Z : 0f;
+		float totalDuration = lastKey.Time - firstKey.Time;
+		if (totalDuration <= 0f && animData.Duration > 0f) totalDuration = animData.Duration;
+
+		foreach (var key in keys)
+		{
+			Vector3 local;
+			if (isRootTrack)
+			{
+				float progress = totalDuration > 0.0001f ? Math.Clamp((key.Time - firstKey.Time) / totalDuration, 0f, 1f) : 0f;
+				local = new Vector3(
+					(key.X - firstKey.X) - driftX * progress,
+					key.Y - firstKey.Y,
+					(key.Z - firstKey.Z) - driftZ * progress);
+			}
+			else
+			{
+				local = new Vector3(key.X - sourceOrigin.X, key.Y - sourceOrigin.Y, key.Z - sourceOrigin.Z);
+			}
+
+			godotAnim.PositionTrackInsertKey(trackIndex, key.Time, targetOrigin + local * ratio);
+		}
+	}
+
+	private static void ProcessGenericRotationTrack(
+		GAnimation godotAnim,
+		RealmAnimationBoneTrack track,
+		NodePath boneTrackPath,
+		Transform3D targetRest,
+		RealmAnimationBoneRestPose? sourceRest)
+	{
+		int trackIndex = godotAnim.AddTrack(GAnimation.TrackType.Rotation3D);
+		godotAnim.TrackSetPath(trackIndex, boneTrackPath);
+		godotAnim.TrackSetInterpolationType(trackIndex, GAnimation.InterpolationType.Linear);
+
+		Quaternion targetRestRotation = targetRest.Basis.GetRotationQuaternion().Normalized();
+		Quaternion calibration = targetRestRotation * GetSourceRestRotation(sourceRest).Inverse();
+
+		foreach (var key in track.RotationKeys)
+		{
+			var quat = new Quaternion(key.X, key.Y, key.Z, key.W);
+			quat = quat.LengthSquared() > 0.0001f ? quat.Normalized() : Quaternion.Identity;
+			godotAnim.RotationTrackInsertKey(trackIndex, key.Time, (calibration * quat).Normalized());
+		}
+	}
+
+	private static void ProcessGenericScaleTrack(
+		GAnimation godotAnim,
+		RealmAnimationBoneTrack track,
+		NodePath boneTrackPath,
+		Transform3D targetRest,
+		RealmAnimationBoneRestPose? sourceRest)
+	{
+		int trackIndex = godotAnim.AddTrack(GAnimation.TrackType.Scale3D);
+		godotAnim.TrackSetPath(trackIndex, boneTrackPath);
+		godotAnim.TrackSetInterpolationType(trackIndex, GAnimation.InterpolationType.Linear);
+
+		Vector3 targetScale = targetRest.Basis.Scale;
+		Vector3 sourceScale = GetSourceRestScale(sourceRest);
+
+		foreach (var key in track.ScaleKeys)
+		{
+			var scale = new Vector3(key.X, key.Y, key.Z);
+			Vector3 calibrated = new Vector3(
+				Mathf.Abs(sourceScale.X) > 0.0001f ? scale.X * targetScale.X / sourceScale.X : scale.X,
+				Mathf.Abs(sourceScale.Y) > 0.0001f ? scale.Y * targetScale.Y / sourceScale.Y : scale.Y,
+				Mathf.Abs(sourceScale.Z) > 0.0001f ? scale.Z * targetScale.Z / sourceScale.Z : scale.Z);
+			godotAnim.ScaleTrackInsertKey(trackIndex, key.Time, calibrated);
+		}
+	}
+
 	public static bool RetargetAndBind(
 		RealmAnimationData animData,
 		Node targetModel,
@@ -552,10 +756,17 @@ public static class AnimationRetargetingService
 			return false;
 		}
 
-		var validation = SkeletonValidator.Validate(targetModel);
+		var validation = SkeletonValidator.ValidateAny(targetModel);
 		if (!validation.IsValid)
 		{
 			errorMessage = validation.ErrorMessage;
+			return false;
+		}
+
+		Skeleton3D targetSkeleton = validation.Skeleton!;
+		if (!IsCompatibleRig(animData, targetSkeleton))
+		{
+			errorMessage = "Target skeleton structure does not match the animation rig.";
 			return false;
 		}
 
@@ -568,8 +779,8 @@ public static class AnimationRetargetingService
 
 		Node animMixerRoot = DetermineAnimMixerRoot(player, targetModel);
 
-		NodePath relativeSkelPath = animMixerRoot.GetPathTo(validation.Skeleton);
-		var godotAnim = RetargetAnimation(animData, validation.Skeleton, relativeSkelPath, animationName);
+		NodePath relativeSkelPath = animMixerRoot.GetPathTo(validation.Skeleton!);
+		var godotAnim = RetargetAnimation(animData, validation.Skeleton!, relativeSkelPath, animationName);
 		if (godotAnim == null)
 		{
 			errorMessage = "Failed to generate retargeted Godot Animation resource in RAM.";
@@ -640,7 +851,7 @@ public static class AnimationRetargetingService
 			return true;
 		}
 
-		var validation = SkeletonValidator.Validate(modelRoot);
+		var validation = SkeletonValidator.ValidateAny(modelRoot);
 		if (!validation.IsValid)
 		{
 			return false;
@@ -864,7 +1075,7 @@ public static class AnimationRetargetingService
 		{
 			if (scene == null || !GodotObject.IsInstanceValid(scene)) return false;
 
-			var validation = SkeletonValidator.Validate(scene);
+			var validation = SkeletonValidator.ValidateAny(scene);
 			if (!validation.IsValid) return false;
 
 			var idleData = GetIdleAnimationData(unitId);

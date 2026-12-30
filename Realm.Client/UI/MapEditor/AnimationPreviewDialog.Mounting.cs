@@ -97,6 +97,23 @@ public partial class AnimationPreviewDialog
 			AddBoneAnchor(skeleton, HumanoidBone.Head, "Head");
 			AddBoneAnchor(skeleton, HumanoidBone.LeftFoot, "LeftFoot");
 			AddBoneAnchor(skeleton, HumanoidBone.RightFoot, "RightFoot");
+
+			int boneCount = skeleton.GetBoneCount();
+			for (int i = 0; i < boneCount; i++)
+			{
+				string boneName = skeleton.GetBoneName(i);
+				if (string.IsNullOrWhiteSpace(boneName)) continue;
+				string normBoneSocket = boneName;
+				if (_socketAnchorNodes.ContainsKey(normBoneSocket)) continue;
+				var creatureBoneAttachment = new BoneAttachment3D
+				{
+					Name = $"PreviewBoneAttachment_{boneName}",
+					BoneName = boneName,
+					BoneIdx = i
+				};
+				skeleton.AddChild(creatureBoneAttachment);
+				_socketAnchorNodes[normBoneSocket] = creatureBoneAttachment;
+			}
 		}
 		else
 		{

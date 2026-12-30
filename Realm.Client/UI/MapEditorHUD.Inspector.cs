@@ -203,13 +203,18 @@ namespace Realm.Client.UI
 				Node modelRoot = selected;
 				if (selected is Unit3D uObj && uObj.ModelNode != null) modelRoot = uObj.ModelNode;
 
-				var validation = SkeletonValidator.Validate(modelRoot);
+				var validation = SkeletonValidator.ValidateAny(modelRoot);
 				if (_inspectorView.RigStatusContainer != null && _inspectorView.RigStatusLabel != null)
 				{
 					_inspectorView.RigStatusContainer.Visible = true;
-					if (validation.IsValid)
+					if (validation.IsValid && SkeletonValidator.Validate(modelRoot).IsValid)
 					{
 						LocalizedText.Set(_inspectorView.RigStatusLabel, "Rig: ✔ Compatible Humanoid");
+						_inspectorView.RigStatusLabel.AddThemeColorOverride("font_color", new Color(0.3f, 0.9f, 0.3f));
+					}
+					else if (validation.IsValid)
+					{
+						LocalizedText.Set(_inspectorView.RigStatusLabel, "Rig: ✔ Rigged Skeleton");
 						_inspectorView.RigStatusLabel.AddThemeColorOverride("font_color", new Color(0.3f, 0.9f, 0.3f));
 					}
 					else if (validation.Skeleton == null)

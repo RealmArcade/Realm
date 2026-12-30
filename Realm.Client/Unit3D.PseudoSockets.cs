@@ -396,6 +396,14 @@ public partial class Unit3D
 			return true;
 		}
 
+		var creatureSkeleton = FindSkeleton(parentModel);
+		int creatureBoneIdx = FindBoneIndexByName(creatureSkeleton, socketId);
+		if (creatureSkeleton != null && creatureBoneIdx >= 0)
+		{
+			position = creatureSkeleton.GlobalTransform * creatureSkeleton.GetBoneGlobalPose(creatureBoneIdx).Origin;
+			return true;
+		}
+
 		Node3D visual = GetVisualModelNode();
 		if (!PseudoSocketCache.TryGetSocket(visual, ModelPath, GetAuthorPseudoSockets(), GetRealSocketIds(), socketId, out var socketPoint)) return false;
 

@@ -51,6 +51,20 @@ public partial class Unit3D
 		_currentRightAttachmentId = null;
 		_currentLeftAttachmentId = null;
 
+		foreach (var kvp in _customBoneAttachments)
+		{
+			if (kvp.Value != null && GodotObject.IsInstanceValid(kvp.Value))
+			{
+				foreach (Node child in kvp.Value.GetChildren())
+				{
+					kvp.Value.RemoveChild(child);
+					child.QueueFree();
+				}
+			}
+		}
+
+		_currentCustomBoneAttachmentIds.Clear();
+
 		foreach (var kvp in _pseudoSockets)
 		{
 			if (kvp.Value != null && GodotObject.IsInstanceValid(kvp.Value))
@@ -126,7 +140,7 @@ public partial class Unit3D
 		ApplyPseudoSocketAttachmentList("center", atts.center);
 		ApplyPseudoSocketAttachmentList("overhead", atts.overhead);
 		ApplyPseudoSocketAttachmentList("pivot", atts.pivot);
-		ApplyCustomPseudoSocketAttachmentLists(atts);
+		ApplyRiggedCustomSocketAttachmentLists(atts);
 	}
 
 

@@ -278,6 +278,32 @@ public static unsafe class UnitIdScriptExtensions
 	public void SetAnimation(string animationName) => GameAPI.Current.SetUnitAnimation(unitId, animationName);
 
 	/// <summary>
+	/// Plays a named clip on a weighted layer over the unit's current animation so several clips can run at the same time.
+	/// </summary>
+	/// <param name="layerName">The layer that identifies the clip.</param>
+	/// <param name="animationName">The animation clip name. Empty clears the layer.</param>
+	/// <param name="weight">The blend weight of the layer in the range [0, 1].</param>
+	public void SetAnimationLayer(string layerName, string animationName, float weight) => GameAPI.Current.SetUnitAnimationLayer(unitId, layerName, animationName, weight);
+
+	/// <summary>
+	/// Removes one animation layer from the unit.
+	/// </summary>
+	/// <param name="layerName">The layer to remove.</param>
+	public void ClearAnimationLayer(string layerName) => GameAPI.Current.ClearUnitAnimationLayer(unitId, layerName);
+
+	/// <summary>
+	/// Removes every animation layer from the unit.
+	/// </summary>
+	public void ClearAnimationLayers() => GameAPI.Current.ClearUnitAnimationLayers(unitId);
+
+	/// <summary>
+	/// Attaches or removes an object or VFX on a named skeleton bone socket of the unit's rigged model.
+	/// </summary>
+	/// <param name="socket">The bone socket name as authored on the model.</param>
+	/// <param name="attachmentId">The attachment identifier or model filename, or null/empty to clear the socket attachment.</param>
+	public void SetSocketAttachment(string socket, string? attachmentId) => GameAPI.Current.SetUnitSocketAttachment(unitId, socket, attachmentId);
+
+	/// <summary>
 	/// Sets whether the unit is immune to spell effects and magic abilities.
 	/// </summary>
 	/// <param name="immune">True for spell immunity; otherwise false.</param>

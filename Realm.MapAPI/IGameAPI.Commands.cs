@@ -95,6 +95,37 @@ public partial interface IGameAPI
 	void SetUnitHandAttachment(UnitId unit, string hand, string? attachmentId);
 
 	/// <summary>
+	/// Attaches or removes a 3D model object or VFX on a named skeleton bone socket of the unit's rigged model.
+	/// Works for humanoid and creature rigs alike.
+	/// </summary>
+	/// <param name="unit">The target unit.</param>
+	/// <param name="socket">The bone socket name as authored on the model, such as a hand bone or a creature bone.</param>
+	/// <param name="attachmentId">The attachment identifier or model filename, or null/empty to clear the socket attachment.</param>
+	void SetUnitSocketAttachment(UnitId unit, string socket, string? attachmentId);
+
+	/// <summary>
+	/// Plays a named clip on a weighted layer over the unit's current animation so several clips can run at the same time.
+	/// </summary>
+	/// <param name="unit">The unit to animate.</param>
+	/// <param name="layerName">The layer that identifies the clip, such as "Wings" or "Tail". Calling again with the same layer replaces it.</param>
+	/// <param name="animationName">The animation clip name, which must target the unit's skeleton structure. Empty clears the layer.</param>
+	/// <param name="weight">The blend weight of the layer in the range [0, 1].</param>
+	void SetUnitAnimationLayer(UnitId unit, string layerName, string animationName, float weight);
+
+	/// <summary>
+	/// Removes one animation layer from the unit and returns the remaining layers to normal blending.
+	/// </summary>
+	/// <param name="unit">The target unit.</param>
+	/// <param name="layerName">The layer to remove.</param>
+	void ClearUnitAnimationLayer(UnitId unit, string layerName);
+
+	/// <summary>
+	/// Removes every animation layer from the unit and returns its animation player to single-clip playback.
+	/// </summary>
+	/// <param name="unit">The target unit.</param>
+	void ClearUnitAnimationLayers(UnitId unit);
+
+	/// <summary>
 	/// Orders the unit to move to a world position without attacking along the way.
 	/// Generic alias for <see cref="IssueMoveOrder(UnitId, Vector3)"/>.
 	/// </summary>

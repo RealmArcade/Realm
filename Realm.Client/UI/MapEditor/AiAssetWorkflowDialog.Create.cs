@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Godot;
+using Realm.Client.Animation;
 using Realm.Client.Services;
 using Realm.Client.Utils;
 using Realm.Shared;
 using Realm.Shared.Generation;
+using Realm.Shared.Animation;
 using Realm.Shared.Generation.Workflows;
 using Realm.Shared.ModelOptimization;
 
@@ -139,6 +141,7 @@ public partial class AiAssetWorkflowDialog
 		if (_teamColorContainer != null) _teamColorContainer.Visible = usesTeamColorMask;
 		if (_colorPickerRow != null) _colorPickerRow.Visible = usesTeamColorMask && _chkTeamColorMask != null && _chkTeamColorMask.ButtonPressed;
 		if (_chkRiggedHumanoid != null) _chkRiggedHumanoid.Visible = isCharacter;
+		if (_optRigMode != null) _optRigMode.Visible = isCharacter && _chkRiggedHumanoid != null && _chkRiggedHumanoid.ButtonPressed;
 		if (_riggedColumn != null) _riggedColumn.Visible = isCharacter;
 		if (_optionsCard != null) _optionsCard.Visible = promptMode || usesStyle || usesTeamColorMask || isCharacter;
 	}
@@ -244,8 +247,21 @@ public partial class AiAssetWorkflowDialog
 
 	private void OnRiggedHumanoidToggled(bool pressed)
 	{
+		if (_optRigMode != null) _optRigMode.Visible = pressed;
 		UpdatePipelinePreview();
 		UpdateEstimateLabels();
+	}
+
+	private void OnRigModeSelected(long index)
+	{
+		UpdatePipelinePreview();
+		UpdateEstimateLabels();
+	}
+
+	private string GetSelectedRigMode()
+	{
+		if (_selectedAssetKind != ReferenceAssetKind.Character || _chkRiggedHumanoid == null || !_chkRiggedHumanoid.ButtonPressed) return "None";
+		return _optRigMode != null && _optRigMode.Selected == 1 ? "Creature" : "Humanoid";
 	}
 
 	private void OnMaskColorPickerChanged(Color color)
@@ -439,9 +455,14 @@ public partial class AiAssetWorkflowDialog
 			_inputMode == 1 ? TranslationServer.Translate("Source image") : TranslationServer.Translate("Reference image"),
 			TranslationServer.Translate("3D model")
 		};
-		if (_selectedAssetKind == ReferenceAssetKind.Character && _chkRiggedHumanoid != null && _chkRiggedHumanoid.ButtonPressed)
+		string rigMode = GetSelectedRigMode();
+		if (rigMode == "Humanoid")
 		{
 			parts.Add(TranslationServer.Translate("Rigged humanoid"));
+		}
+		else if (rigMode == "Creature")
+		{
+			parts.Add(TranslationServer.Translate("Rigged creature"));
 		}
 		if (_selectedAssetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building && _chkTeamColorMask != null && _chkTeamColorMask.ButtonPressed)
 		{
@@ -585,7 +606,8 @@ public partial class AiAssetWorkflowDialog
 			}
 			AutoDetectMaskColorFromSourceImage(sourcePath);
 		}
-		bool riggedHumanoid = isCharacter && _chkRiggedHumanoid.ButtonPressed;
+		string rigMode = GetSelectedRigMode();
+		bool riggedHumanoid = rigMode == "Humanoid";
 		bool applyPlayerColor = usesTeamColorMask && _chkTeamColorMask.ButtonPressed;
 		string maskColor = GetSelectedMaskColorHex();
 		string requestedName = _txtFinalizeAssetName.Text.Trim();
@@ -629,7 +651,8 @@ public partial class AiAssetWorkflowDialog
 			ReferenceImageSize,
 			ReferenceImageSize,
 			WorkflowJobPriority.Foreground,
-			promptOptionSelections: promptOptionSelections);
+			promptOptionSelections: promptOptionSelections,
+			rigMode: rigMode);
 		if (string.IsNullOrEmpty(itemId))
 		{
 			SetPromptStatus(TranslationServer.Translate("Could not queue the workflow."), isError: true);
@@ -649,7 +672,111 @@ public partial class AiAssetWorkflowDialog
 		if (!AssetWorkflowDefinitions.TryGet(_selectedWorkflowKind, out AssetWorkflowDescriptor descriptor)) return;
 		_txtGenericSubject.PlaceholderText = GetGenericHelperText(_selectedWorkflowKind);
 		_genericVfxOrientationRow.Visible = descriptor.SupportsVfxOrientation;
+		_genericAnimationMeshRow.Visible = descriptor.IsAnimationWorkflow;
+		if (descriptor.IsAnimationWorkflow)
+		{
+			RefreshAnimationMeshOptions();
+		}
 		UpdateVramUi();
+	}
+
+	private void RefreshAnimationMeshOptions()
+	{
+		if (_optGenericAnimationMesh == null) return;
+		_optGenericAnimationMesh.Clear();
+		_animationMeshPaths.Clear();
+		string workspacePath = MapWorkspaceService.GetActiveWorkspacePath();
+		if (!string.IsNullOrWhiteSpace(workspacePath))
+		{
+			string assetsDirectory = Path.Combine(workspacePath, "Assets");
+			if (Directory.Exists(assetsDirectory))
+			{
+				try
+				{
+					foreach (string filePath in Directory.EnumerateFiles(assetsDirectory, "*.rmesh", SearchOption.AllDirectories).OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
+					{
+						_animationMeshPaths.Add(filePath);
+						string relativePath = Path.GetRelativePath(assetsDirectory, filePath).Replace('\\', '/');
+						_optGenericAnimationMesh.AddItem(relativePath, _animationMeshPaths.Count - 1);
+					}
+				}
+				catch (Exception ex)
+				{
+					GameLog.LogError($"[AiAssetWorkflowDialog] Could not scan rigged meshes: {ex.Message}");
+				}
+			}
+		}
+		if (_animationMeshPaths.Count == 0)
+		{
+			_selectedAnimationMeshPath = string.Empty;
+			_optGenericAnimationMesh.AddItem(TranslationServer.Translate("No .rmesh models found in this map"), 0);
+			_optGenericAnimationMesh.Disabled = true;
+			return;
+		}
+		_optGenericAnimationMesh.Disabled = false;
+		int selectedIndex = 0;
+		if (!string.IsNullOrEmpty(_selectedAnimationMeshPath))
+		{
+			int existingIndex = _animationMeshPaths.FindIndex(path => string.Equals(path, _selectedAnimationMeshPath, StringComparison.OrdinalIgnoreCase));
+			if (existingIndex >= 0) selectedIndex = existingIndex;
+		}
+		_optGenericAnimationMesh.Selected = selectedIndex;
+		_selectedAnimationMeshPath = _animationMeshPaths[selectedIndex];
+	}
+
+	private void OnAnimationMeshSelected(long index)
+	{
+		if (index < 0 || index >= _animationMeshPaths.Count) return;
+		_selectedAnimationMeshPath = _animationMeshPaths[(int)index];
+	}
+
+	private void OnGenericAnimationPreviewPressed()
+	{
+		if (!AssetWorkflowDefinitions.TryGet(_selectedWorkflowKind, out AssetWorkflowDescriptor descriptor) || !descriptor.IsAnimationWorkflow) return;
+		if (string.IsNullOrWhiteSpace(_selectedAnimationMeshPath) || !File.Exists(_selectedAnimationMeshPath))
+		{
+			SetGenericPromptStatus(TranslationServer.Translate("Select a reference .rmesh first."), isError: true);
+			return;
+		}
+		string? ranimPath = ResolvePreviewRanimPath();
+		if (string.IsNullOrWhiteSpace(ranimPath) || !File.Exists(ranimPath))
+		{
+			SetGenericPromptStatus(TranslationServer.Translate("No animation result is ready to preview."), isError: true);
+			return;
+		}
+		Hud?.OpenAnimationPreviewDialogForModelPathAndRanim(_selectedAnimationMeshPath, ranimPath);
+	}
+
+	private string? ResolvePreviewRanimPath()
+	{
+		AssetWorkflowItem? item = _selectedQueueItemId != null ? AssetWorkflowQueueStore.GetItem(_selectedQueueItemId) : null;
+		WorkflowVersion? finalized = item?.Versions.LastOrDefault(version => string.Equals(version.Stage, AssetWorkflowService.FinalizeStage, StringComparison.Ordinal)
+			&& version.OutputPath.EndsWith(".ranim", StringComparison.OrdinalIgnoreCase)
+			&& File.Exists(version.OutputPath));
+		if (finalized != null) return finalized.OutputPath;
+		if (string.IsNullOrWhiteSpace(_latestGenericOutputPath) || !File.Exists(_latestGenericOutputPath)) return null;
+		if (_latestGenericOutputPath.EndsWith(".ranim", StringComparison.OrdinalIgnoreCase)) return _latestGenericOutputPath;
+		var extracted = MixamoAnimationImporter.ExtractAnimationsFromGlb(_latestGenericOutputPath);
+		if (extracted.Count == 0) return null;
+		string clipName = item?.Versions.LastOrDefault(version => string.Equals(version.Stage, AssetWorkflowService.AnimationMotionStage, StringComparison.Ordinal))?.Metadata.TryGetValue("ClipName", out string? storedClip) == true ? storedClip! : string.Empty;
+		bool found = false;
+		(string AnimationName, RealmAnimationData Data) chosen = default;
+		if (!string.IsNullOrWhiteSpace(clipName))
+		{
+			foreach (var candidate in extracted)
+			{
+				if (candidate.AnimationName.Equals(clipName, StringComparison.OrdinalIgnoreCase))
+				{
+					chosen = candidate;
+					found = true;
+					break;
+				}
+			}
+		}
+		if (!found) chosen = extracted[0];
+		string tempPath = Path.Combine(Path.GetTempPath(), $"realm_anim_preview_{Guid.NewGuid():N}.ranim");
+		RealmAnimationSerializer.SaveToFile(tempPath, chosen.Data);
+		return tempPath;
 	}
 
 	private static string GetGenericHelperText(string workflowKind)
@@ -666,6 +793,7 @@ public partial class AiAssetWorkflowDialog
 			AssetWorkflowKinds.SoundEffects => TranslationServer.Translate("Describe the sound effect, such as a heavy sword clang. A short audio clip is generated and you can play it here before adding it to the library."),
 			AssetWorkflowKinds.Music => TranslationServer.Translate("Describe the music track, such as a slow heroic battle theme with drums. The track is generated and you can play it here before adding it to the library."),
 			AssetWorkflowKinds.VoiceLines => TranslationServer.Translate("Describe the character and the line to speak, such as an old wizard greeting the player. Voice lines are generated and you can play them here before adding them to the library."),
+			AssetWorkflowKinds.Animation => TranslationServer.Translate("Pick the reference .rmesh whose skeleton should act, then describe the motion, such as flap wings twice or wag the tail. The motion is generated, finalized as a .ranim, and can be previewed on the model."),
 			_ => TranslationServer.Translate("Describe the asset to generate, then add it to the asset library.")
 		};
 	}
@@ -709,7 +837,23 @@ public partial class AiAssetWorkflowDialog
 		string requestedName = _txtGenericAssetName.Text.Trim();
 		if (requestedName.Length == 0) requestedName = subject;
 		string cleanAssetName = AssetFinalizeService.NormalizeAssetName(requestedName, Guid.NewGuid().ToString("N"));
-		string itemId = AssetWorkflowService.QueueGenericWorkflow(descriptor.Kind, subject, variant, workspacePath, mapName, WorkflowJobPriority.Foreground, assetName: cleanAssetName);
+		string itemId;
+		if (descriptor.IsAnimationWorkflow)
+		{
+			string meshPath = _selectedAnimationMeshPath;
+			if (string.IsNullOrWhiteSpace(meshPath) || !File.Exists(meshPath))
+			{
+				SetGenericPromptStatus(TranslationServer.Translate("Select a reference .rmesh first."), isError: true);
+				return;
+			}
+			string previewMeshPath = meshPath;
+			Action<string> onAnimationImported = fileName => Callable.From(() => OnAnimationFinalized(fileName, previewMeshPath)).CallDeferred();
+			itemId = AssetWorkflowService.QueueAnimationWorkflow(workspacePath, mapName, meshPath, subject, cleanAssetName, onAnimationImported, WorkflowJobPriority.Foreground);
+		}
+		else
+		{
+			itemId = AssetWorkflowService.QueueGenericWorkflow(descriptor.Kind, subject, variant, workspacePath, mapName, WorkflowJobPriority.Foreground, assetName: cleanAssetName);
+		}
 		if (string.IsNullOrEmpty(itemId))
 		{
 			SetGenericPromptStatus(TranslationServer.Translate("Could not queue the workflow."), isError: true);
@@ -722,6 +866,20 @@ public partial class AiAssetWorkflowDialog
 		SetGenericPromptStatus(TranslationServer.Translate("Queued generation."));
 		ShowToast(TranslationServer.Translate("Queued generation."));
 		RefreshRuntimeState();
+	}
+
+	private void OnAnimationFinalized(string fileName, string meshPath)
+	{
+		string message = string.Format(TranslationServer.Translate("Animation ready: {0}"), fileName);
+		SetGenericPromptStatus(message);
+		ShowToast(message);
+		string workspacePath = MapWorkspaceService.GetActiveWorkspacePath();
+		if (string.IsNullOrWhiteSpace(workspacePath) || !File.Exists(meshPath)) return;
+		string animPath = Path.Combine(workspacePath, "Assets", "animations", fileName);
+		if (File.Exists(animPath))
+		{
+			Hud?.OpenAnimationPreviewDialogForModelPathAndRanim(meshPath, animPath);
+		}
 	}
 
 	private void OnNoiseTextureSaved(string savedPath)

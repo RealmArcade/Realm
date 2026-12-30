@@ -10,5 +10,6 @@ public class GlbAutoRiggerOptions
 	public double RepetitionPenalty { get; set; } = 2.0;
 	public bool UseSkeleton { get; set; } = false;
 	public bool Postprocess { get; set; } = false;
+	public bool CreatureMode { get; set; } = false;
 	public Action<string>? LogCallback { get; set; }
 }

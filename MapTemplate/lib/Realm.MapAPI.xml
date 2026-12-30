@@ -1453,6 +1453,37 @@
             <param name="hand">The target hand ("RightHand" or "LeftHand").</param>
             <param name="attachmentId">The attachment identifier or model filename, or null/empty to clear the hand attachment.</param>
         </member>
+        <member name="M:Realm.MapAPI.IGameAPI.SetUnitSocketAttachment(Realm.Ecs.UnitId,System.String,System.String)">
+            <summary>
+            Attaches or removes a 3D model object or VFX on a named skeleton bone socket of the unit's rigged model.
+            Works for humanoid and creature rigs alike.
+            </summary>
+            <param name="unit">The target unit.</param>
+            <param name="socket">The bone socket name as authored on the model, such as a hand bone or a creature bone.</param>
+            <param name="attachmentId">The attachment identifier or model filename, or null/empty to clear the socket attachment.</param>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.SetUnitAnimationLayer(Realm.Ecs.UnitId,System.String,System.String,System.Single)">
+            <summary>
+            Plays a named clip on a weighted layer over the unit's current animation so several clips can run at the same time.
+            </summary>
+            <param name="unit">The unit to animate.</param>
+            <param name="layerName">The layer that identifies the clip, such as "Wings" or "Tail". Calling again with the same layer replaces it.</param>
+            <param name="animationName">The animation clip name, which must target the unit's skeleton structure. Empty clears the layer.</param>
+            <param name="weight">The blend weight of the layer in the range [0, 1].</param>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.ClearUnitAnimationLayer(Realm.Ecs.UnitId,System.String)">
+            <summary>
+            Removes one animation layer from the unit and returns the remaining layers to normal blending.
+            </summary>
+            <param name="unit">The target unit.</param>
+            <param name="layerName">The layer to remove.</param>
+        </member>
+        <member name="M:Realm.MapAPI.IGameAPI.ClearUnitAnimationLayers(Realm.Ecs.UnitId)">
+            <summary>
+            Removes every animation layer from the unit and returns its animation player to single-clip playback.
+            </summary>
+            <param name="unit">The target unit.</param>
+        </member>
         <member name="M:Realm.MapAPI.IGameAPI.MoveUnit(Realm.Ecs.UnitId,System.Numerics.Vector3)">
             <summary>
             Orders the unit to move to a world position without attacking along the way.
@@ -6102,6 +6133,18 @@
         <member name="M:Realm.MapAPI.UnitIdScriptExtensions.SetAnimation(Realm.Ecs.UnitId,System.String)">
             <inheritdoc cref="M:Realm.MapAPI.UnitIdScriptExtensions.&lt;G&gt;$A8628E50ED1168F4F3C0EE102E85FD56.SetAnimation(System.String)"/>
         </member>
+        <member name="M:Realm.MapAPI.UnitIdScriptExtensions.SetAnimationLayer(Realm.Ecs.UnitId,System.String,System.String,System.Single)">
+            <inheritdoc cref="M:Realm.MapAPI.UnitIdScriptExtensions.&lt;G&gt;$A8628E50ED1168F4F3C0EE102E85FD56.SetAnimationLayer(System.String,System.String,System.Single)"/>
+        </member>
+        <member name="M:Realm.MapAPI.UnitIdScriptExtensions.ClearAnimationLayer(Realm.Ecs.UnitId,System.String)">
+            <inheritdoc cref="M:Realm.MapAPI.UnitIdScriptExtensions.&lt;G&gt;$A8628E50ED1168F4F3C0EE102E85FD56.ClearAnimationLayer(System.String)"/>
+        </member>
+        <member name="M:Realm.MapAPI.UnitIdScriptExtensions.ClearAnimationLayers(Realm.Ecs.UnitId)">
+            <inheritdoc cref="M:Realm.MapAPI.UnitIdScriptExtensions.&lt;G&gt;$A8628E50ED1168F4F3C0EE102E85FD56.ClearAnimationLayers"/>
+        </member>
+        <member name="M:Realm.MapAPI.UnitIdScriptExtensions.SetSocketAttachment(Realm.Ecs.UnitId,System.String,System.String)">
+            <inheritdoc cref="M:Realm.MapAPI.UnitIdScriptExtensions.&lt;G&gt;$A8628E50ED1168F4F3C0EE102E85FD56.SetSocketAttachment(System.String,System.String)"/>
+        </member>
         <member name="M:Realm.MapAPI.UnitIdScriptExtensions.SetSpellImmune(Realm.Ecs.UnitId,System.Boolean)">
             <inheritdoc cref="M:Realm.MapAPI.UnitIdScriptExtensions.&lt;G&gt;$A8628E50ED1168F4F3C0EE102E85FD56.SetSpellImmune(System.Boolean)"/>
         </member>
@@ -6371,6 +6414,32 @@
             Plays the specified skeletal or state animation on the unit model.
             </summary>
             <param name="animationName">The animation clip name.</param>
+        </member>
+        <member name="M:Realm.MapAPI.UnitIdScriptExtensions.&lt;G&gt;$A8628E50ED1168F4F3C0EE102E85FD56.SetAnimationLayer(System.String,System.String,System.Single)">
+            <summary>
+            Plays a named clip on a weighted layer over the unit's current animation so several clips can run at the same time.
+            </summary>
+            <param name="layerName">The layer that identifies the clip.</param>
+            <param name="animationName">The animation clip name. Empty clears the layer.</param>
+            <param name="weight">The blend weight of the layer in the range [0, 1].</param>
+        </member>
+        <member name="M:Realm.MapAPI.UnitIdScriptExtensions.&lt;G&gt;$A8628E50ED1168F4F3C0EE102E85FD56.ClearAnimationLayer(System.String)">
+            <summary>
+            Removes one animation layer from the unit.
+            </summary>
+            <param name="layerName">The layer to remove.</param>
+        </member>
+        <member name="M:Realm.MapAPI.UnitIdScriptExtensions.&lt;G&gt;$A8628E50ED1168F4F3C0EE102E85FD56.ClearAnimationLayers">
+            <summary>
+            Removes every animation layer from the unit.
+            </summary>
+        </member>
+        <member name="M:Realm.MapAPI.UnitIdScriptExtensions.&lt;G&gt;$A8628E50ED1168F4F3C0EE102E85FD56.SetSocketAttachment(System.String,System.String)">
+            <summary>
+            Attaches or removes an object or VFX on a named skeleton bone socket of the unit's rigged model.
+            </summary>
+            <param name="socket">The bone socket name as authored on the model.</param>
+            <param name="attachmentId">The attachment identifier or model filename, or null/empty to clear the socket attachment.</param>
         </member>
         <member name="M:Realm.MapAPI.UnitIdScriptExtensions.&lt;G&gt;$A8628E50ED1168F4F3C0EE102E85FD56.SetSpellImmune(System.Boolean)">
             <summary>

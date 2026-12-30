@@ -19,6 +19,16 @@ public static class GlbAutoRigger
 		}
 	}
 
+	public static GlbAutoRiggerResult RigCreature(
+		string inputPath,
+		string outputPath,
+		GlbAutoRiggerOptions? options = null)
+	{
+		options ??= new GlbAutoRiggerOptions();
+		options.CreatureMode = true;
+		return RigHumanoid(inputPath, outputPath, options);
+	}
+
 	public static GlbAutoRiggerResult RigHumanoid(
 		string inputPath,
 		string outputPath,
@@ -211,6 +221,7 @@ public static class GlbAutoRigger
 			["repetition_penalty"] = options.RepetitionPenalty,
 			["use_skeleton"] = options.UseSkeleton,
 			["postprocess"] = options.Postprocess,
+			["creature_mode"] = options.CreatureMode,
 			["transfer_target"] = rigSourcePath
 		};
 
@@ -224,6 +235,7 @@ public static class GlbAutoRigger
 		log($"  repetition_penalty: {options.RepetitionPenalty}");
 		log($"  use_skeleton:       {options.UseSkeleton}");
 		log($"  postprocess:        {options.Postprocess}");
+		log($"  creature_mode:      {options.CreatureMode}");
 
 		var psi = GenerationProcess.CreateInfo(SkinTokensSetup.PythonExePath, SkinTokensSetup.RepoDir);
 		psi.Environment["PYTHONUNBUFFERED"] = "1";

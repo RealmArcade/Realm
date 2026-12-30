@@ -646,6 +646,23 @@ public partial class AiAssetWorkflowDialog
 	private void UpdateGenericPreview(AssetWorkflowDescriptor descriptor)
 	{
 		bool hasOutput = !string.IsNullOrWhiteSpace(_latestGenericOutputPath) && File.Exists(_latestGenericOutputPath);
+		if (_btnGenericAnimationPreview != null)
+		{
+			_btnGenericAnimationPreview.Visible = descriptor.IsAnimationWorkflow;
+			_btnGenericAnimationPreview.Disabled = !hasOutput;
+		}
+		if (descriptor.IsAnimationWorkflow)
+		{
+			_genericPreview.Visible = false;
+			_genericPreview.Texture = null;
+			_genericAudioPanel.Visible = false;
+			ResetGenericAudio();
+			_genericPreviewEmpty.Visible = true;
+			_genericPreviewEmpty.Text = hasOutput
+				? TranslationServer.Translate("Animation ready. Use Preview Animation to preview it on the reference model.")
+				: (_genericOutputCount > 0 ? TranslationServer.Translate("Select a result to preview it.") : TranslationServer.Translate("No results yet. Generate an asset to see it here."));
+			return;
+		}
 		_genericPreviewEmpty.Visible = !hasOutput;
 		_genericPreviewEmpty.Text = _genericOutputCount > 0
 			? TranslationServer.Translate("Select a result to preview it.")

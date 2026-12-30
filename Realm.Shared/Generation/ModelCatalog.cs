@@ -96,6 +96,36 @@ public static class ModelCatalog
 		"comfyui/empty_pos_4b.pt",
 		"empty_pos_4b.pt");
 
+	public static readonly HuggingFaceFile Ltx25Transformer = new(
+		"Lightricks/LTX-2.5",
+		"69ecadd4932572caf956135d41cbcdbd697aa442",
+		"diffusion_models/ltx-2.5-22b-distilled-transformer-nvfp4.safetensors",
+		"ltx-2.5-22b-distilled-transformer-nvfp4.safetensors");
+
+	public static readonly HuggingFaceFile Ltx25VideoVae = new(
+		"Lightricks/LTX-2.5",
+		"69ecadd4932572caf956135d41cbcdbd697aa442",
+		"vae/ltx-2.5-video-vae-bf16.safetensors",
+		"ltx-2.5-video-vae-bf16.safetensors");
+
+	public static readonly HuggingFaceFile Ltx25AudioVae = new(
+		"Lightricks/LTX-2.5",
+		"69ecadd4932572caf956135d41cbcdbd697aa442",
+		"vae/ltx-2.5-audio-vae-bf16.safetensors",
+		"ltx-2.5-audio-vae-bf16.safetensors");
+
+	public static readonly HuggingFaceFile Ltx25TextEncoder = new(
+		"Lightricks/LTX-2.5",
+		"69ecadd4932572caf956135d41cbcdbd697aa442",
+		"text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors",
+		"gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors");
+
+	public static readonly HuggingFaceFile Qwen38TextEncoder = new(
+		"Comfy-Org/Qwen3.8-27B",
+		"a5cd28c6adbf5e84d2367db27ce7ca8ba136b003",
+		"text_encoders/qwen3.8_27b_w4a8.safetensors",
+		"qwen3.8_27b_w4a8.safetensors");
+
 	public const string SuperMatBaseDirectoryId = "supermat-sd21";
 
 	public static readonly HuggingFaceFile SuperMatCheckpoint = new(

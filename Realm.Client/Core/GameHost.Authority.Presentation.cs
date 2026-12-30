@@ -265,6 +265,22 @@ public partial class GameHost
 				PresentUnitHandAttachment(message);
 				break;
 
+			case PresentationKind.UnitSocketAttachmentSet:
+				PresentUnitSocketAttachment(message);
+				break;
+
+			case PresentationKind.UnitAnimationLayerSet:
+				PresentUnitAnimationLayer(message);
+				break;
+
+			case PresentationKind.UnitAnimationLayerCleared:
+				PresentUnitAnimationLayerCleared(message);
+				break;
+
+			case PresentationKind.UnitAnimationLayersCleared:
+				PresentUnitAnimationLayersCleared(message);
+				break;
+
 			case PresentationKind.UnitMeshImpulse:
 				PresentUnitImpulse(message);
 				break;

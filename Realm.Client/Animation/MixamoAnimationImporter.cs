@@ -35,7 +35,8 @@ public static class MixamoAnimationImporter
 				? Path.GetFileNameWithoutExtension(originalFileName)
 				: Path.GetFileNameWithoutExtension(filePath);
 
-			ExtractAnimationsFromPlayers(players, fileBaseName, result);
+			Skeleton3D? skeleton = SkeletonValidator.FindSkeleton(rootNode);
+			ExtractAnimationsFromPlayers(players, fileBaseName, result, skeleton);
 		}
 		finally
 		{
@@ -69,7 +70,7 @@ public static class MixamoAnimationImporter
 		}
 	}
 
-	private static void ExtractAnimationsFromPlayers(List<AnimationPlayer> players, string fileBaseName, List<(string AnimationName, RealmAnimationData Data)> result)
+	private static void ExtractAnimationsFromPlayers(List<AnimationPlayer> players, string fileBaseName, List<(string AnimationName, RealmAnimationData Data)> result, Skeleton3D? skeleton)
 	{
 		foreach (var player in players)
 		{
@@ -80,7 +81,7 @@ public static class MixamoAnimationImporter
 				if (godotAnim == null) continue;
 
 				string sanitizedName = SanitizeAnimationName(animName.ToString(), fileBaseName, animList.Length);
-				var animData = ConvertGodotAnimationToRealm(godotAnim, sanitizedName);
+				var animData = ConvertGodotAnimationToRealm(godotAnim, sanitizedName, skeleton);
 				if (animData != null && animData.Tracks.Length > 0)
 				{
 					result.Add((sanitizedName, animData));
@@ -144,11 +145,17 @@ public static class MixamoAnimationImporter
 
 	public static RealmAnimationData? ConvertGodotAnimationToRealm(GAnimation godotAnim, string animationName)
 	{
+		return ConvertGodotAnimationToRealm(godotAnim, animationName, null);
+	}
+
+	public static RealmAnimationData? ConvertGodotAnimationToRealm(GAnimation godotAnim, string animationName, Skeleton3D? skeleton)
+	{
 		if (godotAnim == null) return null;
 
+		bool canonicalizeHumanoid = skeleton == null || RealmAnimationRigBuilder.IsHumanoidSkeleton(skeleton);
 		var data = new RealmAnimationData
 		{
-			FormatVersion = 1,
+			FormatVersion = 2,
 			Name = animationName,
 			Duration = (float)godotAnim.Length,
 			FrameRate = godotAnim.Step > 0 ? (float)(1.0 / godotAnim.Step) : 30.0f,
@@ -166,14 +173,19 @@ public static class MixamoAnimationImporter
 		int trackCount = godotAnim.GetTrackCount();
 		for (int t = 0; t < trackCount; t++)
 		{
-			ProcessTrack(godotAnim, t, trackList, boneTrackDict);
+			ProcessTrack(godotAnim, t, trackList, boneTrackDict, canonicalizeHumanoid);
 		}
 
 		data.Tracks = trackList.ToArray();
+		if (skeleton != null)
+		{
+			RealmAnimationRigBuilder.ApplyRig(data, skeleton);
+		}
+
 		return data;
 	}
 
-	private static void ProcessTrack(GAnimation godotAnim, int t, List<RealmAnimationBoneTrack> trackList, Dictionary<string, RealmAnimationBoneTrack> boneTrackDict)
+	private static void ProcessTrack(GAnimation godotAnim, int t, List<RealmAnimationBoneTrack> trackList, Dictionary<string, RealmAnimationBoneTrack> boneTrackDict, bool canonicalizeHumanoid)
 	{
 		var trackType = godotAnim.TrackGetType(t);
 		if (trackType != GAnimation.TrackType.Position3D &&
@@ -189,7 +201,7 @@ public static class MixamoAnimationImporter
 		if (string.IsNullOrEmpty(rawBoneName)) return;
 
 		string canonicalName = rawBoneName;
-		if (HumanoidBoneMapper.TryMapToCanonical(rawBoneName, out var canonicalBone))
+		if (canonicalizeHumanoid && HumanoidBoneMapper.TryMapToCanonical(rawBoneName, out var canonicalBone))
 		{
 			canonicalName = canonicalBone.ToString();
 		}

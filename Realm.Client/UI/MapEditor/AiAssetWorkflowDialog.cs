@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Realm.Client.Core;
+using Realm.Client.Animation;
 using Realm.Client.Services;
 using Realm.Client.Utils;
 using Realm.Shared;
@@ -156,6 +157,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private Label _lblMaskDetectedInfo = null!;
 	private VBoxContainer _riggedColumn = null!;
 	private CheckButton _chkRiggedHumanoid = null!;
+	private OptionButton _optRigMode = null!;
 	private LineEdit _txtFinalizeAssetName = null!;
 	private Label _lblAssetNameHelper = null!;
 	private Label _lblPipelinePreview = null!;
@@ -194,6 +196,11 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private PanelContainer _genericPreviewPanel = null!;
 	private Label _genericPreviewEmpty = null!;
 	private TextureRect _genericPreview = null!;
+	private HBoxContainer _genericAnimationMeshRow = null!;
+	private OptionButton _optGenericAnimationMesh = null!;
+	private Button _btnGenericAnimationPreview = null!;
+	private readonly List<string> _animationMeshPaths = new();
+	private string _selectedAnimationMeshPath = string.Empty;
 	private VBoxContainer _genericAudioPanel = null!;
 	private Label _lblGenericAudioName = null!;
 	private Button _btnGenericAudioPlay = null!;
@@ -626,6 +633,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		if (!isNoise && !is3D && AssetWorkflowDefinitions.TryGet(workflowKind, out AssetWorkflowDescriptor descriptor))
 		{
 			_genericVfxOrientationRow.Visible = descriptor.SupportsVfxOrientation;
+			if (_btnGenericAnimationPreview != null) _btnGenericAnimationPreview.Visible = descriptor.IsAnimationWorkflow;
 		}
 	}
 
@@ -634,6 +642,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		return workflowKind switch
 		{
 			AssetWorkflowKinds.Reference3D => TranslationServer.Translate("3D Mesh"),
+			AssetWorkflowKinds.Animation => TranslationServer.Translate("Animation"),
 			GenerateNoiseWorkflowKind => TranslationServer.Translate("Generate Noise"),
 			AssetWorkflowKinds.Decals => TranslationServer.Translate("Decals"),
 			AssetWorkflowKinds.Tilesheets => TranslationServer.Translate("Tilesheets"),

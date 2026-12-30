@@ -111,6 +111,31 @@ public static class SkeletonValidator
 		return result;
 	}
 
+	public static SkeletonValidationResult ValidateAny(Node modelRoot)
+	{
+		var result = new SkeletonValidationResult();
+
+		if (modelRoot == null)
+		{
+			result.IsValid = false;
+			result.ErrorMessage = "Model root node is null.";
+			return result;
+		}
+
+		Skeleton3D? skeleton = FindSkeleton(modelRoot);
+		if (skeleton == null)
+		{
+			result.IsValid = false;
+			result.ErrorMessage = "Target model does not contain a Skeleton3D (unrigged mesh).";
+			return result;
+		}
+
+		result.Skeleton = skeleton;
+		result.BoneMapping = skeleton.BuildSkeletonBoneMap();
+		result.IsValid = true;
+		return result;
+	}
+
 	private static void ValidateBoneChain(
 		Skeleton3D skeleton,
 		SkeletonValidationResult result,

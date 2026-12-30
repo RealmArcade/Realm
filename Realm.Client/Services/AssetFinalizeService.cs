@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Godot;
+using Realm.Client.Animation;
 using Realm.Client.Core;
 using Realm.Client.Utils;
 using Realm.Shared;
@@ -27,6 +28,7 @@ public class AssetFinalizationOutcome
 	public string AssetName { get; set; } = string.Empty;
 	public ReferenceAssetKind AssetKind { get; set; }
 	public bool AutoRigged { get; set; }
+	public string RigMode { get; set; } = string.Empty;
 	public bool PlayerColorMasked { get; set; }
 	public string ChromaKey { get; set; } = string.Empty;
 	public string[] Tags { get; set; } = Array.Empty<string>();
@@ -49,6 +51,21 @@ public class GenericAssetFinalizationOutcome
 public static class AssetFinalizeService
 {
 	private const string DefaultMaskColor = "#FF00FF";
+	private const string RigModeNone = "None";
+	private const string RigModeHumanoid = "Humanoid";
+	private const string RigModeCreature = "Creature";
+
+	private static string NormalizeRigMode(string? rigMode, bool legacyAutoRig)
+	{
+		if (!string.IsNullOrWhiteSpace(rigMode))
+		{
+			if (rigMode.Trim().Equals(RigModeCreature, StringComparison.OrdinalIgnoreCase)) return RigModeCreature;
+			if (rigMode.Trim().Equals(RigModeHumanoid, StringComparison.OrdinalIgnoreCase)) return RigModeHumanoid;
+			return RigModeNone;
+		}
+
+		return legacyAutoRig ? RigModeHumanoid : RigModeNone;
+	}
 	private const int SourceProfileImageResolution = 1024;
 
 	public static void EnsureStepExecutorsRegistered()
@@ -304,6 +321,10 @@ public static class AssetFinalizeService
 					throw new InvalidOperationException($"Texture conversion failed: {conversionResult.ErrorMessage}");
 				}
 			}
+			else if (descriptor.OutputKind == AssetWorkflowOutputKind.Animation)
+			{
+				ConvertGeneratedAnimation(sourceVersion, assetName, tempConvertedPath);
+			}
 			else
 			{
 				AudioConversionResult conversionResult = AudioConverter.ConvertToRaud(
@@ -398,6 +419,54 @@ public static class AssetFinalizeService
 		}
 	}
 
+	private static void ConvertGeneratedAnimation(WorkflowVersion sourceVersion, string assetName, string tempConvertedPath)
+	{
+		string sourceExt = Path.GetExtension(sourceVersion.OutputPath).ToLowerInvariant();
+		if (sourceExt is ".glb" or ".gltf")
+		{
+			var extracted = MixamoAnimationImporter.ExtractAnimationsFromGlb(sourceVersion.OutputPath);
+			if (extracted.Count == 0)
+			{
+				throw new InvalidOperationException("The generated animation GLB contains no animation clips.");
+			}
+
+			string preferredClip = sourceVersion.Metadata.TryGetValue("ClipName", out string? storedClipName) ? storedClipName : string.Empty;
+			bool found = false;
+			(string AnimationName, RealmAnimationData Data) chosen = default;
+			if (!string.IsNullOrWhiteSpace(preferredClip))
+			{
+				foreach (var candidate in extracted)
+				{
+					if (candidate.AnimationName.Equals(preferredClip, StringComparison.OrdinalIgnoreCase))
+					{
+						chosen = candidate;
+						found = true;
+						break;
+					}
+				}
+			}
+
+			if (!found) chosen = extracted[0];
+			chosen.Data.Name = assetName;
+			RealmAnimationSerializer.SaveToFile(tempConvertedPath, chosen.Data);
+			return;
+		}
+
+		if (sourceExt != ".ranim")
+		{
+			throw new InvalidOperationException($"Unsupported animation output format: {sourceExt}");
+		}
+
+		RealmAnimationData? existing = RealmAnimationSerializer.LoadFromFile(sourceVersion.OutputPath);
+		if (existing == null)
+		{
+			throw new InvalidOperationException("The generated animation file could not be read.");
+		}
+
+		existing.Name = assetName;
+		RealmAnimationSerializer.SaveToFile(tempConvertedPath, existing);
+	}
+
 	private static void ApplyGenericFinalizedAsset(GenericAssetFinalizationOutcome outcome, Action<string>? onImported)
 	{
 		if (AssetWorkflowQueueStore.GetItem(outcome.ItemId) == null) return;
@@ -410,6 +479,10 @@ public static class AssetFinalizeService
 				UpdateGenericMetadata(outcome, metadata, templateBaseName, fileName);
 			});
 			GameContext.MetadataService.CleanMetadata(outcome.WorkspacePath);
+			if (outcome.WorkflowKind == AssetWorkflowKinds.Animation)
+			{
+				AnimationRetargetingService.ClearCache();
+			}
 
 			GameContext.AssetIndexService?.RefreshLocalGeneratedAssets();
 			string activeWorkspacePath = MapWorkspaceService.GetActiveWorkspacePath();
@@ -573,7 +646,8 @@ public static class AssetFinalizeService
 		string maskColor,
 		WorkflowJobPriority priority,
 		out string error,
-		Action<string>? onImported = null)
+		Action<string>? onImported = null,
+		string? rigMode = null)
 	{
 		error = string.Empty;
 		AssetWorkflowItem? item = AssetWorkflowQueueStore.GetItem(itemId);
@@ -611,7 +685,9 @@ public static class AssetFinalizeService
 
 		string cleanedMaskColor = string.IsNullOrWhiteSpace(maskColor) ? DefaultMaskColor : maskColor.Trim();
 		if (!cleanedMaskColor.StartsWith('#')) cleanedMaskColor = "#" + cleanedMaskColor;
-		bool shouldAutoRig = assetKind == ReferenceAssetKind.Character && autoRig;
+		string normalizedRigMode = NormalizeRigMode(rigMode, autoRig);
+		bool shouldAutoRig = assetKind == ReferenceAssetKind.Character && normalizedRigMode != RigModeNone;
+		bool rigCreature = normalizedRigMode == RigModeCreature;
 		bool shouldMaskPlayerColor = (assetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building) && applyPlayerColor;
 		string title = string.Format(TranslationServer.Translate("Finalizing asset: {0}"), cleanName);
 
@@ -629,6 +705,8 @@ public static class AssetFinalizeService
 				["AssetName"] = cleanName,
 				["AssetKind"] = assetKind.ToString(),
 				["AutoRig"] = shouldAutoRig.ToString(),
+				["RigMode"] = normalizedRigMode,
+				["RigCreature"] = rigCreature.ToString(),
 				["ApplyPlayerColor"] = shouldMaskPlayerColor.ToString(),
 				["MaskColor"] = cleanedMaskColor
 			}
@@ -698,7 +776,15 @@ public static class AssetFinalizeService
 			return new GenerationResult(false, Error: "Asset name is empty after sanitizing.");
 		}
 
+		string rigMode = step.Parameters.TryGetValue("RigMode", out string? storedRigMode) && !string.IsNullOrWhiteSpace(storedRigMode)
+			? storedRigMode
+			: (currentItem.Options.TryGetValue("RigMode", out string? optionRigMode) ? optionRigMode : string.Empty);
 		bool autoRig = ParseBoolParameter(step, "AutoRig", ParseBoolOption(currentItem, "RiggedHumanoid", true));
+		if (!string.IsNullOrWhiteSpace(rigMode))
+		{
+			autoRig = !string.Equals(rigMode, RigModeNone, StringComparison.OrdinalIgnoreCase);
+		}
+		bool rigCreature = ParseBoolParameter(step, "RigCreature", string.Equals(rigMode, RigModeCreature, StringComparison.OrdinalIgnoreCase));
 		bool applyPlayerColor = ParseBoolParameter(step, "ApplyPlayerColor", ParseBoolOption(currentItem, "ApplyPlayerColor", false));
 		string maskColor = step.Parameters.TryGetValue("MaskColor", out string? storedMaskColor) && !string.IsNullOrWhiteSpace(storedMaskColor)
 			? storedMaskColor
@@ -718,6 +804,7 @@ public static class AssetFinalizeService
 			assetKind,
 			shouldAutoRig,
 			shouldMaskPlayerColor,
+			rigCreature,
 			cleanedMaskColor,
 			finalizeOutputPath,
 			log);
@@ -807,6 +894,7 @@ public static class AssetFinalizeService
 		ReferenceAssetKind assetKind,
 		bool autoRig,
 		bool applyPlayerColor,
+		bool rigCreature,
 		string maskColor,
 		string finalizeOutputPath,
 		Action<string> log)
@@ -843,13 +931,18 @@ public static class AssetFinalizeService
 				currentPath = baseMeshPath;
 
 				AssetWorkflowQueue.WaitWhilePaused();
-				log(TranslationServer.Translate("Auto-rigging humanoid skeleton..."));
+				log(rigCreature
+					? TranslationServer.Translate("Auto-rigging creature skeleton...")
+					: TranslationServer.Translate("Auto-rigging humanoid skeleton..."));
 				string riggedPath = Path.Combine(tempWorkingDirectory, $"{assetName}_rigged.glb");
 				long rigStartTimestamp = WorkflowTiming.Start();
-				GlbAutoRiggerResult rigResult = GlbAutoRigger.RigHumanoid(currentPath, riggedPath, new GlbAutoRiggerOptions
+				var rigOptions = new GlbAutoRiggerOptions
 				{
 					LogCallback = message => log(message)
-				});
+				};
+				GlbAutoRiggerResult rigResult = rigCreature
+					? GlbAutoRigger.RigCreature(currentPath, riggedPath, rigOptions)
+					: GlbAutoRigger.RigHumanoid(currentPath, riggedPath, rigOptions);
 				WorkflowTiming.Record("finalize.auto_rig", rigStartTimestamp);
 				if (!rigResult.Success)
 				{
@@ -962,6 +1055,7 @@ public static class AssetFinalizeService
 					["AssetKind"] = assetKind.ToString(),
 					["SubFolder"] = subFolder,
 					["AutoRigged"] = autoRig.ToString(),
+					["RigMode"] = autoRig ? (rigCreature ? RigModeCreature : RigModeHumanoid) : RigModeNone,
 					["PlayerColorMasked"] = applyPlayerColor.ToString(),
 					["ChromaKey"] = applyPlayerColor ? effectiveChromaKey : string.Empty,
 					["Blake3Hash"] = blake3Hash,
@@ -985,6 +1079,7 @@ public static class AssetFinalizeService
 				AssetName = assetName,
 				AssetKind = assetKind,
 				AutoRigged = autoRig,
+				RigMode = autoRig ? (rigCreature ? RigModeCreature : RigModeHumanoid) : RigModeNone,
 				PlayerColorMasked = applyPlayerColor,
 				ChromaKey = applyPlayerColor ? effectiveChromaKey : string.Empty,
 				Tags = tags,

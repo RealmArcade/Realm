@@ -205,6 +205,16 @@ namespace Realm.Client.UI
 			_animationPreviewDialog.OpenForUnitId(unitId, modelPath);
 		}
 
+		public void OpenAnimationPreviewDialogForModelPathAndRanim(string modelPath, string ranimPath)
+		{
+			if (_animationPreviewDialog == null)
+			{
+				_animationPreviewDialog = new AnimationPreviewDialog(this);
+			}
+
+			_animationPreviewDialog.OpenForModelPathAndRanim(modelPath, ranimPath);
+		}
+
 		private async void TestMapAction()
 		{
 			try

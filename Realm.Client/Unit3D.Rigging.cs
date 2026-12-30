@@ -121,6 +121,7 @@ public partial class Unit3D
 
 	private Node3D EnsureAttachTarget(Node3D parentNode, Skeleton3D? skeleton, HumanoidBone bone, int boneIdx)
 	{
+		if (skeleton != null && boneIdx < 0) boneIdx = FindBoneIndexByName(skeleton, bone.ToString());
 		if (skeleton != null && boneIdx >= 0)
 		{
 			string boneName = skeleton.GetBoneName(boneIdx);

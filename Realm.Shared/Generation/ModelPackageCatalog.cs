@@ -28,11 +28,27 @@ public static class ModelPackageCatalog
 	public const string StableAudioMusicId = "stable-audio-3-music";
 	public const string Qwen3TtsVoiceDesignId = "qwen3-tts-voicedesign";
 	public const string Qwen3TtsBaseId = "qwen3-tts-base";
+	public const string ChimeraAnimationId = "chimera-animation";
 
 	private const long Megabyte = 1024L * 1024L;
 	private const long Gigabyte = 1024L * Megabyte;
 
 	private static readonly long ComfyUiEnvironmentSize = Gigabytes(6.0);
+
+	private static readonly ModelPackage ChimeraAnimationPackage = new(
+		ChimeraAnimationId,
+		"Chimera Animation",
+		"Prompt-driven skeletal animation for rigged creatures and characters. Includes LTX-2.5 NVFP4 video diffusion, Gemma 4 12B INT8 ConvRot and Qwen3.8 27B text encoders, both LTX VAEs, the Chimera ComfyUI nodes, and the ComfyUI runtime. LTX-2.5 requires accepting the Lightricks community license on Hugging Face.",
+		[
+			new ModelPackageFile("ltx-2.5", ModelCatalog.Ltx25Transformer, Gigabytes(13.5)),
+			new ModelPackageFile("ltx-2.5", ModelCatalog.Ltx25VideoVae, Gigabytes(0.9)),
+			new ModelPackageFile("ltx-2.5", ModelCatalog.Ltx25AudioVae, Gigabytes(0.4)),
+			new ModelPackageFile("ltx-2.5", ModelCatalog.Ltx25TextEncoder, Gigabytes(12.0)),
+			new ModelPackageFile("qwen3.8", ModelCatalog.Qwen38TextEncoder, Gigabytes(16.0))
+		],
+		null,
+		PythonModelEnvironment.ComfyUiEnvironmentId,
+		ComfyUiEnvironmentSize);
 
 	private static readonly ModelPackage Flux2KleinPackage = new(
 		Flux2KleinId,
@@ -199,6 +215,7 @@ public static class ModelPackageCatalog
 			StableAudioMusicId => StableAudioMusicPackage,
 			Qwen3TtsVoiceDesignId => Qwen3TtsVoiceDesignPackage,
 			Qwen3TtsBaseId => Qwen3TtsBasePackage,
+			ChimeraAnimationId => ChimeraAnimationPackage,
 			_ => throw new ArgumentException($"Unknown model package: {packageId}", nameof(packageId))
 		};
 	}

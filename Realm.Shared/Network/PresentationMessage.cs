@@ -114,7 +114,15 @@ public enum PresentationKind : byte
 
 	PlayerKeyBindingSet,
 
-	PlayerKeyBindingsCleared
+	PlayerKeyBindingsCleared,
+
+	UnitSocketAttachmentSet,
+
+	UnitAnimationLayerSet,
+
+	UnitAnimationLayerCleared,
+
+	UnitAnimationLayersCleared
 }
 
 [MemoryPackable]
