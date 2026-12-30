@@ -24,7 +24,6 @@ public static class GpuFlopsBenchmarkService
 	private const string ResultPrefix = "REALM_BENCHMARK_RESULT ";
 	private const string ScriptFileName = "fp4_flops_benchmark.py";
 	private const int BenchmarkTimeoutMilliseconds = 120000;
-	private const int ProbeTimeoutMilliseconds = 10000;
 
 	private static readonly object SyncRoot = new();
 	private static readonly JsonSerializerOptions CacheSerializerOptions = new() { WriteIndented = true };
@@ -97,7 +96,7 @@ public static class GpuFlopsBenchmarkService
 	{
 		try
 		{
-			string? pythonPath = ResolvePythonPath();
+			string? pythonPath = ResolvePythonPath(log);
 			if (string.IsNullOrEmpty(pythonPath))
 			{
 				log?.Invoke("[GpuFlopsBenchmark] No Python interpreter was found.");
@@ -181,25 +180,34 @@ public static class GpuFlopsBenchmarkService
 		return null;
 	}
 
-	private static string? ResolvePythonPath()
+	private static string? ResolvePythonPath(Action<string>? log)
 	{
+		string environmentId = ResolveBenchmarkEnvironmentId();
+		try
+		{
+			string environmentPython = PythonModelEnvironment.EnsureEnvironment(environmentId, log);
+			if (File.Exists(environmentPython)) return environmentPython;
+			log?.Invoke($"[GpuFlopsBenchmark] The benchmark Python environment is missing its interpreter at {environmentPython}.");
+			return null;
+		}
+		catch (Exception exception)
+		{
+			log?.Invoke($"[GpuFlopsBenchmark] Could not prepare the benchmark Python environment. {exception.Message}");
+			return null;
+		}
+	}
+
+	private static string ResolveBenchmarkEnvironmentId()
+	{
+		if (PythonModelEnvironment.IsEnvironmentReady(PythonModelEnvironment.GpuBenchmarkEnvironmentId))
+		{
+			return PythonModelEnvironment.GpuBenchmarkEnvironmentId;
+		}
 		if (PythonModelEnvironment.IsEnvironmentReady(PythonModelEnvironment.ComfyUiEnvironmentId))
 		{
-			string environmentPython = PythonModelEnvironment.VenvPythonPath(PythonModelEnvironment.ComfyUiEnvironmentId);
-			if (File.Exists(environmentPython)) return environmentPython;
+			return PythonModelEnvironment.ComfyUiEnvironmentId;
 		}
-
-		string[] candidates = OperatingSystem.IsWindows()
-			? ["python", "python3"]
-			: ["python3", "python"];
-		foreach (string candidate in candidates)
-		{
-			ProcessStartInfo probe = GenerationProcess.CreateInfo(candidate);
-			probe.ArgumentList.Add("--version");
-			ProcessResult probeResult = RunCapturing(probe, ProbeTimeoutMilliseconds);
-			if (probeResult.ExitCode == 0) return candidate;
-		}
-		return null;
+		return PythonModelEnvironment.GpuBenchmarkEnvironmentId;
 	}
 
 	private static string ExtractScript()
