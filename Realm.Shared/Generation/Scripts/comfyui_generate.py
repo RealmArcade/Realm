@@ -418,14 +418,13 @@ def task_trellis2(args, context: dict) -> Path:
         }},
         "remesh": {"class_type": "RemeshMesh", "inputs": {
             "resolution": 512,
-            "sign_mode": "udf",
+            "sign_mode": "solid",
+            "sign_mode.fill": 20.0,
             "sign_mode.qef": False,
-            "sign_mode.drop_inverted_components": False,
-            "sign_mode.drop_enclosed_components": False,
             "band": 1,
-            "project_back": 0.1,
+            "project_back": 0.0,
             "fix_poles": True,
-            "smooth_iters": 2,
+            "smooth_iters": 6,
             "drop_small_components": 0.01,
             "precluster_max_verts": 20000000,
             "mesh": ["weld", 0],
@@ -716,9 +715,102 @@ def task_gameasset_tex(args, context: dict) -> Path:
             if name:
                 (input_dir / name).unlink(missing_ok=True)
 
+def task_chimera_animate(args, context: dict) -> Path:
+    if not args.mesh:
+        raise RuntimeError("Chimera animation requires --mesh")
+    mesh_relative_name = copy_mesh_input(Path(args.mesh), context["input_dir"], "chimera", context["run_id"])
+    seed = random_seed(args.seed)
+    clip_name = "".join(character if character.isalnum() or character in "_-" else "_" for character in (args.clip_name or "motion")) or "motion"
+    graph = {
+        "creature": {"class_type": "ChimeraLoadCreature", "inputs": {
+            "model_file": mesh_relative_name,
+            "start_action": "",
+            "start_frame": 0,
+            "grounded": False,
+            "auto_rig": True,
+            "split_screen": False,
+        }},
+        "unet": {"class_type": "UNETLoader", "inputs": {
+            "unet_name": "ltx-2.5-22b-distilled-transformer-nvfp4.safetensors",
+            "weight_dtype": "default",
+        }},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "ltx-2.5-video-vae-bf16.safetensors"}},
+        "avae": {"class_type": "VAELoader", "inputs": {"vae_name": "ltx-2.5-audio-vae-bf16.safetensors"}},
+        "clip": {"class_type": "CLIPLoader", "inputs": {
+            "clip_name": "gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors",
+            "type": "ltxv",
+        }},
+        "pre": {"class_type": "LTXVPreprocess", "inputs": {"image": ["creature", 1], "img_compression": 18}},
+        "rw_clip": {"class_type": "CLIPLoader", "inputs": {
+            "clip_name": "qwen3.8_27b_w4a8.safetensors",
+            "type": "stable_diffusion",
+        }},
+        "rw_sys": {"class_type": "PrimitiveStringMultiline", "inputs": {
+            "value": "You write action descriptions for an image-to-video model that animates a 3D character or creature. The image is the first frame of the video. Rewrite the user's action as two to four plain sentences that preserve the requested action, sequence, pace, intensity and number of repetitions; describe only visible body parts and which direction each moves; default to one clear controlled action that returns to the starting pose unless the user specifies otherwise; keep the subject in the same spot and facing the same way; do not mention cameras, views, backgrounds or style. Start with the subject's name or \"The creature\". Output only the description.",
+        }},
+        "rewrite": {"class_type": "TextGenerate", "inputs": {
+            "clip": ["rw_clip", 0],
+            "prompt": f"Action: {args.prompt}",
+            "image": ["creature", 1],
+            "max_length": 400,
+            "sampling_mode": "off",
+            "system_prompt": ["rw_sys", 0],
+        }},
+        "framing": {"class_type": "PrimitiveStringMultiline", "inputs": {
+            "value": "{action} Side view, static locked camera, plain studio background, 3D render.",
+        }},
+        "prompt": {"class_type": "StringReplace", "inputs": {"string": ["framing", 0], "find": "{action}", "replace": ["rewrite", 0]}},
+        "pos": {"class_type": "CLIPTextEncode", "inputs": {"text": ["prompt", 0], "clip": ["clip", 0]}},
+        "neg": {"class_type": "CLIPTextEncode", "inputs": {
+            "text": "blurry, low quality, camera motion, camera shake, zoom, background change, extra limbs, extra wings, extra heads, deformed anatomy, morphing, text, watermark",
+            "clip": ["clip", 0],
+        }},
+        "cond": {"class_type": "LTXVConditioning", "inputs": {"positive": ["pos", 0], "negative": ["neg", 0], "frame_rate": 24}},
+        "size": {"class_type": "GetImageSize", "inputs": {"image": ["creature", 1]}},
+        "lat": {"class_type": "EmptyLTXVLatentVideo", "inputs": {"width": ["size", 0], "height": ["size", 1], "length": 97, "batch_size": 1}},
+        "g0": {"class_type": "LTXVAddGuide", "inputs": {
+            "positive": ["cond", 0], "negative": ["cond", 1], "vae": ["vae", 0], "latent": ["lat", 0], "image": ["pre", 0],
+            "frame_idx": 0, "strength": 1.0,
+        }},
+        "g1": {"class_type": "LTXVAddGuide", "inputs": {
+            "positive": ["g0", 0], "negative": ["g0", 1], "vae": ["vae", 0], "latent": ["g0", 2], "image": ["pre", 0],
+            "frame_idx": -1, "strength": 0.3,
+        }},
+        "alat": {"class_type": "LTXVEmptyLatentAudio", "inputs": {"frames_number": 97, "frame_rate": 24, "batch_size": 1, "audio_vae": ["avae", 0]}},
+        "av": {"class_type": "LTXVConcatAVLatent", "inputs": {"video_latent": ["g1", 2], "audio_latent": ["alat", 0]}},
+        "guider": {"class_type": "LTXVDualCFGGuider", "inputs": {"model": ["unet", 0], "positive": ["g1", 0], "negative": ["g1", 1], "video_cfg": 1, "audio_cfg": 1}},
+        "noise": {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}},
+        "sampler": {"class_type": "SamplerEulerAncestral", "inputs": {"eta": 0, "s_noise": 1}},
+        "sigmas": {"class_type": "ManualSigmas", "inputs": {"sigmas": "1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0"}},
+        "sample": {"class_type": "SamplerCustomAdvanced", "inputs": {
+            "noise": ["noise", 0], "guider": ["guider", 0], "sampler": ["sampler", 0], "sigmas": ["sigmas", 0], "latent_image": ["av", 0],
+        }},
+        "sep": {"class_type": "LTXVSeparateAVLatent", "inputs": {"av_latent": ["sample", 1]}},
+        "crop": {"class_type": "LTXVCropGuides", "inputs": {"positive": ["g1", 0], "negative": ["g1", 1], "latent": ["sep", 0]}},
+        "dec": {"class_type": "VAEDecodeTiled", "inputs": {
+            "samples": ["crop", 2], "vae": ["vae", 0], "tile_size": 512, "overlap": 64, "temporal_size": 64, "temporal_overlap": 16,
+        }},
+        "video": {"class_type": "CreateVideo", "inputs": {"images": ["dec", 0], "fps": 24}},
+        "capture": {"class_type": "ChimeraCaptureMotion", "inputs": {"run": ["creature", 0], "video": ["video", 0]}},
+        "cleanup": {"class_type": "ChimeraCleanupMotion", "inputs": {"run": ["capture", 0], "loop": True}},
+        "export": {"class_type": "ChimeraExportAnimation", "inputs": {"run": ["cleanup", 0], "clip_name": clip_name}},
+    }
+    try:
+        entry = queue_graph(context["base_url"], graph, context["server_log"], args.timeout)
+        source = history_file(entry, "export", context["output_dir"], ".glb")
+        if source is None:
+            matches = sorted(context["output_dir"].rglob(f"*{clip_name}*.glb"), key=lambda p: p.stat().st_mtime, reverse=True)
+            source = matches[0] if matches else None
+        if source is None or not source.exists():
+            raise RuntimeError(f"Chimera finished but no .glb animation output was found for clip {clip_name}")
+        return save_output(source, Path(args.output))
+    finally:
+        (context["input_dir"] / mesh_relative_name).unlink(missing_ok=True)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run Realm generation tasks through a shared ComfyUI server.")
-    parser.add_argument("--task", required=True, choices=["flux2", "flux2_edit", "flux2_inpaint", "flux2_photoreal", "ben3", "trellis2", "gemma", "stable_audio", "qwen3_tts", "gameasset_tex"])
+    parser.add_argument("--task", required=True, choices=["flux2", "flux2_edit", "flux2_inpaint", "flux2_photoreal", "ben3", "trellis2", "gemma", "stable_audio", "qwen3_tts", "gameasset_tex", "chimera_animate"])
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--input-dir", required=True)
     parser.add_argument("--output-dir", required=True)
@@ -756,6 +848,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--reference-text", default="")
     parser.add_argument("--language", default="English")
     parser.add_argument("--mesh", default="")
+    parser.add_argument("--clip-name", default="motion")
     parser.add_argument("--reference-image", default="")
     parser.add_argument("--pbr-reference-image", default="")
     parser.add_argument("--pbr-resolution", type=int, default=512)
@@ -791,6 +884,7 @@ def main() -> int:
         "stable_audio": task_stable_audio,
         "qwen3_tts": task_qwen3_tts,
         "gameasset_tex": task_gameasset_tex,
+        "chimera_animate": task_chimera_animate,
     }
     try:
         destination = handlers[args.task](args, context)
