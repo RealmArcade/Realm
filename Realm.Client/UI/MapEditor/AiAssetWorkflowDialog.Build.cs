@@ -34,6 +34,7 @@ public partial class AiAssetWorkflowDialog
 	private static readonly Color ColorShortcutText = Color.FromHtml("#CFE0FF");
 	private static readonly Color ColorSuccess = Color.FromHtml("#34D399");
 	private static readonly Color ColorWarning = Color.FromHtml("#FBBF24");
+	private static readonly Color ColorEstimateOrange = Color.FromHtml("#FB923C");
 	private static readonly Color ColorError = Color.FromHtml("#F87171");
 	private static readonly Color ColorDisabledBackground = Color.FromHtml("#39414D");
 	private static readonly Color ColorNoMapBannerBackground = Color.FromHtml("#3B2F1A");
@@ -49,7 +50,6 @@ public partial class AiAssetWorkflowDialog
 			baseChild.QueueFree();
 		}
 		BuildHeaderBar();
-		BuildTopNoticeRow();
 
 		var bodyRow = new HBoxContainer { Name = "BodyRow_HBoxContainer" };
 		bodyRow.AddThemeConstantOverride("separation", 0);
@@ -73,6 +73,7 @@ public partial class AiAssetWorkflowDialog
 		UpdateRailSelection();
 		UpdatePrimaryButtonStates();
 		UpdateContextStrip();
+		UpdateEstimateLabels(force: true);
 	}
 
 	private void BuildHeaderBar()
@@ -89,25 +90,30 @@ public partial class AiAssetWorkflowDialog
 
 		var titleMargin = new MarginContainer { Name = "HeaderTitleMargin_MarginContainer", MouseFilter = MouseFilterEnum.Ignore };
 		titleMargin.AddThemeConstantOverride("margin_left", 16);
-		var titleLabel = MakeLabel(TranslationServer.Translate("Asset Generator (local)"), 15, ColorText, "HeaderTitle_Label");
+		var titleLabel = MakeLabel(TranslationServer.Translate("Asset Generator"), 15, ColorText, "HeaderTitle_Label");
 		titleLabel.VerticalAlignment = VerticalAlignment.Center;
 		titleMargin.AddChild(titleLabel);
 		HeaderHBox.AddChild(titleMargin);
 
-		_mapChipPanel = CreatePanel("MapChip_PanelContainer", CreatePlate(ColorQueueItemBackground, ColorBorder, 1, 4, 10, 4));
-		_mapChipPanel.CustomMinimumSize = new Vector2(0, 26);
-		_mapChipPanel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-		_mapChipPanel.MouseFilter = MouseFilterEnum.Ignore;
-		_lblMapChip = MakeLabel(string.Empty, 11, ColorText, "MapChip_Label");
-		_lblMapChip.VerticalAlignment = VerticalAlignment.Center;
-		_mapChipPanel.AddChild(_lblMapChip);
-		HeaderHBox.AddChild(_mapChipPanel);
+		BuildTopNoticeRow();
 
 		var spacer = new Control { Name = "HeaderSpacer_Control", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
 		HeaderHBox.AddChild(spacer);
 
 		var vramRow = new HBoxContainer { Name = "VramRow_HBoxContainer", SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
 		vramRow.AddThemeConstantOverride("separation", 8);
+		_lblAiFlops = MakeLabel(string.Empty, 11, ColorTextSecondary, "AiFlops_Label");
+		_lblAiFlops.VerticalAlignment = VerticalAlignment.Center;
+		vramRow.AddChild(_lblAiFlops);
+		LocalizedText.Bind(_lblAiFlops, RenderAiFlopsText);
+		_btnBenchmark = MakeFlatButton("BtnBenchmark_Button", UnicodeIcons.GAUGE, 13, ColorText, new Vector2(26, 26));
+		_btnBenchmark.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+		_btnBenchmark.TooltipText = TranslationServer.Translate("Benchmark: re-run the 10 second GPU benchmark and update the time estimates");
+		var benchmarkFont = Hud?.GetFontAwesomeFont();
+		if (benchmarkFont != null) _btnBenchmark.AddThemeFontOverride("font", benchmarkFont);
+		ApplySecondaryButtonStyle(_btnBenchmark);
+		_btnBenchmark.Pressed += OnBenchmarkPressed;
+		vramRow.AddChild(_btnBenchmark);
 		_vramLabel = MakeLabel(string.Empty, 11, ColorText, "VramLabel_Label");
 		_vramLabel.VerticalAlignment = VerticalAlignment.Center;
 		vramRow.AddChild(_vramLabel);
@@ -140,18 +146,21 @@ public partial class AiAssetWorkflowDialog
 
 	private void BuildTopNoticeRow()
 	{
-		StyleBoxFlat noticeStyle = CreatePlate(ColorNoMapBannerBackground, ColorWarning, 0, 0, 16, 6);
-		noticeStyle.BorderWidthBottom = 1;
+		StyleBoxFlat noticeStyle = CreatePlate(ColorNoMapBannerBackground, ColorWarning, 1, 4, 10, 4);
 		var noticePanel = CreatePanel("LocalAiNotice_PanelContainer", noticeStyle);
-		MainVBox.AddChild(noticePanel);
+		noticePanel.CustomMinimumSize = new Vector2(0, 26);
+		noticePanel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+		noticePanel.MouseFilter = MouseFilterEnum.Ignore;
+		HeaderHBox.AddChild(noticePanel);
 
-		var noticeRow = new HBoxContainer { Name = "LocalAiNoticeRow_HBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		noticeRow.AddThemeConstantOverride("separation", 12);
+		var noticeRow = new HBoxContainer { Name = "LocalAiNoticeRow_HBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+		noticeRow.AddThemeConstantOverride("separation", 8);
 		noticePanel.AddChild(noticeRow);
 
-		Label noteLabel = MakeWrappedLabel(TranslationServer.Translate("NOTE: A high-end modern GPU with adequate VRAM is recommended for Local AI Generation. Some workflows may be too slow or fail on inadequate hardware."), 10, ColorWarning, 0);
-		noteLabel.Name = "LocalAiNotice_Label";
+		Label noteLabel = MakeLabel(TranslationServer.Translate("NOTE: High-End modern GPU required for Local AI"), 10, ColorWarning, "LocalAiNotice_Label");
 		noteLabel.VerticalAlignment = VerticalAlignment.Center;
+		noteLabel.MouseFilter = MouseFilterEnum.Stop;
+		noteLabel.TooltipText = TranslationServer.Translate("VRAM 8GB minimum, 16GB+ recommended. Use 'Cloud Generation' for any local workflows that fail.");
 		noticeRow.AddChild(noteLabel);
 
 		_btnGenerateAiOnline = MakeFlatButton("BtnGenerateAiOnline_Button", $"{UnicodeIcons.CLOUD} {TranslationServer.Translate("Cloud Generation")} {UnicodeIcons.CHEVRON_DOWN}", 11, Colors.White, new Vector2(190, 26));
@@ -610,6 +619,12 @@ public partial class AiAssetWorkflowDialog
 		_btnAddToAssetLibrary.Pressed += OnAddToAssetLibraryPressed;
 		column.AddChild(_btnAddToAssetLibrary);
 
+		_lblEstimate3D = MakeLabel(string.Empty, 10, ColorTextMuted, "Estimate3D_Label");
+		_lblEstimate3D.HorizontalAlignment = HorizontalAlignment.Center;
+		_lblEstimate3D.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		column.AddChild(_lblEstimate3D);
+		LocalizedText.Bind(_lblEstimate3D, Render3DEstimateText);
+
 		_lblPromptStatus = MakeWrappedLabel(string.Empty, 11, ColorTextSecondary, 0);
 		_lblPromptStatus.Name = "LblPromptStatus_Label";
 		_lblPromptStatus.HorizontalAlignment = HorizontalAlignment.Center;
@@ -870,6 +885,12 @@ public partial class AiAssetWorkflowDialog
 		_lblGenericPromptStatus.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		_lblGenericPromptStatus.VerticalAlignment = VerticalAlignment.Center;
 		actionsRow.AddChild(_lblGenericPromptStatus);
+
+		_lblEstimateGeneric = MakeLabel(string.Empty, 10, ColorTextMuted, "EstimateGeneric_Label");
+		_lblEstimateGeneric.HorizontalAlignment = HorizontalAlignment.Center;
+		_lblEstimateGeneric.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		createColumn.AddChild(_lblEstimateGeneric);
+		LocalizedText.Bind(_lblEstimateGeneric, RenderGenericEstimateText);
 
 		var nameGroup = new VBoxContainer { Name = "GenericAssetNameGroup_VBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		nameGroup.AddThemeConstantOverride("separation", 4);

@@ -245,6 +245,7 @@ public partial class AiAssetWorkflowDialog
 	private void OnRiggedHumanoidToggled(bool pressed)
 	{
 		UpdatePipelinePreview();
+		UpdateEstimateLabels();
 	}
 
 	private void OnMaskColorPickerChanged(Color color)
@@ -512,6 +513,7 @@ public partial class AiAssetWorkflowDialog
 		_btnAddToAssetLibrary.TooltipText = reason3D.Length > 0
 			? reason3D
 			: TranslationServer.Translate("Generate the reference image, build the 3D model, rig it when requested, and add the result to the asset library");
+		UpdateEstimateLabels();
 		if (_lblPromptStatus != null)
 		{
 			bool showMessage = _promptStatusMessage.Length > 0 && reason3D.Length == 0;

@@ -96,15 +96,18 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private AudioStream? _genericAudioStream;
 	private string _genericAudioPath = string.Empty;
 
-	private PanelContainer _mapChipPanel = null!;
-	private Label _lblMapChip = null!;
 	private Label _vramLabel = null!;
 	private Control _vramBar = null!;
 	private Panel _vramFill = null!;
 	private ColorRect _vramMarker = null!;
 	private Button _btnClose = null!;
 	private Button _btnGenerateAiOnline = null!;
+	private Button _btnBenchmark = null!;
 	private DropdownSuggestionList? _generateAiOnlineMenu;
+	private Label _lblEstimate3D = null!;
+	private Label _lblEstimateGeneric = null!;
+	private Label _lblAiFlops = null!;
+	private string _lastEstimateSignature = string.Empty;
 
 	private PanelContainer _workflowRail = null!;
 	private Label _railTitleLabel = null!;
@@ -252,7 +255,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	}
 
 	public AiAssetWorkflowDialog(MapEditorHUD hud)
-		: base(hud, TranslationServer.Translate("Asset Generator (local)"), new Vector2(1024, 640))
+		: base(hud, TranslationServer.Translate("Asset Generator"), new Vector2(1024, 640))
 	{
 		CustomMinimumSize = new Vector2(1024, 640);
 		Size = new Vector2(1280, 800);
@@ -707,15 +710,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	{
 		string workspacePath = MapWorkspaceService.GetActiveWorkspacePath();
 		bool hasWorkspace = !string.IsNullOrWhiteSpace(workspacePath);
-		string mapName = hasWorkspace ? AssetWorkflowService.ResolveMapName(workspacePath) : string.Empty;
-		if (hasWorkspace && string.IsNullOrWhiteSpace(mapName)) mapName = Path.GetFileName(workspacePath.TrimEnd('/', '\\'));
 		_noMapBanner.Visible = !hasWorkspace;
-		_lblMapChip.Text = hasWorkspace ? mapName : TranslationServer.Translate("No map open");
-		_lblMapChip.TooltipText = hasWorkspace ? workspacePath : TranslationServer.Translate("No map workspace is open.");
-		_mapChipPanel.TooltipText = _lblMapChip.TooltipText;
-		_mapChipPanel.AddThemeStyleboxOverride("panel", hasWorkspace
-			? CreatePlate(ColorQueueItemBackground, ColorBorder, 1, 4, 10, 4)
-			: CreatePlate(ColorNoMapBannerBackground, ColorWarning, 1, 4, 10, 4));
 		if (!string.Equals(_lastWorkspacePath, workspacePath ?? string.Empty, StringComparison.Ordinal))
 		{
 			_lastWorkspacePath = workspacePath ?? string.Empty;
@@ -818,6 +813,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		ApplyResponsiveLayout();
 		UpdateMapContext();
 		UpdateVramUi();
+		UpdateEstimateLabels();
 		IReadOnlyList<AssetWorkflowItem> allItems = AssetWorkflowQueueStore.ListItems();
 		DetectNewFinalizedOutputs(allItems);
 		AssetWorkflowItem? selectedItem = _selectedQueueItemId != null
@@ -899,6 +895,157 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 			lines.Add($"{model.DisplayName}: {model.RecommendedVramMegabytes} MB");
 		}
 		return string.Join("\n", lines);
+	}
+
+	private void OnBenchmarkPressed()
+	{
+		if (GpuFlopsBenchmarkService.IsRunning) return;
+		SetStatusMessage(TranslationServer.Translate("Running GPU benchmark..."));
+		GpuFlopsBenchmarkService.RunInBackground(
+			result => Callable.From(() => OnBenchmarkCompleted(result)).CallDeferred(),
+			GameLog.LogToConsole);
+		UpdateEstimateLabels(force: true);
+	}
+
+	private void OnBenchmarkCompleted(GpuFlopsBenchmarkResult? result)
+	{
+		if (!GodotObject.IsInstanceValid(this)) return;
+		if (result == null)
+		{
+			SetStatusMessage(TranslationServer.Translate("GPU benchmark failed."), isError: true);
+			UpdateEstimateLabels(force: true);
+			return;
+		}
+		string message = result.RequiresRetest
+			? string.Format(TranslationServer.Translate("GPU benchmark finished: {0:F1} TFLOPS. Accuracy was low from GPU load, so it will run again on next restart."), result.Teraflops)
+			: string.Format(TranslationServer.Translate("GPU benchmark finished: {0:F1} TFLOPS."), result.Teraflops);
+		SetStatusMessage(message);
+		UpdateEstimateLabels(force: true);
+	}
+
+	private void UpdateEstimateLabels(bool force = false)
+	{
+		if (_lblEstimate3D == null || _lblEstimateGeneric == null) return;
+		GpuFlopsBenchmarkResult? benchmark = GpuFlopsBenchmarkService.GetCachedResult();
+		bool riggedHumanoid = _selectedAssetKind == ReferenceAssetKind.Character && _chkRiggedHumanoid != null && _chkRiggedHumanoid.ButtonPressed;
+		string signature = string.Format(
+			CultureInfo.InvariantCulture,
+			"{0}|{1}|{2}|{3}|{4:F3}|{5}|{6}|{7}",
+			_selectedWorkflowKind,
+			_inputMode,
+			_selectedAssetKind,
+			riggedHumanoid,
+			benchmark?.Teraflops ?? 0.0,
+			benchmark?.VramMegabytes ?? 0,
+			benchmark?.RequiresRetest ?? false,
+			GpuFlopsBenchmarkService.IsRunning);
+		if (force || !string.Equals(signature, _lastEstimateSignature, StringComparison.Ordinal))
+		{
+			_lastEstimateSignature = signature;
+			LocalizedText.Bind(_lblEstimate3D, Render3DEstimateText);
+			LocalizedText.Bind(_lblEstimateGeneric, RenderGenericEstimateText);
+			if (_lblAiFlops != null) LocalizedText.Bind(_lblAiFlops, RenderAiFlopsText);
+		}
+		ApplyEstimateTextColor(_lblEstimate3D, Render3DEstimateMinutes());
+		ApplyEstimateTextColor(_lblEstimateGeneric, RenderGenericEstimateMinutes());
+		if (_btnBenchmark != null) _btnBenchmark.Disabled = GpuFlopsBenchmarkService.IsRunning;
+	}
+
+	private static string RenderAiFlopsText()
+	{
+		GpuFlopsBenchmarkResult? benchmark = GpuFlopsBenchmarkService.GetCachedResult();
+		if (benchmark == null || benchmark.Teraflops <= 0.0) return TranslationServer.Translate("AI Flops --");
+		return string.Format(
+			CultureInfo.InvariantCulture,
+			TranslationServer.Translate("AI Flops {0}"),
+			benchmark.Teraflops.ToString("0", CultureInfo.InvariantCulture));
+	}
+
+	private string Render3DEstimateText()
+	{
+		if (!string.Equals(_selectedWorkflowKind, AssetWorkflowKinds.Reference3D, StringComparison.Ordinal)) return string.Empty;
+		return FormatEstimateText(GetReference3DEstimateSteps());
+	}
+
+	private string RenderGenericEstimateText()
+	{
+		if (!AssetWorkflowDefinitions.TryGet(_selectedWorkflowKind, out _)) return string.Empty;
+		return FormatEstimateText(AssetWorkflowEstimates.GetSteps(_selectedWorkflowKind));
+	}
+
+	private double? Render3DEstimateMinutes()
+	{
+		if (!string.Equals(_selectedWorkflowKind, AssetWorkflowKinds.Reference3D, StringComparison.Ordinal)) return null;
+		return EstimateMinutes(GetReference3DEstimateSteps());
+	}
+
+	private double? RenderGenericEstimateMinutes()
+	{
+		if (!AssetWorkflowDefinitions.TryGet(_selectedWorkflowKind, out _)) return null;
+		return EstimateMinutes(AssetWorkflowEstimates.GetSteps(_selectedWorkflowKind));
+	}
+
+	private IReadOnlyList<WorkflowEstimateStep> GetReference3DEstimateSteps()
+	{
+		bool riggedHumanoid = _selectedAssetKind == ReferenceAssetKind.Character && _chkRiggedHumanoid != null && _chkRiggedHumanoid.ButtonPressed;
+		return AssetWorkflowEstimates.GetSteps(AssetWorkflowKinds.Reference3D, _inputMode == 1, riggedHumanoid);
+	}
+
+	private static string FormatEstimateText(IReadOnlyList<WorkflowEstimateStep> steps)
+	{
+		int maximumVramMegabytes = AssetWorkflowEstimates.GetMaximumVramMegabytes(steps);
+		string vramText = FormatVramGigabytes(maximumVramMegabytes);
+		double? estimatedMinutes = EstimateMinutes(steps);
+		if (!estimatedMinutes.HasValue)
+		{
+			return string.Format(TranslationServer.Translate("* Estimate: ~ {0} VRAM.  {1} min"), vramText, "--:--");
+		}
+		string timeText = FormatEstimateTime(estimatedMinutes.Value);
+		return estimatedMinutes.Value < 1.0
+			? string.Format(TranslationServer.Translate("* Estimate: ~ {0} VRAM.  {1} seconds"), vramText, timeText)
+			: string.Format(TranslationServer.Translate("* Estimate: ~ {0} VRAM.  {1} min"), vramText, timeText);
+	}
+
+	private static string FormatVramGigabytes(int vramMegabytes)
+	{
+		if (vramMegabytes <= 0) return "0 GB";
+		double gigabytes = vramMegabytes / 1024.0;
+		return Math.Abs(gigabytes - Math.Round(gigabytes)) < 0.05
+			? string.Format(CultureInfo.InvariantCulture, "{0:0} GB", gigabytes)
+			: string.Format(CultureInfo.InvariantCulture, "{0:0.0} GB", gigabytes);
+	}
+
+	private static string FormatEstimateTime(double minutes)
+	{
+		int totalSeconds = Math.Max(0, (int)Math.Round(minutes * 60.0));
+		return string.Format(CultureInfo.InvariantCulture, "{0}:{1:00}", totalSeconds / 60, totalSeconds % 60);
+	}
+
+	private static double? EstimateMinutes(IReadOnlyList<WorkflowEstimateStep> steps)
+	{
+		if (steps.Count == 0) return null;
+		GpuFlopsBenchmarkResult? benchmark = GpuFlopsBenchmarkService.GetCachedResult();
+		if (benchmark == null || benchmark.Teraflops <= 0.0) return null;
+		int gpuVramMegabytes = benchmark.VramMegabytes > 0
+			? benchmark.VramMegabytes
+			: GpuMemoryDetector.GetTotalVramMegabytes() ?? 0;
+		return AssetWorkflowEstimates.EstimateMinutes(steps, benchmark.Teraflops, gpuVramMegabytes);
+	}
+
+	private static void ApplyEstimateTextColor(Label label, double? estimatedMinutes)
+	{
+		if (label == null) return;
+		Color color = estimatedMinutes.HasValue ? EstimateTimeColor(estimatedMinutes.Value) : ColorTextMuted;
+		label.AddThemeColorOverride("font_color", color);
+	}
+
+	private static Color EstimateTimeColor(double minutes)
+	{
+		if (minutes <= 5.0) return ColorSuccess;
+		if (minutes >= 20.0) return ColorError;
+		if (minutes <= 10.0) return ColorSuccess.Lerp(ColorWarning, (float)((minutes - 5.0) / 5.0));
+		if (minutes <= 15.0) return ColorWarning.Lerp(ColorEstimateOrange, (float)((minutes - 10.0) / 5.0));
+		return ColorEstimateOrange.Lerp(ColorError, (float)((minutes - 15.0) / 5.0));
 	}
 
 	private static string FormatCreatedTime(string? createdUtc)

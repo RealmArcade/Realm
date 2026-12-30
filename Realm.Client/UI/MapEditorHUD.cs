@@ -13,6 +13,7 @@ using Realm.Ecs.Components.Core;
 using Realm.Ecs.Services;
 using Realm.Client.Utils;
 using Realm.Shared.Distribution;
+using Realm.Shared.Generation;
 using Realm.Shared.Generation.Workflows;
 using static Godot.Control;
 
@@ -27,6 +28,7 @@ public partial class MapEditorHUD : Control
 		AssetWorkflowService.EnsureStepExecutorsRegistered();
 		AssetFinalizeService.EnsureStepExecutorsRegistered();
 		MapAssetTaggingService.EnsureStepExecutorsRegistered();
+		GpuFlopsBenchmarkService.EnsureCachedOrRetestInBackground(GameLog.LogToConsole);
 		if (AssetWorkflowQueueStore.HasUnfinishedPersistedItems())
 		{
 			AssetWorkflowQueue.InitializeAndResume();
