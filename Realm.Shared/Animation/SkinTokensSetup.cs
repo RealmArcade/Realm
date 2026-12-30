@@ -180,45 +180,30 @@ public static class SkinTokensSetup
 			return;
 		}
 
-		CheckUvAvailable();
+		string uvPath = UvTool.EnsureInstalled(log);
 
 		log($"[SkinTokens] Creating Python {PythonVersion} virtual environment...");
-		RunUv(log, ["venv", "--python", PythonVersion, "--clear", VenvDir]);
+		RunUv(uvPath, log, ["venv", "--python", PythonVersion, "--clear", VenvDir]);
 
 		if (OperatingSystem.IsMacOS())
 		{
-			RunUv(log, ["pip", "install", "--python", PythonExePath, $"torch=={TorchVersion}"]);
+			RunUv(uvPath, log, ["pip", "install", "--python", PythonExePath, $"torch=={TorchVersion}"]);
 		}
 		else
 		{
-			RunUv(log, ["pip", "install", "--python", PythonExePath, "--index-url", "https://download.pytorch.org/whl/cu128", $"torch=={TorchVersion}"]);
+			RunUv(uvPath, log, ["pip", "install", "--python", PythonExePath, "--index-url", "https://download.pytorch.org/whl/cu128", $"torch=={TorchVersion}"]);
 		}
 
 		log("[SkinTokens] Installing Python dependencies...");
-		RunUv(log, ["pip", "install", "--python", PythonExePath, "--extra-index-url", "https://download.pytorch.org/whl/cu128", .. Requirements]);
+		RunUv(uvPath, log, ["pip", "install", "--python", PythonExePath, "--extra-index-url", "https://download.pytorch.org/whl/cu128", .. Requirements]);
 
 		File.WriteAllText(VenvMarkerPath, DateTime.UtcNow.ToString("O"));
 		log("[SkinTokens] Python environment ready.");
 	}
 
-	private static void CheckUvAvailable()
+	private static void RunUv(string uvPath, Action<string> log, IReadOnlyList<string> arguments)
 	{
-		try
-		{
-			var psi = GenerationProcess.CreateInfo("uv");
-			psi.ArgumentList.Add("--version");
-			using var probe = Process.Start(psi);
-			probe?.WaitForExit(5000);
-		}
-		catch
-		{
-			throw new InvalidOperationException("uv is required to create the Python environment. Install it from https://github.com/astral-sh/uv");
-		}
-	}
-
-	private static void RunUv(Action<string> log, IReadOnlyList<string> arguments)
-	{
-		var psi = GenerationProcess.CreateInfo("uv");
+		var psi = GenerationProcess.CreateInfo(uvPath);
 		foreach (string argument in arguments) psi.ArgumentList.Add(argument);
 		int exitCode = GenerationProcess.Run(psi, log);
 		if (exitCode != 0)

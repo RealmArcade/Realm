@@ -313,15 +313,17 @@ public static class PythonModelEnvironment
 
 	private static void CreateVenv(string environmentDirectory, string pythonVersion, Action<string>? log)
 	{
-		RunTool("uv", ["venv", "--python", pythonVersion, Path.Combine(environmentDirectory, "venv")], environmentDirectory, log);
+		string uvPath = UvTool.EnsureInstalled(log);
+		RunTool(uvPath, ["venv", "--python", pythonVersion, Path.Combine(environmentDirectory, "venv")], environmentDirectory, log);
 	}
 
 	private static void InstallPackages(string pythonPath, IReadOnlyList<string> packageArguments, Action<string>? log)
 	{
 		string environmentDirectory = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(pythonPath))) ?? string.Empty;
+		string uvPath = UvTool.EnsureInstalled(log);
 		List<string> arguments = ["pip", "install", "--python", pythonPath];
 		arguments.AddRange(packageArguments);
-		RunTool("uv", arguments, environmentDirectory, log);
+		RunTool(uvPath, arguments, environmentDirectory, log);
 	}
 
 	private static void DeleteDirectory(string directory)

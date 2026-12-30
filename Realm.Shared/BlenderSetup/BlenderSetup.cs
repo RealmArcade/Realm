@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using Realm.Shared.Generation;
 
 namespace Realm.Shared.BlenderSetup;
 
@@ -50,11 +51,11 @@ public static class BlenderSetup
 		}
 
 		Log("[Blender] Initializing Blender Python environment...");
-		CheckToolAvailable("uv", "--version", "uv is required to create the Python environment. Install it from https://github.com/astral-sh/uv");
+		string uvPath = UvTool.EnsureInstalled(Log);
 
 		var createProcessStartInfo = new ProcessStartInfo
 		{
-			FileName = "uv",
+			FileName = uvPath,
 			WorkingDirectory = NodeDir,
 			UseShellExecute = false,
 			RedirectStandardOutput = true,
@@ -73,7 +74,7 @@ public static class BlenderSetup
 
 		var installProcessStartInfo = new ProcessStartInfo
 		{
-			FileName = "uv",
+			FileName = uvPath,
 			WorkingDirectory = NodeDir,
 			UseShellExecute = false,
 			RedirectStandardOutput = true,
@@ -122,28 +123,6 @@ public static class BlenderSetup
 		}
 		catch (IOException) when (File.Exists(RenderScriptPath))
 		{
-		}
-	}
-
-	private static void CheckToolAvailable(string tool, string testArgument, string errorMessage)
-	{
-		try
-		{
-			var processStartInfo = new ProcessStartInfo
-			{
-				FileName = tool,
-				Arguments = testArgument,
-				UseShellExecute = false,
-				RedirectStandardOutput = true,
-				RedirectStandardError = true,
-				CreateNoWindow = true
-			};
-			using var process = Process.Start(processStartInfo);
-			process?.WaitForExit(5000);
-		}
-		catch
-		{
-			throw new InvalidOperationException(errorMessage);
 		}
 	}
 
