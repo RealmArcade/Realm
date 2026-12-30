@@ -53,6 +53,8 @@ public class TerrainTutorialEvent
 
 	public string Tool { get; set; } = string.Empty;
 
+	public string PseudoTool { get; set; } = string.Empty;
+
 	public string ToolConfigHash { get; set; } = string.Empty;
 
 	public string AdjustmentRoute { get; set; } = string.Empty;
@@ -111,6 +113,28 @@ public class TerrainTutorialEvent
 
 	public float WorldZ { get; set; }
 
+	public int SelectionMinX { get; set; }
+
+	public int SelectionMinZ { get; set; }
+
+	public int SelectionMaxX { get; set; }
+
+	public int SelectionMaxZ { get; set; }
+
+	public int PasteStartX { get; set; }
+
+	public int PasteStartZ { get; set; }
+
+	public string PasteLayers { get; set; } = string.Empty;
+
+	public float PasteRotation { get; set; }
+
+	public string PasteReflection { get; set; } = string.Empty;
+
+	public int PathingMask { get; set; }
+
+	public bool PathingAdd { get; set; }
+
 	public TerrainTutorialPatch? Patch { get; set; }
 
 	public TerrainTutorialPropPlacement? Prop { get; set; }
@@ -141,6 +165,8 @@ public class TerrainTutorialPatch
 	public float[]? WaterSurfaceHeights { get; set; }
 
 	public int[]? PathingCodes { get; set; }
+
+	public TerrainTutorialPropPlacement[]? Props { get; set; }
 }
 
 public class TerrainTutorialPropPlacement

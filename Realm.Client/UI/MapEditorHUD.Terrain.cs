@@ -21,6 +21,16 @@ namespace Realm.Client.UI
 			return mask;
 		}
 
+		public void SetPathingSelectionExternal(int mask, bool addMode)
+		{
+			if (_chkGround != null) _chkGround.ButtonPressed = (mask & EditableTerrain.PATHING_GROUND) != 0;
+			if (_chkFlying != null) _chkFlying.ButtonPressed = (mask & EditableTerrain.PATHING_FLYING) != 0;
+			if (_chkShallowWater != null) _chkShallowWater.ButtonPressed = (mask & EditableTerrain.PATHING_SHALLOW_WATER) != 0;
+			if (_chkDeepWater != null) _chkDeepWater.ButtonPressed = (mask & EditableTerrain.PATHING_DEEP_WATER) != 0;
+			if (_chkBuildable != null) _chkBuildable.ButtonPressed = (mask & EditableTerrain.PATHING_BUILDABLE) != 0;
+			_optPathingMode?.Select(addMode ? 0 : 1);
+		}
+
 		private int ApplyPathingMask(int currentMask, CheckBox checkBox, int pathingFlag)
 		{
 			if (checkBox == null) return currentMask;

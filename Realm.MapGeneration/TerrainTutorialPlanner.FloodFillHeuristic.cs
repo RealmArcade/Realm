@@ -26,6 +26,7 @@ public static partial class TerrainTutorialPlanner
 		public List<FloodFillHeightStroke> Strokes = new();
 		public int Swatch;
 		public int HeightFillClicks;
+		public bool HeightFillRaises = true;
 		public float ClickGridX;
 		public float ClickGridZ;
 		public int EstimatedBlockActions;
@@ -68,7 +69,13 @@ public static partial class TerrainTutorialPlanner
 			float baseTargetHeight = context.TargetHeights[seed];
 			float heightDelta = baseTargetHeight - baseCurrentHeight;
 			int heightFillClicks = (int)MathF.Round(heightDelta);
-			if (heightDelta < 0.75f || heightFillClicks < 1 || MathF.Abs(heightDelta - heightFillClicks) > 0.26f)
+			bool heightFillRaises = heightDelta > 0f;
+			if (MathF.Abs(heightDelta) < 0.75f || heightFillClicks < 1 || MathF.Abs(heightDelta - heightFillClicks) > 0.26f)
+			{
+				continue;
+			}
+
+			if (!context.AllowHeightFill)
 			{
 				continue;
 			}
@@ -140,6 +147,7 @@ public static partial class TerrainTutorialPlanner
 				context,
 				component,
 				heightFillClicks,
+				heightFillRaises,
 				minimumX,
 				minimumZ,
 				maximumX,
@@ -208,6 +216,7 @@ public static partial class TerrainTutorialPlanner
 		BuildContext context,
 		List<int> component,
 		int heightFillClicks,
+		bool heightFillRaises,
 		int minimumX,
 		int minimumZ,
 		int maximumX,
@@ -427,9 +436,10 @@ public static partial class TerrainTutorialPlanner
 			Strokes = strokes,
 			Swatch = targetSwatch,
 			HeightFillClicks = heightFillClicks,
+			HeightFillRaises = heightFillRaises,
 			ClickGridX = clickGridX,
 			ClickGridZ = clickGridZ,
-			EstimatedBlockActions = estimatedBlockActions
+			EstimatedBlockActions = estimatedBlockActions * 2
 		};
 	}
 
@@ -508,7 +518,7 @@ public static partial class TerrainTutorialPlanner
 		for (int index = 0; index < plan.Strokes.Count; index++)
 		{
 			FloodFillHeightStroke stroke = plan.Strokes[index];
-			ApplyExactBlockPaintTool(
+			TerrainTutorialPatch? strokePatch = ApplyExactBlockPaintTool(
 				context,
 				PaintChannel.Ground,
 				stroke.MinimumNodeX,
@@ -516,6 +526,10 @@ public static partial class TerrainTutorialPlanner
 				stroke.Radius,
 				plan.Swatch,
 				out _);
+			if (strokePatch != null && context.Replay.Events.Count > 0)
+			{
+				context.Replay.Events[context.Replay.Events.Count - 1].PseudoTool = MapPseudoToolCatalog.StampedHeightAdjustment;
+			}
 		}
 
 		int stride = context.Stride;
@@ -547,6 +561,10 @@ public static partial class TerrainTutorialPlanner
 			Vertices = plan.FloodVertices.ToArray()
 		};
 		EmitFloodFillPatch(context, PaintChannel.Ground, floodPlan);
+		if (context.Replay.Events.Count > 0)
+		{
+			context.Replay.Events[context.Replay.Events.Count - 1].PseudoTool = MapPseudoToolCatalog.StampedHeightAdjustment;
+		}
 
 		int componentMinimumX = int.MaxValue;
 		int componentMinimumZ = int.MaxValue;
@@ -568,11 +586,12 @@ public static partial class TerrainTutorialPlanner
 		for (int click = 0; click < plan.HeightFillClicks; click++)
 		{
 			float worldY = SampleCurrentHeight(context, worldX, worldZ);
+			float heightStep = plan.HeightFillRaises ? 1f : -1f;
 			for (int index = 0; index < plan.ComponentVertices.Count; index++)
 			{
 				int vertex = plan.ComponentVertices[index];
 				context.CurrentHeights[vertex] = Math.Clamp(
-					context.CurrentHeights[vertex] + 1f,
+					context.CurrentHeights[vertex] + heightStep,
 					TerrainMinimumHeight,
 					TerrainMaximumHeight);
 			}
@@ -596,8 +615,9 @@ public static partial class TerrainTutorialPlanner
 				BrushRadius = context.Timeline.Config.BrushRadius,
 				BrushStrength = context.Timeline.Config.BrushStrength,
 				Square = context.Timeline.Config.Square,
-				HeightFillRaises = true,
+				HeightFillRaises = plan.HeightFillRaises,
 				ExactHeight = context.Timeline.Config.ExactHeight,
+				PseudoTool = MapPseudoToolCatalog.StampedHeightAdjustment,
 				CellX = patch.CellX,
 				CellZ = patch.CellZ,
 				CellWidth = patch.CellWidth,

@@ -291,6 +291,21 @@ public static partial class TerrainTutorialPlanner
 			SearchAndApplyFloodFillHeightRegions(context);
 		}
 
+		if (context.AllowRamp)
+		{
+			SearchAndApplyHeightRampStrokes(context);
+		}
+
+		if (context.AllowSmooth)
+		{
+			SearchAndApplySmoothBlendPasses(context);
+		}
+
+		if (context.AllowPlateau && context.AllowHeight)
+		{
+			SearchAndApplyPlateauFlattenPasses(context);
+		}
+
 		if (context.AllowHeight)
 		{
 			BlockBrushShape[] shapes = CreateBlockBrushShapes();
@@ -1435,7 +1450,8 @@ public static partial class TerrainTutorialPlanner
 		int maximumNodeZ,
 		bool includeHeights,
 		bool includeGround,
-		bool includeCliff)
+		bool includeCliff,
+		bool includePathing = false)
 	{
 		int patchCellX = Math.Clamp(minimumNodeX, 0, context.Width);
 		int patchCellZ = Math.Clamp(minimumNodeZ, 0, context.Depth);
@@ -1474,6 +1490,26 @@ public static partial class TerrainTutorialPlanner
 			}
 		}
 
+		int[]? pathingCodes = null;
+		if (includePathing)
+		{
+			pathingCodes = new int[patchWidth * patchDepth];
+			for (int localZ = 0; localZ < patchDepth; localZ++)
+			{
+				int globalZ = patchCellZ + localZ;
+				for (int localX = 0; localX < patchWidth; localX++)
+				{
+					int globalX = patchCellX + localX;
+					if (globalX < 0 || globalZ < 0 || globalX >= context.Width || globalZ >= context.Depth)
+					{
+						continue;
+					}
+
+					pathingCodes[localZ * patchWidth + localX] = context.CurrentPathing[globalZ * context.Width + globalX];
+				}
+			}
+		}
+
 		return new TerrainTutorialPatch
 		{
 			CellX = patchCellX,
@@ -1482,7 +1518,8 @@ public static partial class TerrainTutorialPlanner
 			CellDepth = patchDepth,
 			VertexHeights = vertexHeights,
 			GroundMaterials = groundMaterials,
-			CliffMaterials = cliffMaterials
+			CliffMaterials = cliffMaterials,
+			PathingCodes = pathingCodes
 		};
 	}
 
@@ -1661,9 +1698,9 @@ public static partial class TerrainTutorialPlanner
 		var currentModes = new byte[cellCount];
 		var currentProfiles = new byte[cellCount];
 		var currentFields = new float[cellCount];
-		Array.Copy(context.Start.WaterModes, currentModes, Math.Min(context.Start.WaterModes.Length, cellCount));
-		Array.Copy(context.Start.WaterProfileIndices, currentProfiles, Math.Min(context.Start.WaterProfileIndices.Length, cellCount));
-		Array.Copy(context.Start.WaterSurfaceHeights, currentFields, Math.Min(context.Start.WaterSurfaceHeights.Length, cellCount));
+		Array.Copy(context.CurrentWaterModes, currentModes, Math.Min(context.CurrentWaterModes.Length, cellCount));
+		Array.Copy(context.CurrentWaterProfiles, currentProfiles, Math.Min(context.CurrentWaterProfiles.Length, cellCount));
+		Array.Copy(context.CurrentWaterFields, currentFields, Math.Min(context.CurrentWaterFields.Length, cellCount));
 		var tried = new bool[cellCount];
 		int acceptedClicks = 0;
 		int maximumClicks = Math.Max(1, cellCount);
@@ -1771,6 +1808,10 @@ public static partial class TerrainTutorialPlanner
 			UpdateCursor(context.Cursor, edit);
 			acceptedClicks++;
 		}
+
+		Array.Copy(currentModes, context.CurrentWaterModes, cellCount);
+		Array.Copy(currentProfiles, context.CurrentWaterProfiles, cellCount);
+		Array.Copy(currentFields, context.CurrentWaterFields, cellCount);
 	}
 
 	private static float GetEffectiveTargetWaterField(MapFolderTerrain target, int cellIndex)
