@@ -51,7 +51,7 @@ public static class TerrainTutorialPreparer
 
 	public static TerrainTutorialReplay BuildReplay(MapFolderTerrain target, string mapName, int apm, double playbackSpeed = 1.0)
 	{
-		return TerrainTutorialPlanner.Build(target, mapName, apm, playbackSpeed);
+		return TerrainTutorialPlanner.BuildCompositeReplay(target, mapName, apm, playbackSpeed);
 	}
 
 	private static void WriteBlankTerrainFiles(string startMapFolder, MapFolderTerrain target)

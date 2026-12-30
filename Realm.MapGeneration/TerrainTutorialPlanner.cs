@@ -204,8 +204,108 @@ public static partial class TerrainTutorialPlanner
 		public double TotalSeconds => Math.Max(ScheduleSeconds, CursorGlideSeconds + UxPointerSeconds) + CameraPanSeconds + CameraZoomSeconds;
 	}
 
+	private struct ToolAccess
+	{
+		public bool Height;
+		public bool Raise;
+		public bool Lower;
+		public bool PaintTexture;
+		public bool FloodFill;
+		public bool HeightFill;
+		public bool Water;
+		public bool PlaceProp;
+		public bool PaintPathing;
+
+		public static ToolAccess All => new()
+		{
+			Height = true,
+			Raise = true,
+			Lower = true,
+			PaintTexture = true,
+			FloodFill = true,
+			HeightFill = true,
+			Water = true,
+			PlaceProp = true,
+			PaintPathing = true
+		};
+
+		public static ToolAccess FromAllowedTools(IReadOnlyList<string>? allowedTools)
+		{
+			if (allowedTools == null)
+			{
+				return All;
+			}
+
+			var access = new ToolAccess();
+			for (int index = 0; index < allowedTools.Count; index++)
+			{
+				string tool = allowedTools[index];
+				if (string.IsNullOrWhiteSpace(tool))
+				{
+					continue;
+				}
+
+				string normalizedTool = tool.Trim().ToLowerInvariant().Replace('-', '_');
+				switch (normalizedTool)
+				{
+					case MapReplayToolNames.TexturePaint:
+					case "painttexture":
+						access.PaintTexture = true;
+						break;
+					case MapReplayToolNames.TextureFloodFill:
+					case "floodfill":
+					case "flood_fill":
+						access.FloodFill = true;
+						break;
+					case MapReplayToolNames.TerrainHeight:
+					case "height":
+						access.Height = true;
+						break;
+					case MapReplayToolNames.TerrainRaise:
+					case "raise":
+						access.Raise = true;
+						break;
+					case MapReplayToolNames.TerrainLower:
+					case "lower":
+						access.Lower = true;
+						break;
+					case MapReplayToolNames.TerrainHeightFloodFill:
+					case "heightfill":
+					case "height_flood_fill":
+						access.HeightFill = true;
+						break;
+					case MapReplayToolNames.WaterFloodFill:
+					case "water":
+						access.Water = true;
+						break;
+					case MapReplayToolNames.PlaceProp:
+					case "placeprop":
+						access.PlaceProp = true;
+						break;
+					case MapReplayToolNames.PathingPaint:
+					case "paintpathing":
+						access.PaintPathing = true;
+						break;
+					default:
+						throw new ArgumentException($"Unknown macro tool '{tool}'.", nameof(allowedTools));
+				}
+			}
+
+			return access;
+		}
+	}
+
+	private class BuildResult
+	{
+		public TerrainTutorialReplay Replay = null!;
+		public TimelineSimulation Timeline;
+		public CursorState Cursor = new();
+		public int SequenceCounter;
+	}
+
 	private class BuildContext
 	{
+		public MapFolderTerrain Start;
 		public MapFolderTerrain Target;
 		public int Width;
 		public int Depth;
@@ -226,6 +326,15 @@ public static partial class TerrainTutorialPlanner
 		public TimelineSimulation Timeline;
 		public CursorState Cursor = new();
 		public int SequenceCounter;
+		public bool AllowHeight;
+		public bool AllowRaise;
+		public bool AllowLower;
+		public bool AllowPaintTexture;
+		public bool AllowFloodFillTexture;
+		public bool AllowHeightFill;
+		public bool AllowWater;
+		public bool AllowPlaceProp;
+		public bool AllowPaintPathing;
 		public double EstimatedVideoSeconds;
 		public double EstimatedScheduleSeconds;
 		public double EstimatedCursorGlideSeconds;
@@ -237,8 +346,17 @@ public static partial class TerrainTutorialPlanner
 		public int GroundMatchCount;
 		public int CliffMatchCount;
 
-		public BuildContext(MapFolderTerrain target, string mapName, int apm, double actionDuration, double playbackSpeed)
+		public BuildContext(
+			MapFolderTerrain start,
+			MapFolderTerrain target,
+			string mapName,
+			int apm,
+			double actionDuration,
+			double playbackSpeed,
+			ToolAccess access,
+			BuildResult? continuation)
 		{
+			Start = start;
 			Target = target;
 			Width = target.Width;
 			Depth = target.Depth;
@@ -251,12 +369,18 @@ public static partial class TerrainTutorialPlanner
 			TargetHeights = FitFloatArray(target.VertexHeights, VertexCount, 0f);
 			TargetGround = FitIntArray(target.SplatIndices, VertexCount, DefaultGround);
 			TargetCliff = FitIntArray(target.CliffSplatIndices, VertexCount, DefaultCliff);
-			CurrentHeights = new float[VertexCount];
-
-			CurrentGround = new int[VertexCount];
-			CurrentCliff = new int[VertexCount];
-			Array.Fill(CurrentGround, DefaultGround);
-			Array.Fill(CurrentCliff, DefaultCliff);
+			CurrentHeights = FitFloatArray(start.VertexHeights, VertexCount, 0f);
+			CurrentGround = FitIntArray(start.SplatIndices, VertexCount, DefaultGround);
+			CurrentCliff = FitIntArray(start.CliffSplatIndices, VertexCount, DefaultCliff);
+			AllowHeight = access.Height;
+			AllowRaise = access.Raise;
+			AllowLower = access.Lower;
+			AllowPaintTexture = access.PaintTexture;
+			AllowFloodFillTexture = access.FloodFill;
+			AllowHeightFill = access.HeightFill;
+			AllowWater = access.Water;
+			AllowPlaceProp = access.PlaceProp;
+			AllowPaintPathing = access.PaintPathing;
 			MapSpan = Math.Max(1f, Math.Max(Width, Depth) * QuadSize);
 			Replay = new TerrainTutorialReplay
 			{
@@ -264,25 +388,83 @@ public static partial class TerrainTutorialPlanner
 				Width = Width,
 				Depth = Depth,
 				QuadSize = QuadSize,
-				Apm = apm
+				Apm = apm,
+				StartMapFolder = start.FolderPath
 			};
-			Timeline = new TimelineSimulation
+			if (continuation != null)
 			{
-				Config = ToolConfigState.CreateInitial(DefaultGround, DefaultCliff),
-				CurrentModule = "Terrain",
-				Time = actionDuration,
-				LastHotkeyTime = double.NegativeInfinity,
-				LastConfigAdjustmentTime = double.NegativeInfinity
-			};
+				Timeline = continuation.Timeline;
+				Cursor = CloneCursor(continuation.Cursor);
+				SequenceCounter = continuation.SequenceCounter;
+			}
+			else
+			{
+				Timeline = new TimelineSimulation
+				{
+					Config = ToolConfigState.CreateInitial(DefaultGround, DefaultCliff),
+					CurrentModule = "Terrain",
+					Time = actionDuration,
+					LastHotkeyTime = double.NegativeInfinity,
+					LastConfigAdjustmentTime = double.NegativeInfinity
+				};
+			}
 		}
 	}
 
-	public static TerrainTutorialReplay Build(MapFolderTerrain target, string mapName, int apm, double playbackSpeed = 1.0)
+	public static TerrainTutorialReplay BuildReplay(
+		MapFolderTerrain startMap,
+		MapFolderTerrain endMap,
+		string mapName,
+		int apm,
+		double playbackSpeed = 1.0,
+		IReadOnlyList<string>? allowedTools = null)
 	{
+		if (startMap == null)
+		{
+			throw new ArgumentNullException(nameof(startMap));
+		}
+
+		if (endMap == null)
+		{
+			throw new ArgumentNullException(nameof(endMap));
+		}
+
+		if (startMap.Width != endMap.Width || startMap.Depth != endMap.Depth)
+		{
+			throw new ArgumentException($"Start map is {startMap.Width}x{startMap.Depth} but end map is {endMap.Width}x{endMap.Depth}.");
+		}
+
 		int clampedApm = Math.Clamp(apm, 30, 400);
 		double actionDuration = Math.Max(0.05, 60.0 / clampedApm);
 		double clampedPlaybackSpeed = Math.Clamp(playbackSpeed, 0.15, 20.0);
-		var context = new BuildContext(target, mapName, clampedApm, actionDuration, clampedPlaybackSpeed);
+		ToolAccess access = ToolAccess.FromAllowedTools(allowedTools);
+		return BuildReplayCore(startMap, endMap, mapName, clampedApm, actionDuration, clampedPlaybackSpeed, access, null).Replay;
+	}
+
+	public static TerrainTutorialReplay BuildReplay(
+		string startMapFolder,
+		string endMapFolder,
+		string mapName,
+		int apm,
+		double playbackSpeed = 1.0,
+		IReadOnlyList<string>? allowedTools = null)
+	{
+		MapFolderTerrain startMap = MapFolderTerrainReader.Read(startMapFolder);
+		MapFolderTerrain endMap = MapFolderTerrainReader.Read(endMapFolder);
+		return BuildReplay(startMap, endMap, mapName, apm, playbackSpeed, allowedTools);
+	}
+
+	private static BuildResult BuildReplayCore(
+		MapFolderTerrain startMap,
+		MapFolderTerrain endMap,
+		string mapName,
+		int apm,
+		double actionDuration,
+		double playbackSpeed,
+		ToolAccess access,
+		BuildResult? continuation)
+	{
+		var context = new BuildContext(startMap, endMap, mapName, apm, actionDuration, playbackSpeed, access, continuation);
 		BuildHeightsWithRealTools(context);
 		BuildPaint(context);
 		BuildWaterWithRealTools(context);
@@ -296,7 +478,13 @@ public static partial class TerrainTutorialPlanner
 		context.Replay.EstimatedVideoSeconds = context.EstimatedVideoSeconds;
 		context.Replay.PlannedUxAdjustmentCount = context.PlannedUxAdjustmentCount;
 		context.Replay.PlannedHotkeyAdjustmentCount = context.PlannedHotkeyAdjustmentCount;
-		return context.Replay;
+		return new BuildResult
+		{
+			Replay = context.Replay,
+			Timeline = context.Timeline,
+			Cursor = context.Cursor,
+			SequenceCounter = context.SequenceCounter
+		};
 	}
 
 	private static float[] FitFloatArray(float[] source, int length, float defaultValue)
@@ -370,6 +558,11 @@ public static partial class TerrainTutorialPlanner
 
 	private static void BuildPaint(BuildContext context)
 	{
+		if (!context.AllowPaintTexture && !context.AllowFloodFillTexture)
+		{
+			return;
+		}
+
 		context.GroundMatchCount = 0;
 		context.CliffMatchCount = 0;
 		for (int vertex = 0; vertex < context.VertexCount; vertex++)
@@ -402,11 +595,44 @@ public static partial class TerrainTutorialPlanner
 		}
 	}
 
+	private static bool TryConsumeMatchingProp(List<MapPlacedProp> remainingStartProps, MapPlacedProp targetProp)
+	{
+		for (int index = 0; index < remainingStartProps.Count; index++)
+		{
+			MapPlacedProp startProp = remainingStartProps[index];
+			if (!string.Equals(startProp.TemplateId, targetProp.TemplateId, StringComparison.OrdinalIgnoreCase)
+			    || MathF.Abs(startProp.X - targetProp.X) > 0.05f
+			    || MathF.Abs(startProp.Y - targetProp.Y) > 0.05f
+			    || MathF.Abs(startProp.Z - targetProp.Z) > 0.05f
+			    || MathF.Abs(startProp.RotationY - targetProp.RotationY) > 0.05f
+			    || MathF.Abs(startProp.Scale - targetProp.Scale) > 0.05f)
+			{
+				continue;
+			}
+
+			remainingStartProps.RemoveAt(index);
+			return true;
+		}
+
+		return false;
+	}
+
 	private static void BuildProps(BuildContext context)
 	{
+		if (!context.AllowPlaceProp)
+		{
+			return;
+		}
+
+		var remainingStartProps = new List<MapPlacedProp>(context.Start.Props);
 		var edits = new List<PlannedEdit>();
 		foreach (MapPlacedProp prop in context.Target.Props)
 		{
+			if (TryConsumeMatchingProp(remainingStartProps, prop))
+			{
+				continue;
+			}
+
 			edits.Add(new PlannedEdit
 			{
 				Kind = EditKind.Prop,
@@ -471,6 +697,11 @@ public static partial class TerrainTutorialPlanner
 
 	private static void BuildPathing(BuildContext context)
 	{
+		if (!context.AllowRaise)
+		{
+			return;
+		}
+
 		EmitRawEvent(context, new TerrainTutorialEvent
 		{
 			Kind = "mode",

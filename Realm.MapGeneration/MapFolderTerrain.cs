@@ -43,6 +43,31 @@ public class MapFolderTerrain
 
 	public string? ThumbnailPath { get; set; }
 
+	public MapFolderTerrain Clone()
+	{
+		var clone = new MapFolderTerrain
+		{
+			Width = Width,
+			Depth = Depth,
+			VertexHeights = (float[])VertexHeights.Clone(),
+			CellHeights = (float[])CellHeights.Clone(),
+			WaterSurfaceHeights = (float[])WaterSurfaceHeights.Clone(),
+			WaterModes = (byte[])WaterModes.Clone(),
+			WaterProfileIndices = (byte[])WaterProfileIndices.Clone(),
+			SplatIndices = (int[])SplatIndices.Clone(),
+			CliffSplatIndices = (int[])CliffSplatIndices.Clone(),
+			GroundVertexVisible = (bool[])GroundVertexVisible.Clone(),
+			CliffVertexVisible = (bool[])CliffVertexVisible.Clone(),
+			PathingCodes = (byte[])PathingCodes.Clone(),
+			FolderPath = FolderPath,
+			ThumbnailPath = ThumbnailPath
+		};
+		clone.Props.AddRange(Props);
+		clone.Textures.AddRange(Textures);
+		clone.WaterProfiles.AddRange(WaterProfiles);
+		return clone;
+	}
+
 	public MapGenerationPalette BuildPalette(MinimapTextureLibrary textureLibrary)
 	{
 		var palette = new MapGenerationPalette();
