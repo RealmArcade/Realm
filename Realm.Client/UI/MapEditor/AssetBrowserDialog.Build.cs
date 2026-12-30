@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Godot;
 using Realm.Client.Services;
+using Realm.EditorAPI;
 using Realm.Shared.Audio;
 
 namespace Realm.Client.UI.MapEditor;
@@ -345,6 +346,15 @@ public partial class AssetBrowserDialog
 		_btnEditAssetType.TooltipText = TranslationServer.Translate("Edit asset type");
 		_btnEditAssetType.Pressed += OnEditAssetTypePressed;
 		assetTypeRow.AddChild(_btnEditAssetType);
+
+		_btnGenerateAlternate = AlternateAssetButtonFactory.CreateGenerateAlternateButton(
+			"BtnGenerateAlternateAiAsset_Button",
+			Hud,
+			() => _selectedAsset == null
+				? null
+				: (_selectedAsset.FilePath, _selectedAsset.Blake3, RealmMetadataHelper.ExtractAssetType(_selectedAsset.FilePath) ?? _selectedAsset.AssetType?.ToCanonicalString()));
+		_btnGenerateAlternate.Disabled = true;
+		assetTypeRow.AddChild(_btnGenerateAlternate);
 
 		bottomInfoVBox.AddChild(assetTypeRow);
 

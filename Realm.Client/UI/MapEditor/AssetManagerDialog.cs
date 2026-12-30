@@ -56,6 +56,7 @@ public partial class AssetManagerDialog : AssetGridDialogBase
 	private Button _btnAudioPlay = null!;
 	private OptionButton _optRaudEntries = null!;
 	private Button _btnDeleteAsset = null!;
+	private Button _btnGenerateAlternate = null!;
 
 	private AudioStreamPlayer _audioPlayer = null!;
 
@@ -272,6 +273,7 @@ public partial class AssetManagerDialog : AssetGridDialogBase
 		_sourceImagePreview.Visible = false;
 		_btnExportSourceImage.Visible = false;
 		_btnDeleteAsset.Disabled = true;
+		_btnGenerateAlternate.Disabled = true;
 	}
 
 	private void UpdateSelectedAssetLabels()
@@ -280,6 +282,7 @@ public partial class AssetManagerDialog : AssetGridDialogBase
 		_lblSelectedPath.Text = _selectedAsset.FilePath;
 		_lblSelectedSize.Text = FormatFileSize(_selectedAsset.FileSizeBytes);
 		_btnDeleteAsset.Disabled = false;
+		_btnGenerateAlternate.Disabled = false;
 	}
 
 	private void UpdateSelectedAssetThumbnail()

@@ -186,8 +186,12 @@ public partial class AiAssetWorkflowDialog
 		_workflowRail.SizeFlagsVertical = SizeFlags.ExpandFill;
 		bodyRow.AddChild(_workflowRail);
 
+		var railColumn = new VBoxContainer { Name = "WorkflowRailColumn_VBoxContainer", SizeFlagsVertical = SizeFlags.ExpandFill };
+		railColumn.AddThemeConstantOverride("separation", 6);
+		_workflowRail.AddChild(railColumn);
+
 		var railScroll = new ScrollContainer { Name = "WorkflowRailScroll_ScrollContainer", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill };
-		_workflowRail.AddChild(railScroll);
+		railColumn.AddChild(railScroll);
 
 		var railContent = new VBoxContainer { Name = "WorkflowRailContent_VBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		railContent.AddThemeConstantOverride("separation", 2);
@@ -224,6 +228,24 @@ public partial class AiAssetWorkflowDialog
 		railContent.AddChild(dividerMargin);
 
 		AddRailButton(railContent, GenerateNoiseWorkflowKind, UnicodeIcons.NOISE);
+
+		var btnAssetVariations = new Button
+		{
+			Name = "WorkflowRail_AssetVariations_Button",
+			Text = $"{UnicodeIcons.ROTATE} {TranslationServer.Translate("Asset Variations")}",
+			TooltipText = TranslationServer.Translate("Review generated alternate assets and replace the current map asset"),
+			CustomMinimumSize = new Vector2(0, 32),
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			FocusMode = FocusModeEnum.None,
+			MouseDefaultCursorShape = CursorShape.PointingHand
+		};
+		btnAssetVariations.Set("icon_max_width", 0);
+		btnAssetVariations.AddThemeFontSizeOverride("font_size", 11);
+		Font? railFontAwesome = Hud?.GetFontAwesomeFont();
+		if (railFontAwesome != null) btnAssetVariations.AddThemeFontOverride("font", railFontAwesome);
+		ApplySecondaryButtonStyle(btnAssetVariations);
+		btnAssetVariations.Pressed += () => Hud?.OpenAssetVariationsDialog();
+		railColumn.AddChild(btnAssetVariations);
 	}
 
 	private void AddRailButton(VBoxContainer parent, string workflowKind, string iconGlyph)
@@ -852,15 +874,34 @@ public partial class AiAssetWorkflowDialog
 		_txtGenericSubject.TextChanged += OnGenericSubjectTextChanged;
 		createColumn.AddChild(_txtGenericSubject);
 
-		_genericAnimationMeshRow = new HBoxContainer { Name = "GenericAnimationMeshRow_HBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		_genericAnimationMeshRow.AddThemeConstantOverride("separation", 8);
-		createColumn.AddChild(_genericAnimationMeshRow);
-		var animationMeshLabel = MakeLabel(TranslationServer.Translate("Reference .rmesh"), 11, ColorTextSecondary, "GenericAnimationMeshLabel_Label");
-		animationMeshLabel.CustomMinimumSize = new Vector2(92, 0);
-		_genericAnimationMeshRow.AddChild(animationMeshLabel);
-		_optGenericAnimationMesh = new OptionButton { Name = "OptGenericAnimationMesh_OptionButton", SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 28), FocusMode = FocusModeEnum.None };
-		_optGenericAnimationMesh.ItemSelected += OnAnimationMeshSelected;
-		_genericAnimationMeshRow.AddChild(_optGenericAnimationMesh);
+		(_txtGenericAnimationMesh, _setGenericAnimationMeshValue) = AddAssetFilterDropdown(
+			createColumn,
+			TranslationServer.Translate("Reference .rmesh"),
+			string.Empty,
+			_ => new List<string>(_animationMeshRelativePaths),
+			OnAnimationMeshSelected,
+			TranslationServer.Translate("Select .rmesh asset..."),
+			92f);
+		_genericAnimationMeshRow = (HBoxContainer)createColumn.GetChild(createColumn.GetChildCount() - 1);
+		_genericAnimationMeshRow.Name = "GenericAnimationMeshRow_HBoxContainer";
+		_txtGenericAnimationMesh.Name = "TxtGenericAnimationMesh_LineEdit";
+		_btnGenericAnimationMeshDropdown = _genericAnimationMeshRow.GetNode<Button>("BtnDropdown_Button");
+
+		_genericAnimationMeshPreviewPanel = CreatePanel("GenericAnimationMeshPreviewPanel_PanelContainer", CreatePlate(ColorPreviewBackground, ColorBorder, 1, 6, 8, 8));
+		_genericAnimationMeshPreviewPanel.CustomMinimumSize = new Vector2(0, 180);
+		_genericAnimationMeshPreviewPanel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		_genericAnimationMeshPreviewPanel.Visible = false;
+		createColumn.AddChild(_genericAnimationMeshPreviewPanel);
+		_genericAnimationMeshThumbnail = new TextureRect
+		{
+			Name = "GenericAnimationMeshThumbnail_TextureRect",
+			CustomMinimumSize = new Vector2(0, 164),
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			SizeFlagsVertical = SizeFlags.ExpandFill,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered
+		};
+		_genericAnimationMeshPreviewPanel.AddChild(_genericAnimationMeshThumbnail);
 
 		_genericVfxOrientationRow = new HBoxContainer { Name = "GenericVfxOrientationRow_HBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		_genericVfxOrientationRow.AddThemeConstantOverride("separation", 8);

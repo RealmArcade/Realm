@@ -727,6 +727,12 @@ public static class TemplateObjectLocator
 		foreach (T item in items) yield return item;
 	}
 
+	public static IEnumerable<object> EnumerateAllTemplates(MapMetadata metadata)
+	{
+		foreach (object template in EnumerateAll(metadata)) yield return template;
+		foreach (KeyValuePair<string, object> entry in EnumerateTableEntries(metadata)) yield return entry.Value;
+	}
+
 	private static IEnumerable<object> EnumerateAll(MapMetadata metadata)
 	{
 		foreach (TemplateType templateType in Enum.GetValues<TemplateType>())

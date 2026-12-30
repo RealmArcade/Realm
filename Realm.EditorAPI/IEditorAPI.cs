@@ -534,7 +534,7 @@ public interface IEditorAPI
 		string colorB = "#FFFFFF");
 
 	/// <summary>
-	/// Builds reference image prompts from the selected asset options, enhances them with the local Gemma model, and queues local reference image generation with FLUX.2 and BEN3 cutout. For Character assets the rig mode also selects the reference re-pose pass before 3D generation.
+	/// Builds reference image prompts from the selected asset options, enhances them with the local Gemma model, and queues local reference image generation with FLUX.2 and BEN3 cutout. For Character assets with Humanoid rig mode, the workflow also runs the reference re-pose pass before 3D generation.
 	/// </summary>
 	/// <remarks>
 	/// Generation runs asynchronously in the workflow queue. Poll <see cref="GetAiAssetGenerationStatus"/> with the returned session id to see the generated reference image paths, then call <see cref="GenerateAiAssetMesh"/> and <see cref="FinalizeAiAssetMesh"/> to build and rig the 3D model.
@@ -545,9 +545,10 @@ public interface IEditorAPI
 	/// <param name="sessionId">Existing workflow session id, or empty to start a new session.</param>
 	/// <param name="genderValues">Character gender values to include: Male, Female, both or neither for a random single gender; ignored for non-Character asset kinds.</param>
 	/// <param name="teamColorMask">True to include the neon magenta (#FF00FF) team-color accent instruction on Characters and Buildings.</param>
-	/// <param name="rigMode">Rig preset for Character assets: None, Humanoid or Creature. Empty uses Humanoid; Creature selects the creature skeleton preset and adds the reference re-pose pass; ignored for other asset kinds. The mode is stored in the session and reused by FinalizeAiAssetMesh when autoRig is true.</param>
+	/// <param name="rigMode">Rig preset for Character assets: None, Humanoid or Creature. Empty uses Humanoid; Creature selects the creature skeleton preset and skips the reference re-pose pass; ignored for other asset kinds. The mode is stored in the session and reused by FinalizeAiAssetMesh when autoRig is true.</param>
+	/// <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
 	/// <returns>The launch result with the workflow session id, enhancement job id and built prompts.</returns>
-	AiAssetGenerationLaunchResult GenerateAiAssetImages(string subject, string assetKind = "Prop", string[]? styleValues = null, string sessionId = "", string[]? genderValues = null, bool teamColorMask = true, string rigMode = "");
+	AiAssetGenerationLaunchResult GenerateAiAssetImages(string subject, string assetKind = "Prop", string[]? styleValues = null, string sessionId = "", string[]? genderValues = null, bool teamColorMask = true, string rigMode = "", string regenerateReferenceAssetBlake3 = "");
 
 	/// <summary>
 	/// Queues a local AI asset generation job for a 2D or audio workflow from the shared workflow registry.
@@ -559,8 +560,9 @@ public interface IEditorAPI
 	/// <param name="subject">Description of the asset to generate.</param>
 	/// <param name="variant">Workflow variant; vfx accepts Radial or Vertical and other workflows ignore it.</param>
 	/// <param name="sessionId">Existing workflow session id for that workflow kind, or empty to start a new session.</param>
+	/// <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
 	/// <returns>The launch result with the workflow session id and queued job id.</returns>
-	AiAssetGenerationLaunchResult GenerateAiAsset(string workflowKind, string subject, string variant = "", string sessionId = "");
+	AiAssetGenerationLaunchResult GenerateAiAsset(string workflowKind, string subject, string variant = "", string sessionId = "", string regenerateReferenceAssetBlake3 = "");
 
 	/// <summary>
 	/// Queues a local AI decal generation job (top-down ground decal, 256x256 with background removal).
@@ -570,8 +572,9 @@ public interface IEditorAPI
 	/// </remarks>
 	/// <param name="subject">Description of the decal to generate.</param>
 	/// <param name="sessionId">Existing decals workflow session id, or empty to start a new session.</param>
+	/// <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
 	/// <returns>The launch result with the workflow session id and queued job id.</returns>
-	AiAssetGenerationLaunchResult GenerateAiAssetDecals(string subject, string sessionId = "");
+	AiAssetGenerationLaunchResult GenerateAiAssetDecals(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "");
 
 	/// <summary>
 	/// Queues a local AI terrain tilesheet generation job (seamless ground terrain texture, 512x512).
@@ -581,8 +584,9 @@ public interface IEditorAPI
 	/// </remarks>
 	/// <param name="subject">Description of the ground texture to generate.</param>
 	/// <param name="sessionId">Existing tilesheets workflow session id, or empty to start a new session.</param>
+	/// <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
 	/// <returns>The launch result with the workflow session id and queued job id.</returns>
-	AiAssetGenerationLaunchResult GenerateAiAssetTilesheets(string subject, string sessionId = "");
+	AiAssetGenerationLaunchResult GenerateAiAssetTilesheets(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "");
 
 	/// <summary>
 	/// Queues a local AI icon generation job (512x512 with background removal).
@@ -592,8 +596,9 @@ public interface IEditorAPI
 	/// </remarks>
 	/// <param name="subject">Description of the icon subject to generate.</param>
 	/// <param name="sessionId">Existing icons workflow session id, or empty to start a new session.</param>
+	/// <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
 	/// <returns>The launch result with the workflow session id and queued job id.</returns>
-	AiAssetGenerationLaunchResult GenerateAiAssetIcons(string subject, string sessionId = "");
+	AiAssetGenerationLaunchResult GenerateAiAssetIcons(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "");
 
 	/// <summary>
 	/// Queues a local AI sound effect generation job (short WAV effect, up to 3 seconds).
@@ -603,8 +608,9 @@ public interface IEditorAPI
 	/// </remarks>
 	/// <param name="subject">Description of the sound effect to generate.</param>
 	/// <param name="sessionId">Existing sound_effects workflow session id, or empty to start a new session.</param>
+	/// <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
 	/// <returns>The launch result with the workflow session id and queued job id.</returns>
-	AiAssetGenerationLaunchResult GenerateAiAssetSoundEffects(string subject, string sessionId = "");
+	AiAssetGenerationLaunchResult GenerateAiAssetSoundEffects(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "");
 
 	/// <summary>
 	/// Queues a local AI music generation job (WAV track, up to 60 seconds).
@@ -614,8 +620,9 @@ public interface IEditorAPI
 	/// </remarks>
 	/// <param name="subject">Description of the music track to generate.</param>
 	/// <param name="sessionId">Existing music workflow session id, or empty to start a new session.</param>
+	/// <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
 	/// <returns>The launch result with the workflow session id and queued job id.</returns>
-	AiAssetGenerationLaunchResult GenerateAiAssetMusic(string subject, string sessionId = "");
+	AiAssetGenerationLaunchResult GenerateAiAssetMusic(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "");
 
 	/// <summary>
 	/// Queues a local AI voice line generation job, which asks Gemma for a voice design and three spoken lines and synthesizes one WAV per line.
@@ -625,8 +632,9 @@ public interface IEditorAPI
 	/// </remarks>
 	/// <param name="subject">Description of the speaking character or voice line subject.</param>
 	/// <param name="sessionId">Existing voice_lines workflow session id, or empty to start a new session.</param>
+	/// <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
 	/// <returns>The launch result with the workflow session id and queued job id.</returns>
-	AiAssetGenerationLaunchResult GenerateAiAssetVoiceLines(string subject, string sessionId = "");
+	AiAssetGenerationLaunchResult GenerateAiAssetVoiceLines(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "");
 
 	/// <summary>
 	/// Queues a local AI spell spritesheet generation job (4x4 grid of 16 animation frames, 2048x2048).
@@ -636,8 +644,9 @@ public interface IEditorAPI
 	/// </remarks>
 	/// <param name="subject">Description of the spell effect to generate.</param>
 	/// <param name="sessionId">Existing spell_spritesheets workflow session id, or empty to start a new session.</param>
+	/// <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
 	/// <returns>The launch result with the workflow session id and queued job id.</returns>
-	AiAssetGenerationLaunchResult GenerateAiAssetSpellSpritesheets(string subject, string sessionId = "");
+	AiAssetGenerationLaunchResult GenerateAiAssetSpellSpritesheets(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "");
 
 	/// <summary>
 	/// Queues a local AI skybox generation job (equirectangular 360-degree panorama, 2048x1024).
@@ -647,8 +656,9 @@ public interface IEditorAPI
 	/// </remarks>
 	/// <param name="subject">Description of the skybox theme.</param>
 	/// <param name="sessionId">Existing skyboxes workflow session id, or empty to start a new session.</param>
+	/// <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
 	/// <returns>The launch result with the workflow session id and queued job id.</returns>
-	AiAssetGenerationLaunchResult GenerateAiAssetSkyboxes(string subject, string sessionId = "");
+	AiAssetGenerationLaunchResult GenerateAiAssetSkyboxes(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "");
 
 	/// <summary>
 	/// Queues a local AI ribbon texture generation job (horizontal particle ribbon trail, 512x512 with background removal).
@@ -658,8 +668,9 @@ public interface IEditorAPI
 	/// </remarks>
 	/// <param name="subject">Description of the ribbon trail to generate.</param>
 	/// <param name="sessionId">Existing ribbons workflow session id, or empty to start a new session.</param>
+	/// <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
 	/// <returns>The launch result with the workflow session id and queued job id.</returns>
-	AiAssetGenerationLaunchResult GenerateAiAssetRibbons(string subject, string sessionId = "");
+	AiAssetGenerationLaunchResult GenerateAiAssetRibbons(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "");
 
 	/// <summary>
 	/// Queues a local AI VFX texture generation job with the requested orientation variant (512x512).
@@ -670,8 +681,9 @@ public interface IEditorAPI
 	/// <param name="subject">Description of the visual effect to generate.</param>
 	/// <param name="variant">Orientation variant: Radial (top-down radial mask) or Vertical (upward rising stream). Defaults to Radial.</param>
 	/// <param name="sessionId">Existing vfx workflow session id, or empty to start a new session.</param>
+	/// <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
 	/// <returns>The launch result with the workflow session id and queued job id.</returns>
-	AiAssetGenerationLaunchResult GenerateAiAssetVfx(string subject, string variant = "Radial", string sessionId = "");
+	AiAssetGenerationLaunchResult GenerateAiAssetVfx(string subject, string variant = "Radial", string sessionId = "", string regenerateReferenceAssetBlake3 = "");
 
 	/// <summary>
 	/// Queues a local AI radial VFX texture generation job (top-down radial mask, 512x512).
@@ -681,8 +693,9 @@ public interface IEditorAPI
 	/// </remarks>
 	/// <param name="subject">Description of the visual effect to generate.</param>
 	/// <param name="sessionId">Existing vfx workflow session id, or empty to start a new session.</param>
+	/// <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
 	/// <returns>The launch result with the workflow session id and queued job id.</returns>
-	AiAssetGenerationLaunchResult GenerateAiAssetVfxRadial(string subject, string sessionId = "");
+	AiAssetGenerationLaunchResult GenerateAiAssetVfxRadial(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "");
 
 	/// <summary>
 	/// Queues a local AI vertical VFX texture generation job (upward rising stream, 512x512).
@@ -692,8 +705,9 @@ public interface IEditorAPI
 	/// </remarks>
 	/// <param name="subject">Description of the visual effect to generate.</param>
 	/// <param name="sessionId">Existing vfx workflow session id, or empty to start a new session.</param>
+	/// <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
 	/// <returns>The launch result with the workflow session id and queued job id.</returns>
-	AiAssetGenerationLaunchResult GenerateAiAssetVfxVertical(string subject, string sessionId = "");
+	AiAssetGenerationLaunchResult GenerateAiAssetVfxVertical(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "");
 
 	/// <summary>
 	/// Queues a local AI skeletal animation generation job that enhances the motion prompt, animates the referenced rigged mesh with Chimera, and imports the resulting .ranim clip into the open map workspace.
@@ -705,8 +719,9 @@ public interface IEditorAPI
 	/// <param name="referenceMeshPath">Path to the reference rigged .rmesh, absolute or relative to the open map workspace; use FinalizedModels[].OutputPath from a rigged 3D session or an existing .rmesh asset.</param>
 	/// <param name="assetName">Output clip and file base name; empty derives one from the subject.</param>
 	/// <param name="sessionId">Existing animation workflow session id to add another clip to, or empty to start a new animation session.</param>
+	/// <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
 	/// <returns>The launch result with the workflow session id and queued job id.</returns>
-	AiAssetGenerationLaunchResult GenerateAiAssetAnimation(string subject, string referenceMeshPath, string assetName = "", string sessionId = "");
+	AiAssetGenerationLaunchResult GenerateAiAssetAnimation(string subject, string referenceMeshPath, string assetName = "", string sessionId = "", string regenerateReferenceAssetBlake3 = "");
 
 	/// <summary>
 	/// Finalizes a generated non-3D workflow output into its canonical Realm asset format (.rtex, .raud or .ranim) and imports it into the open map workspace with metadata and a manifest entry.

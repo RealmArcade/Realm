@@ -893,9 +893,9 @@
             <param name="colorB">Hex color for the high end of the ramp when colorRamp is true.</param>
             <returns>Success, or a refusal explaining why the noise asset could not be generated.</returns>
         </member>
-        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetImages(System.String,System.String,System.String[],System.String,System.String[],System.Boolean,System.String)">
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetImages(System.String,System.String,System.String[],System.String,System.String[],System.Boolean,System.String,System.String)">
             <summary>
-            Builds reference image prompts from the selected asset options, enhances them with the local Gemma model, and queues local reference image generation with FLUX.2 and BEN3 cutout. For Character assets the rig mode also selects the reference re-pose pass before 3D generation.
+            Builds reference image prompts from the selected asset options, enhances them with the local Gemma model, and queues local reference image generation with FLUX.2 and BEN3 cutout. For Character assets with Humanoid rig mode, the workflow also runs the reference re-pose pass before 3D generation.
             </summary>
             <remarks>
             Generation runs asynchronously in the workflow queue. Poll <see cref="M:Realm.EditorAPI.IEditorAPI.GetAiAssetGenerationStatus(System.String,System.String)"/> with the returned session id to see the generated reference image paths, then call <see cref="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetMesh(System.String,System.String)"/> and <see cref="M:Realm.EditorAPI.IEditorAPI.FinalizeAiAssetMesh(System.String,System.String,System.String,System.String,System.Boolean,System.Boolean,System.String,System.String)"/> to build and rig the 3D model.
@@ -906,23 +906,25 @@
             <param name="sessionId">Existing workflow session id, or empty to start a new session.</param>
             <param name="genderValues">Character gender values to include: Male, Female, both or neither for a random single gender; ignored for non-Character asset kinds.</param>
             <param name="teamColorMask">True to include the neon magenta (#FF00FF) team-color accent instruction on Characters and Buildings.</param>
-            <param name="rigMode">Rig preset for Character assets: None, Humanoid or Creature. Empty uses Humanoid; Creature selects the creature skeleton preset and adds the reference re-pose pass; ignored for other asset kinds. The mode is stored in the session and reused by FinalizeAiAssetMesh when autoRig is true.</param>
+            <param name="rigMode">Rig preset for Character assets: None, Humanoid or Creature. Empty uses Humanoid; Creature selects the creature skeleton preset and skips the reference re-pose pass; ignored for other asset kinds. The mode is stored in the session and reused by FinalizeAiAssetMesh when autoRig is true.</param>
+            <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
             <returns>The launch result with the workflow session id, enhancement job id and built prompts.</returns>
         </member>
-        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAsset(System.String,System.String,System.String,System.String)">
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAsset(System.String,System.String,System.String,System.String,System.String)">
             <summary>
             Queues a local AI asset generation job for a 2D or audio workflow from the shared workflow registry.
             </summary>
             <remarks>
-            Supported workflow kinds are decals, tilesheets, icons, sound_effects, music, voice_lines, spell_spritesheets, skyboxes, ribbons and vfx. The 3D mesh workflow uses <see cref="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetImages(System.String,System.String,System.String[],System.String,System.String[],System.Boolean,System.String)"/>, <see cref="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetMesh(System.String,System.String)"/> and <see cref="M:Realm.EditorAPI.IEditorAPI.FinalizeAiAssetMesh(System.String,System.String,System.String,System.String,System.Boolean,System.Boolean,System.String,System.String)"/>; the animation workflow uses <see cref="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetAnimation(System.String,System.String,System.String,System.String)"/>. Generation runs asynchronously in the workflow queue. Poll <see cref="M:Realm.EditorAPI.IEditorAPI.GetAiAssetGenerationStatus(System.String,System.String)"/> with the session id and workflow kind to read generated output paths.
+            Supported workflow kinds are decals, tilesheets, icons, sound_effects, music, voice_lines, spell_spritesheets, skyboxes, ribbons and vfx. The 3D mesh workflow uses <see cref="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetImages(System.String,System.String,System.String[],System.String,System.String[],System.Boolean,System.String,System.String)"/>, <see cref="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetMesh(System.String,System.String)"/> and <see cref="M:Realm.EditorAPI.IEditorAPI.FinalizeAiAssetMesh(System.String,System.String,System.String,System.String,System.Boolean,System.Boolean,System.String,System.String)"/>; the animation workflow uses <see cref="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetAnimation(System.String,System.String,System.String,System.String,System.String)"/>. Generation runs asynchronously in the workflow queue. Poll <see cref="M:Realm.EditorAPI.IEditorAPI.GetAiAssetGenerationStatus(System.String,System.String)"/> with the session id and workflow kind to read generated output paths.
             </remarks>
             <param name="workflowKind">Workflow kind to run: decals, tilesheets, icons, sound_effects, music, voice_lines, spell_spritesheets, skyboxes, ribbons or vfx.</param>
             <param name="subject">Description of the asset to generate.</param>
             <param name="variant">Workflow variant; vfx accepts Radial or Vertical and other workflows ignore it.</param>
             <param name="sessionId">Existing workflow session id for that workflow kind, or empty to start a new session.</param>
+            <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
             <returns>The launch result with the workflow session id and queued job id.</returns>
         </member>
-        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetDecals(System.String,System.String)">
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetDecals(System.String,System.String,System.String)">
             <summary>
             Queues a local AI decal generation job (top-down ground decal, 256x256 with background removal).
             </summary>
@@ -931,9 +933,10 @@
             </remarks>
             <param name="subject">Description of the decal to generate.</param>
             <param name="sessionId">Existing decals workflow session id, or empty to start a new session.</param>
+            <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
             <returns>The launch result with the workflow session id and queued job id.</returns>
         </member>
-        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetTilesheets(System.String,System.String)">
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetTilesheets(System.String,System.String,System.String)">
             <summary>
             Queues a local AI terrain tilesheet generation job (seamless ground terrain texture, 512x512).
             </summary>
@@ -942,9 +945,10 @@
             </remarks>
             <param name="subject">Description of the ground texture to generate.</param>
             <param name="sessionId">Existing tilesheets workflow session id, or empty to start a new session.</param>
+            <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
             <returns>The launch result with the workflow session id and queued job id.</returns>
         </member>
-        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetIcons(System.String,System.String)">
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetIcons(System.String,System.String,System.String)">
             <summary>
             Queues a local AI icon generation job (512x512 with background removal).
             </summary>
@@ -953,9 +957,10 @@
             </remarks>
             <param name="subject">Description of the icon subject to generate.</param>
             <param name="sessionId">Existing icons workflow session id, or empty to start a new session.</param>
+            <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
             <returns>The launch result with the workflow session id and queued job id.</returns>
         </member>
-        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetSoundEffects(System.String,System.String)">
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetSoundEffects(System.String,System.String,System.String)">
             <summary>
             Queues a local AI sound effect generation job (short WAV effect, up to 3 seconds).
             </summary>
@@ -964,9 +969,10 @@
             </remarks>
             <param name="subject">Description of the sound effect to generate.</param>
             <param name="sessionId">Existing sound_effects workflow session id, or empty to start a new session.</param>
+            <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
             <returns>The launch result with the workflow session id and queued job id.</returns>
         </member>
-        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetMusic(System.String,System.String)">
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetMusic(System.String,System.String,System.String)">
             <summary>
             Queues a local AI music generation job (WAV track, up to 60 seconds).
             </summary>
@@ -975,9 +981,10 @@
             </remarks>
             <param name="subject">Description of the music track to generate.</param>
             <param name="sessionId">Existing music workflow session id, or empty to start a new session.</param>
+            <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
             <returns>The launch result with the workflow session id and queued job id.</returns>
         </member>
-        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetVoiceLines(System.String,System.String)">
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetVoiceLines(System.String,System.String,System.String)">
             <summary>
             Queues a local AI voice line generation job, which asks Gemma for a voice design and three spoken lines and synthesizes one WAV per line.
             </summary>
@@ -986,9 +993,10 @@
             </remarks>
             <param name="subject">Description of the speaking character or voice line subject.</param>
             <param name="sessionId">Existing voice_lines workflow session id, or empty to start a new session.</param>
+            <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
             <returns>The launch result with the workflow session id and queued job id.</returns>
         </member>
-        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetSpellSpritesheets(System.String,System.String)">
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetSpellSpritesheets(System.String,System.String,System.String)">
             <summary>
             Queues a local AI spell spritesheet generation job (4x4 grid of 16 animation frames, 2048x2048).
             </summary>
@@ -997,9 +1005,10 @@
             </remarks>
             <param name="subject">Description of the spell effect to generate.</param>
             <param name="sessionId">Existing spell_spritesheets workflow session id, or empty to start a new session.</param>
+            <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
             <returns>The launch result with the workflow session id and queued job id.</returns>
         </member>
-        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetSkyboxes(System.String,System.String)">
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetSkyboxes(System.String,System.String,System.String)">
             <summary>
             Queues a local AI skybox generation job (equirectangular 360-degree panorama, 2048x1024).
             </summary>
@@ -1008,9 +1017,10 @@
             </remarks>
             <param name="subject">Description of the skybox theme.</param>
             <param name="sessionId">Existing skyboxes workflow session id, or empty to start a new session.</param>
+            <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
             <returns>The launch result with the workflow session id and queued job id.</returns>
         </member>
-        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetRibbons(System.String,System.String)">
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetRibbons(System.String,System.String,System.String)">
             <summary>
             Queues a local AI ribbon texture generation job (horizontal particle ribbon trail, 512x512 with background removal).
             </summary>
@@ -1019,21 +1029,23 @@
             </remarks>
             <param name="subject">Description of the ribbon trail to generate.</param>
             <param name="sessionId">Existing ribbons workflow session id, or empty to start a new session.</param>
+            <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
             <returns>The launch result with the workflow session id and queued job id.</returns>
         </member>
-        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetVfx(System.String,System.String,System.String)">
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetVfx(System.String,System.String,System.String,System.String)">
             <summary>
             Queues a local AI VFX texture generation job with the requested orientation variant (512x512).
             </summary>
             <remarks>
-            Generation runs asynchronously in the workflow queue. Poll <see cref="M:Realm.EditorAPI.IEditorAPI.GetAiAssetGenerationStatus(System.String,System.String)"/> with the returned session id and workflow kind "vfx" to read generated output paths, then call <see cref="M:Realm.EditorAPI.IEditorAPI.FinalizeAiAsset(System.String,System.String,System.String)"/> to import the VFX texture into the open map workspace. Use <see cref="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetVfxRadial(System.String,System.String)"/> or <see cref="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetVfxVertical(System.String,System.String)"/> when the orientation is known.
+            Generation runs asynchronously in the workflow queue. Poll <see cref="M:Realm.EditorAPI.IEditorAPI.GetAiAssetGenerationStatus(System.String,System.String)"/> with the returned session id and workflow kind "vfx" to read generated output paths, then call <see cref="M:Realm.EditorAPI.IEditorAPI.FinalizeAiAsset(System.String,System.String,System.String)"/> to import the VFX texture into the open map workspace. Use <see cref="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetVfxRadial(System.String,System.String,System.String)"/> or <see cref="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetVfxVertical(System.String,System.String,System.String)"/> when the orientation is known.
             </remarks>
             <param name="subject">Description of the visual effect to generate.</param>
             <param name="variant">Orientation variant: Radial (top-down radial mask) or Vertical (upward rising stream). Defaults to Radial.</param>
             <param name="sessionId">Existing vfx workflow session id, or empty to start a new session.</param>
+            <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
             <returns>The launch result with the workflow session id and queued job id.</returns>
         </member>
-        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetVfxRadial(System.String,System.String)">
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetVfxRadial(System.String,System.String,System.String)">
             <summary>
             Queues a local AI radial VFX texture generation job (top-down radial mask, 512x512).
             </summary>
@@ -1042,9 +1054,10 @@
             </remarks>
             <param name="subject">Description of the visual effect to generate.</param>
             <param name="sessionId">Existing vfx workflow session id, or empty to start a new session.</param>
+            <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
             <returns>The launch result with the workflow session id and queued job id.</returns>
         </member>
-        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetVfxVertical(System.String,System.String)">
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetVfxVertical(System.String,System.String,System.String)">
             <summary>
             Queues a local AI vertical VFX texture generation job (upward rising stream, 512x512).
             </summary>
@@ -1053,9 +1066,10 @@
             </remarks>
             <param name="subject">Description of the visual effect to generate.</param>
             <param name="sessionId">Existing vfx workflow session id, or empty to start a new session.</param>
+            <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
             <returns>The launch result with the workflow session id and queued job id.</returns>
         </member>
-        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetAnimation(System.String,System.String,System.String,System.String)">
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetAnimation(System.String,System.String,System.String,System.String,System.String)">
             <summary>
             Queues a local AI skeletal animation generation job that enhances the motion prompt, animates the referenced rigged mesh with Chimera, and imports the resulting .ranim clip into the open map workspace.
             </summary>
@@ -1066,6 +1080,7 @@
             <param name="referenceMeshPath">Path to the reference rigged .rmesh, absolute or relative to the open map workspace; use FinalizedModels[].OutputPath from a rigged 3D session or an existing .rmesh asset.</param>
             <param name="assetName">Output clip and file base name; empty derives one from the subject.</param>
             <param name="sessionId">Existing animation workflow session id to add another clip to, or empty to start a new animation session.</param>
+            <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
             <returns>The launch result with the workflow session id and queued job id.</returns>
         </member>
         <member name="M:Realm.EditorAPI.IEditorAPI.FinalizeAiAsset(System.String,System.String,System.String)">
@@ -1093,7 +1108,7 @@
             Finalizes a generated textured GLB model into a .rmesh asset, auto-rigs Characters with the selected rig preset, masks player color for Characters and Buildings, then imports the result into the open map workspace with metadata, tags and a manifest entry.
             </summary>
             <remarks>
-            The session GLB stays in the workflow session as the editable intermediate. Finalization runs asynchronously in the workflow queue; poll <see cref="M:Realm.EditorAPI.IEditorAPI.GetAiAssetGenerationStatus(System.String,System.String)"/> for the imported .rmesh path under FinalizedModels. For creatures, pass rigMode "Creature" or set it when calling <see cref="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetImages(System.String,System.String,System.String[],System.String,System.String[],System.Boolean,System.String)"/>.
+            The session GLB stays in the workflow session as the editable intermediate. Finalization runs asynchronously in the workflow queue; poll <see cref="M:Realm.EditorAPI.IEditorAPI.GetAiAssetGenerationStatus(System.String,System.String)"/> for the imported .rmesh path under FinalizedModels. For creatures, pass rigMode "Creature" or set it when calling <see cref="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetImages(System.String,System.String,System.String[],System.String,System.String[],System.Boolean,System.String,System.String)"/>.
             </remarks>
             <param name="texturedVersionId">Textured model version id; empty selects the latest textured model in the session.</param>
             <param name="assetName">File and template base name for the imported asset; empty derives one from the version id.</param>

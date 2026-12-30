@@ -8,6 +8,7 @@ using Realm.Client.Core;
 using Realm.Client.UI;
 using Realm.Client.Utils;
 using Realm.EditorAPI;
+using Realm.Shared.Animation;
 using Realm.Shared.Generation.Workflows;
 using Realm.Shared.Metadata;
 
@@ -113,7 +114,8 @@ public partial class EditorService
 		string sessionId = "",
 		string[]? genderValues = null,
 		bool teamColorMask = true,
-		string rigMode = "")
+		string rigMode = "",
+		string regenerateReferenceAssetBlake3 = "")
 	{
 		if (!Enum.TryParse(assetKind, true, out ReferenceAssetKind kind))
 		{
@@ -134,7 +136,13 @@ public partial class EditorService
 			["gender"] = resolvedGenders
 		};
 		string resolvedSubject = ReferencePromptBuilder.ResolveSubject(kind, subject);
-		List<string> prompts = ReferencePromptBuilder.Expand(kind, resolvedSubject, selections, randomizeOrder: true, teamColorMask: teamColorMask)
+		RealmAnimationRigKind? rigKind = normalizedRigMode switch
+		{
+			"Humanoid" => RealmAnimationRigKind.Humanoid,
+			"Creature" => RealmAnimationRigKind.Creature,
+			_ => null
+		};
+		List<string> prompts = ReferencePromptBuilder.Expand(kind, resolvedSubject, selections, randomizeOrder: true, teamColorMask: teamColorMask, rig: rigKind)
 			.Select(prompt => prompt.Trim())
 			.Where(prompt => prompt.Length > 0)
 			.ToList();
@@ -166,7 +174,8 @@ public partial class EditorService
 			width: 1024,
 			height: 1024,
 			priority: WorkflowJobPriority.Foreground,
-			rigMode: normalizedRigMode);
+			rigMode: normalizedRigMode,
+			regenerateReferenceAssetBlake3: regenerateReferenceAssetBlake3);
 		if (string.IsNullOrEmpty(itemId))
 			return new AiAssetGenerationLaunchResult(false, "The queued item was not found, was cancelled, or could not be queued.", existingItemId, string.Empty, prompts.ToArray());
 
@@ -177,7 +186,8 @@ public partial class EditorService
 		string workflowKind,
 		string subject,
 		string variant = "",
-		string sessionId = "")
+		string sessionId = "",
+		string regenerateReferenceAssetBlake3 = "")
 	{
 		if (!AssetWorkflowDefinitions.TryGet(workflowKind, out AssetWorkflowDescriptor descriptor))
 		{
@@ -216,7 +226,9 @@ public partial class EditorService
 			workspacePath,
 			mapName,
 			WorkflowJobPriority.Foreground,
-			existingItemId.Length > 0 ? existingItemId : null);
+			existingItemId.Length > 0 ? existingItemId : null,
+			assetName: string.Empty,
+			regenerateReferenceAssetBlake3: regenerateReferenceAssetBlake3);
 		if (string.IsNullOrEmpty(itemId))
 		{
 			return new AiAssetGenerationLaunchResult(false, "The queued item was not found, was cancelled, or the workflow could not be queued.", existingItemId, string.Empty, Array.Empty<string>());
@@ -224,47 +236,48 @@ public partial class EditorService
 		return new AiAssetGenerationLaunchResult(true, string.Empty, itemId, itemId, [subject.Trim()]);
 	}
 
-	public AiAssetGenerationLaunchResult GenerateAiAssetDecals(string subject, string sessionId = "") =>
-		GenerateAiAsset(AssetWorkflowKinds.Decals, subject, string.Empty, sessionId);
+	public AiAssetGenerationLaunchResult GenerateAiAssetDecals(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.Decals, subject, string.Empty, sessionId, regenerateReferenceAssetBlake3);
 
-	public AiAssetGenerationLaunchResult GenerateAiAssetTilesheets(string subject, string sessionId = "") =>
-		GenerateAiAsset(AssetWorkflowKinds.Tilesheets, subject, string.Empty, sessionId);
+	public AiAssetGenerationLaunchResult GenerateAiAssetTilesheets(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.Tilesheets, subject, string.Empty, sessionId, regenerateReferenceAssetBlake3);
 
-	public AiAssetGenerationLaunchResult GenerateAiAssetIcons(string subject, string sessionId = "") =>
-		GenerateAiAsset(AssetWorkflowKinds.Icons, subject, string.Empty, sessionId);
+	public AiAssetGenerationLaunchResult GenerateAiAssetIcons(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.Icons, subject, string.Empty, sessionId, regenerateReferenceAssetBlake3);
 
-	public AiAssetGenerationLaunchResult GenerateAiAssetSoundEffects(string subject, string sessionId = "") =>
-		GenerateAiAsset(AssetWorkflowKinds.SoundEffects, subject, string.Empty, sessionId);
+	public AiAssetGenerationLaunchResult GenerateAiAssetSoundEffects(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.SoundEffects, subject, string.Empty, sessionId, regenerateReferenceAssetBlake3);
 
-	public AiAssetGenerationLaunchResult GenerateAiAssetMusic(string subject, string sessionId = "") =>
-		GenerateAiAsset(AssetWorkflowKinds.Music, subject, string.Empty, sessionId);
+	public AiAssetGenerationLaunchResult GenerateAiAssetMusic(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.Music, subject, string.Empty, sessionId, regenerateReferenceAssetBlake3);
 
-	public AiAssetGenerationLaunchResult GenerateAiAssetVoiceLines(string subject, string sessionId = "") =>
-		GenerateAiAsset(AssetWorkflowKinds.VoiceLines, subject, string.Empty, sessionId);
+	public AiAssetGenerationLaunchResult GenerateAiAssetVoiceLines(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.VoiceLines, subject, string.Empty, sessionId, regenerateReferenceAssetBlake3);
 
-	public AiAssetGenerationLaunchResult GenerateAiAssetSpellSpritesheets(string subject, string sessionId = "") =>
-		GenerateAiAsset(AssetWorkflowKinds.SpellSpritesheets, subject, string.Empty, sessionId);
+	public AiAssetGenerationLaunchResult GenerateAiAssetSpellSpritesheets(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.SpellSpritesheets, subject, string.Empty, sessionId, regenerateReferenceAssetBlake3);
 
-	public AiAssetGenerationLaunchResult GenerateAiAssetSkyboxes(string subject, string sessionId = "") =>
-		GenerateAiAsset(AssetWorkflowKinds.Skyboxes, subject, string.Empty, sessionId);
+	public AiAssetGenerationLaunchResult GenerateAiAssetSkyboxes(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.Skyboxes, subject, string.Empty, sessionId, regenerateReferenceAssetBlake3);
 
-	public AiAssetGenerationLaunchResult GenerateAiAssetRibbons(string subject, string sessionId = "") =>
-		GenerateAiAsset(AssetWorkflowKinds.Ribbons, subject, string.Empty, sessionId);
+	public AiAssetGenerationLaunchResult GenerateAiAssetRibbons(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.Ribbons, subject, string.Empty, sessionId, regenerateReferenceAssetBlake3);
 
-	public AiAssetGenerationLaunchResult GenerateAiAssetVfx(string subject, string variant = AssetWorkflowDefinitions.RadialVariant, string sessionId = "") =>
-		GenerateAiAsset(AssetWorkflowKinds.Vfx, subject, variant, sessionId);
+	public AiAssetGenerationLaunchResult GenerateAiAssetVfx(string subject, string variant = AssetWorkflowDefinitions.RadialVariant, string sessionId = "", string regenerateReferenceAssetBlake3 = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.Vfx, subject, variant, sessionId, regenerateReferenceAssetBlake3);
 
-	public AiAssetGenerationLaunchResult GenerateAiAssetVfxRadial(string subject, string sessionId = "") =>
-		GenerateAiAsset(AssetWorkflowKinds.Vfx, subject, AssetWorkflowDefinitions.RadialVariant, sessionId);
+	public AiAssetGenerationLaunchResult GenerateAiAssetVfxRadial(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.Vfx, subject, AssetWorkflowDefinitions.RadialVariant, sessionId, regenerateReferenceAssetBlake3);
 
-	public AiAssetGenerationLaunchResult GenerateAiAssetVfxVertical(string subject, string sessionId = "") =>
-		GenerateAiAsset(AssetWorkflowKinds.Vfx, subject, AssetWorkflowDefinitions.VerticalVariant, sessionId);
+	public AiAssetGenerationLaunchResult GenerateAiAssetVfxVertical(string subject, string sessionId = "", string regenerateReferenceAssetBlake3 = "") =>
+		GenerateAiAsset(AssetWorkflowKinds.Vfx, subject, AssetWorkflowDefinitions.VerticalVariant, sessionId, regenerateReferenceAssetBlake3);
 
 	public AiAssetGenerationLaunchResult GenerateAiAssetAnimation(
 		string subject,
 		string referenceMeshPath,
 		string assetName = "",
-		string sessionId = "")
+		string sessionId = "",
+		string regenerateReferenceAssetBlake3 = "")
 	{
 		string trimmedSubject = subject?.Trim() ?? string.Empty;
 		string existingItemId = sessionId?.Trim() ?? string.Empty;
@@ -296,7 +309,8 @@ public partial class EditorService
 			assetName?.Trim() ?? string.Empty,
 			onImported: null,
 			priority: WorkflowJobPriority.Foreground,
-			existingItemId: existingItemId.Length > 0 ? existingItemId : null);
+			existingItemId: existingItemId.Length > 0 ? existingItemId : null,
+			regenerateReferenceAssetBlake3: regenerateReferenceAssetBlake3);
 		if (string.IsNullOrEmpty(itemId))
 			return new AiAssetGenerationLaunchResult(false, "The queued item was not found, was cancelled, or the animation workflow could not be queued.", existingItemId, string.Empty, Array.Empty<string>());
 		return new AiAssetGenerationLaunchResult(true, string.Empty, itemId, itemId, [trimmedSubject]);

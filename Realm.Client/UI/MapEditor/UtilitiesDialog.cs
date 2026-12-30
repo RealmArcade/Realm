@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Godot;
 using Realm.Client.Services;
 using Realm.Client.Utils;
+using Realm.Shared.Generation.Workflows;
 
 namespace Realm.Client.UI.MapEditor;
 
@@ -138,6 +139,133 @@ public partial class UtilitiesDialog : FloatingDialogBase
 		}
 	}
 
+	public class MassGenerateAlternateAssetsUtilityOperation : IUtilityOperation
+	{
+		public string Name => "Mass Generate Alternate Assets";
+		public string Title => TranslationServer.Translate("Mass Generate Alternate Assets");
+		public string Description => TranslationServer.Translate("Builds a prompt from every template in the map that references an existing asset and queues alternate asset generations for it. Each alternate is stored in the local generated asset library without importing it into the map, so it can be reviewed in Asset Variations.");
+		public string Icon => UnicodeIcons.ROTATE;
+		public bool ReloadMapAfterExecution => false;
+
+		private SpinBox _spinVersionCount = null!;
+
+		public Control CreateConfigurationControl()
+		{
+			var container = new VBoxContainer();
+			container.Name = "Container_VBoxContainer";
+			container.AddThemeConstantOverride("separation", 8);
+
+			var lblConfigHeader = new Label();
+			lblConfigHeader.Name = "LblConfigHeader_Label";
+			lblConfigHeader.Text = TranslationServer.Translate("CONFIGURATION");
+			lblConfigHeader.AddThemeColorOverride("font_color", UIStyle.ColorGold);
+			lblConfigHeader.AddThemeFontSizeOverride("font_size", 12);
+			container.AddChild(lblConfigHeader);
+
+			var lblCount = new Label();
+			lblCount.Name = "LblVersionCount_Label";
+			lblCount.Text = TranslationServer.Translate("Number of separate versions to generate per asset:");
+			lblCount.AddThemeFontSizeOverride("font_size", 11);
+			container.AddChild(lblCount);
+
+			_spinVersionCount = new SpinBox();
+			_spinVersionCount.Name = "SpinVersionCount_SpinBox";
+			_spinVersionCount.MinValue = 1;
+			_spinVersionCount.MaxValue = 20;
+			_spinVersionCount.Step = 1;
+			_spinVersionCount.Value = 1;
+			_spinVersionCount.Rounded = true;
+			_spinVersionCount.AllowGreater = false;
+			_spinVersionCount.AllowLesser = false;
+			_spinVersionCount.CustomMinimumSize = new Vector2(140, 28);
+			_spinVersionCount.AddThemeFontSizeOverride("font_size", 11);
+			container.AddChild(_spinVersionCount);
+
+			return container;
+		}
+
+		public Task ExecuteAsync(IProgress<(double Progress, string Status)> progress)
+		{
+			string workspacePath = GetWorkspacePath();
+			if (string.IsNullOrWhiteSpace(workspacePath) || !Directory.Exists(workspacePath))
+			{
+				throw new InvalidOperationException("The editor has no map folder to process.");
+			}
+
+			int versionCount = _spinVersionCount != null ? Math.Clamp((int)_spinVersionCount.Value, 1, 20) : 1;
+			progress?.Report((2.0, TranslationServer.Translate("Collecting template asset references...")));
+			IReadOnlyList<AlternateGenerationTarget> targets = AssetAlternateGenerationService.BuildMassGenerationTargets(workspacePath);
+			if (targets.Count == 0)
+			{
+				progress?.Report((100.0, TranslationServer.Translate("No referenced assets with supported workflows were found.")));
+				return Task.CompletedTask;
+			}
+
+			string mapName = AssetWorkflowService.ResolveMapName(workspacePath);
+			int total = targets.Count * versionCount;
+			int processed = 0;
+			int queued = 0;
+			foreach (AlternateGenerationTarget target in targets)
+			{
+				if (string.Equals(target.WorkflowKind, AssetWorkflowKinds.Animation, StringComparison.Ordinal))
+				{
+					processed += versionCount;
+					continue;
+				}
+
+				string baseName = AssetFinalizeService.NormalizeAssetName(Path.GetFileNameWithoutExtension(target.ReferenceFileName), "asset");
+				for (int version = 1; version <= versionCount; version++)
+				{
+					string assetName = $"{baseName}_alt_{version}";
+					string itemId;
+					if (string.Equals(target.WorkflowKind, AssetWorkflowKinds.Reference3D, StringComparison.Ordinal))
+					{
+						ReferenceAssetKind assetKind = target.ReferenceAssetKind;
+						bool riggedHumanoid = assetKind == ReferenceAssetKind.Character;
+						bool applyPlayerColor = assetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building;
+						string rigMode = assetKind == ReferenceAssetKind.Character ? "Humanoid" : "None";
+						itemId = AssetWorkflowService.QueueReference3DWorkflow(
+							workspacePath,
+							mapName,
+							assetKind,
+							null,
+							target.Prompt,
+							riggedHumanoid,
+							applyPlayerColor,
+							"#FF00FF",
+							assetName,
+							null,
+							1024,
+							1024,
+							WorkflowJobPriority.Foreground,
+							promptOptionSelections: null,
+							rigMode: rigMode,
+							regenerateReferenceAssetBlake3: target.ReferenceBlake3);
+					}
+					else
+					{
+						itemId = AssetWorkflowService.QueueGenericWorkflow(
+							target.WorkflowKind,
+							target.Prompt,
+							target.Variant,
+							workspacePath,
+							mapName,
+							WorkflowJobPriority.Foreground,
+							existingItemId: null,
+							assetName: assetName,
+							regenerateReferenceAssetBlake3: target.ReferenceBlake3);
+					}
+					if (!string.IsNullOrEmpty(itemId)) queued++;
+					processed++;
+					progress?.Report((processed * 100.0 / total, string.Format(TranslationServer.Translate("Queued alternate generation {0}/{1}: {2}"), processed, total, assetName)));
+				}
+			}
+
+			progress?.Report((100.0, string.Format(TranslationServer.Translate("Queued {0} alternate asset generations."), queued)));
+			return Task.CompletedTask;
+		}
+	}
+
 	private static string GetWorkspacePath()
 	{
 		if (!string.IsNullOrEmpty(GameContext.EditorService._editingDirectory))
@@ -158,6 +286,7 @@ public partial class UtilitiesDialog : FloatingDialogBase
 	private VBoxContainer _progressContainer = null!;
 	private Label _lblProgressStatus = null!;
 	private ProgressBar _progressBar = null!;
+	private Button _btnAssetVariations = null!;
 	private Button _btnRunUtility = null!;
 	private Button _btnCloseFooter = null!;
 	private readonly List<Button> _operationButtons = new();
@@ -175,6 +304,7 @@ public partial class UtilitiesDialog : FloatingDialogBase
 		_operations.Add(new AutoFillAssetsUtilityOperation());
 		_operations.Add(new PruneUnusedAssetsUtilityOperation());
 		_operations.Add(new CleanTerrainHiddenDataUtilityOperation());
+		_operations.Add(new MassGenerateAlternateAssetsUtilityOperation());
 	}
 
 	private void BuildControls()
@@ -309,13 +439,25 @@ public partial class UtilitiesDialog : FloatingDialogBase
 
 		rightVBox.AddChild(_progressContainer);
 
+		var faFont = Hud?.GetFontAwesomeFont();
+		_btnAssetVariations = new Button();
+		_btnAssetVariations.Name = "BtnAssetVariations_Button";
+		_btnAssetVariations.Set("icon_max_width", 0);
+		_btnAssetVariations.Text = $"{UnicodeIcons.ROTATE} " + TranslationServer.Translate("Asset Variations");
+		_btnAssetVariations.TooltipText = TranslationServer.Translate("Review generated alternate assets and replace the current map asset");
+		_btnAssetVariations.CustomMinimumSize = new Vector2(160, 30);
+		_btnAssetVariations.FocusMode = FocusModeEnum.None;
+		if (faFont != null) _btnAssetVariations.AddThemeFontOverride("font", faFont);
+		_btnAssetVariations.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
+		_btnAssetVariations.Pressed += () => Hud?.OpenAssetVariationsDialog();
+		FooterHBox.AddChild(_btnAssetVariations);
+
 		_btnRunUtility = new Button();
 		_btnRunUtility.Name = "BtnRunUtility_Button";
 		_btnRunUtility.Set("icon_max_width", 0);
 		_btnRunUtility.Text = $"{UnicodeIcons.PLAY} " + TranslationServer.Translate("Run Utility");
 		_btnRunUtility.CustomMinimumSize = new Vector2(130, 30);
 		_btnRunUtility.FocusMode = FocusModeEnum.None;
-		var faFont = Hud?.GetFontAwesomeFont();
 		if (faFont != null) _btnRunUtility.AddThemeFontOverride("font", faFont);
 		_btnRunUtility.AddThemeColorOverride("font_color", UIStyle.ColorGold);
 		_btnRunUtility.Pressed += OnRunUtilityPressed;
@@ -398,6 +540,7 @@ public partial class UtilitiesDialog : FloatingDialogBase
 	{
 		_isRunning = running;
 		_btnRunUtility.Disabled = running;
+		_btnAssetVariations.Disabled = running;
 		_btnCloseFooter.Disabled = running;
 		CloseButton.Disabled = running;
 		foreach (var btn in _operationButtons)

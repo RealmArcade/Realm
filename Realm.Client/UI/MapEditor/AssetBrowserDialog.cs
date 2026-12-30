@@ -41,6 +41,7 @@ public partial class AssetBrowserDialog : AssetGridDialogBase
 	private Button _btnEditTags = null!;
 	private LineEdit _txtAssetTypeEdit = null!;
 	private Button _btnEditAssetType = null!;
+	private Button _btnGenerateAlternate = null!;
 	private PanelContainer _gridPanel = null!;
 
 	private readonly AudioStreamPlayer _audioPlayer = null!;
@@ -425,6 +426,7 @@ public partial class AssetBrowserDialog : AssetGridDialogBase
 		_txtTagsEdit.Text = _selectedAsset.Tags != null ? string.Join(", ", _selectedAsset.Tags) : string.Empty;
 		_txtTagsEdit.Editable = false;
 		_btnEditTags.Disabled = false;
+		_btnGenerateAlternate.Disabled = false;
 
 		UpdateAssetTypeDisplay();
 		UpdateAudioDisplay();
@@ -442,6 +444,7 @@ public partial class AssetBrowserDialog : AssetGridDialogBase
 		_txtAssetTypeEdit.Text = string.Empty;
 		_txtAssetTypeEdit.Editable = false;
 		_btnEditAssetType.Disabled = true;
+		_btnGenerateAlternate.Disabled = true;
 		_btnAudioPlayPause.Visible = false;
 	}
 

@@ -154,6 +154,7 @@ public partial class MapEditorHUD : Control
 	private ReplaceTextureDialog _replaceTextureDialog { get; set; } = null!;
 	private ReplaceObjectDialog _replaceObjectDialog { get; set; } = null!;
 	private UtilitiesDialog _utilitiesDialog { get; set; } = null!;
+	private AssetVariationsDialog _assetVariationsDialog { get; set; } = null!;
 	private TestSettingsDialog _testSettingsDialog { get; set; } = null!;
 	private MapVersionsDialog _mapVersionsDialog { get; set; } = null!;
 	private MapHistoryStoresDialog _mapHistoryStoresDialog { get; set; } = null!;

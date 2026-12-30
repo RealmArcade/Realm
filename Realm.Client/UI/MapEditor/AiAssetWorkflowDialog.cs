@@ -11,6 +11,7 @@ using Realm.Client.Services;
 using Realm.Client.Utils;
 using Realm.Shared;
 using Realm.Shared.Animation;
+using Realm.Shared.Distribution;
 using Realm.Shared.Generation;
 using Realm.Shared.Generation.Workflows;
 using Realm.Shared.ModelOptimization;
@@ -50,6 +51,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private string? _latestGenericOutputPath;
 	private int _genericOutputCount;
 	private string? _contextReferenceAssetPath;
+	private string _contextReferenceAssetBlake3 = string.Empty;
 	private Action<string>? _contextOnAssetGenerated;
 	private string _contextAnalysisStatus = string.Empty;
 	private string _contextDisplayName = string.Empty;
@@ -198,9 +200,14 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private Label _genericPreviewEmpty = null!;
 	private TextureRect _genericPreview = null!;
 	private HBoxContainer _genericAnimationMeshRow = null!;
-	private OptionButton _optGenericAnimationMesh = null!;
+	private PanelContainer _genericAnimationMeshPreviewPanel = null!;
+	private TextureRect _genericAnimationMeshThumbnail = null!;
+	private LineEdit _txtGenericAnimationMesh = null!;
+	private Action<string> _setGenericAnimationMeshValue = null!;
+	private Button _btnGenericAnimationMeshDropdown = null!;
 	private Button _btnGenericAnimationPreview = null!;
 	private readonly List<string> _animationMeshPaths = new();
+	private readonly List<string> _animationMeshRelativePaths = new();
 	private string _selectedAnimationMeshPath = string.Empty;
 	private VBoxContainer _genericAudioPanel = null!;
 	private Label _lblGenericAudioName = null!;
@@ -271,6 +278,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		AddChild(_audioPlayer);
 		_audioPlayer.Finished += OnGenericAudioFinished;
 		BuildDialogUi();
+		AssetThumbnailProvider.ThumbnailGenerated += OnThumbnailGenerated;
 		SetProcess(true);
 	}
 
@@ -291,6 +299,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 
 	public override void _ExitTree()
 	{
+		AssetThumbnailProvider.ThumbnailGenerated -= OnThumbnailGenerated;
 		_generateAiOnlineMenu?.Free();
 		base._ExitTree();
 	}
@@ -306,6 +315,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 			workflowKind = AssetWorkflowKinds.Reference3D;
 		}
 		_contextReferenceAssetPath = null;
+		_contextReferenceAssetBlake3 = string.Empty;
 		_contextOnAssetGenerated = null;
 		_contextAnalysisStatus = string.Empty;
 		_contextDisplayName = string.Empty;
@@ -342,7 +352,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		UpdateStatusBar();
 	}
 
-	public void OpenWithContext(string workflowKind, string referenceAssetPath, Action<string>? onAssetGenerated = null)
+	public void OpenWithContext(string workflowKind, string referenceAssetPath, Action<string>? onAssetGenerated = null, string regenerateReferenceAssetBlake3 = "", string referenceAssetKind = "")
 	{
 		if (string.Equals(workflowKind, GenerateNoiseWorkflowKind, StringComparison.Ordinal))
 		{
@@ -351,6 +361,16 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		OpenWithWorkflow(workflowKind);
 		_contextReferenceAssetPath = referenceAssetPath;
 		_contextOnAssetGenerated = onAssetGenerated;
+		string normalizedReferenceBlake3 = string.IsNullOrWhiteSpace(regenerateReferenceAssetBlake3) ? string.Empty : ContentAddressableStorage.NormalizeBlake3Hash(regenerateReferenceAssetBlake3.Trim());
+		_contextReferenceAssetBlake3 = normalizedReferenceBlake3.Length == 64 ? normalizedReferenceBlake3 : string.Empty;
+		if (string.Equals(_selectedWorkflowKind, AssetWorkflowKinds.Reference3D, StringComparison.Ordinal)
+			&& !string.IsNullOrWhiteSpace(referenceAssetKind)
+			&& Enum.TryParse(referenceAssetKind, true, out ReferenceAssetKind parsedKind))
+		{
+			_selectedAssetKind = parsedKind;
+			ApplyAssetKindTileSelection();
+			ApplyAssetKindOptions(parsedKind, resetRiggedHumanoid: true);
+		}
 		_contextDisplayName = string.IsNullOrWhiteSpace(referenceAssetPath) ? string.Empty : Path.GetFileName(referenceAssetPath);
 		UpdateContextStrip();
 		BeginContextAnalysis();
@@ -377,44 +397,9 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 
 	private async void RunContextAnalysisAsync(string workflowKind, string referenceAssetPath)
 	{
-		string referenceFileName = Path.GetFileName(referenceAssetPath);
-		string? imagePath = await PrepareReferenceImageForAnalysisAsync(referenceAssetPath);
-		Callable.From(() => QueueContextReferenceAnalysis(workflowKind, referenceFileName, imagePath)).CallDeferred();
-	}
-
-	private static async Task<string?> PrepareReferenceImageForAnalysisAsync(string referenceAssetPath)
-	{
-		string extension = Path.GetExtension(referenceAssetPath).ToLowerInvariant();
-		if (extension is ".png" or ".jpg" or ".jpeg" or ".webp" or ".bmp")
-		{
-			return referenceAssetPath;
-		}
-		if (extension is ".glb" or ".rmesh")
-		{
-			string outputPngPath = Path.Combine(Path.GetTempPath(), $"realm_ref_analysis_{Guid.NewGuid():N}.png");
-			return await GlbThumbnailRenderer.RenderGlbToPngAsync(referenceAssetPath, outputPngPath);
-		}
-		if (extension == ".rtex")
-		{
-			string outputPngPath = Path.Combine(Path.GetTempPath(), $"realm_ref_analysis_{Guid.NewGuid():N}.png");
-			Realm.Shared.Textures.TextureConversionResult conversionResult = Realm.Shared.Textures.TextureConverter.ConvertTextureFile(referenceAssetPath, outputPngPath);
-			return conversionResult.Success && File.Exists(outputPngPath) ? outputPngPath : null;
-		}
-		return null;
-	}
-
-	private void QueueContextReferenceAnalysis(string workflowKind, string referenceFileName, string? imagePath)
-	{
+		string? prompt = await AssetAlternateGenerationService.AnalyzeReferenceAssetToPromptAsync(workflowKind, referenceAssetPath);
 		if (!GodotObject.IsInstanceValid(this)) return;
-		if (!string.Equals(_selectedWorkflowKind, workflowKind, StringComparison.Ordinal)) return;
-		string analysisItemId = AssetWorkflowService.QueueReferenceAssetAnalysis(workflowKind, imagePath, referenceFileName, prompt =>
-		{
-			Callable.From(() => CompleteContextReferenceAnalysis(workflowKind, prompt)).CallDeferred();
-		});
-		if (string.IsNullOrEmpty(analysisItemId))
-		{
-			SetContextStatus(TranslationServer.Translate("Could not analyze the reference asset."), isError: true);
-		}
+		Callable.From(() => CompleteContextReferenceAnalysis(workflowKind, prompt)).CallDeferred();
 	}
 
 	private void CompleteContextReferenceAnalysis(string workflowKind, string? prompt)
@@ -587,6 +572,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	{
 		bool isNoise = string.Equals(workflowKind, GenerateNoiseWorkflowKind, StringComparison.Ordinal);
 		if (!isNoise && !AssetWorkflowDefinitions.TryGet(workflowKind, out _)) return;
+		_contextReferenceAssetBlake3 = string.Empty;
 		_selectedWorkflowKind = workflowKind;
 		_statusMessage = string.Empty;
 		StopGenericAudioPlayback();

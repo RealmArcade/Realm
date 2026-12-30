@@ -567,6 +567,11 @@ public static partial class MapAssetHelper
 		{ "Shader", "shaders" }
 	};
 
+	public static string GetSubFolderForCategoryKey(string category)
+	{
+		return GetSubFolderForCategory(NormalizeCategoryKey(category));
+	}
+
 	private static string GetSubFolderForCategory(string category)
 	{
 		if (CategoryToSubFolder.TryGetValue(category, out string? subFolder))

@@ -15,6 +15,8 @@ using Realm.Client.VFX;
 using Realm.Ecs.Components.Core;
 using Realm.Ecs.Components.Terrain;
 using Realm.MapGeneration;
+using Realm.Shared.Metadata;
+using Realm.Shared.Services;
 
 using ReplayDocument = Realm.MapGeneration.TerrainTutorialReplay;
 
@@ -235,6 +237,7 @@ public partial class ReplayInspectionHarness : Node
 			Directory.CreateDirectory(Path.Combine(_outputDirectory, "playback"));
 			_workMap = Path.Combine(_outputDirectory, "work-map");
 			CopyDirectory(@"D:\git\Realm\Realm\MapTemplate", _workMap);
+			SeedTestTemplates(_workMap);
 			await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 			await StartEditorAsync();
 			EditorPointer.Reset();
@@ -288,6 +291,48 @@ public partial class ReplayInspectionHarness : Node
 
 		_random = new Random(_seed);
 		AddLine($"seed={_seed} output={_outputDirectory}");
+	}
+
+	private static void SeedTestTemplates(string workMap)
+	{
+		MapMetadata metadata = MapFileService.LoadMetadata(workMap);
+		metadata.AddOrUpdateVfx(new VfxAttachmentConfig
+		{
+			VfxId = "vfx/arcane_surge",
+			Name = "Arcane Surge",
+			PrimitiveType = VfxPrimitiveType.VortexDisc,
+			PlacementMode = VfxPlacementMode.SurfaceSnap,
+			BaseTexture = "arcane_surge_sheet.rtex",
+			NoiseTexture = "procedural_noise_1.rtex"
+		});
+		metadata.AddOrUpdateVfx(new VfxAttachmentConfig
+		{
+			VfxId = "vfx/blaze_streak",
+			Name = "Blaze Streak",
+			PrimitiveType = VfxPrimitiveType.FunnelCone,
+			PlacementMode = VfxPlacementMode.SurfaceSnap,
+			BaseTexture = "blaze_streak_sheet.rtex",
+			NoiseTexture = "procedural_noise_2.rtex"
+		});
+		metadata.AddOrUpdateItem(new ItemMetadata
+		{
+			TemplateID = "item/test_relic",
+			Name = "Test Relic",
+			Description = "Replay inspection relic.",
+			ItemClass = "consumable",
+			CanDrop = true,
+			ChargeCount = 1
+		});
+		metadata.AddOrUpdateItem(new ItemMetadata
+		{
+			TemplateID = "item/test_elixir",
+			Name = "Test Elixir",
+			Description = "Replay inspection elixir.",
+			ItemClass = "consumable",
+			CanDrop = true,
+			ChargeCount = 1
+		});
+		MapFileService.SaveMetadata(workMap, metadata);
 	}
 
 	private async Task SetupRecordingAsync()

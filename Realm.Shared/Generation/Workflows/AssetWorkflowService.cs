@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Realm.Shared.Animation;
 using Realm.Shared.Distribution;
 using Realm.Shared.ModelOptimization;
 using Realm.Shared.Services;
@@ -42,6 +43,7 @@ public static class AssetWorkflowService
 	public const string SearchTagsStage = "search_tags";
 	public const string Finalize3DStage = "finalize_3d";
 	public const string FinalizeAssetStage = "finalize_asset";
+	public const string RegenerateReferenceAssetBlake3Option = "Regenerate_ReferenceAsset_Blake3";
 
 
 	static AssetWorkflowService()
@@ -105,12 +107,14 @@ public static class AssetWorkflowService
 		int height = 1024,
 		WorkflowJobPriority priority = WorkflowJobPriority.Foreground,
 		IReadOnlyDictionary<string, IReadOnlyList<string>>? promptOptionSelections = null,
-		string? rigMode = null)
+		string? rigMode = null,
+		string? regenerateReferenceAssetBlake3 = null)
 	{
 		bool sourceImageMode = !string.IsNullOrWhiteSpace(sourceImagePath) && File.Exists(sourceImagePath);
 		bool isCharacter = assetKind == ReferenceAssetKind.Character;
 		string normalizedRigMode = NormalizeRigModeOption(rigMode, riggedHumanoid);
 		bool isRiggedCharacter = isCharacter && normalizedRigMode != RigModeNone;
+		bool isRiggedHumanoid = isCharacter && normalizedRigMode == RigModeHumanoid;
 		bool rigCreature = normalizedRigMode == RigModeCreature;
 		string assetKindValue = assetKind.ToString();
 		string trimmedInitialPrompt = initialPrompt?.Trim() ?? string.Empty;
@@ -137,6 +141,8 @@ public static class AssetWorkflowService
 		{
 			options["SourceImagePath"] = sourceImagePath!.Trim();
 		}
+		string normalizedReferenceBlake3 = NormalizeRegenerateReferenceBlake3Option(regenerateReferenceAssetBlake3);
+		if (normalizedReferenceBlake3.Length > 0) options[RegenerateReferenceAssetBlake3Option] = normalizedReferenceBlake3;
 
 		var steps = new List<AssetWorkflowStep>();
 		if (sourceImageMode)
@@ -163,7 +169,7 @@ public static class AssetWorkflowService
 				("OutputStage", ReferenceImageStage)));
 		}
 
-		if (isRiggedCharacter)
+		if (isRiggedHumanoid)
 		{
 			steps.Add(CreateStep(ReposeImageStage, AssetWorkflowModelKeys.Flux2, "Re-pose reference (FLUX.2)"));
 			steps.Add(CreateStep(
@@ -244,7 +250,8 @@ public static class AssetWorkflowService
 		string assetName,
 		Action<string>? onImported = null,
 		WorkflowJobPriority priority = WorkflowJobPriority.Foreground,
-		string? existingItemId = null)
+		string? existingItemId = null,
+		string? regenerateReferenceAssetBlake3 = null)
 	{
 		string trimmedPrompt = initialPrompt?.Trim() ?? string.Empty;
 		if (trimmedPrompt.Length == 0) return string.Empty;
@@ -259,6 +266,8 @@ public static class AssetWorkflowService
 			["AssetName"] = cleanAssetName,
 			["ReferenceMeshPath"] = Path.GetFullPath(referenceMeshPath)
 		};
+		string normalizedReferenceBlake3 = NormalizeRegenerateReferenceBlake3Option(regenerateReferenceAssetBlake3);
+		if (normalizedReferenceBlake3.Length > 0) options[RegenerateReferenceAssetBlake3Option] = normalizedReferenceBlake3;
 
 		AssetWorkflowStep finalizeStep = CreateStep(
 			FinalizeAssetStage,
@@ -416,7 +425,8 @@ public static class AssetWorkflowService
 		int width,
 		int height,
 		WorkflowJobPriority priority,
-		string? rigMode = null)
+		string? rigMode = null,
+		string? regenerateReferenceAssetBlake3 = null)
 	{
 		var cleanedPrompts = initialPrompts
 			.Select(prompt => prompt?.Trim() ?? string.Empty)
@@ -425,7 +435,7 @@ public static class AssetWorkflowService
 		if (cleanedPrompts.Count == 0) return string.Empty;
 		string assetKindValue = assetKind.ToString();
 		string normalizedRigMode = NormalizeRigModeOption(rigMode, riggedHumanoid);
-		bool isRiggedCharacter = assetKind == ReferenceAssetKind.Character && normalizedRigMode != RigModeNone;
+		bool isRiggedHumanoid = assetKind == ReferenceAssetKind.Character && normalizedRigMode == RigModeHumanoid;
 
 		var options = new Dictionary<string, string>(StringComparer.Ordinal)
 		{
@@ -442,6 +452,8 @@ public static class AssetWorkflowService
 			["Width"] = width.ToString(),
 			["Height"] = height.ToString()
 		};
+		string normalizedReferenceBlake3 = NormalizeRegenerateReferenceBlake3Option(regenerateReferenceAssetBlake3);
+		if (normalizedReferenceBlake3.Length > 0) options[RegenerateReferenceAssetBlake3Option] = normalizedReferenceBlake3;
 
 		var steps = new List<AssetWorkflowStep>();
 		foreach (string prompt in cleanedPrompts)
@@ -455,7 +467,7 @@ public static class AssetWorkflowService
 				"Remove Background",
 				("InputStage", ReferenceRawStage),
 				("OutputStage", ReferenceImageStage)));
-			if (isRiggedCharacter)
+			if (isRiggedHumanoid)
 			{
 				steps.Add(CreateStep(ReposeImageStage, AssetWorkflowModelKeys.Flux2, "Re-pose reference (FLUX.2)"));
 				steps.Add(CreateStep(
@@ -552,6 +564,13 @@ public static class AssetWorkflowService
 		return true;
 	}
 
+	private static string NormalizeRegenerateReferenceBlake3Option(string? value)
+	{
+		if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+		string normalized = ContentAddressableStorage.NormalizeBlake3Hash(value.Trim());
+		return normalized.Length == 64 ? normalized : string.Empty;
+	}
+
 	public static string NormalizeAssetName(string? assetName, string fallback)
 	{
 		string source = string.IsNullOrWhiteSpace(assetName) ? $"generated_asset_{fallback}" : assetName.Trim();
@@ -591,7 +610,8 @@ public static class AssetWorkflowService
 		string mapName,
 		WorkflowJobPriority priority,
 		string? existingItemId = null,
-		string assetName = "")
+		string assetName = "",
+		string? regenerateReferenceAssetBlake3 = null)
 	{
 		if (!AssetWorkflowDefinitions.TryGet(workflowKind, out AssetWorkflowDescriptor descriptor)
 			|| descriptor.OutputKind is AssetWorkflowOutputKind.Reference3D or AssetWorkflowOutputKind.Animation)
@@ -612,6 +632,8 @@ public static class AssetWorkflowService
 			["Variant"] = normalizedVariant,
 			["AssetName"] = cleanAssetName
 		};
+		string normalizedReferenceBlake3 = NormalizeRegenerateReferenceBlake3Option(regenerateReferenceAssetBlake3);
+		if (normalizedReferenceBlake3.Length > 0) options[RegenerateReferenceAssetBlake3Option] = normalizedReferenceBlake3;
 
 		var steps = new List<AssetWorkflowStep>
 		{
@@ -1974,7 +1996,7 @@ public static class AssetWorkflowService
 		bool teamColorMask = ResolveItemTeamColorMask(item);
 		string maskColor = GetOption(item, "MaskColor");
 		Dictionary<string, IReadOnlyList<string>> promptOptionSelections = DeserializePromptOptionSelections(GetOption(item, "PromptOptions"));
-		return ReferencePromptBuilder.BuildPrompt(assetKind, subject, promptOptionSelections, teamColorMask, maskColor);
+		return ReferencePromptBuilder.BuildPrompt(assetKind, subject, promptOptionSelections, teamColorMask, maskColor, ResolveItemReferenceRigKind(item));
 	}
 
 	private static string BuildReferenceHardCodedPrefixAndSuffix(AssetWorkflowItem item)
@@ -1983,7 +2005,7 @@ public static class AssetWorkflowService
 		bool teamColorMask = ResolveItemTeamColorMask(item);
 		string maskColor = GetOption(item, "MaskColor");
 		Dictionary<string, IReadOnlyList<string>> promptOptionSelections = DeserializePromptOptionSelections(GetOption(item, "PromptOptions"));
-		return ReferencePromptBuilder.BuildHardCodedPrefixAndSuffix(assetKind, promptOptionSelections, teamColorMask, maskColor);
+		return ReferencePromptBuilder.BuildHardCodedPrefixAndSuffix(assetKind, promptOptionSelections, teamColorMask, maskColor, ResolveItemReferenceRigKind(item));
 	}
 
 	private static ReferenceAssetKind ResolveItemReferenceAssetKind(AssetWorkflowItem item)
@@ -1991,6 +2013,15 @@ public static class AssetWorkflowService
 		return Enum.TryParse(GetOption(item, "AssetKind"), true, out ReferenceAssetKind parsedAssetKind)
 			? parsedAssetKind
 			: ReferenceAssetKind.Prop;
+	}
+
+	private static RealmAnimationRigKind? ResolveItemReferenceRigKind(AssetWorkflowItem item)
+	{
+		bool legacyHumanoid = bool.TryParse(GetOption(item, "RiggedHumanoid"), out bool parsedRiggedHumanoid) && parsedRiggedHumanoid;
+		string rigMode = NormalizeRigModeOption(GetOption(item, "RigMode"), legacyHumanoid);
+		if (rigMode == RigModeHumanoid) return RealmAnimationRigKind.Humanoid;
+		if (rigMode == RigModeCreature) return RealmAnimationRigKind.Creature;
+		return null;
 	}
 
 	private static bool ResolveItemTeamColorMask(AssetWorkflowItem item)

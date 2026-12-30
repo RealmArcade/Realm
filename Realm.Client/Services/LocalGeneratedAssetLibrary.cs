@@ -50,6 +50,33 @@ public static class LocalGeneratedAssetLibrary
 		}
 	}
 
+	public static (string FileName, string Category) FindManifestEntryByHash(string blake3Hash)
+	{
+		string normalizedHash = ContentAddressableStorage.NormalizeBlake3Hash(blake3Hash);
+		if (normalizedHash.Length == 0) return (string.Empty, string.Empty);
+		MapManifest manifest;
+		try
+		{
+			manifest = MapFileService.LoadManifest(RootDirectory);
+		}
+		catch
+		{
+			return (string.Empty, string.Empty);
+		}
+
+		if (manifest.Assets == null) return (string.Empty, string.Empty);
+		foreach (KeyValuePair<string, Dictionary<string, string>> categoryEntry in manifest.Assets.GetAllCategories())
+		{
+			foreach (KeyValuePair<string, string> itemEntry in categoryEntry.Value)
+			{
+				if (!string.Equals(ContentAddressableStorage.NormalizeBlake3Hash(itemEntry.Value), normalizedHash, StringComparison.Ordinal)) continue;
+				return (Path.GetFileName(itemEntry.Key), categoryEntry.Key);
+			}
+		}
+
+		return (string.Empty, string.Empty);
+	}
+
 	private static void UpdateManifest(string category, string fileName, string hash)
 	{
 		string root = RootDirectory;

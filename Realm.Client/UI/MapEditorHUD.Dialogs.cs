@@ -305,9 +305,19 @@ namespace Realm.Client.UI
 			_aiAssetWorkflowDialog?.OpenWithWorkflow(workflowKind);
 		}
 
-		public void OpenAiAssetWorkflowDialogWithContext(string workflowKind, string referenceAssetPath, Action<string>? onAssetGenerated = null)
+		public void OpenAiAssetWorkflowDialogWithContext(string workflowKind, string referenceAssetPath, Action<string>? onAssetGenerated = null, string regenerateReferenceAssetBlake3 = "", string referenceAssetKind = "")
 		{
-			_aiAssetWorkflowDialog?.OpenWithContext(workflowKind, referenceAssetPath, onAssetGenerated);
+			_aiAssetWorkflowDialog?.OpenWithContext(workflowKind, referenceAssetPath, onAssetGenerated, regenerateReferenceAssetBlake3, referenceAssetKind);
+		}
+
+		public void OpenAssetVariationsDialog()
+		{
+			if (_assetVariationsDialog == null || !GodotObject.IsInstanceValid(_assetVariationsDialog))
+			{
+				_assetVariationsDialog = new AssetVariationsDialog(this);
+			}
+
+			_assetVariationsDialog.OpenDialog();
 		}
 
 		public void OpenTemplateManagerDialog()

@@ -9,6 +9,7 @@ using Realm.Client.Utils;
 using Realm.Shared;
 using Realm.Shared.Animation;
 using Realm.Shared.Audio;
+using Realm.Shared.Distribution;
 using Realm.Shared.Generation;
 using Realm.Shared.Generation.Workflows;
 using Realm.Shared.Metadata;
@@ -33,6 +34,8 @@ public class AssetFinalizationOutcome
 	public string ChromaKey { get; set; } = string.Empty;
 	public string[] Tags { get; set; } = Array.Empty<string>();
 	public string Blake3Hash { get; set; } = string.Empty;
+	public bool IsAlternate { get; set; }
+	public string LocalLibraryHash { get; set; } = string.Empty;
 }
 
 public class GenericAssetFinalizationOutcome
@@ -46,6 +49,8 @@ public class GenericAssetFinalizationOutcome
 	public string Variant { get; set; } = string.Empty;
 	public string ManifestCategory { get; set; } = string.Empty;
 	public string WorkspaceSubFolder { get; set; } = string.Empty;
+	public bool IsAlternate { get; set; }
+	public string LocalLibraryHash { get; set; } = string.Empty;
 }
 
 public static class AssetFinalizeService
@@ -207,6 +212,7 @@ public static class AssetFinalizeService
 		string workspaceFullPath = Path.GetFullPath(workspacePath);
 		string finalizeVersionId = Guid.NewGuid().ToString("N");
 		string finalizeOutputPath = AssetWorkflowQueueStore.CreateStageOutputPath(currentItem.ItemId, descriptor.FinalizeStage, descriptor.FinalizedExtension);
+		string alternateReferenceBlake3 = GetAlternateReferenceBlake3(currentItem);
 
 		GenericAssetFinalizationOutcome outcome = ExecuteGenericFinalization(
 			currentItem.ItemId,
@@ -219,15 +225,37 @@ public static class AssetFinalizeService
 			workspaceFullPath,
 			cleanName,
 			finalizeOutputPath,
+			alternateReferenceBlake3,
 			log);
 		AssetWorkflowQueueStore.UpdateStep(currentItem.ItemId, step.StepId, currentStep =>
 		{
 			currentStep.OutputVersionId = finalizeVersionId;
 		}, persist: false);
-		QueueGenericSearchTagStep(outcome);
-		GenericAssetFinalizationOutcome completedOutcome = outcome;
-		Callable.From(() => ApplyGenericFinalizedAsset(completedOutcome, null)).CallDeferred();
+		if (outcome.IsAlternate)
+		{
+			string alternateName = outcome.AssetName;
+			Callable.From(() => NotifyAlternateFinalized(alternateName)).CallDeferred();
+		}
+		else
+		{
+			QueueGenericSearchTagStep(outcome);
+			GenericAssetFinalizationOutcome completedOutcome = outcome;
+			Callable.From(() => ApplyGenericFinalizedAsset(completedOutcome, null)).CallDeferred();
+		}
 		return new GenerationResult(true, outcome.DestinationPath);
+	}
+
+	private static string GetAlternateReferenceBlake3(AssetWorkflowItem item)
+	{
+		if (!item.Options.TryGetValue(AssetWorkflowService.RegenerateReferenceAssetBlake3Option, out string? value) || string.IsNullOrWhiteSpace(value)) return string.Empty;
+		string normalized = ContentAddressableStorage.NormalizeBlake3Hash(value);
+		return normalized.Length == 64 ? normalized : string.Empty;
+	}
+
+	private static void NotifyAlternateFinalized(string assetName)
+	{
+		GameContext.AssetIndexService?.RefreshLocalGeneratedAssets();
+		GameContext.MapEditorHud?.ShowFeedback(string.Format(TranslationServer.Translate("Alternate asset saved to the local library: {0}"), assetName));
 	}
 
 	private static void QueueGenericSearchTagStep(GenericAssetFinalizationOutcome outcome)
@@ -277,8 +305,10 @@ public static class AssetFinalizeService
 		string workspacePath,
 		string assetName,
 		string finalizeOutputPath,
+		string alternateReferenceBlake3,
 		Action<string> log)
 	{
+		bool isAlternate = alternateReferenceBlake3.Length > 0;
 		string tempWorkingDirectory = Path.Combine(Path.GetTempPath(), $"realm_asset_finalize_{Guid.NewGuid():N}");
 		Directory.CreateDirectory(tempWorkingDirectory);
 		try
@@ -345,7 +375,13 @@ public static class AssetFinalizeService
 			AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
 			AssetWorkflowQueue.WaitWhilePaused();
 			byte[] convertedBytes = File.ReadAllBytes(tempConvertedPath);
+			string destinationDirectory = Path.Combine(workspacePath, "Assets", subFolder);
 			string destinationFileName = $"{assetName}{descriptor.FinalizedExtension}";
+			if (!isAlternate)
+			{
+				Directory.CreateDirectory(destinationDirectory);
+				destinationFileName = MapAssetHelper.ResolveUniqueFileName(destinationDirectory, destinationFileName);
+			}
 			string localLibraryHash = LocalGeneratedAssetLibrary.StoreFinalizedAsset(
 				convertedBytes,
 				descriptor.FinalizedExtension,
@@ -353,12 +389,19 @@ public static class AssetFinalizeService
 				destinationFileName,
 				["ai", "generated", descriptor.Kind, assetName]);
 			File.WriteAllBytes(finalizeOutputPath, convertedBytes);
-			string destinationDirectory = Path.Combine(workspacePath, "Assets", subFolder);
-			Directory.CreateDirectory(destinationDirectory);
-			string destinationPath = Path.Combine(destinationDirectory, destinationFileName);
-			File.WriteAllBytes(destinationPath, convertedBytes);
 			string blake3Hash = RealmMetadataHelper.ComputeBlake3(convertedBytes, descriptor.FinalizedExtension);
-			MapAssetHelper.UpdateManifestAsset(workspacePath, manifestCategory, destinationFileName, blake3Hash);
+			string destinationPath;
+			if (isAlternate)
+			{
+				AlternateAiAssetGenerationStore.RecordAlternate(alternateReferenceBlake3, localLibraryHash);
+				destinationPath = finalizeOutputPath;
+			}
+			else
+			{
+				destinationPath = Path.Combine(destinationDirectory, destinationFileName);
+				File.WriteAllBytes(destinationPath, convertedBytes);
+				MapAssetHelper.UpdateManifestAsset(workspacePath, manifestCategory, destinationFileName, blake3Hash);
+			}
 
 			var version = new WorkflowVersion
 			{
@@ -383,6 +426,11 @@ public static class AssetFinalizeService
 					["LocalLibraryHash"] = localLibraryHash
 				}
 			};
+			if (isAlternate)
+			{
+				version.Metadata[AssetWorkflowService.RegenerateReferenceAssetBlake3Option] = alternateReferenceBlake3;
+				version.Metadata["AlternateAsset"] = "True";
+			}
 			AssetWorkflowQueueStore.UpdateItem(itemId, storedItem =>
 			{
 				storedItem.Versions.Add(version);
@@ -399,7 +447,9 @@ public static class AssetFinalizeService
 				AssetName = assetName,
 				Variant = variant,
 				ManifestCategory = manifestCategory,
-				WorkspaceSubFolder = subFolder
+				WorkspaceSubFolder = subFolder,
+				IsAlternate = isAlternate,
+				LocalLibraryHash = localLibraryHash
 			};
 		}
 		catch (Exception ex)
@@ -796,6 +846,7 @@ public static class AssetFinalizeService
 		bool shouldMaskPlayerColor = (assetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building) && applyPlayerColor;
 		string finalizeVersionId = Guid.NewGuid().ToString("N");
 		string finalizeOutputPath = AssetWorkflowQueueStore.CreateStageOutputPath(currentItem.ItemId, AssetWorkflowService.FinalizeStage, ".rmesh");
+		string alternateReferenceBlake3 = GetAlternateReferenceBlake3(currentItem);
 		AssetFinalizationOutcome outcome = ExecuteFinalization(
 			currentItem.ItemId,
 			finalizeVersionId,
@@ -808,13 +859,22 @@ public static class AssetFinalizeService
 			rigCreature,
 			cleanedMaskColor,
 			finalizeOutputPath,
-			log);
+			log,
+			alternateReferenceBlake3);
 		AssetWorkflowQueueStore.UpdateStep(currentItem.ItemId, step.StepId, currentStep =>
 		{
 			currentStep.OutputVersionId = finalizeVersionId;
 		}, persist: false);
-		AssetFinalizationOutcome completedOutcome = outcome;
-		Callable.From(() => ApplyFinalizedAsset(completedOutcome, null)).CallDeferred();
+		if (outcome.IsAlternate)
+		{
+			string alternateName = outcome.AssetName;
+			Callable.From(() => NotifyAlternateFinalized(alternateName)).CallDeferred();
+		}
+		else
+		{
+			AssetFinalizationOutcome completedOutcome = outcome;
+			Callable.From(() => ApplyFinalizedAsset(completedOutcome, null)).CallDeferred();
+		}
 		return new GenerationResult(true, outcome.DestinationPath);
 	}
 
@@ -900,8 +960,10 @@ public static class AssetFinalizeService
 		bool rigCreature,
 		string maskColor,
 		string finalizeOutputPath,
-		Action<string> log)
+		Action<string> log,
+		string alternateReferenceBlake3)
 	{
+		bool isAlternate = alternateReferenceBlake3.Length > 0;
 		string tempWorkingDirectory = Path.Combine(Path.GetTempPath(), $"realm_asset_finalize_{Guid.NewGuid():N}");
 		Directory.CreateDirectory(tempWorkingDirectory);
 		try
@@ -984,8 +1046,12 @@ public static class AssetFinalizeService
 			string canonicalAssetType = GetCanonicalAssetType(assetKind);
 			string subFolder = GetModelSubFolder(assetKind);
 			string destinationDirectory = Path.Combine(workspacePath, "Assets", "models", subFolder);
-			Directory.CreateDirectory(destinationDirectory);
 			string destinationFileName = $"{assetName}.rmesh";
+			if (!isAlternate)
+			{
+				Directory.CreateDirectory(destinationDirectory);
+				destinationFileName = MapAssetHelper.ResolveUniqueFileName(destinationDirectory, destinationFileName);
+			}
 			string destinationPath = Path.Combine(destinationDirectory, destinationFileName);
 			string tempRmeshPath = Path.Combine(tempWorkingDirectory, destinationFileName);
 
@@ -1033,10 +1099,18 @@ public static class AssetFinalizeService
 				destinationFileName,
 				["ai", "generated", AssetWorkflowService.Reference3DWorkflowKind, assetKind.ToString(), assetName]);
 			File.WriteAllBytes(finalizeOutputPath, finalRmeshBytes);
-			byte[] copiedFinalBytes = File.ReadAllBytes(finalizeOutputPath);
-			File.WriteAllBytes(destinationPath, copiedFinalBytes);
-			string blake3Hash = RealmMetadataHelper.ComputeBlake3(copiedFinalBytes, ".rmesh");
-			MapAssetHelper.UpdateManifestAsset(workspacePath, canonicalAssetType, destinationFileName, blake3Hash);
+			string blake3Hash = RealmMetadataHelper.ComputeBlake3(finalRmeshBytes, ".rmesh");
+			if (isAlternate)
+			{
+				AlternateAiAssetGenerationStore.RecordAlternate(alternateReferenceBlake3, localLibraryHash);
+				destinationPath = finalizeOutputPath;
+			}
+			else
+			{
+				byte[] copiedFinalBytes = File.ReadAllBytes(finalizeOutputPath);
+				File.WriteAllBytes(destinationPath, copiedFinalBytes);
+				MapAssetHelper.UpdateManifestAsset(workspacePath, canonicalAssetType, destinationFileName, blake3Hash);
+			}
 			WorkflowTiming.Record("finalize.write_and_manifest", writeStartTimestamp);
 
 			var version = new WorkflowVersion
@@ -1066,6 +1140,11 @@ public static class AssetFinalizeService
 					["Tags"] = string.Empty
 				}
 			};
+			if (isAlternate)
+			{
+				version.Metadata[AssetWorkflowService.RegenerateReferenceAssetBlake3Option] = alternateReferenceBlake3;
+				version.Metadata["AlternateAsset"] = "True";
+			}
 			AssetWorkflowQueueStore.UpdateItem(itemId, storedItem =>
 			{
 				storedItem.Versions.Add(version);
@@ -1086,7 +1165,9 @@ public static class AssetFinalizeService
 				PlayerColorMasked = applyPlayerColor,
 				ChromaKey = applyPlayerColor ? effectiveChromaKey : string.Empty,
 				Tags = tags,
-				Blake3Hash = blake3Hash
+				Blake3Hash = blake3Hash,
+				IsAlternate = isAlternate,
+				LocalLibraryHash = localLibraryHash
 			};
 			WorkflowTiming.Record("stage.finalize", finalizeStartTimestamp, $"asset={assetName} kind={assetKind}");
 			log(string.Format(TranslationServer.Translate("Finalized asset saved to {0}"), destinationPath));

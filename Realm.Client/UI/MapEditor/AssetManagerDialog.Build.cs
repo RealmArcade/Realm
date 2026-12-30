@@ -274,6 +274,15 @@ public partial class AssetManagerDialog
 		_btnExportSourceImage.Set("icon_max_width", 0);
 		_btnExportSourceImage.Visible = false;
 
+		_btnGenerateAlternate = AlternateAssetButtonFactory.CreateGenerateAlternateButton(
+			"BtnGenerateAlternateAiAsset_Button",
+			Hud,
+			() => _selectedAsset == null
+				? null
+				: (_selectedAsset.FilePath, _selectedAsset.Blake3, _selectedAsset.AssetType?.ToCanonicalString() ?? (_selectedAssetType == "All" ? null : _selectedAssetType)));
+		_btnGenerateAlternate.Disabled = true;
+		footerBtnVBox.AddChild(_btnGenerateAlternate);
+
 		_btnDeleteAsset = new Button();
 		_btnDeleteAsset.Name = "BtnDeleteAsset_Button";
 		_btnDeleteAsset.Set("icon_max_width", 0);

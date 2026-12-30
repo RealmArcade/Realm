@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -140,7 +140,6 @@ public partial class AssetManagerDialog
 	{
 		Imported,
 		Skipped,
-		Conflict,
 		Failed
 	}
 
@@ -163,21 +162,18 @@ public partial class AssetManagerDialog
 
 		var importedNames = new List<string>();
 		int skippedCount = 0;
-		int conflictCount = 0;
 		int failedCount = 0;
 
 		foreach (var selection in selections)
 		{
-			switch (OnImportFileSelected(selection.FilePath, selection.PreferredFileName, showFeedback: false))
+			AssetImportOutcome outcome = OnImportFileSelected(selection.FilePath, selection.PreferredFileName, out string importedName, showFeedback: false);
+			switch (outcome)
 			{
 				case AssetImportOutcome.Imported:
-					importedNames.Add(DetermineImportFileName(selection.FilePath, selection.PreferredFileName));
+					importedNames.Add(importedName);
 					break;
 				case AssetImportOutcome.Skipped:
 					skippedCount++;
-					break;
-				case AssetImportOutcome.Conflict:
-					conflictCount++;
 					break;
 				default:
 					failedCount++;
@@ -187,24 +183,23 @@ public partial class AssetManagerDialog
 
 		RefreshAssetList();
 
-		string summary = conflictCount > 0
-			? string.Format(
-				TranslationServer.Translate("Imported {0} assets, skipped {1} already present, refused {2} that would overwrite a different file, {3} failed."),
-				importedNames.Count,
-				skippedCount,
-				conflictCount,
-				failedCount)
-			: string.Format(
-				TranslationServer.Translate("Imported {0} assets, skipped {1} already present, {2} failed."),
-				importedNames.Count,
-				skippedCount,
-				failedCount);
+		string summary = string.Format(
+			TranslationServer.Translate("Imported {0} assets, skipped {1} already present, {2} failed."),
+			importedNames.Count,
+			skippedCount,
+			failedCount);
 
 		Hud?.ShowFeedback(summary);
 	}
 
 	private AssetImportOutcome OnImportFileSelected(string sourceFilePath, string? preferredFileName = null, bool showFeedback = true, string? targetCategoryOverride = null)
 	{
+		return OnImportFileSelected(sourceFilePath, preferredFileName, out _, showFeedback, targetCategoryOverride);
+	}
+
+	private AssetImportOutcome OnImportFileSelected(string sourceFilePath, string? preferredFileName, out string importedName, bool showFeedback = true, string? targetCategoryOverride = null)
+	{
+		importedName = string.Empty;
 		if (string.IsNullOrEmpty(sourceFilePath) || !File.Exists(sourceFilePath)) return AssetImportOutcome.Failed;
 
 		string wsPath = GetWorkspacePath();
@@ -225,18 +220,15 @@ public partial class AssetManagerDialog
 			{
 				if (string.Equals(RealmMetadataHelper.ComputeBlake3(File.ReadAllBytes(destPath), ext), sourceHash, StringComparison.OrdinalIgnoreCase))
 				{
+					importedName = fileName;
 					return AssetImportOutcome.Skipped;
 				}
 
-				GD.PushWarning($"[AssetManagerDialog] Refused to import '{fileName}': '{destPath}' already exists with different content.");
-				if (showFeedback)
-				{
-					Hud?.ShowFeedback(string.Format(TranslationServer.Translate("Asset '{0}' already exists with different content. Delete or rename it before importing."), fileName));
-				}
-
-				return AssetImportOutcome.Conflict;
+				fileName = MapAssetHelper.ResolveUniqueFileName(destDir, fileName);
+				destPath = Path.Combine(destDir, fileName);
 			}
 
+			importedName = fileName;
 			File.Copy(sourceFilePath, destPath, false);
 			if (ext is ".rmesh" or ".glb")
 			{

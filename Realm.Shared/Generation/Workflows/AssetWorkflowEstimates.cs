@@ -111,6 +111,7 @@ public static class AssetWorkflowEstimates
 	private static IReadOnlyList<WorkflowEstimateStep> BuildReference3DSteps(bool sourceImageMode, RealmAnimationRigKind? rigKind)
 	{
 		bool riggedCharacter = rigKind.HasValue;
+		bool riggedHumanoid = rigKind == RealmAnimationRigKind.Humanoid;
 		var steps = new List<WorkflowEstimateStep>();
 		if (sourceImageMode)
 		{
@@ -125,7 +126,7 @@ public static class AssetWorkflowEstimates
 			steps.Add(new WorkflowEstimateStep(referenceImage.VramMegabytes, referenceImage.Teraflops));
 			steps.Add(new WorkflowEstimateStep(Ben3BackgroundRemovalModel.RecommendedVramMegabytes, RemoveBackgroundTeraflops));
 		}
-		if (riggedCharacter)
+		if (riggedHumanoid)
 		{
 			steps.Add(new WorkflowEstimateStep(ImageEditVramMegabytes, ReposeTeraflops));
 			steps.Add(new WorkflowEstimateStep(Ben3BackgroundRemovalModel.RecommendedVramMegabytes, RemoveBackgroundTeraflops));

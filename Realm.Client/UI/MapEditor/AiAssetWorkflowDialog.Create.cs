@@ -652,7 +652,8 @@ public partial class AiAssetWorkflowDialog
 			ReferenceImageSize,
 			WorkflowJobPriority.Foreground,
 			promptOptionSelections: promptOptionSelections,
-			rigMode: rigMode);
+			rigMode: rigMode,
+			regenerateReferenceAssetBlake3: _contextReferenceAssetBlake3);
 		if (string.IsNullOrEmpty(itemId))
 		{
 			SetPromptStatus(TranslationServer.Translate("Could not queue the workflow."), isError: true);
@@ -677,14 +678,18 @@ public partial class AiAssetWorkflowDialog
 		{
 			RefreshAnimationMeshOptions();
 		}
+		else
+		{
+			_genericAnimationMeshPreviewPanel.Visible = false;
+		}
 		UpdateVramUi();
 	}
 
 	private void RefreshAnimationMeshOptions()
 	{
-		if (_optGenericAnimationMesh == null) return;
-		_optGenericAnimationMesh.Clear();
+		if (_txtGenericAnimationMesh == null) return;
 		_animationMeshPaths.Clear();
+		_animationMeshRelativePaths.Clear();
 		string workspacePath = MapWorkspaceService.GetActiveWorkspacePath();
 		if (!string.IsNullOrWhiteSpace(workspacePath))
 		{
@@ -696,8 +701,7 @@ public partial class AiAssetWorkflowDialog
 					foreach (string filePath in Directory.EnumerateFiles(assetsDirectory, "*.rmesh", SearchOption.AllDirectories).OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
 					{
 						_animationMeshPaths.Add(filePath);
-						string relativePath = Path.GetRelativePath(assetsDirectory, filePath).Replace('\\', '/');
-						_optGenericAnimationMesh.AddItem(relativePath, _animationMeshPaths.Count - 1);
+						_animationMeshRelativePaths.Add(Path.GetRelativePath(assetsDirectory, filePath).Replace('\\', '/'));
 					}
 				}
 				catch (Exception ex)
@@ -709,25 +713,63 @@ public partial class AiAssetWorkflowDialog
 		if (_animationMeshPaths.Count == 0)
 		{
 			_selectedAnimationMeshPath = string.Empty;
-			_optGenericAnimationMesh.AddItem(TranslationServer.Translate("No .rmesh models found in this map"), 0);
-			_optGenericAnimationMesh.Disabled = true;
+			_txtGenericAnimationMesh.Editable = false;
+			_btnGenericAnimationMeshDropdown.Disabled = true;
+			_txtGenericAnimationMesh.PlaceholderText = TranslationServer.Translate("No .rmesh models found in this map");
+			_setGenericAnimationMeshValue(string.Empty);
+			UpdateAnimationMeshThumbnail();
 			return;
 		}
-		_optGenericAnimationMesh.Disabled = false;
+		_txtGenericAnimationMesh.Editable = true;
+		_btnGenericAnimationMeshDropdown.Disabled = false;
 		int selectedIndex = 0;
 		if (!string.IsNullOrEmpty(_selectedAnimationMeshPath))
 		{
 			int existingIndex = _animationMeshPaths.FindIndex(path => string.Equals(path, _selectedAnimationMeshPath, StringComparison.OrdinalIgnoreCase));
 			if (existingIndex >= 0) selectedIndex = existingIndex;
 		}
-		_optGenericAnimationMesh.Selected = selectedIndex;
 		_selectedAnimationMeshPath = _animationMeshPaths[selectedIndex];
+		_txtGenericAnimationMesh.PlaceholderText = TranslationServer.Translate("Select .rmesh asset...");
+		_setGenericAnimationMeshValue(_animationMeshRelativePaths[selectedIndex]);
+		UpdateAnimationMeshThumbnail();
 	}
 
-	private void OnAnimationMeshSelected(long index)
+	private void OnAnimationMeshSelected(string relativePath)
 	{
-		if (index < 0 || index >= _animationMeshPaths.Count) return;
-		_selectedAnimationMeshPath = _animationMeshPaths[(int)index];
+		if (string.IsNullOrEmpty(relativePath)) return;
+		int index = _animationMeshRelativePaths.FindIndex(path => string.Equals(path, relativePath, StringComparison.OrdinalIgnoreCase));
+		if (index < 0) return;
+		_selectedAnimationMeshPath = _animationMeshPaths[index];
+		UpdateAnimationMeshThumbnail();
+	}
+
+	private void UpdateAnimationMeshThumbnail()
+	{
+		if (_genericAnimationMeshThumbnail == null) return;
+		if (string.IsNullOrWhiteSpace(_selectedAnimationMeshPath) || !File.Exists(_selectedAnimationMeshPath))
+		{
+			_genericAnimationMeshThumbnail.Texture = null;
+			_genericAnimationMeshPreviewPanel.Visible = false;
+			return;
+		}
+
+		var asset = new IndexedAsset
+		{
+			FilePath = _selectedAnimationMeshPath,
+			FileName = Path.GetFileName(_selectedAnimationMeshPath),
+			Extension = Path.GetExtension(_selectedAnimationMeshPath).ToLowerInvariant(),
+			LastModifiedUtc = File.GetLastWriteTimeUtc(_selectedAnimationMeshPath)
+		};
+		_genericAnimationMeshThumbnail.Texture = AssetThumbnailProvider.GetThumbnail(asset, isHighPriority: true);
+		_genericAnimationMeshPreviewPanel.Visible = _genericAnimationMeshRow.Visible;
+	}
+
+	private void OnThumbnailGenerated(string filePath, Texture2D texture)
+	{
+		if (string.IsNullOrWhiteSpace(_selectedAnimationMeshPath)) return;
+		if (!string.Equals(AssetThumbnailProvider.NormalizePath(_selectedAnimationMeshPath), AssetThumbnailProvider.NormalizePath(filePath), StringComparison.OrdinalIgnoreCase)) return;
+		_genericAnimationMeshThumbnail.Texture = texture;
+		_genericAnimationMeshPreviewPanel.Visible = _genericAnimationMeshRow.Visible;
 	}
 
 	private void OnGenericAnimationPreviewPressed()
@@ -793,7 +835,7 @@ public partial class AiAssetWorkflowDialog
 			AssetWorkflowKinds.SoundEffects => TranslationServer.Translate("Describe the sound effect, such as a heavy sword clang. A short audio clip is generated and you can play it here before adding it to the library."),
 			AssetWorkflowKinds.Music => TranslationServer.Translate("Describe the music track, such as a slow heroic battle theme with drums. The track is generated and you can play it here before adding it to the library."),
 			AssetWorkflowKinds.VoiceLines => TranslationServer.Translate("Describe the character and the line to speak, such as an old wizard greeting the player. Voice lines are generated and you can play them here before adding them to the library."),
-			AssetWorkflowKinds.Animation => TranslationServer.Translate("Pick the reference .rmesh whose skeleton should act, then describe the motion, such as flap wings twice or wag the tail. The motion is generated, finalized as a .ranim, and can be previewed on the model."),
+			AssetWorkflowKinds.Animation => TranslationServer.Translate("Pick the reference .rmesh whose skeleton should act, then describe the motion, such as flap wings twice or wag the tail."),
 			_ => TranslationServer.Translate("Describe the asset to generate, then add it to the asset library.")
 		};
 	}
@@ -848,11 +890,11 @@ public partial class AiAssetWorkflowDialog
 			}
 			string previewMeshPath = meshPath;
 			Action<string> onAnimationImported = fileName => Callable.From(() => OnAnimationFinalized(fileName, previewMeshPath)).CallDeferred();
-			itemId = AssetWorkflowService.QueueAnimationWorkflow(workspacePath, mapName, meshPath, subject, cleanAssetName, onAnimationImported, WorkflowJobPriority.Foreground);
+			itemId = AssetWorkflowService.QueueAnimationWorkflow(workspacePath, mapName, meshPath, subject, cleanAssetName, onAnimationImported, WorkflowJobPriority.Foreground, regenerateReferenceAssetBlake3: _contextReferenceAssetBlake3);
 		}
 		else
 		{
-			itemId = AssetWorkflowService.QueueGenericWorkflow(descriptor.Kind, subject, variant, workspacePath, mapName, WorkflowJobPriority.Foreground, assetName: cleanAssetName);
+			itemId = AssetWorkflowService.QueueGenericWorkflow(descriptor.Kind, subject, variant, workspacePath, mapName, WorkflowJobPriority.Foreground, assetName: cleanAssetName, regenerateReferenceAssetBlake3: _contextReferenceAssetBlake3);
 		}
 		if (string.IsNullOrEmpty(itemId))
 		{

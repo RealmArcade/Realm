@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -100,6 +100,21 @@ public static partial class MapAssetHelper
 		}
 
 		return trimmed;
+	}
+
+	public static string ResolveUniqueFileName(string directory, string fileName)
+	{
+		if (string.IsNullOrEmpty(fileName)) return fileName;
+		if (!File.Exists(Path.Combine(directory, fileName))) return fileName;
+		string baseName = Path.GetFileNameWithoutExtension(fileName);
+		string extension = Path.GetExtension(fileName);
+		int suffix = 1;
+		while (true)
+		{
+			string candidateFileName = $"{baseName}_{suffix}{extension}";
+			if (!File.Exists(Path.Combine(directory, candidateFileName))) return candidateFileName;
+			suffix++;
+		}
 	}
 
 	public static string NormalizeGlbSubCategory(string subCategory)

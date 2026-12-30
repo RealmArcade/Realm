@@ -21,7 +21,7 @@ public partial class MapEditorHUD
 	public bool IsMouseOverUI(Vector2 mousePos)
 	{
 		if (IsMenuOrOverlayOpen(mousePos)) return true;
-		if (IsDraggingOrHoveringCoreUI()) return true;
+		if (IsDraggingOrHoveringCoreUI(mousePos)) return true;
 		if (IsPopupVisible()) return true;
 		if (IsMouseOverOptionCards(mousePos)) return true;
 		if (IsMouseOverOptionContents(mousePos)) return true;
@@ -43,7 +43,7 @@ public partial class MapEditorHUD
 		return false;
 	}
 
-	private bool IsDraggingOrHoveringCoreUI()
+	private bool IsDraggingOrHoveringCoreUI(Vector2 mousePos)
 	{
 		if (HudFade.IsActive) return false;
 		if (_minimapController?.IsDragging == true || _isDraggingSlider) return true;
@@ -52,6 +52,7 @@ public partial class MapEditorHUD
 		if (hoveredControl == null || hoveredControl == this) return false;
 
 		if (hoveredControl == _panelLeft || hoveredControl == _panelRight) return false;
+		if (!hoveredControl.GetGlobalRect().HasPoint(mousePos)) return false;
 
 		string[] ignoredNames = { "LeftScroll", "RightScroll", "LeftVBox", "AccordionContainer", "FeedbackLabel", "MapEditorScreenFrame" };
 		if (Array.IndexOf(ignoredNames, (string)hoveredControl.Name) >= 0) return false;

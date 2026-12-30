@@ -1,3 +1,5 @@
+using Realm.Shared.Animation;
+
 namespace Realm.Shared.Generation.Workflows;
 
 public enum ReferenceAssetKind
@@ -69,7 +71,6 @@ public static class ReferencePromptBuilder
 	private const string EnhanceInstruction = "Rewrite into a detailed flux prompt. Do not add background scenery or additional objects that were not in the description.";
 
 	private const string QualitySuffix = "Plain pure white background, no ground plane, no cast shadow, no border, no text, no watermark, no additional objects, soft even studio lighting, crisp focus, game asset reference image.";
-	private const string ModelRenderPrefix = "Front-facing orthographic render of a 3d RTS model game asset with centered composition filling frame against transparent background with even ambient diffuse lighting rendering albedo without shadows or highlights, using vibrant bold limited palette high-contrast colors, exaggerated proportions, clean lines, stylized, simplified textures, matte surface.";
 	public const string DefaultTeamColorHex = "#FF00FF";
 
 	private const string SciFiStylePrefix = "Sci-Fi style:";
@@ -105,26 +106,26 @@ public static class ReferencePromptBuilder
 		return string.IsNullOrWhiteSpace(subject) ? defaultSubject : subject.Trim();
 	}
 
-	public static string BuildBasePrompt(ReferenceAssetKind kind, string subject, bool teamColorMask = true, string teamColorHex = DefaultTeamColorHex)
+	public static string BuildBasePrompt(ReferenceAssetKind kind, string subject, bool teamColorMask = true, string teamColorHex = DefaultTeamColorHex, RealmAnimationRigKind? rig = null)
 	{
 		string cleanSubject = ResolveSubject(kind, subject);
-		return $"{BuildPromptPrefix(kind)} {cleanSubject}{BuildPromptSuffix(kind)}";
+		return $"{cleanSubject} {BuildPromptSuffix(kind, rig)}";
 	}
 
-	public static IReadOnlyList<string> Expand(ReferenceAssetKind kind, string subject, IReadOnlyDictionary<string, IReadOnlyList<string>> selectedOptionValues, bool randomizeOrder = false, bool teamColorMask = true, string teamColorHex = DefaultTeamColorHex)
+	public static IReadOnlyList<string> Expand(ReferenceAssetKind kind, string subject, IReadOnlyDictionary<string, IReadOnlyList<string>> selectedOptionValues, bool randomizeOrder = false, bool teamColorMask = true, string teamColorHex = DefaultTeamColorHex, RealmAnimationRigKind? rig = null)
 	{
-		return [BuildPrompt(kind, subject, selectedOptionValues, teamColorMask, teamColorHex)];
+		return [BuildPrompt(kind, subject, selectedOptionValues, teamColorMask, teamColorHex, rig)];
 	}
 
-	public static string BuildPrompt(ReferenceAssetKind kind, string subject, IReadOnlyDictionary<string, IReadOnlyList<string>> selectedOptionValues, bool teamColorMask = true, string teamColorHex = DefaultTeamColorHex)
+	public static string BuildPrompt(ReferenceAssetKind kind, string subject, IReadOnlyDictionary<string, IReadOnlyList<string>> selectedOptionValues, bool teamColorMask = true, string teamColorHex = DefaultTeamColorHex, RealmAnimationRigKind? rig = null)
 	{
-		string basePrompt = BuildBasePrompt(kind, subject, teamColorMask, teamColorHex);
+		string basePrompt = BuildBasePrompt(kind, subject, teamColorMask, teamColorHex, rig);
 		return AppendPromptOptions(basePrompt, kind, selectedOptionValues);
 	}
 
-	public static string BuildHardCodedPrefixAndSuffix(ReferenceAssetKind kind, IReadOnlyDictionary<string, IReadOnlyList<string>> selectedOptionValues, bool teamColorMask = true, string teamColorHex = DefaultTeamColorHex)
+	public static string BuildHardCodedPrefixAndSuffix(ReferenceAssetKind kind, IReadOnlyDictionary<string, IReadOnlyList<string>> selectedOptionValues, bool teamColorMask = true, string teamColorHex = DefaultTeamColorHex, RealmAnimationRigKind? rig = null)
 	{
-		string basePrompt = $"{BuildPromptPrefix(kind)} {BuildPromptSuffix(kind)}";
+		string basePrompt = BuildPromptSuffix(kind, rig);
 		return AppendPromptOptions(basePrompt, kind, selectedOptionValues);
 	}
 
@@ -174,37 +175,12 @@ public static class ReferencePromptBuilder
 		return string.Join(" ", parts);
 	}
 
-	private static string BuildPromptPrefix(ReferenceAssetKind kind)
+	private static string BuildPromptSuffix(ReferenceAssetKind kind, RealmAnimationRigKind? rig)
 	{
-		if (kind == ReferenceAssetKind.Character)
+		string result = "Front-facing orthographic render of a 3d RTS model game asset with centered composition filling frame against transparent background with even ambient diffuse lighting rendering albedo without shadows or highlights.";
+		if (kind == ReferenceAssetKind.Character && rig == RealmAnimationRigKind.Humanoid)
 		{
-			return $"{ModelRenderPrefix} T-pose with arms extended straight out to the sides horizontally, parallel to the ground, open empty hands, facing directly forward. Create a full-body character for a fantasy RTS game, for 3D reconstruction:";
-		}
-
-		if (kind == ReferenceAssetKind.Building)
-		{
-			return $"{ModelRenderPrefix} Create a complete building for a fantasy RTS game, for 3D reconstruction:";
-		}
-
-		if (kind == ReferenceAssetKind.Weapon)
-		{
-			return $"{ModelRenderPrefix} Single isolated standalone combat equipment gear, centered, floating upright, with no character or hands holding it. Create a single fantasy RTS game weapon for 3D reconstruction:";
-		}
-
-		if (kind == ReferenceAssetKind.Projectile)
-		{
-			return $"{ModelRenderPrefix} Single isolated projectile or missile, centered, floating upright, with no character or launcher holding it. Create a single fantasy RTS game projectile for 3D reconstruction:";
-		}
-
-		return $"{ModelRenderPrefix} Create a single fantasy RTS game prop for 3D reconstruction:";
-	}
-
-	private static string BuildPromptSuffix(ReferenceAssetKind kind)
-	{
-		var result = "Front-facing orthographic render of a 3d RTS model game asset with centered composition filling frame against transparent background with even ambient diffuse lighting rendering albedo without shadows or highlights. ";
-		if (kind == ReferenceAssetKind.Character)
-		{
-			result += $"T-pose with arms extended straight out to the sides horizontally, parallel to the ground, open empty hands, facing directly forward. ";
+			result += " T-pose with arms extended straight out to the sides horizontally, parallel to the ground, open empty hands, facing directly forward.";
 		}
 
 		return result;
