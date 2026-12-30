@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -24,6 +24,7 @@ using Realm.Client.UI.MapEditor;
 using Realm.Ecs.Services;
 using Realm.EditorAPI;
 using Realm.Shared.Audio;
+using Realm.Shared.Generation;
 using Realm.Shared.ModelOptimization;
 using Realm.Shared.Services;
 using Realm.Shared.Textures;
@@ -229,7 +230,11 @@ public partial class VSCodeManager
 			if (!force && IsInstalled())
 			{
 				_installCompleted = true;
-				Task.Run(() => InstallMissingExtensions(exePath, embedDir));
+				Task.Run(() =>
+				{
+					InstallMissingExtensions(exePath, embedDir);
+					EnsureBenchmarkEnvironment();
+				});
 				return;
 			}
 
@@ -282,6 +287,8 @@ public partial class VSCodeManager
 			{
 				InstallMissingExtensions(exePath, embedDir);
 			}
+
+			EnsureBenchmarkEnvironment();
 		}
 		catch (Exception ex)
 		{
@@ -294,6 +301,18 @@ public partial class VSCodeManager
 				_isInstalling = false;
 				_installCompleted = IsInstalled();
 			}
+		}
+	}
+
+	private void EnsureBenchmarkEnvironment()
+	{
+		try
+		{
+			PythonModelEnvironment.EnsureEnvironment(PythonModelEnvironment.GpuBenchmarkEnvironmentId, GameLog.LogToConsole);
+		}
+		catch (Exception ex)
+		{
+			GameLog.LogError("GPU benchmark Python environment installation failed: " + ex.Message);
 		}
 	}
 

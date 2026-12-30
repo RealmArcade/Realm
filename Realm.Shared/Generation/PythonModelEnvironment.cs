@@ -8,8 +8,10 @@ namespace Realm.Shared.Generation;
 public static class PythonModelEnvironment
 {
 	public const string ComfyUiEnvironmentId = "ultratex";
+	public const string GpuBenchmarkEnvironmentId = "gpu_benchmark";
 
 	private const string ComfyUiReadyVersion = "trellis2-turbo-pbr-v4";
+	private const string GpuBenchmarkReadyVersion = "torch-cu130-v1";
 
 	private const string ComfyUiRepositoryUrl = "https://github.com/comfyanonymous/ComfyUI.git";
 	private const string ComfyUiRepositoryCommit = "42fcf290e59d10fc02f0ffeda9a2be8232402b88";
@@ -74,12 +76,21 @@ public static class PythonModelEnvironment
 			return pythonPath;
 		}
 
-		log?.Invoke($"[PythonModelEnvironment] Installing environment '{environmentId}'...");
 		Directory.CreateDirectory(environmentDirectory);
+		using FileStream installLock = AcquireInstallLock(environmentDirectory, environmentId, log);
+		if (IsEnvironmentReady(environmentId))
+		{
+			return pythonPath;
+		}
+
+		log?.Invoke($"[PythonModelEnvironment] Installing environment '{environmentId}'...");
 		switch (environmentId)
 		{
 			case ComfyUiEnvironmentId:
 				SetupComfyUi(environmentDirectory, pythonPath, log);
+				break;
+			case GpuBenchmarkEnvironmentId:
+				SetupGpuBenchmark(environmentDirectory, pythonPath, log);
 				break;
 		}
 
@@ -88,11 +99,34 @@ public static class PythonModelEnvironment
 		return pythonPath;
 	}
 
+	private static FileStream AcquireInstallLock(string environmentDirectory, string environmentId, Action<string>? log)
+	{
+		string lockPath = Path.Combine(environmentDirectory, ".install.lock");
+		bool waitLogged = false;
+		while (true)
+		{
+			try
+			{
+				return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+			}
+			catch (IOException)
+			{
+				if (!waitLogged)
+				{
+					log?.Invoke($"[PythonModelEnvironment] Waiting for another installation of environment '{environmentId}' to finish...");
+					waitLogged = true;
+				}
+				Thread.Sleep(500);
+			}
+		}
+	}
+
 	private static string ExpectedReadyVersion(string environmentId)
 	{
 		return environmentId switch
 		{
 			ComfyUiEnvironmentId => ComfyUiReadyVersion,
+			GpuBenchmarkEnvironmentId => GpuBenchmarkReadyVersion,
 			_ => throw new ArgumentException($"Unknown python model environment: {environmentId}", nameof(environmentId))
 		};
 	}
@@ -127,6 +161,23 @@ public static class PythonModelEnvironment
 		catch (Exception ex)
 		{
 			return new GenerationResult(false, Error: ex.Message);
+		}
+	}
+
+	private static void SetupGpuBenchmark(string environmentDirectory, string pythonPath, Action<string>? log)
+	{
+		if (!File.Exists(pythonPath))
+		{
+			CreateVenv(environmentDirectory, "3.13", log);
+		}
+
+		if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
+		{
+			InstallPackages(pythonPath, ["--index-url", TorchCu130Index, "torch==2.10.0+cu130"], log);
+		}
+		else
+		{
+			InstallPackages(pythonPath, ["torch"], log);
 		}
 	}
 
