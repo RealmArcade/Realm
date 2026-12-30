@@ -8,7 +8,7 @@ public record TextModelResult(bool Success, string Text, string? Error = null);
 
 public static class GemmaModel
 {
-	public const int RecommendedVramMegabytes = 8192;
+	public const int RecommendedVramMegabytes = 4640;
 
 	public static TextModelResult Generate(TextModelRequest request, Action<string>? log = null)
 	{

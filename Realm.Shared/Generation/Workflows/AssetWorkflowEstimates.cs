@@ -1,32 +1,45 @@
+using Realm.Shared.Animation;
+
 namespace Realm.Shared.Generation.Workflows;
 
 public record WorkflowEstimateStep(int VramMegabytes, double Teraflops);
 
 public static class AssetWorkflowEstimates
 {
-	private const double LogSixteen = 2.772588722239781;
-	private const double PenaltyReferenceDeficit = 0.75;
-	private const int BaseImageWidth = 1024;
-	private const int BaseImageHeight = 1024;
+	private const double PenaltyCurveExponent = 6.638444;
+	private const double PenaltyCurveScale = 18.719071;
+	private const int ReferenceImageWidth = 1024;
+	private const int ReferenceImageHeight = 1024;
 
-	private const double PromptEnhanceTeraflops = 3.5;
-	private const double PromptTranslateTeraflops = 2.1;
-	private const double ImageGenerationTeraflops = 1050.0;
-	private const double RemoveTextTeraflops = 1050.0;
-	private const double ReposeTeraflops = 1050.0;
-	private const double PhotorealReferenceTeraflops = 280.0;
-	private const double RemoveBackgroundTeraflops = 42.0;
-	private const double MeshGenerationTeraflops = 14000.0;
-	private const double MeshPostprocessTeraflops = 35.0;
-	private const double PbrEstimationTeraflops = 2100.0;
-	private const double PaintTextureTeraflops = 6300.0;
-	private const double SoundEffectTeraflops = 350.0;
-	private const double MusicTeraflops = 2800.0;
-	private const double VoiceTeraflops = 300.0;
-	private const double Finalize3DTeraflops = 1500.0;
-	private const double Finalize3DAutoRigTeraflops = 4000.0;
-	private const double FinalizeGenericTeraflops = 100.0;
-	private const int FinalizeAutoRigVramMegabytes = 4096;
+	private const double PromptEnhanceTeraflops = 1170.5;
+	private const double PromptTranslateTeraflops = 1170.5;
+	private const double RemoveTextTeraflops = 2624.9;
+	private const double ReposeTeraflops = 2624.9;
+	private const int ImageEditVramMegabytes = 7319;
+	private const double PhotorealReferenceTeraflops = 1542.3;
+	private const int PhotorealReferenceVramMegabytes = 6614;
+	private const double RemoveBackgroundTeraflops = 680.7;
+	private const double MeshGenerationTeraflops = 7909.7;
+	private const double MeshPostprocessTeraflops = 4546.4;
+	private const double PbrEstimationTeraflops = 6493.1;
+	private const double PaintTextureTeraflops = 16786.5;
+	private const double SoundEffectTeraflops = 1710.5;
+	private const double MusicTeraflops = 1801.0;
+	private const double VoiceTeraflops = 5998.2;
+	private const double RiggingTeraflops = 18361.4;
+	private const double Finalize3DTeraflops = 108.6;
+	private const double FinalizeGenericTeraflops = 188.3;
+
+	private static readonly ImageResolutionEstimate[] ImageResolutionEstimates =
+	[
+		new(256, 256, 6438, 5058.8),
+		new(512, 512, 6356, 1871.3),
+		new(1024, 1024, 7062, 1667.8),
+		new(2048, 1024, 7702, 2622.3),
+		new(2048, 2048, 9078, 4910.6)
+	];
+
+	private readonly record struct ImageResolutionEstimate(int Width, int Height, int VramMegabytes, double Teraflops);
 
 	public static IReadOnlyList<WorkflowEstimateStep> GetSteps(string workflowKind, bool sourceImageMode = false, bool riggedCharacter = false)
 	{
@@ -51,8 +64,7 @@ public static class AssetWorkflowEstimates
 	{
 		if (stepVramMegabytes <= 0 || gpuVramMegabytes <= 0 || gpuVramMegabytes >= stepVramMegabytes) return 1.0;
 		double deficit = (double)(stepVramMegabytes - gpuVramMegabytes) / stepVramMegabytes;
-		double scaledDeficit = deficit / PenaltyReferenceDeficit;
-		return Math.Exp(LogSixteen * scaledDeficit * scaledDeficit);
+		return Math.Exp(PenaltyCurveScale * Math.Pow(deficit, PenaltyCurveExponent));
 	}
 
 	public static double EstimateMinutes(IReadOnlyList<WorkflowEstimateStep> steps, double benchmarkTeraflops, int gpuVramMegabytes)
@@ -68,17 +80,26 @@ public static class AssetWorkflowEstimates
 		return totalSeconds / 60.0;
 	}
 
-	private static double ResolutionAreaScale(int width, int height)
+	private static ImageResolutionEstimate ResolveImageResolution(int width, int height)
 	{
-		double areaRatio = (double)width * height / ((double)BaseImageWidth * BaseImageHeight);
-		return 0.25 + 0.75 * areaRatio;
-	}
-
-	private static int ScaleVramForResolution(int baseVramMegabytes, int width, int height)
-	{
-		double areaRatio = (double)width * height / ((double)BaseImageWidth * BaseImageHeight);
-		double vramScale = 0.5 + 0.5 * areaRatio;
-		return (int)Math.Round(baseVramMegabytes * vramScale);
+		double targetArea = (double)width * height;
+		ImageResolutionEstimate first = ImageResolutionEstimates[0];
+		if (targetArea <= (double)first.Width * first.Height) return first;
+		ImageResolutionEstimate last = ImageResolutionEstimates[^1];
+		if (targetArea >= (double)last.Width * last.Height) return last;
+		for (int index = 1; index < ImageResolutionEstimates.Length; index++)
+		{
+			ImageResolutionEstimate lower = ImageResolutionEstimates[index - 1];
+			ImageResolutionEstimate upper = ImageResolutionEstimates[index];
+			double lowerArea = (double)lower.Width * lower.Height;
+			double upperArea = (double)upper.Width * upper.Height;
+			if (targetArea > upperArea) continue;
+			double fraction = (targetArea - lowerArea) / (upperArea - lowerArea);
+			int vramMegabytes = (int)Math.Round(lower.VramMegabytes + (upper.VramMegabytes - lower.VramMegabytes) * fraction);
+			double teraflops = lower.Teraflops + (upper.Teraflops - lower.Teraflops) * fraction;
+			return new ImageResolutionEstimate(width, height, vramMegabytes, teraflops);
+		}
+		return last;
 	}
 
 	private static IReadOnlyList<WorkflowEstimateStep> BuildReference3DSteps(bool sourceImageMode, bool riggedCharacter)
@@ -91,25 +112,28 @@ public static class AssetWorkflowEstimates
 		}
 		else
 		{
+			ImageResolutionEstimate referenceImage = ResolveImageResolution(ReferenceImageWidth, ReferenceImageHeight);
 			steps.Add(new WorkflowEstimateStep(GemmaModel.RecommendedVramMegabytes, PromptEnhanceTeraflops));
 			steps.Add(new WorkflowEstimateStep(GemmaModel.RecommendedVramMegabytes, PromptTranslateTeraflops));
-			steps.Add(new WorkflowEstimateStep(Flux2KleinImageModel.RecommendedVramMegabytes, ImageGenerationTeraflops));
+			steps.Add(new WorkflowEstimateStep(referenceImage.VramMegabytes, referenceImage.Teraflops));
 			steps.Add(new WorkflowEstimateStep(Ben3BackgroundRemovalModel.RecommendedVramMegabytes, RemoveBackgroundTeraflops));
 		}
 		if (riggedCharacter)
 		{
-			steps.Add(new WorkflowEstimateStep(Flux2KleinImageModel.RecommendedVramMegabytes, ReposeTeraflops));
+			steps.Add(new WorkflowEstimateStep(ImageEditVramMegabytes, ReposeTeraflops));
 			steps.Add(new WorkflowEstimateStep(Ben3BackgroundRemovalModel.RecommendedVramMegabytes, RemoveBackgroundTeraflops));
 		}
 		steps.Add(new WorkflowEstimateStep(Trellis2MeshModel.RecommendedVramMegabytes, MeshGenerationTeraflops));
 		steps.Add(new WorkflowEstimateStep(0, MeshPostprocessTeraflops));
 		steps.Add(new WorkflowEstimateStep(0, 0.0));
-		steps.Add(new WorkflowEstimateStep(Flux2KleinImageModel.RecommendedVramMegabytes, PhotorealReferenceTeraflops));
+		steps.Add(new WorkflowEstimateStep(PhotorealReferenceVramMegabytes, PhotorealReferenceTeraflops));
 		steps.Add(new WorkflowEstimateStep(SuperMatModel.RecommendedVramMegabytes, PbrEstimationTeraflops));
 		steps.Add(new WorkflowEstimateStep(GameAssetTexModel.RecommendedVramMegabytes, PaintTextureTeraflops));
-		steps.Add(new WorkflowEstimateStep(
-			riggedCharacter ? FinalizeAutoRigVramMegabytes : 0,
-			riggedCharacter ? Finalize3DAutoRigTeraflops : Finalize3DTeraflops));
+		if (riggedCharacter)
+		{
+			steps.Add(new WorkflowEstimateStep(SkinTokensSetup.RecommendedVramMegabytes, RiggingTeraflops));
+		}
+		steps.Add(new WorkflowEstimateStep(0, Finalize3DTeraflops));
 		return steps;
 	}
 
@@ -126,12 +150,11 @@ public static class AssetWorkflowEstimates
 		};
 		if (descriptor.OutputKind == AssetWorkflowOutputKind.Image)
 		{
-			double resolutionScale = ResolutionAreaScale(descriptor.ImageWidth, descriptor.ImageHeight);
-			int imageVramMegabytes = ScaleVramForResolution(Flux2KleinImageModel.RecommendedVramMegabytes, descriptor.ImageWidth, descriptor.ImageHeight);
-			steps.Add(new WorkflowEstimateStep(imageVramMegabytes, ImageGenerationTeraflops * resolutionScale));
+			ImageResolutionEstimate imageEstimate = ResolveImageResolution(descriptor.ImageWidth, descriptor.ImageHeight);
+			steps.Add(new WorkflowEstimateStep(imageEstimate.VramMegabytes, imageEstimate.Teraflops));
 			if (workflowKind == AssetWorkflowKinds.Icons)
 			{
-				steps.Add(new WorkflowEstimateStep(imageVramMegabytes, RemoveTextTeraflops * resolutionScale));
+				steps.Add(new WorkflowEstimateStep(ImageEditVramMegabytes, RemoveTextTeraflops));
 			}
 			if (descriptor.RemoveBackground)
 			{

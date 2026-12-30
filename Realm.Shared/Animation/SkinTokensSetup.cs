@@ -6,6 +6,8 @@ namespace Realm.Shared.Animation;
 
 public static class SkinTokensSetup
 {
+	public const int RecommendedVramMegabytes = 4448;
+
 	private const string RepoUrl = "https://github.com/VAST-AI-Research/SkinTokens.git";
 	private const string RepoCommit = "273b691d35989d71cd17ff2895fdc735097b92d1";
 	private const string ModelRepoId = "VAST-AI/SkinTokens";

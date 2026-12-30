@@ -10,7 +10,7 @@ public record BackgroundRemovalRequest(string InputImagePath, string OutputImage
 public static class Ben3BackgroundRemovalModel
 {
 	public const string ModelId = "ben3";
-	public const int RecommendedVramMegabytes = 4096;
+	public const int RecommendedVramMegabytes = 1236;
 
 	public static GenerationResult RemoveBackground(BackgroundRemovalRequest request, Action<string>? log = null)
 	{

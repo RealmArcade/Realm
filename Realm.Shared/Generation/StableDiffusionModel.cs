@@ -32,7 +32,7 @@ public static class Flux2KleinImageModel
 {
 	public const string ModelId = "flux2-klein-4b";
 	public const string RemoveTextPrompt = "Remove all text from the image.";
-	public const int RecommendedVramMegabytes = 8192;
+	public const int RecommendedVramMegabytes = 9078;
 
 	public static GenerationResult Generate(ImageGenerationRequest request, Action<string>? log = null)
 	{

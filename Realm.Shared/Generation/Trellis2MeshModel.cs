@@ -20,7 +20,7 @@ public record MeshPostprocessRequest(
 public static class Trellis2MeshModel
 {
 	public const string ModelId = "trellis2-turbo";
-	public const int RecommendedVramMegabytes = 18432;
+	public const int RecommendedVramMegabytes = 6523;
 
 	public static GenerationResult GenerateMesh(MeshGenerationRequest request, Action<string>? log = null)
 	{

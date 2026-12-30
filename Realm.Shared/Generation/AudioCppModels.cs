@@ -39,7 +39,7 @@ public static class StableAudio3Model
 {
 	public const string ModelId = "stable-audio-3";
 
-	public static int RecommendedVramMegabytes(AudioModelKind kind) => kind == AudioModelKind.Music ? 8192 : 4096;
+	public static int RecommendedVramMegabytes(AudioModelKind kind) => kind == AudioModelKind.Music ? 7102 : 1844;
 
 	public static GenerationResult Generate(AudioGenerationRequest request, Action<string>? log = null)
 	{
@@ -89,7 +89,7 @@ public static class StableAudio3Model
 public static class Qwen3TtsModel
 {
 	public const string ModelId = "qwen3-tts";
-	public const int RecommendedVramMegabytes = 6144;
+	public const int RecommendedVramMegabytes = 4183;
 
 	public static GenerationResult GenerateSpeech(VoiceGenerationRequest request, Action<string>? log = null)
 	{

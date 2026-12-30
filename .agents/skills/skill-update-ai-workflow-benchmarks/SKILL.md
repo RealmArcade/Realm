@@ -1,6 +1,6 @@
 ---
 name: skill-update-ai-workflow-benchmarks
-description: Measures real wall time and peak VRAM for every unique local AI asset workflow step through the AiAssetWorkflowDialog pipeline, converts the timings to AI FLOPs using the local GPU benchmark, calibrates the hard-coded TFLOPs and VRAM values in AssetWorkflowEstimates and the model classes, and calibrates the low-VRAM penalty formula with a 50 percent VRAM reservation stress test.
+description: Measures real wall time and peak VRAM for every unique local AI asset workflow step through the AiAssetWorkflowDialog pipeline, converts the timings to estimated AI TFLOPs using the local GPU benchmark, calibrates the hard-coded TFLOPs and VRAM values in AssetWorkflowEstimates and the model classes, and calibrates the low-VRAM penalty formula with a 50 percent VRAM reservation stress test. CPU-only steps use their instrumented wall time converted by the same GPU benchmark and get no VRAM penalty.
 ---
 
 # Update AI Workflow Benchmarks
@@ -12,7 +12,8 @@ Use this skill to replace guessed step TFLOPs/VRAM values with measured values a
 - `Realm.Shared/Generation/Workflows/AssetWorkflowEstimates.cs`: hard-coded step TFLOPs, VRAM selection, resolution scaling, `GetPenaltyMultiplier`.
 - `Realm.Shared/Generation/Workflows/AssetWorkflowDefinitions.cs`: workflow resolutions and step lists.
 - `Realm.Shared/Generation/Workflows/AssetWorkflowService.cs`: exact parameters passed to each model.
-- Model classes with `RecommendedVramMegabytes`: `GemmaModel.cs`, `StableDiffusionModel.cs`, `Ben3Model.cs`, `Trellis2MeshModel.cs`, `SuperMatModel.cs`, `GameAssetTexModel.cs`, `AudioCppModels.cs`.
+- Model classes with `RecommendedVramMegabytes`: `GemmaModel.cs`, `StableDiffusionModel.cs`, `Ben3Model.cs`, `Trellis2MeshModel.cs`, `SuperMatModel.cs`, `GameAssetTexModel.cs`, `AudioCppModels.cs`, `Realm.Shared/Animation/SkinTokensSetup.cs`.
+- `Realm.Shared/Animation/GlbAutoRigger.cs`: exact SkinTokens process arguments, environment and `transfer_target` used by the rigging step.
 - `Realm.Shared/Generation/Scripts/comfyui_generate.py`: ComfyUI graphs and task arguments.
 - `Realm.Shared/Generation/ComfyUiRuntime.cs`: how the ComfyUI server is started.
 - `Realm.Shared/Generation/GpuFlopsBenchmarkService.cs` and `Realm.Shared/Generation/Scripts/fp4_flops_benchmark.py`: GPU benchmark and cache format.
@@ -67,11 +68,13 @@ Current unique step set:
 | `stable_audio_sfx` | `SoundEffectTeraflops` | `stable_audio` | kind sfx, duration 3 s, steps 8, cfg 1.0 |
 | `stable_audio_music` | `MusicTeraflops` | `stable_audio` | kind music, duration 60 s, steps 8, cfg 1.0 |
 | `qwen3_tts` | `VoiceTeraflops` | `qwen3_tts` | kind voicedesign, English, 1.7B bf16 |
-| `finalize_3d` | `Finalize3DTeraflops` | `AssetFinalizeService` finalize (`ModelConverter` to `.rmesh`, reference image encode) | prop/building without auto-rig |
-| `finalize_3d_autorig` | `Finalize3DAutoRigTeraflops` and `FinalizeAutoRigVramMegabytes` | `AssetFinalizeService` finalize with auto-rig (`GlbOptimizer`, `GlbAutoRigger` / SkinTokens) | character with auto-rig |
+| `rigging` | `RiggingTeraflops` and `SkinTokensSetup.RecommendedVramMegabytes` | `SkinTokens/server.py` run by `GlbAutoRigger.RunRiggingProcess` (not ComfyUI) | humanoid character GLB, seed 0, num_beams 10, top_k 5, top_p 0.95, temperature 1.0, repetition_penalty 2.0, transfer_target set to the input GLB |
+| `finalize_3d` | `Finalize3DTeraflops` | `AssetFinalizeService` finalize (`ModelConverter` to `.rmesh`, reference image encode) | prop/building without auto-rig, and the finalize step after rigging; CPU only |
 | `finalize_generic` | `FinalizeGenericTeraflops` | local finalize for 2D and audio workflows | local CPU only; verify with timing logs |
 
 Local I/O steps with 0 TFLOPs (PBR albedo downscale, prompt file copies) stay at 0. Each image resolution is its own step because the estimates scale by resolution; keep the resolution curve consistent with the measurements.
+
+Steps that run only on the CPU (for example `finalize_3d` and `finalize_generic`) do not get a separate CPU benchmark. Measure their wall time with the workflow's instrumented timings (`WorkflowTiming` lines in the workflow item `timings.log`, or the matching CLI command) and convert it with the same local GPU benchmark value `B`: `Teraflops = wall_seconds * B`. They use 0 GPU VRAM and are excluded from the insufficient-VRAM speed penalty. This is only an estimate: it assumes a machine with a high-end GPU also has a high-end CPU and the other way around, so the value is a reasonable estimate for most users even when it is not exact.
 
 ## Step 2: Prepare fixtures
 
@@ -81,7 +84,7 @@ Create fixtures once in `%TEMP%\realm_benchmarks\fixtures` and reuse outputs bet
 2. A 512x512 input image for `flux_edit` size checks if needed; the edit graph rescales to 1 MP internally.
 3. A raw GLB mesh for `mesh_postprocess` and a postprocessed GLB mesh for `gameasset_tex`. Generate them with `trellis2_mesh` and `mesh_postprocess` tests.
 4. A PBR reference PNG from `supermat` for `gameasset_tex` with `--pbr-reference-image`.
-5. A textured GLB for `finalize_3d` and `finalize_3d_autorig`. Use the `gameasset_tex` output.
+5. A textured character GLB for `finalize_3d` (the `gameasset_tex` output) and a humanoid character GLB for `rigging` (for example a character `.rmesh` extracted to `.glb` with `mesh_convert`).
 
 Use fixed seeds (for example `--seed 42`) and the same prompts across baseline and stress runs.
 
@@ -101,7 +104,7 @@ Write a temporary Python measurement script in `%TEMP%\realm_benchmarks` that do
 7. Stop the sampler. Peak VRAM for the step = `max_used_mb - baseline_used_mb`. Round up. Repeat once and use the median or the second run if the first run is clearly an outlier from model download or disk cache.
 8. Stop the fresh ComfyUI server and kill its process tree before the next step.
 
-For `supermat`, stop ComfyUI and run `supermat_infer.py` directly with the arguments built in `SuperMatModel.EstimatePbrMaterials` (needs `--supermat-root`, `--base-model`, `--checkpoint`, input and output paths). Measure the same way. For `finalize_3d` and `finalize_3d_autorig`, run the matching CLI (`mesh_convert`, `rig`) or the real editor workflow on the fixture and measure GPU memory the same way; if the step is CPU-only, record 0 GPU VRAM and still use its wall time. For `finalize_generic`, read the measured wall time from an image and audio workflow run or CLI import; it is local CPU work.
+For `supermat`, stop ComfyUI and run `supermat_infer.py` directly with the arguments built in `SuperMatModel.EstimatePbrMaterials` (needs `--supermat-root`, `--base-model`, `--checkpoint`, input and output paths). Measure the same way. For `rigging`, run the SkinTokens server directly from a humanoid character GLB fixture: `SkinTokens/venv/Scripts/python.exe -u SkinTokens/repo/server.py --input <character.glb> --output <rigged.glb> --kwargs "{seed:0, num_beams:10, top_k:5, top_p:0.95, temperature:1.0, repetition_penalty:2.0, use_skeleton:false, postprocess:false, transfer_target:<character.glb>}"` with working directory `SkinTokens/repo`, `PYTHONPATH=<SkinTokens/shim>;<SkinTokens/repo>` and `PYTHONUNBUFFERED=1`; measure wall time and peak VRAM the same way as the other steps, including the 50 percent VRAM stress run, because SkinTokens is GPU-backed. The rigging wall time varies with the sampled skeleton length. For `finalize_3d`, read the instrumented `WorkflowTiming` output from the workflow item `timings.log` of a real reference-3D finalize run: sum the always-run finalize lines (`finalize.prepare_copy`, `finalize.encode_reference_webp`, `finalize.convert_to_rmesh`, `finalize.write_and_manifest`); the rigging-only extras (`finalize.base_mesh_prepare`, `finalize.optimize_rigged_base` inside `finalize.auto_rig`, `finalize.player_color_mask`) are not part of the base finalize value. If no real finalize log is available, fall back to the matching CLI (`mesh_convert -i <glb> -o <out> -t <AssetType> --source_image <png> --eula-accept`) on the fixture and measure its wall time the same way. It is CPU-only, so do not write a CPU benchmark: record 0 GPU VRAM and convert its wall time with the same `B`. For `finalize_generic`, read the instrumented `WorkflowTiming` `item.step` line with `stage=finalize_asset` from the `timings.log` of one image workflow run (for example decals) and one audio workflow run (for example sound effects) that were finalized through `FinalizeAiAsset`; use the average of the image and audio wall times, or fall back to the CLI import commands if no instrumented log is available. Convert with the same `B`; it is local CPU work.
 
 Important: restart ComfyUI before every step, including steps that use the same model as the previous step, so no model is resident when timing starts.
 
@@ -118,13 +121,15 @@ where `B` is the local benchmark TFLOPS from Step 0. This reverses the estimate 
 Update `AssetWorkflowEstimates.cs`:
 
 - Set each step TFLOPs constant to the measured value from Step 3. Split constants when one constant covered steps with different measured values (for example resolution-specific image scaling, or remove text vs re-pose if their measurements differ materially).
-- Update the VRAM megabytes used per step and per model so they match measured peak VRAM. Update `RecommendedVramMegabytes` in the model class when that step uses the model constant; update `AssetWorkflowEstimates` step VRAM when the step needs explicit values (for example auto-rig).
+- Update the VRAM megabytes used per step and per model so they match measured peak VRAM. Update `RecommendedVramMegabytes` in the model class when that step uses the model constant (including `SkinTokensSetup.RecommendedVramMegabytes` for the rigging step); update `AssetWorkflowEstimates` step VRAM when the step needs explicit values (for example the edit step or photoreal pre-pass).
+- Keep the rigging (SkinTokens) step separate from the finalize step: `BuildReference3DSteps` adds a rigging step for `riggedCharacter` and a finalize step for every reference-3D workflow.
+- For CPU-only steps, keep the instrumented wall time converted with `B` and set the step VRAM to 0 so `GetPenaltyMultiplier` returns 1 and no VRAM shortage penalty is applied.
 - Update resolution scaling factors from the measured resolution rows.
 - Keep constants only for steps that genuinely share a value; do not leave guessed values beside measured ones.
 
 ## Step 5: 50 percent VRAM shortage stress test
 
-Run this once per unique GPU-backed step from Step 3. Do not update step TFLOPs from these results.
+Run this once per unique GPU-backed step from Step 3. Skip CPU-only steps, because they use 0 GPU VRAM and get no VRAM shortage penalty. Do not update step TFLOPs from these results.
 
 1. Restart ComfyUI fresh as in Step 3 and wait until idle. Before each stress run, repeat the Step 3 GPU idle check. If another process is using large amounts of VRAM, abort the whole test and tell the user to close it and try again when the machine is idle.
 2. Let `P` be the step peak requirement from Step 3 (MB) and `F` be current free GPU memory after ComfyUI is ready (MB). Start a temporary reservation process that allocates GPU memory with PyTorch (`torch.cuda` tensor allocation) and sleeps. Allocate `R = F - 0.5 * P` MB so the step runs with only 50 percent of its required peak VRAM available, forcing ComfyUI to overflow into system RAM. If `R <= 0`, the step cannot be tested at this level on this GPU; record it as skipped.
@@ -149,5 +154,5 @@ penalty = exp(k * deficit^p)
 
 - Build: `dotnet build Realm.Client/Realm.Client.csproj -v q -nologo`. Must pass with 0 errors.
 - Delete all temporary scripts, fixtures and result files from `%TEMP%`.
-- Report per-step table: step id, resolution/params, baseline wall seconds, peak VRAM MB, resulting TFLOPs, stress wall seconds, stress penalty multiplier, and skipped steps. Report `P_avg`, the old and new penalty values at 50 percent, and the files changed. State that UI estimates and editor behavior were not visually verified unless you opened them.
+- Report per-step table: step id, resolution/params, baseline wall seconds, peak VRAM MB, resulting TFLOPs, stress wall seconds, stress penalty multiplier, and skipped steps. Show CPU-only steps with 0 MB VRAM and no stress run, and say whether their wall time came from instrumented timings or a CLI run. Report `P_avg`, the old and new penalty values at 50 percent, and the files changed. State that UI estimates and editor behavior were not visually verified unless you opened them.
 - Do not commit unless asked. Follow the project rules: no comments, no `sealed`, no `internal`, keep literal `TranslationServer.Translate` call sites if any UI text changes.

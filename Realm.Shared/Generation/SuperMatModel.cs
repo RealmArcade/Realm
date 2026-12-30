@@ -9,7 +9,7 @@ public record PbrMaterialRequest(
 public static class SuperMatModel
 {
 	public const string ModelId = "supermat";
-	public const int RecommendedVramMegabytes = 8192;
+	public const int RecommendedVramMegabytes = 3598;
 
 	public static GenerationResult EstimatePbrMaterials(PbrMaterialRequest request, Action<string>? log = null)
 	{

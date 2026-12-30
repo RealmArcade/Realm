@@ -1,3 +1,5 @@
+using Realm.Shared.Animation;
+
 namespace Realm.Shared.Generation.Workflows;
 
 public record WorkflowVramModel(string ModelKey, string DisplayName, int RecommendedVramMegabytes);
@@ -16,6 +18,7 @@ public static class AssetWorkflowVramRequirements
 		new("trellis2-turbo", "TRELLIS.2 Turbo", Trellis2MeshModel.RecommendedVramMegabytes),
 		new("gameasset-tex-4b", "GameAsset-Tex 4B", GameAssetTexModel.RecommendedVramMegabytes),
 		new("supermat", "SuperMat", SuperMatModel.RecommendedVramMegabytes),
+		new("skintokens", "SkinTokens", SkinTokensSetup.RecommendedVramMegabytes),
 		new("gemma4", "Gemma 4 E2B", GemmaModel.RecommendedVramMegabytes)
 	];
 

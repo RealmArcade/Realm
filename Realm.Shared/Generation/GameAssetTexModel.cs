@@ -14,7 +14,7 @@ public record MeshTexturingRequest(
 public static class GameAssetTexModel
 {
 	public const string ModelId = "gameasset-tex-4b";
-	public const int RecommendedVramMegabytes = 12288;
+	public const int RecommendedVramMegabytes = 3812;
 
 	public static GenerationResult PaintTexture(MeshTexturingRequest request, Action<string>? log = null)
 	{
