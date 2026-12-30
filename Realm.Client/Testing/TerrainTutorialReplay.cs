@@ -1114,6 +1114,17 @@ public partial class TerrainTutorialReplay : Node
 			if (tutorialEvent.Patch != null)
 			{
 				ApplyPatch(tutorialEvent.Patch);
+				if (tutorialEvent.Patch.Props != null)
+				{
+					foreach (TerrainTutorialPropPlacement prop in tutorialEvent.Patch.Props)
+					{
+						editor.ActivePlaceId = prop.TemplateId;
+						if (GameContext.EditorService.PlaceProp(prop.TemplateId, prop.X, prop.Y, prop.Z, prop.RotationY, prop.Scale))
+						{
+							_placedProps++;
+						}
+					}
+				}
 			}
 
 			if (string.Equals(tutorialEvent.DragPhase, "end", StringComparison.Ordinal))
@@ -1196,6 +1207,7 @@ public partial class TerrainTutorialReplay : Node
 		{
 			GameContext.EditorService.Tools.WaterHeight = tutorialEvent.WaterHeight;
 			GameContext.EditorService.Tools.HeightFillRaises = tutorialEvent.HeightFillRaises;
+			ApplyPasteSettings(tutorialEvent);
 		}
 
 		hud?.UpdateHeightFillRaisesExternal(tutorialEvent.HeightFillRaises);
@@ -1251,7 +1263,36 @@ public partial class TerrainTutorialReplay : Node
 			hud?.UpdateHeightFillRaisesExternal(tutorialEvent.HeightFillRaises);
 		}
 
+		if (tutorialEvent.Tool == "PasteArea")
+		{
+			ApplyPasteSettings(tutorialEvent);
+		}
+
+		if (tutorialEvent.Tool == "FloodFillPathing" && tutorialEvent.PathingMask != 0)
+		{
+			hud?.SetPathingSelectionExternal(tutorialEvent.PathingMask, tutorialEvent.PathingAdd);
+		}
+
 		UpdateCursorCameraZoom(editor.EditorBrushRadius);
+	}
+
+	private static void ApplyPasteSettings(TerrainTutorialEvent tutorialEvent)
+	{
+		if (tutorialEvent.Tool != "PasteArea" || GameContext.EditorService == null)
+		{
+			return;
+		}
+
+		string pasteLayers = tutorialEvent.PasteLayers;
+		GameContext.EditorService.Tools.PasteHeights = pasteLayers.Contains("Heights", StringComparison.Ordinal);
+		GameContext.EditorService.Tools.PasteTextures = pasteLayers.Contains("Textures", StringComparison.Ordinal);
+		GameContext.EditorService.Tools.PasteWater = pasteLayers.Contains("Water", StringComparison.Ordinal);
+		GameContext.EditorService.Tools.PasteEntities = pasteLayers.Contains("Entities", StringComparison.Ordinal);
+		GameContext.EditorService.Tools.PastePathing = pasteLayers.Contains("Pathing", StringComparison.Ordinal);
+		GameContext.EditorService.Tools.PasteRotation = tutorialEvent.PasteRotation;
+		GameContext.EditorService.Tools.PasteReflectionMode = Enum.TryParse(tutorialEvent.PasteReflection, true, out Realm.Ecs.Components.Core.PasteReflection reflection)
+			? reflection
+			: Realm.Ecs.Components.Core.PasteReflection.None;
 	}
 
 	private static EditorPaintSurfaceMode ParsePaintChannelMode(string paintChannel)
@@ -1332,6 +1373,9 @@ public partial class TerrainTutorialReplay : Node
 			"Water" => EditorTool.Water,
 			"PlaceProp" => EditorTool.PlaceProp,
 			"PaintPathing" => EditorTool.PaintPathing,
+			"FloodFillPathing" => EditorTool.FloodFillPathing,
+			"SelectArea" => EditorTool.SelectArea,
+			"PasteArea" => EditorTool.PasteArea,
 			_ => EditorTool.None
 		};
 	}
@@ -1353,6 +1397,9 @@ public partial class TerrainTutorialReplay : Node
 			"Water" => "0  Water",
 			"PlaceProp" => "9  Place Object",
 			"PaintPathing" => "F3  Paint Pathing",
+			"FloodFillPathing" => "Flood Fill Pathing",
+			"SelectArea" => "Select Tool",
+			"PasteArea" => "Paste Tool",
 			_ => tool
 		};
 	}

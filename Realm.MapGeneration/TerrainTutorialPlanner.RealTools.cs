@@ -205,7 +205,7 @@ public static partial class TerrainTutorialPlanner
 		};
 		for (int vertex = 0; vertex < context.VertexCount; vertex++)
 		{
-			workspace.Need[vertex] = !fixedVertices[vertex] && MathF.Abs(planningHeights[vertex]) > HeightCoverMargin;
+			workspace.Need[vertex] = !fixedVertices[vertex] && MathF.Abs(context.CurrentHeights[vertex] - planningHeights[vertex]) > HeightCoverMargin;
 		}
 
 		return workspace;
@@ -286,17 +286,44 @@ public static partial class TerrainTutorialPlanner
 
 	private static void BuildHeightsWithRealTools(BuildContext context)
 	{
-		BlockBrushShape[] shapes = CreateBlockBrushShapes();
-		float[] planningHeights = BuildWaterAwarePlanningHeights(context);
-		bool[] noFixedVertices = new bool[context.VertexCount];
-		List<HeightLevelPlanSet> baselineLevels = PlanAllHeightLevels(
-			context,
-			planningHeights,
-			shapes,
-			noFixedVertices,
-			out _);
-		ExecuteHeightLevelPlans(context, baselineLevels);
-		EmitContinuousHeightFixes(context);
+		if (context.AllowPaintTexture && context.AllowFloodFillTexture && context.AllowHeightFill)
+		{
+			SearchAndApplyFloodFillHeightRegions(context);
+		}
+
+		if (context.AllowRamp)
+		{
+			SearchAndApplyHeightRampStrokes(context);
+		}
+
+		if (context.AllowSmooth)
+		{
+			SearchAndApplySmoothBlendPasses(context);
+		}
+
+		if (context.AllowPlateau && context.AllowHeight)
+		{
+			SearchAndApplyPlateauFlattenPasses(context);
+		}
+
+		if (context.AllowHeight)
+		{
+			BlockBrushShape[] shapes = CreateBlockBrushShapes();
+			float[] planningHeights = BuildWaterAwarePlanningHeights(context);
+			bool[] noFixedVertices = new bool[context.VertexCount];
+			List<HeightLevelPlanSet> baselineLevels = PlanAllHeightLevels(
+				context,
+				planningHeights,
+				shapes,
+				noFixedVertices,
+				out _);
+			ExecuteHeightLevelPlans(context, baselineLevels);
+		}
+
+		if (context.AllowRaise || context.AllowLower)
+		{
+			EmitContinuousHeightFixes(context);
+		}
 	}
 
 	private static float[] BuildWaterAwarePlanningHeights(BuildContext context)
@@ -1423,7 +1450,8 @@ public static partial class TerrainTutorialPlanner
 		int maximumNodeZ,
 		bool includeHeights,
 		bool includeGround,
-		bool includeCliff)
+		bool includeCliff,
+		bool includePathing = false)
 	{
 		int patchCellX = Math.Clamp(minimumNodeX, 0, context.Width);
 		int patchCellZ = Math.Clamp(minimumNodeZ, 0, context.Depth);
@@ -1462,6 +1490,26 @@ public static partial class TerrainTutorialPlanner
 			}
 		}
 
+		int[]? pathingCodes = null;
+		if (includePathing)
+		{
+			pathingCodes = new int[patchWidth * patchDepth];
+			for (int localZ = 0; localZ < patchDepth; localZ++)
+			{
+				int globalZ = patchCellZ + localZ;
+				for (int localX = 0; localX < patchWidth; localX++)
+				{
+					int globalX = patchCellX + localX;
+					if (globalX < 0 || globalZ < 0 || globalX >= context.Width || globalZ >= context.Depth)
+					{
+						continue;
+					}
+
+					pathingCodes[localZ * patchWidth + localX] = context.CurrentPathing[globalZ * context.Width + globalX];
+				}
+			}
+		}
+
 		return new TerrainTutorialPatch
 		{
 			CellX = patchCellX,
@@ -1470,7 +1518,8 @@ public static partial class TerrainTutorialPlanner
 			CellDepth = patchDepth,
 			VertexHeights = vertexHeights,
 			GroundMaterials = groundMaterials,
-			CliffMaterials = cliffMaterials
+			CliffMaterials = cliffMaterials,
+			PathingCodes = pathingCodes
 		};
 	}
 
@@ -1484,6 +1533,11 @@ public static partial class TerrainTutorialPlanner
 		for (int pass = 0; pass < 2; pass++)
 		{
 			bool raisePass = pass == 1;
+			if ((raisePass && !context.AllowRaise) || (!raisePass && !context.AllowLower))
+			{
+				continue;
+			}
+
 			for (int vertexZ = 0; vertexZ <= depth; vertexZ++)
 			{
 				for (int vertexX = 0; vertexX <= width; vertexX++)
@@ -1612,6 +1666,11 @@ public static partial class TerrainTutorialPlanner
 
 	private static void BuildWaterWithRealTools(BuildContext context)
 	{
+		if (!context.AllowWater)
+		{
+			return;
+		}
+
 		int width = context.Width;
 		int depth = context.Depth;
 		int cellCount = width * depth;
@@ -1639,6 +1698,9 @@ public static partial class TerrainTutorialPlanner
 		var currentModes = new byte[cellCount];
 		var currentProfiles = new byte[cellCount];
 		var currentFields = new float[cellCount];
+		Array.Copy(context.CurrentWaterModes, currentModes, Math.Min(context.CurrentWaterModes.Length, cellCount));
+		Array.Copy(context.CurrentWaterProfiles, currentProfiles, Math.Min(context.CurrentWaterProfiles.Length, cellCount));
+		Array.Copy(context.CurrentWaterFields, currentFields, Math.Min(context.CurrentWaterFields.Length, cellCount));
 		var tried = new bool[cellCount];
 		int acceptedClicks = 0;
 		int maximumClicks = Math.Max(1, cellCount);
@@ -1746,6 +1808,10 @@ public static partial class TerrainTutorialPlanner
 			UpdateCursor(context.Cursor, edit);
 			acceptedClicks++;
 		}
+
+		Array.Copy(currentModes, context.CurrentWaterModes, cellCount);
+		Array.Copy(currentProfiles, context.CurrentWaterProfiles, cellCount);
+		Array.Copy(currentFields, context.CurrentWaterFields, cellCount);
 	}
 
 	private static float GetEffectiveTargetWaterField(MapFolderTerrain target, int cellIndex)
@@ -2259,8 +2325,12 @@ public static partial class TerrainTutorialPlanner
 	private static void BuildExactBlockPaintPass(BuildContext context)
 	{
 		int generationOrder = 0;
-		Dictionary<int, List<PaintBlockCandidate>> groundTemplates = CollectUniformBaseBlockPaintTemplates(context, PaintChannel.Ground, ref generationOrder);
-		Dictionary<int, List<PaintBlockCandidate>> cliffTemplates = CollectUniformBaseBlockPaintTemplates(context, PaintChannel.Cliff, ref generationOrder);
+		Dictionary<int, List<PaintBlockCandidate>> groundTemplates = context.AllowPaintTexture
+			? CollectUniformBaseBlockPaintTemplates(context, PaintChannel.Ground, ref generationOrder)
+			: new Dictionary<int, List<PaintBlockCandidate>>();
+		Dictionary<int, List<PaintBlockCandidate>> cliffTemplates = context.AllowPaintTexture
+			? CollectUniformBaseBlockPaintTemplates(context, PaintChannel.Cliff, ref generationOrder)
+			: new Dictionary<int, List<PaintBlockCandidate>>();
 		List<PaintChannelPlan> groundOptions = BuildPaintChannelPlanOptions(context, PaintChannel.Ground, groundTemplates, ref generationOrder);
 		List<PaintChannelPlan> cliffOptions = BuildPaintChannelPlanOptions(context, PaintChannel.Cliff, cliffTemplates, ref generationOrder);
 		PaintChannelPlan bestGround = groundOptions[0];
@@ -2334,58 +2404,80 @@ public static partial class TerrainTutorialPlanner
 			candidateSwatches.Add(targetMaterials[vertex]);
 		}
 
-		var blocksOnly = new PaintChannelPlan
+		if (context.AllowPaintTexture)
 		{
-			Channel = channel,
-			MaterialsAfterFloodFills = (int[])currentMaterials.Clone()
-		};
-		CollectContainedBlockPaintCandidates(context, channel, blocksOnly.MaterialsAfterFloodFills, blocksOnly.BlockCandidates, ref generationOrder);
-		options.Add(blocksOnly);
-
-		var majority = new PaintChannelPlan
-		{
-			Channel = channel,
-			MaterialsAfterFloodFills = (int[])currentMaterials.Clone()
-		};
-		for (int floodIteration = 0; floodIteration < 512
-		     && TryApplyMajorityFloodFill(context, channel, majority.MaterialsAfterFloodFills, out FloodFillPlan majorityPlan); floodIteration++)
-		{
-			majority.FloodFills.Add(majorityPlan);
-		}
-
-		if (majority.FloodFills.Count > 0)
-		{
-			CollectContainedBlockPaintCandidates(context, channel, majority.MaterialsAfterFloodFills, majority.BlockCandidates, ref generationOrder);
-			options.Add(majority);
-		}
-
-		foreach (int candidateSwatch in candidateSwatches)
-		{
-			if (!TryBuildUniformFloodFillPlans(context, channel, currentMaterials, candidateSwatch, out List<FloodFillPlan> uniformFloodFills, out int[] uniformMaterials))
-			{
-				continue;
-			}
-
-			var uniformPlan = new PaintChannelPlan
+			var blocksOnly = new PaintChannelPlan
 			{
 				Channel = channel,
-				FloodFills = uniformFloodFills,
-				MaterialsAfterFloodFills = uniformMaterials
+				MaterialsAfterFloodFills = (int[])currentMaterials.Clone()
 			};
-			foreach (int targetSwatch in candidateSwatches)
+			CollectContainedBlockPaintCandidates(context, channel, blocksOnly.MaterialsAfterFloodFills, blocksOnly.BlockCandidates, ref generationOrder);
+			options.Add(blocksOnly);
+		}
+
+		if (context.AllowFloodFillTexture)
+		{
+			var majority = new PaintChannelPlan
 			{
-				if (targetSwatch == candidateSwatch)
+				Channel = channel,
+				MaterialsAfterFloodFills = (int[])currentMaterials.Clone()
+			};
+			for (int floodIteration = 0; floodIteration < 512
+			     && TryApplyMajorityFloodFill(context, channel, majority.MaterialsAfterFloodFills, out FloodFillPlan majorityPlan); floodIteration++)
+			{
+				majority.FloodFills.Add(majorityPlan);
+			}
+
+			if (majority.FloodFills.Count > 0)
+			{
+				if (context.AllowPaintTexture)
+				{
+					CollectContainedBlockPaintCandidates(context, channel, majority.MaterialsAfterFloodFills, majority.BlockCandidates, ref generationOrder);
+				}
+
+				options.Add(majority);
+			}
+
+			foreach (int candidateSwatch in candidateSwatches)
+			{
+				if (!TryBuildUniformFloodFillPlans(context, channel, currentMaterials, candidateSwatch, out List<FloodFillPlan> uniformFloodFills, out int[] uniformMaterials))
 				{
 					continue;
 				}
 
-				if (uniformTemplates.TryGetValue(targetSwatch, out List<PaintBlockCandidate>? swatchCandidates))
+				var uniformPlan = new PaintChannelPlan
 				{
-					uniformPlan.BlockCandidates.AddRange(swatchCandidates);
-				}
-			}
+					Channel = channel,
+					FloodFills = uniformFloodFills,
+					MaterialsAfterFloodFills = uniformMaterials
+				};
+				if (context.AllowPaintTexture)
+				{
+					foreach (int targetSwatch in candidateSwatches)
+					{
+						if (targetSwatch == candidateSwatch)
+						{
+							continue;
+						}
 
-			options.Add(uniformPlan);
+						if (uniformTemplates.TryGetValue(targetSwatch, out List<PaintBlockCandidate>? swatchCandidates))
+						{
+							uniformPlan.BlockCandidates.AddRange(swatchCandidates);
+						}
+					}
+				}
+
+				options.Add(uniformPlan);
+			}
+		}
+
+		if (options.Count == 0)
+		{
+			options.Add(new PaintChannelPlan
+			{
+				Channel = channel,
+				MaterialsAfterFloodFills = (int[])currentMaterials.Clone()
+			});
 		}
 
 		return options;

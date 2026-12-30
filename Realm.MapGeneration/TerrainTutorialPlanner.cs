@@ -84,6 +84,7 @@ public static partial class TerrainTutorialPlanner
 		public float WorldZ;
 		public int Sequence;
 		public string DragPhase = string.Empty;
+		public string PseudoTool = string.Empty;
 	}
 
 	private class CursorState
@@ -204,8 +205,161 @@ public static partial class TerrainTutorialPlanner
 		public double TotalSeconds => Math.Max(ScheduleSeconds, CursorGlideSeconds + UxPointerSeconds) + CameraPanSeconds + CameraZoomSeconds;
 	}
 
+	private struct ToolAccess
+	{
+		public bool Height;
+		public bool Raise;
+		public bool Lower;
+		public bool PaintTexture;
+		public bool FloodFill;
+		public bool HeightFill;
+		public bool Water;
+		public bool PlaceProp;
+		public bool PaintPathing;
+		public bool SelectArea;
+		public bool PasteArea;
+		public bool Ramp;
+		public bool Smooth;
+		public bool Plateau;
+		public bool PathingFloodFill;
+
+		public static ToolAccess All => new()
+		{
+			Height = true,
+			Raise = true,
+			Lower = true,
+			PaintTexture = true,
+			FloodFill = true,
+			HeightFill = true,
+			Water = true,
+			PlaceProp = true,
+			PaintPathing = true,
+			SelectArea = true,
+			PasteArea = true,
+			Ramp = true,
+			Smooth = true,
+			Plateau = true,
+			PathingFloodFill = true
+		};
+
+		public static ToolAccess FromAllowedTools(IReadOnlyList<string>? allowedTools)
+		{
+			if (allowedTools == null)
+			{
+				return All;
+			}
+
+			var access = new ToolAccess();
+			for (int index = 0; index < allowedTools.Count; index++)
+			{
+				string tool = allowedTools[index];
+				if (string.IsNullOrWhiteSpace(tool))
+				{
+					continue;
+				}
+
+				string normalizedTool = MapPseudoToolCatalog.Normalize(tool);
+				if (MapPseudoToolCatalog.TryParse(normalizedTool, out MapPseudoToolDefinition pseudoDefinition))
+				{
+					for (int requirementIndex = 0; requirementIndex < pseudoDefinition.RequiredMacroTools.Count; requirementIndex++)
+					{
+						EnableMacroTool(ref access, pseudoDefinition.RequiredMacroTools[requirementIndex], tool, allowedTools);
+					}
+
+					continue;
+				}
+
+				EnableMacroTool(ref access, normalizedTool, tool, allowedTools);
+			}
+
+			return access;
+		}
+
+		private static void EnableMacroTool(ref ToolAccess access, string normalizedTool, string originalTool, IReadOnlyList<string> allowedTools)
+		{
+			switch (normalizedTool)
+			{
+				case MapReplayToolNames.TexturePaint:
+				case "painttexture":
+					access.PaintTexture = true;
+					break;
+				case MapReplayToolNames.TextureFloodFill:
+				case "floodfill":
+				case "flood_fill":
+					access.FloodFill = true;
+					break;
+				case MapReplayToolNames.TerrainHeight:
+				case "height":
+					access.Height = true;
+					break;
+				case MapReplayToolNames.TerrainRaise:
+				case "raise":
+					access.Raise = true;
+					break;
+				case MapReplayToolNames.TerrainLower:
+				case "lower":
+					access.Lower = true;
+					break;
+				case MapReplayToolNames.TerrainHeightFloodFill:
+				case "heightfill":
+				case "height_flood_fill":
+					access.HeightFill = true;
+					break;
+				case MapReplayToolNames.WaterFloodFill:
+				case "water":
+					access.Water = true;
+					break;
+				case MapReplayToolNames.PlaceProp:
+				case "placeprop":
+					access.PlaceProp = true;
+					break;
+				case MapReplayToolNames.PathingPaint:
+				case "paintpathing":
+					access.PaintPathing = true;
+					break;
+				case MapReplayToolNames.SelectArea:
+				case "selectarea":
+					access.SelectArea = true;
+					break;
+				case MapReplayToolNames.PasteArea:
+				case "pastearea":
+				case "copy_area":
+				case "clipboard":
+					access.PasteArea = true;
+					access.SelectArea = true;
+					break;
+				case MapReplayToolNames.Ramp:
+					access.Ramp = true;
+					break;
+				case MapReplayToolNames.Smooth:
+					access.Smooth = true;
+					break;
+				case MapReplayToolNames.Plateau:
+				case "flatten":
+					access.Plateau = true;
+					break;
+				case MapReplayToolNames.PathingFloodFill:
+				case "pathingfloodfill":
+				case "flood_fill_pathing":
+					access.PathingFloodFill = true;
+					break;
+				default:
+					throw new ArgumentException($"Unknown macro tool '{originalTool}'.", nameof(allowedTools));
+			}
+		}
+	}
+
+	private class BuildResult
+	{
+		public TerrainTutorialReplay Replay = null!;
+		public TimelineSimulation Timeline;
+		public CursorState Cursor = new();
+		public int SequenceCounter;
+	}
+
 	private class BuildContext
 	{
+		public MapFolderTerrain Start;
 		public MapFolderTerrain Target;
 		public int Width;
 		public int Depth;
@@ -219,6 +373,15 @@ public static partial class TerrainTutorialPlanner
 		public float[] CurrentHeights;
 		public int[] CurrentGround;
 		public int[] CurrentCliff;
+		public byte[] TargetWaterModes;
+		public byte[] TargetWaterProfiles;
+		public float[] TargetWaterFields;
+		public byte[] CurrentWaterModes;
+		public byte[] CurrentWaterProfiles;
+		public float[] CurrentWaterFields;
+		public byte[] TargetPathing;
+		public byte[] CurrentPathing;
+		public List<MapPlacedProp> CurrentProps;
 		public float MapSpan;
 		public double ActionDuration;
 		public double PlaybackSpeed;
@@ -226,6 +389,21 @@ public static partial class TerrainTutorialPlanner
 		public TimelineSimulation Timeline;
 		public CursorState Cursor = new();
 		public int SequenceCounter;
+		public bool AllowHeight;
+		public bool AllowRaise;
+		public bool AllowLower;
+		public bool AllowPaintTexture;
+		public bool AllowFloodFillTexture;
+		public bool AllowHeightFill;
+		public bool AllowWater;
+		public bool AllowPlaceProp;
+		public bool AllowPaintPathing;
+		public bool AllowSelectArea;
+		public bool AllowPasteArea;
+		public bool AllowRamp;
+		public bool AllowSmooth;
+		public bool AllowPlateau;
+		public bool AllowPathingFloodFill;
 		public double EstimatedVideoSeconds;
 		public double EstimatedScheduleSeconds;
 		public double EstimatedCursorGlideSeconds;
@@ -237,8 +415,17 @@ public static partial class TerrainTutorialPlanner
 		public int GroundMatchCount;
 		public int CliffMatchCount;
 
-		public BuildContext(MapFolderTerrain target, string mapName, int apm, double actionDuration, double playbackSpeed)
+		public BuildContext(
+			MapFolderTerrain start,
+			MapFolderTerrain target,
+			string mapName,
+			int apm,
+			double actionDuration,
+			double playbackSpeed,
+			ToolAccess access,
+			BuildResult? continuation)
 		{
+			Start = start;
 			Target = target;
 			Width = target.Width;
 			Depth = target.Depth;
@@ -251,12 +438,34 @@ public static partial class TerrainTutorialPlanner
 			TargetHeights = FitFloatArray(target.VertexHeights, VertexCount, 0f);
 			TargetGround = FitIntArray(target.SplatIndices, VertexCount, DefaultGround);
 			TargetCliff = FitIntArray(target.CliffSplatIndices, VertexCount, DefaultCliff);
-			CurrentHeights = new float[VertexCount];
-
-			CurrentGround = new int[VertexCount];
-			CurrentCliff = new int[VertexCount];
-			Array.Fill(CurrentGround, DefaultGround);
-			Array.Fill(CurrentCliff, DefaultCliff);
+			CurrentHeights = FitFloatArray(start.VertexHeights, VertexCount, 0f);
+			CurrentGround = FitIntArray(start.SplatIndices, VertexCount, DefaultGround);
+			CurrentCliff = FitIntArray(start.CliffSplatIndices, VertexCount, DefaultCliff);
+			int cellCount = Width * Depth;
+			TargetWaterModes = FitByteArray(target.WaterModes, cellCount, 0);
+			TargetWaterProfiles = FitByteArray(target.WaterProfileIndices, cellCount, 0);
+			TargetWaterFields = FitFloatArray(target.WaterSurfaceHeights, cellCount, 0f);
+			CurrentWaterModes = FitByteArray(start.WaterModes, cellCount, 0);
+			CurrentWaterProfiles = FitByteArray(start.WaterProfileIndices, cellCount, 0);
+			CurrentWaterFields = FitFloatArray(start.WaterSurfaceHeights, cellCount, 0f);
+			TargetPathing = FitByteArray(target.PathingCodes, cellCount, BlankPathingCode);
+			CurrentPathing = FitByteArray(start.PathingCodes, cellCount, BlankPathingCode);
+			CurrentProps = new List<MapPlacedProp>(start.Props);
+			AllowHeight = access.Height;
+			AllowRaise = access.Raise;
+			AllowLower = access.Lower;
+			AllowPaintTexture = access.PaintTexture;
+			AllowFloodFillTexture = access.FloodFill;
+			AllowHeightFill = access.HeightFill;
+			AllowWater = access.Water;
+			AllowPlaceProp = access.PlaceProp;
+			AllowPaintPathing = access.PaintPathing;
+			AllowSelectArea = access.SelectArea;
+			AllowPasteArea = access.PasteArea;
+			AllowRamp = access.Ramp;
+			AllowSmooth = access.Smooth;
+			AllowPlateau = access.Plateau;
+			AllowPathingFloodFill = access.PathingFloodFill;
 			MapSpan = Math.Max(1f, Math.Max(Width, Depth) * QuadSize);
 			Replay = new TerrainTutorialReplay
 			{
@@ -264,25 +473,84 @@ public static partial class TerrainTutorialPlanner
 				Width = Width,
 				Depth = Depth,
 				QuadSize = QuadSize,
-				Apm = apm
+				Apm = apm,
+				StartMapFolder = start.FolderPath
 			};
-			Timeline = new TimelineSimulation
+			if (continuation != null)
 			{
-				Config = ToolConfigState.CreateInitial(DefaultGround, DefaultCliff),
-				CurrentModule = "Terrain",
-				Time = actionDuration,
-				LastHotkeyTime = double.NegativeInfinity,
-				LastConfigAdjustmentTime = double.NegativeInfinity
-			};
+				Timeline = continuation.Timeline;
+				Cursor = CloneCursor(continuation.Cursor);
+				SequenceCounter = continuation.SequenceCounter;
+			}
+			else
+			{
+				Timeline = new TimelineSimulation
+				{
+					Config = ToolConfigState.CreateInitial(DefaultGround, DefaultCliff),
+					CurrentModule = "Terrain",
+					Time = actionDuration,
+					LastHotkeyTime = double.NegativeInfinity,
+					LastConfigAdjustmentTime = double.NegativeInfinity
+				};
+			}
 		}
 	}
 
-	public static TerrainTutorialReplay Build(MapFolderTerrain target, string mapName, int apm, double playbackSpeed = 1.0)
+	public static TerrainTutorialReplay BuildReplay(
+		MapFolderTerrain startMap,
+		MapFolderTerrain endMap,
+		string mapName,
+		int apm,
+		double playbackSpeed = 1.0,
+		IReadOnlyList<string>? allowedTools = null)
 	{
+		if (startMap == null)
+		{
+			throw new ArgumentNullException(nameof(startMap));
+		}
+
+		if (endMap == null)
+		{
+			throw new ArgumentNullException(nameof(endMap));
+		}
+
+		if (startMap.Width != endMap.Width || startMap.Depth != endMap.Depth)
+		{
+			throw new ArgumentException($"Start map is {startMap.Width}x{startMap.Depth} but end map is {endMap.Width}x{endMap.Depth}.");
+		}
+
 		int clampedApm = Math.Clamp(apm, 30, 400);
 		double actionDuration = Math.Max(0.05, 60.0 / clampedApm);
 		double clampedPlaybackSpeed = Math.Clamp(playbackSpeed, 0.15, 20.0);
-		var context = new BuildContext(target, mapName, clampedApm, actionDuration, clampedPlaybackSpeed);
+		ToolAccess access = ToolAccess.FromAllowedTools(allowedTools);
+		return BuildReplayCore(startMap, endMap, mapName, clampedApm, actionDuration, clampedPlaybackSpeed, access, null).Replay;
+	}
+
+	public static TerrainTutorialReplay BuildReplay(
+		string startMapFolder,
+		string endMapFolder,
+		string mapName,
+		int apm,
+		double playbackSpeed = 1.0,
+		IReadOnlyList<string>? allowedTools = null)
+	{
+		MapFolderTerrain startMap = MapFolderTerrainReader.Read(startMapFolder);
+		MapFolderTerrain endMap = MapFolderTerrainReader.Read(endMapFolder);
+		return BuildReplay(startMap, endMap, mapName, apm, playbackSpeed, allowedTools);
+	}
+
+	private static BuildResult BuildReplayCore(
+		MapFolderTerrain startMap,
+		MapFolderTerrain endMap,
+		string mapName,
+		int apm,
+		double actionDuration,
+		double playbackSpeed,
+		ToolAccess access,
+		BuildResult? continuation)
+	{
+		var context = new BuildContext(startMap, endMap, mapName, apm, actionDuration, playbackSpeed, access, continuation);
+		SearchAndApplyClipboardCompositeTools(context);
 		BuildHeightsWithRealTools(context);
 		BuildPaint(context);
 		BuildWaterWithRealTools(context);
@@ -296,7 +564,13 @@ public static partial class TerrainTutorialPlanner
 		context.Replay.EstimatedVideoSeconds = context.EstimatedVideoSeconds;
 		context.Replay.PlannedUxAdjustmentCount = context.PlannedUxAdjustmentCount;
 		context.Replay.PlannedHotkeyAdjustmentCount = context.PlannedHotkeyAdjustmentCount;
-		return context.Replay;
+		return new BuildResult
+		{
+			Replay = context.Replay,
+			Timeline = context.Timeline,
+			Cursor = context.Cursor,
+			SequenceCounter = context.SequenceCounter
+		};
 	}
 
 	private static float[] FitFloatArray(float[] source, int length, float defaultValue)
@@ -314,6 +588,18 @@ public static partial class TerrainTutorialPlanner
 	private static int[] FitIntArray(int[] source, int length, int defaultValue)
 	{
 		var result = new int[length];
+		if (defaultValue != 0)
+		{
+			Array.Fill(result, defaultValue);
+		}
+
+		Array.Copy(source, result, Math.Min(source.Length, length));
+		return result;
+	}
+
+	private static byte[] FitByteArray(byte[] source, int length, byte defaultValue)
+	{
+		var result = new byte[length];
 		if (defaultValue != 0)
 		{
 			Array.Fill(result, defaultValue);
@@ -370,6 +656,11 @@ public static partial class TerrainTutorialPlanner
 
 	private static void BuildPaint(BuildContext context)
 	{
+		if (!context.AllowPaintTexture && !context.AllowFloodFillTexture)
+		{
+			return;
+		}
+
 		context.GroundMatchCount = 0;
 		context.CliffMatchCount = 0;
 		for (int vertex = 0; vertex < context.VertexCount; vertex++)
@@ -385,6 +676,7 @@ public static partial class TerrainTutorialPlanner
 			}
 		}
 
+		SearchAndApplyTextureBorderFloodStamps(context);
 		BuildExactBlockPaintPass(context);
 		context.GroundMatchCount = 0;
 		context.CliffMatchCount = 0;
@@ -402,11 +694,44 @@ public static partial class TerrainTutorialPlanner
 		}
 	}
 
+	private static bool TryConsumeMatchingProp(List<MapPlacedProp> remainingStartProps, MapPlacedProp targetProp)
+	{
+		for (int index = 0; index < remainingStartProps.Count; index++)
+		{
+			MapPlacedProp startProp = remainingStartProps[index];
+			if (!string.Equals(startProp.TemplateId, targetProp.TemplateId, StringComparison.OrdinalIgnoreCase)
+			    || MathF.Abs(startProp.X - targetProp.X) > 0.05f
+			    || MathF.Abs(startProp.Y - targetProp.Y) > 0.05f
+			    || MathF.Abs(startProp.Z - targetProp.Z) > 0.05f
+			    || MathF.Abs(startProp.RotationY - targetProp.RotationY) > 0.05f
+			    || MathF.Abs(startProp.Scale - targetProp.Scale) > 0.05f)
+			{
+				continue;
+			}
+
+			remainingStartProps.RemoveAt(index);
+			return true;
+		}
+
+		return false;
+	}
+
 	private static void BuildProps(BuildContext context)
 	{
+		if (!context.AllowPlaceProp)
+		{
+			return;
+		}
+
+		var remainingStartProps = new List<MapPlacedProp>(context.CurrentProps);
 		var edits = new List<PlannedEdit>();
 		foreach (MapPlacedProp prop in context.Target.Props)
 		{
+			if (TryConsumeMatchingProp(remainingStartProps, prop))
+			{
+				continue;
+			}
+
 			edits.Add(new PlannedEdit
 			{
 				Kind = EditKind.Prop,
@@ -466,11 +791,31 @@ public static partial class TerrainTutorialPlanner
 			};
 			EmitRawEvent(context, rawEvent, edit);
 			UpdateCursor(context.Cursor, edit);
+			if (edit.Prop != null)
+			{
+				context.CurrentProps.Add(new MapPlacedProp(
+					edit.Prop.TemplateId,
+					edit.Prop.X,
+					edit.Prop.Y,
+					edit.Prop.Z,
+					edit.Prop.RotationY,
+					edit.Prop.Scale));
+			}
 		}
 	}
 
 	private static void BuildPathing(BuildContext context)
 	{
+		if (context.AllowPathingFloodFill)
+		{
+			SearchAndApplyPathingFloodStamps(context);
+		}
+
+		if (!context.AllowRaise)
+		{
+			return;
+		}
+
 		EmitRawEvent(context, new TerrainTutorialEvent
 		{
 			Kind = "mode",
@@ -508,6 +853,17 @@ public static partial class TerrainTutorialPlanner
 			cliffSwatchIndex = edit.CliffSwatchIndex;
 			paintChannel = PaintChannelName(edit.Channel);
 		}
+		else if (edit.Tool == "Ramp")
+		{
+			groundSwatchIndex = edit.GroundSwatchIndex;
+			cliffSwatchIndex = edit.CliffSwatchIndex;
+			paintChannel = PaintChannelName(edit.Channel);
+		}
+		else if (edit.Tool == "Plateau")
+		{
+			cliffSwatchIndex = edit.CliffSwatchIndex;
+			paintChannel = "Cliff";
+		}
 		else if (edit.Tool == "Water")
 		{
 			waterProfileIndex = edit.SwatchIndex;
@@ -517,6 +873,7 @@ public static partial class TerrainTutorialPlanner
 		{
 			Kind = "patch",
 			Tool = edit.Tool,
+			PseudoTool = edit.PseudoTool,
 			SwatchIndex = edit.SwatchIndex,
 			GroundSwatchIndex = groundSwatchIndex,
 			CliffSwatchIndex = cliffSwatchIndex,
@@ -694,6 +1051,35 @@ public static partial class TerrainTutorialPlanner
 			target.Square = rawEvent.Square;
 			target.HeightFillRaises = rawEvent.HeightFillRaises;
 		}
+		else if (rawEvent.Tool == "Ramp")
+		{
+			target.BlockMode = false;
+			target.BlockLevelHeight = 2f;
+			target.BrushRadius = rawEvent.BrushRadius;
+			target.BrushStrength = rawEvent.BrushStrength;
+			target.Square = rawEvent.Square;
+			if (rawEvent.GroundSwatchIndex >= 0)
+			{
+				target.GroundSwatchIndex = rawEvent.GroundSwatchIndex;
+			}
+
+			if (rawEvent.CliffSwatchIndex >= 0)
+			{
+				target.CliffSwatchIndex = rawEvent.CliffSwatchIndex;
+			}
+		}
+		else if (rawEvent.Tool == "Plateau")
+		{
+			target.BlockMode = false;
+			target.BlockLevelHeight = 2f;
+			target.BrushRadius = rawEvent.BrushRadius;
+			target.BrushStrength = rawEvent.BrushStrength;
+			target.Square = rawEvent.Square;
+			if (rawEvent.CliffSwatchIndex >= 0)
+			{
+				target.CliffSwatchIndex = rawEvent.CliffSwatchIndex;
+			}
+		}
 		else if (rawEvent.Tool == "Water")
 		{
 			if (rawEvent.WaterProfileIndex >= 0)
@@ -817,6 +1203,35 @@ public static partial class TerrainTutorialPlanner
 			target.BrushStrength = edit.BrushStrength;
 			target.Square = edit.Square;
 			target.HeightFillRaises = edit.HeightFillRaises;
+		}
+		else if (edit.Tool == "Ramp")
+		{
+			target.BlockMode = false;
+			target.BlockLevelHeight = 2f;
+			target.BrushRadius = edit.BrushRadius;
+			target.BrushStrength = edit.BrushStrength;
+			target.Square = edit.Square;
+			if (edit.GroundSwatchIndex >= 0)
+			{
+				target.GroundSwatchIndex = edit.GroundSwatchIndex;
+			}
+
+			if (edit.CliffSwatchIndex >= 0)
+			{
+				target.CliffSwatchIndex = edit.CliffSwatchIndex;
+			}
+		}
+		else if (edit.Tool == "Plateau")
+		{
+			target.BlockMode = false;
+			target.BlockLevelHeight = 2f;
+			target.BrushRadius = edit.BrushRadius;
+			target.BrushStrength = edit.BrushStrength;
+			target.Square = edit.Square;
+			if (edit.CliffSwatchIndex >= 0)
+			{
+				target.CliffSwatchIndex = edit.CliffSwatchIndex;
+			}
 		}
 		else if (edit.Tool == "Water")
 		{
@@ -1254,6 +1669,9 @@ public static partial class TerrainTutorialPlanner
 			"Water" => "0  Water",
 			"PlaceProp" => "9  Place Object",
 			"PaintPathing" => "F3  Paint Pathing",
+			"FloodFillPathing" => string.Empty,
+			"SelectArea" => string.Empty,
+			"PasteArea" => string.Empty,
 			_ => tool
 		};
 	}
@@ -1275,6 +1693,9 @@ public static partial class TerrainTutorialPlanner
 			"Water" => "BtnWater",
 			"PlaceProp" => "BtnAddObject",
 			"PaintPathing" => "BtnPathingBrush",
+			"FloodFillPathing" => "BtnFloodFillPathing",
+			"SelectArea" => "BtnSelectArea",
+			"PasteArea" => "BtnPaste",
 			_ => "BtnRaise"
 		};
 	}
