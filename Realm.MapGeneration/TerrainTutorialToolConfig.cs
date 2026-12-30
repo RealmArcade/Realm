@@ -7,6 +7,8 @@ public class TerrainTutorialToolConfig
 {
 	public string Tool { get; set; } = "Raise";
 
+	public string MirrorMode { get; set; } = "None";
+
 	public bool BlockMode { get; set; }
 
 	public bool HeightFillRaises { get; set; } = true;
@@ -29,6 +31,10 @@ public class TerrainTutorialToolConfig
 
 	public float WaterHeight { get; set; } = 0.9f;
 
+	public bool WaterRemove { get; set; }
+
+	public string WaterMode { get; set; } = "None";
+
 	public string PaintChannel { get; set; } = "Both";
 
 	public string PropTemplate { get; set; } = string.Empty;
@@ -37,11 +43,48 @@ public class TerrainTutorialToolConfig
 
 	public float PropScale { get; set; } = 1f;
 
+	public int PlaceUnitPlayerIndex { get; set; }
+
+	public bool ClumpMode { get; set; }
+
+	public float ClumpCount { get; set; } = 5f;
+
+	public float ClumpScale { get; set; } = 0.3f;
+
+	public bool RandomRotation { get; set; }
+
+	public bool RandomScale { get; set; }
+
+	public bool SnapToGrid { get; set; }
+
+	public string EyedropperMode { get; set; } = "all";
+
+	public int PathingMask { get; set; } = 1;
+
+	public bool PathingAdd { get; set; } = true;
+
+	public bool PasteHeights { get; set; } = true;
+
+	public bool PasteWater { get; set; } = true;
+
+	public bool PasteTextures { get; set; } = true;
+
+	public bool PasteEntities { get; set; } = true;
+
+	public bool PastePathing { get; set; } = true;
+
+	public float PasteRotation { get; set; }
+
+	public string PasteReflection { get; set; } = "None";
+
+	public int PasteAnchorIndex { get; set; }
+
 	public TerrainTutorialToolConfig Clone()
 	{
 		return new TerrainTutorialToolConfig
 		{
 			Tool = Tool,
+			MirrorMode = MirrorMode,
 			BlockMode = BlockMode,
 			HeightFillRaises = HeightFillRaises,
 			BlockLevelHeight = BlockLevelHeight,
@@ -53,32 +96,110 @@ public class TerrainTutorialToolConfig
 			CliffSwatchIndex = CliffSwatchIndex,
 			WaterProfileIndex = WaterProfileIndex,
 			WaterHeight = WaterHeight,
+			WaterRemove = WaterRemove,
+			WaterMode = WaterMode,
 			PaintChannel = PaintChannel,
 			PropTemplate = PropTemplate,
 			PropRotation = PropRotation,
-			PropScale = PropScale
+			PropScale = PropScale,
+			PlaceUnitPlayerIndex = PlaceUnitPlayerIndex,
+			ClumpMode = ClumpMode,
+			ClumpCount = ClumpCount,
+			ClumpScale = ClumpScale,
+			RandomRotation = RandomRotation,
+			RandomScale = RandomScale,
+			SnapToGrid = SnapToGrid,
+			EyedropperMode = EyedropperMode,
+			PathingMask = PathingMask,
+			PathingAdd = PathingAdd,
+			PasteHeights = PasteHeights,
+			PasteWater = PasteWater,
+			PasteTextures = PasteTextures,
+			PasteEntities = PasteEntities,
+			PastePathing = PastePathing,
+			PasteRotation = PasteRotation,
+			PasteReflection = PasteReflection,
+			PasteAnchorIndex = PasteAnchorIndex
 		};
 	}
 
 	public string ComputeHash()
 	{
-		return ComputeHashValue(
-			Tool,
-			BlockMode,
-			HeightFillRaises,
-			BlockLevelHeight,
-			ExactHeight,
-			BrushRadius,
-			BrushStrength,
-			Square,
-			GroundSwatchIndex,
-			CliffSwatchIndex,
-			WaterProfileIndex,
-			WaterHeight,
-			PaintChannel,
-			PropTemplate,
-			PropRotation,
-			PropScale).ToString("X16", CultureInfo.InvariantCulture);
+		ulong hash = 14695981039346656037UL;
+		MixString(ref hash, Tool);
+		MixCharacter(ref hash, '|');
+		MixString(ref hash, MirrorMode);
+		MixCharacter(ref hash, '|');
+		MixCharacter(ref hash, BlockMode ? '1' : '0');
+		MixCharacter(ref hash, '|');
+		MixCharacter(ref hash, HeightFillRaises ? '1' : '0');
+		MixCharacter(ref hash, '|');
+		MixFloat(ref hash, BlockLevelHeight);
+		MixCharacter(ref hash, '|');
+		MixFloat(ref hash, ExactHeight);
+		MixCharacter(ref hash, '|');
+		MixFloat(ref hash, BrushRadius);
+		MixCharacter(ref hash, '|');
+		MixFloat(ref hash, BrushStrength);
+		MixCharacter(ref hash, '|');
+		MixCharacter(ref hash, Square ? '1' : '0');
+		MixCharacter(ref hash, '|');
+		MixInteger(ref hash, GroundSwatchIndex);
+		MixCharacter(ref hash, '|');
+		MixInteger(ref hash, CliffSwatchIndex);
+		MixCharacter(ref hash, '|');
+		MixInteger(ref hash, WaterProfileIndex);
+		MixCharacter(ref hash, '|');
+		MixFloat(ref hash, WaterHeight);
+		MixCharacter(ref hash, '|');
+		MixCharacter(ref hash, WaterRemove ? '1' : '0');
+		MixCharacter(ref hash, '|');
+		MixString(ref hash, WaterMode);
+		MixCharacter(ref hash, '|');
+		MixString(ref hash, PaintChannel);
+		MixCharacter(ref hash, '|');
+		MixString(ref hash, PropTemplate);
+		MixCharacter(ref hash, '|');
+		MixFloat(ref hash, PropRotation);
+		MixCharacter(ref hash, '|');
+		MixFloat(ref hash, PropScale);
+		MixCharacter(ref hash, '|');
+		MixInteger(ref hash, PlaceUnitPlayerIndex);
+		MixCharacter(ref hash, '|');
+		MixCharacter(ref hash, ClumpMode ? '1' : '0');
+		MixCharacter(ref hash, '|');
+		MixFloat(ref hash, ClumpCount);
+		MixCharacter(ref hash, '|');
+		MixFloat(ref hash, ClumpScale);
+		MixCharacter(ref hash, '|');
+		MixCharacter(ref hash, RandomRotation ? '1' : '0');
+		MixCharacter(ref hash, '|');
+		MixCharacter(ref hash, RandomScale ? '1' : '0');
+		MixCharacter(ref hash, '|');
+		MixCharacter(ref hash, SnapToGrid ? '1' : '0');
+		MixCharacter(ref hash, '|');
+		MixString(ref hash, EyedropperMode);
+		MixCharacter(ref hash, '|');
+		MixInteger(ref hash, PathingMask);
+		MixCharacter(ref hash, '|');
+		MixCharacter(ref hash, PathingAdd ? '1' : '0');
+		MixCharacter(ref hash, '|');
+		MixCharacter(ref hash, PasteHeights ? '1' : '0');
+		MixCharacter(ref hash, '|');
+		MixCharacter(ref hash, PasteWater ? '1' : '0');
+		MixCharacter(ref hash, '|');
+		MixCharacter(ref hash, PasteTextures ? '1' : '0');
+		MixCharacter(ref hash, '|');
+		MixCharacter(ref hash, PasteEntities ? '1' : '0');
+		MixCharacter(ref hash, '|');
+		MixCharacter(ref hash, PastePathing ? '1' : '0');
+		MixCharacter(ref hash, '|');
+		MixFloat(ref hash, PasteRotation);
+		MixCharacter(ref hash, '|');
+		MixString(ref hash, PasteReflection);
+		MixCharacter(ref hash, '|');
+		MixInteger(ref hash, PasteAnchorIndex);
+		return hash.ToString("X16", CultureInfo.InvariantCulture);
 	}
 
 	public static ulong ComputeHashValue(
@@ -106,13 +227,13 @@ public class TerrainTutorialToolConfig
 		MixCharacter(ref hash, '|');
 		MixCharacter(ref hash, heightFillRaises ? '1' : '0');
 		MixCharacter(ref hash, '|');
-		MixSlider(ref hash, blockLevelHeight, 2f);
+		MixFloat(ref hash, blockLevelHeight);
 		MixCharacter(ref hash, '|');
-		MixSlider(ref hash, exactHeight, 0f);
+		MixFloat(ref hash, exactHeight);
 		MixCharacter(ref hash, '|');
-		MixSlider(ref hash, brushRadius, 2f);
+		MixFloat(ref hash, brushRadius);
 		MixCharacter(ref hash, '|');
-		MixSlider(ref hash, brushStrength, 0.5f);
+		MixFloat(ref hash, brushStrength);
 		MixCharacter(ref hash, '|');
 		MixCharacter(ref hash, square ? '1' : '0');
 		MixCharacter(ref hash, '|');
@@ -122,15 +243,15 @@ public class TerrainTutorialToolConfig
 		MixCharacter(ref hash, '|');
 		MixInteger(ref hash, waterProfileIndex);
 		MixCharacter(ref hash, '|');
-		MixSlider(ref hash, waterHeight, 0.9f);
+		MixFloat(ref hash, waterHeight);
 		MixCharacter(ref hash, '|');
 		MixString(ref hash, paintChannel);
 		MixCharacter(ref hash, '|');
 		MixString(ref hash, propTemplate);
 		MixCharacter(ref hash, '|');
-		MixSlider(ref hash, propRotation, 0f);
+		MixFloat(ref hash, propRotation);
 		MixCharacter(ref hash, '|');
-		MixSlider(ref hash, propScale, 1f);
+		MixFloat(ref hash, propScale);
 		return hash;
 	}
 
@@ -158,9 +279,9 @@ public class TerrainTutorialToolConfig
 		}
 	}
 
-	private static void MixSlider(ref ulong hash, float value, float defaultValue)
+	private static void MixFloat(ref ulong hash, float value)
 	{
-		MixCharacter(ref hash, MathF.Abs(value - defaultValue) <= 0.0001f ? '0' : '1');
+		MixInteger(ref hash, BitConverter.SingleToInt32Bits(value));
 	}
 
 	private static void MixCharacter(ref ulong hash, char character)

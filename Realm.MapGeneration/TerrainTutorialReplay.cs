@@ -135,6 +135,8 @@ public class TerrainTutorialEvent
 
 	public bool PathingAdd { get; set; }
 
+	public TerrainTutorialToolConfig? Config { get; set; }
+
 	public TerrainTutorialPatch? Patch { get; set; }
 
 	public TerrainTutorialPropPlacement? Prop { get; set; }
@@ -297,4 +299,6 @@ public class TerrainTutorialEditorState
 	public int MouseMode { get; set; }
 
 	public string ToolConfigHash { get; set; } = string.Empty;
+
+	public TerrainTutorialToolConfig Config { get; set; } = new();
 }

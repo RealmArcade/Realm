@@ -46,6 +46,8 @@ public static partial class TerrainTutorialPlanner
 		int clampedApm = Math.Clamp(apm, 30, 400);
 		double actionDuration = Math.Max(0.05, 60.0 / clampedApm);
 		double clampedPlaybackSpeed = Math.Clamp(playbackSpeed, 0.15, 20.0);
+		intermediateMap.GroundVertexVisible = finalMap.GroundVertexVisible;
+		intermediateMap.CliffVertexVisible = finalMap.CliffVertexVisible;
 		ToolAccess intermediateAccess = ToolAccess.FromAllowedTools(MapReplayToolNames.QuantizedIntermediateTools);
 		BuildResult first = BuildReplayCore(
 			blankMap,

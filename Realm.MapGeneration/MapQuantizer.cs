@@ -245,12 +245,102 @@ public static class MapQuantizer
 
 	public static int[] QuantizeGroundTextures(int[] inputSplatIndices, int width, int depth)
 	{
-		return Quantize(inputSplatIndices, width, depth, TryEvaluateTexture);
+		return QuantizeVisibleTextures(inputSplatIndices, width, depth, null);
+	}
+
+	public static int[] QuantizeGroundTextures(int[] inputSplatIndices, int width, int depth, bool[]? visibleVertices)
+	{
+		return QuantizeVisibleTextures(inputSplatIndices, width, depth, visibleVertices);
 	}
 
 	public static int[] QuantizeCliffTextures(int[] inputCliffSplatIndices, int width, int depth)
 	{
-		return Quantize(inputCliffSplatIndices, width, depth, TryEvaluateTexture);
+		return QuantizeVisibleTextures(inputCliffSplatIndices, width, depth, null);
+	}
+
+	public static int[] QuantizeCliffTextures(int[] inputCliffSplatIndices, int width, int depth, bool[]? visibleVertices)
+	{
+		return QuantizeVisibleTextures(inputCliffSplatIndices, width, depth, visibleVertices);
+	}
+
+	private static int[] QuantizeVisibleTextures(int[] input, int width, int depth, bool[]? visibleVertices)
+	{
+		if (input == null)
+		{
+			throw new ArgumentNullException(nameof(input));
+		}
+
+		if (width <= 0 || depth <= 0)
+		{
+			throw new ArgumentException($"Terrain dimensions must be positive but were {width}x{depth}.");
+		}
+
+		int stride = width + 1;
+		int vertexCount = stride * (depth + 1);
+		if (input.Length != vertexCount)
+		{
+			throw new ArgumentException($"A {width}x{depth} terrain has {vertexCount} vertices but the data has {input.Length}.");
+		}
+
+		if (visibleVertices != null && visibleVertices.Length != vertexCount)
+		{
+			throw new ArgumentException($"A {width}x{depth} terrain has {vertexCount} vertices but the visibility mask has {visibleVertices.Length} entries.");
+		}
+
+		var output = (int[])input.Clone();
+		var scratch = new int[ComputeMaximumFootprintVertexCount()];
+		foreach (QuantizeCursorMapping mapping in CursorMappings)
+		{
+			CursorFootprint footprint = GetFootprint(mapping.Shape, mapping.CursorSize);
+			if (footprint.IsEmpty)
+			{
+				continue;
+			}
+
+			int minimumAnchorX = -footprint.MinimumDx;
+			int maximumAnchorX = width - footprint.MaximumDx;
+			int minimumAnchorZ = -footprint.MinimumDz;
+			int maximumAnchorZ = depth - footprint.MaximumDz;
+			for (int anchorZ = minimumAnchorZ; anchorZ <= maximumAnchorZ; anchorZ++)
+			{
+				for (int anchorX = minimumAnchorX; anchorX <= maximumAnchorX; anchorX++)
+				{
+					int sampledCount = 0;
+					for (int index = 0; index < footprint.VertexDx.Length; index++)
+					{
+						int vertexX = anchorX + footprint.VertexDx[index];
+						int vertexZ = anchorZ + footprint.VertexDz[index];
+						int vertex = vertexZ * stride + vertexX;
+						if (visibleVertices != null && !visibleVertices[vertex])
+						{
+							continue;
+						}
+
+						scratch[sampledCount++] = input[vertex];
+					}
+
+					if (sampledCount == 0 || !TryEvaluateTexture(scratch.AsSpan(0, sampledCount), mapping.QuantizationLevel, out int replacement))
+					{
+						continue;
+					}
+
+					for (int index = 0; index < footprint.VertexDx.Length; index++)
+					{
+						int vertexX = anchorX + footprint.VertexDx[index];
+						int vertexZ = anchorZ + footprint.VertexDz[index];
+						int vertex = vertexZ * stride + vertexX;
+						if (visibleVertices != null && !visibleVertices[vertex])
+						{
+							continue;
+						}
+
+						output[vertex] = replacement;
+					}
+				}
+			}
+		}
+
+		return output;
 	}
 
 	public static MapFolderTerrain QuantizeMap(MapFolderTerrain source)
@@ -262,8 +352,8 @@ public static class MapQuantizer
 
 		MapFolderTerrain result = source.Clone();
 		result.VertexHeights = QuantizeHeight(source.VertexHeights, source.Width, source.Depth);
-		result.SplatIndices = QuantizeGroundTextures(source.SplatIndices, source.Width, source.Depth);
-		result.CliffSplatIndices = QuantizeCliffTextures(source.CliffSplatIndices, source.Width, source.Depth);
+		result.SplatIndices = QuantizeGroundTextures(source.SplatIndices, source.Width, source.Depth, source.GroundVertexVisible);
+		result.CliffSplatIndices = QuantizeCliffTextures(source.CliffSplatIndices, source.Width, source.Depth, source.CliffVertexVisible);
 		RecalculateCellHeights(result);
 		return result;
 	}
@@ -301,9 +391,20 @@ public static class MapQuantizer
 		}
 
 		float sum = 0f;
+		float minimum = float.MaxValue;
+		float maximum = float.MinValue;
 		for (int index = 0; index < vertexValues.Length; index++)
 		{
-			sum += vertexValues[index];
+			float value = vertexValues[index];
+			sum += value;
+			minimum = MathF.Min(minimum, value);
+			maximum = MathF.Max(maximum, value);
+		}
+
+		float quantizationRange = MathF.Max(HeightRoundingStep, quantizationLevel * 0.25f);
+		if (maximum - minimum > quantizationRange + 0.0001f)
+		{
+			return false;
 		}
 
 		float average = sum / vertexValues.Length;

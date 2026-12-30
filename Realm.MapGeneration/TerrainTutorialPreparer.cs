@@ -72,8 +72,7 @@ public static class TerrainTutorialPreparer
 		int splatWidth = width + 1;
 		int splatDepth = depth + 1;
 		int splatNodes = splatWidth * splatDepth;
-		int defaultGround = target.Textures.Count > 0 ? target.Textures[0].SwatchIndex : 0;
-		int defaultCliff = target.Textures.Count > 1 ? target.Textures[1].SwatchIndex : defaultGround;
+		(int defaultGround, int defaultCliff) = TerrainHiddenDataFileCleaner.ResolveDefaultSwatchIndices(target);
 		WriteSplatFiles(startMapFolder, MapTerrainFiles.SplatPrefix, splatWidth, splatDepth, defaultGround, splatNodes);
 		WriteSplatFiles(startMapFolder, MapTerrainFiles.CliffSplatPrefix, splatWidth, splatDepth, defaultCliff, splatNodes);
 

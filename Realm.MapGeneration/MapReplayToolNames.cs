@@ -24,6 +24,8 @@ public static class MapReplayToolNames
 		TextureFloodFill,
 		TerrainHeight,
 		TerrainHeightFloodFill,
+		TerrainRaise,
+		TerrainLower,
 		WaterFloodFill
 	};
 

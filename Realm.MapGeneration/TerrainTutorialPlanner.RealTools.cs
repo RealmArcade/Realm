@@ -105,11 +105,12 @@ public static partial class TerrainTutorialPlanner
 					float southWest = Heights[southWestVertex];
 					float southEast = Heights[southEastVertex];
 					float minimumCorner = MathF.Min(MathF.Min(northWest, northEast), MathF.Min(southWest, southEast));
+					float maximumCorner = MathF.Max(MathF.Max(northWest, northEast), MathF.Max(southWest, southEast));
 					bool fixedMismatch = (Fixed[northWestVertex] && MathF.Abs(TargetHeights[northWestVertex] - level) > Margin)
 					                     || (Fixed[northEastVertex] && MathF.Abs(TargetHeights[northEastVertex] - level) > Margin)
 					                     || (Fixed[southWestVertex] && MathF.Abs(TargetHeights[southWestVertex] - level) > Margin)
 					                     || (Fixed[southEastVertex] && MathF.Abs(TargetHeights[southEastVertex] - level) > Margin);
-					if (minimumCorner < threshold || fixedMismatch)
+					if (minimumCorner < threshold || maximumCorner > level + Margin || fixedMismatch)
 					{
 						BadCell[z * Width + x] = true;
 						rowSum++;
@@ -978,9 +979,12 @@ public static partial class TerrainTutorialPlanner
 		var used = new bool[routeEdits.Count];
 		CursorState workingCursor = CloneCursor(context.Cursor);
 		TimelineSimulation workingTimeline = context.Timeline;
+		float workingCursorX = workingCursor.HasState ? workingCursor.WorldX : 0f;
+		float workingCursorZ = workingCursor.HasState ? workingCursor.WorldZ : 0f;
 		for (int step = 0; step < routeEdits.Count; step++)
 		{
 			int bestIndex = -1;
+			double bestDistance = double.MaxValue;
 			double bestCost = double.MaxValue;
 			TimelineSimulation bestTimeline = workingTimeline;
 			for (int index = 0; index < routeEdits.Count; index++)
@@ -991,8 +995,14 @@ public static partial class TerrainTutorialPlanner
 				}
 
 				double cost = EstimateActionCostSeconds(context, workingCursor, workingTimeline, routeEdits[index], out TimelineSimulation candidateTimeline, out _);
-				if (cost < bestCost - 0.0001)
+				float deltaX = routeEdits[index].WorldX - workingCursorX;
+				float deltaZ = routeEdits[index].WorldZ - workingCursorZ;
+				double distance = deltaX * deltaX + deltaZ * deltaZ * 0.67f;
+				if (bestIndex < 0
+				    || distance < bestDistance - 0.0001
+				    || (Math.Abs(distance - bestDistance) <= 0.0001 && cost < bestCost - 0.0001))
 				{
+					bestDistance = distance;
 					bestCost = cost;
 					bestIndex = index;
 					bestTimeline = candidateTimeline;
@@ -1002,6 +1012,8 @@ public static partial class TerrainTutorialPlanner
 			used[bestIndex] = true;
 			result.Add(plans[bestIndex]);
 			UpdateCursor(workingCursor, routeEdits[bestIndex]);
+			workingCursorX = workingCursor.HasState ? workingCursor.WorldX : 0f;
+			workingCursorZ = workingCursor.HasState ? workingCursor.WorldZ : 0f;
 			workingTimeline = bestTimeline;
 		}
 
@@ -1157,8 +1169,10 @@ public static partial class TerrainTutorialPlanner
 			}
 		}
 
-		int chosenGroundSwatch = SelectHeightBlockTexture(impactedGround, simulatedGround, context.TargetGround, localConfig.GroundSwatchIndex, out bool applyGroundTexture);
-		int chosenCliffSwatch = SelectHeightBlockTexture(impactedCliff, simulatedCliff, context.TargetCliff, localConfig.CliffSwatchIndex, out bool applyCliffTexture);
+		int chosenGroundSwatch = SelectHeightBlockTexture(context, PaintChannel.Ground, impactedGround, simulatedGround, context.TargetGround, localConfig.GroundSwatchIndex, out bool applyGroundTexture);
+		int chosenCliffSwatch = SelectHeightBlockTexture(context, PaintChannel.Cliff, impactedCliff, simulatedCliff, context.TargetCliff, localConfig.CliffSwatchIndex, out bool applyCliffTexture);
+		applyGroundTexture = applyGroundTexture && context.ShouldUseHeightTextureWrites(PaintChannel.Ground);
+		applyCliffTexture = applyCliffTexture && context.ShouldUseHeightTextureWrites(PaintChannel.Cliff);
 		if (applyGroundTexture || applyCliffTexture)
 		{
 			for (int cellIndex = 0; cellIndex < changedCells.Count; cellIndex++)
@@ -1173,7 +1187,11 @@ public static partial class TerrainTutorialPlanner
 						int row = vertexZ * stride;
 						for (int vertexX = cellX; vertexX <= cellX + 1; vertexX++)
 						{
-							simulatedGround[row + vertexX] = chosenGroundSwatch;
+							int vertex = row + vertexX;
+							if (context.IsTextureVertexVisible(PaintChannel.Ground, vertex))
+							{
+								simulatedGround[vertex] = chosenGroundSwatch;
+							}
 						}
 					}
 				}
@@ -1185,7 +1203,11 @@ public static partial class TerrainTutorialPlanner
 						int row = vertexZ * stride;
 						for (int vertexX = Math.Max(0, cellX - 1); vertexX <= Math.Min(context.Width, cellX + 2); vertexX++)
 						{
-							simulatedCliff[row + vertexX] = chosenCliffSwatch;
+							int vertex = row + vertexX;
+							if (context.IsTextureVertexVisible(PaintChannel.Cliff, vertex))
+							{
+								simulatedCliff[vertex] = chosenCliffSwatch;
+							}
 						}
 					}
 				}
@@ -1317,17 +1339,23 @@ public static partial class TerrainTutorialPlanner
 		}
 
 		int chosenGroundSwatch = SelectHeightBlockTexture(
+			context,
+			PaintChannel.Ground,
 			groundImpactedVertices,
 			context.CurrentGround,
 			context.TargetGround,
 			context.Timeline.Config.GroundSwatchIndex,
 			out bool applyGroundTexture);
 		int chosenCliffSwatch = SelectHeightBlockTexture(
+			context,
+			PaintChannel.Cliff,
 			cliffImpactedVertices,
 			context.CurrentCliff,
 			context.TargetCliff,
 			context.Timeline.Config.CliffSwatchIndex,
 			out bool applyCliffTexture);
+		applyGroundTexture = applyGroundTexture && context.ShouldUseHeightTextureWrites(PaintChannel.Ground);
+		applyCliffTexture = applyCliffTexture && context.ShouldUseHeightTextureWrites(PaintChannel.Cliff);
 		if (applyGroundTexture)
 		{
 			groundSwatchIndex = chosenGroundSwatch;
@@ -1362,6 +1390,8 @@ public static partial class TerrainTutorialPlanner
 	}
 
 	private static int SelectHeightBlockTexture(
+		BuildContext context,
+		PaintChannel channel,
 		IReadOnlyCollection<int> impactedVertices,
 		int[] currentMaterials,
 		int[] targetMaterials,
@@ -1378,12 +1408,22 @@ public static partial class TerrainTutorialPlanner
 		int currentMatchCount = 0;
 		foreach (int vertex in impactedVertices)
 		{
+			if (!context.IsTextureVertexVisible(channel, vertex))
+			{
+				continue;
+			}
+
 			int targetSwatch = targetMaterials[vertex];
 			IncrementCount(targetCounts, targetSwatch);
 			if (currentMaterials[vertex] == targetSwatch)
 			{
 				currentMatchCount++;
 			}
+		}
+
+		if (targetCounts.Count == 0)
+		{
+			return fallbackSwatch;
 		}
 
 		int bestSwatch = fallbackSwatch;
@@ -1436,7 +1476,11 @@ public static partial class TerrainTutorialPlanner
 						continue;
 					}
 
-					currentMaterials[vertexZ * stride + vertexX] = swatchIndex;
+					int vertex = vertexZ * stride + vertexX;
+					if (context.IsTextureVertexVisible(channel, vertex))
+					{
+						currentMaterials[vertex] = swatchIndex;
+					}
 				}
 			}
 		}
@@ -1560,6 +1604,35 @@ public static partial class TerrainTutorialPlanner
 						tickCount = 1;
 					}
 
+					int cliffMinimumX = Math.Max(0, vertexX - 2);
+					int cliffMaximumX = Math.Min(context.Width - 1, vertexX + 1);
+					int cliffMinimumZ = Math.Max(0, vertexZ - 2);
+					int cliffMaximumZ = Math.Min(context.Depth - 1, vertexZ + 1);
+					bool hasCliffBounds = cliffMinimumX <= cliffMaximumX && cliffMinimumZ <= cliffMaximumZ;
+					bool writeCliff = hasCliffBounds && context.ShouldUseHeightTextureWrites(PaintChannel.Cliff);
+					int activeCliffSwatch = context.Timeline.Config.CliffSwatchIndex;
+					if (writeCliff)
+					{
+						var impactedCliff = new List<int>();
+						for (int cliffZ = cliffMinimumZ; cliffZ <= cliffMaximumZ; cliffZ++)
+						{
+							int row = cliffZ * stride;
+							for (int cliffX = cliffMinimumX; cliffX <= cliffMaximumX; cliffX++)
+							{
+								impactedCliff.Add(row + cliffX);
+							}
+						}
+
+						activeCliffSwatch = SelectHeightBlockTexture(
+							context,
+							PaintChannel.Cliff,
+							impactedCliff,
+							context.CurrentCliff,
+							context.TargetCliff,
+							activeCliffSwatch,
+							out writeCliff);
+					}
+
 					int appliedTickCount = 0;
 					for (int tick = 0; tick < tickCount; tick++)
 					{
@@ -1573,27 +1646,26 @@ public static partial class TerrainTutorialPlanner
 						}
 
 						context.CurrentHeights[vertexIndex] = newHeight;
-						int activeCliffSwatch = context.Timeline.Config.CliffSwatchIndex;
-						int cliffMinimumX = Math.Max(0, vertexX - 2);
-						int cliffMaximumX = Math.Min(context.Width - 1, vertexX + 1);
-						int cliffMinimumZ = Math.Max(0, vertexZ - 2);
-						int cliffMaximumZ = Math.Min(context.Depth - 1, vertexZ + 1);
-						if (cliffMinimumX <= cliffMaximumX && cliffMinimumZ <= cliffMaximumZ)
+						if (writeCliff)
 						{
 							for (int cliffZ = cliffMinimumZ; cliffZ <= cliffMaximumZ; cliffZ++)
 							{
 								int row = cliffZ * stride;
 								for (int cliffX = cliffMinimumX; cliffX <= cliffMaximumX; cliffX++)
 								{
-									context.CurrentCliff[row + cliffX] = activeCliffSwatch;
+									int cliffVertex = row + cliffX;
+									if (context.IsTextureVertexVisible(PaintChannel.Cliff, cliffVertex))
+									{
+										context.CurrentCliff[cliffVertex] = activeCliffSwatch;
+									}
 								}
 							}
 						}
 
-						int minimumNodeX = Math.Min(cliffMinimumX <= cliffMaximumX ? cliffMinimumX : vertexX, vertexX);
-						int maximumNodeX = Math.Max(cliffMinimumX <= cliffMaximumX ? cliffMaximumX : vertexX, vertexX);
-						int minimumNodeZ = Math.Min(cliffMinimumZ <= cliffMaximumZ ? cliffMinimumZ : vertexZ, vertexZ);
-						int maximumNodeZ = Math.Max(cliffMinimumZ <= cliffMaximumZ ? cliffMaximumZ : vertexZ, vertexZ);
+						int minimumNodeX = Math.Min(hasCliffBounds ? cliffMinimumX : vertexX, vertexX);
+						int maximumNodeX = Math.Max(hasCliffBounds ? cliffMaximumX : vertexX, vertexX);
+						int minimumNodeZ = Math.Min(hasCliffBounds ? cliffMinimumZ : vertexZ, vertexZ);
+						int maximumNodeZ = Math.Max(hasCliffBounds ? cliffMaximumZ : vertexZ, vertexZ);
 						TerrainTutorialPatch patch = BuildNodePatch(
 							context,
 							minimumNodeX,
@@ -1602,7 +1674,7 @@ public static partial class TerrainTutorialPlanner
 							maximumNodeZ,
 							includeHeights: true,
 							includeGround: false,
-							includeCliff: cliffMinimumX <= cliffMaximumX && cliffMinimumZ <= cliffMaximumZ);
+							includeCliff: writeCliff);
 						string dragPhase = tickCount == 1
 							? "start"
 							: appliedTickCount == 0
@@ -2122,6 +2194,7 @@ public static partial class TerrainTutorialPlanner
 			component.Clear();
 			queue.Enqueue(start);
 			int currentMatchCount = 0;
+			int visibleVertexCount = 0;
 			var targetCounts = new Dictionary<int, int>();
 			int clickNodeX = -1;
 			int clickNodeZ = -1;
@@ -2133,12 +2206,17 @@ public static partial class TerrainTutorialPlanner
 				component.Add(vertex);
 				int vertexX = vertex % stride;
 				int vertexZ = vertex / stride;
-				if (currentMaterials[vertex] == targetMaterials[vertex])
+				if (context.IsTextureVertexVisible(channel, vertex))
 				{
-					currentMatchCount++;
+					visibleVertexCount++;
+					if (currentMaterials[vertex] == targetMaterials[vertex])
+					{
+						currentMatchCount++;
+					}
+
+					IncrementCount(targetCounts, targetMaterials[vertex]);
 				}
 
-				IncrementCount(targetCounts, targetMaterials[vertex]);
 				if (clickNodeX < 0 && TryFindFloodFillClickNode(context, channel, vertexX, vertexZ, out float gridX, out float gridZ))
 				{
 					clickNodeX = vertexX;
@@ -2173,7 +2251,7 @@ public static partial class TerrainTutorialPlanner
 				}
 			}
 
-			if (component.Count < 16 || clickNodeX < 0)
+			if (visibleVertexCount < 16 || clickNodeX < 0)
 			{
 				continue;
 			}
@@ -2401,7 +2479,10 @@ public static partial class TerrainTutorialPlanner
 		var candidateSwatches = new SortedSet<int>();
 		for (int vertex = 0; vertex < context.VertexCount; vertex++)
 		{
-			candidateSwatches.Add(targetMaterials[vertex]);
+			if (context.IsTextureVertexVisible(channel, vertex))
+			{
+				candidateSwatches.Add(targetMaterials[vertex]);
+			}
 		}
 
 		if (context.AllowPaintTexture)
@@ -2520,6 +2601,7 @@ public static partial class TerrainTutorialPlanner
 			float clickGridX = 0f;
 			float clickGridZ = 0f;
 			bool hasClickNode = false;
+			bool hasVisibleVertex = false;
 			int minimumX = int.MaxValue;
 			int minimumZ = int.MaxValue;
 			int maximumX = int.MinValue;
@@ -2530,6 +2612,11 @@ public static partial class TerrainTutorialPlanner
 				component.Add(vertex);
 				int vertexX = vertex % stride;
 				int vertexZ = vertex / stride;
+				if (context.IsTextureVertexVisible(channel, vertex))
+				{
+					hasVisibleVertex = true;
+				}
+
 				minimumX = Math.Min(minimumX, vertexX);
 				minimumZ = Math.Min(minimumZ, vertexZ);
 				maximumX = Math.Max(maximumX, vertexX);
@@ -2565,6 +2652,11 @@ public static partial class TerrainTutorialPlanner
 					visited[neighbor] = true;
 					queue.Enqueue(neighbor);
 				}
+			}
+
+			if (!hasVisibleVertex)
+			{
+				continue;
 			}
 
 			if (!hasClickNode)
@@ -2621,6 +2713,7 @@ public static partial class TerrainTutorialPlanner
 		public int BucketIndex;
 		public int PositionInBucket;
 		public double Cost;
+		public double DistanceSquared;
 		public TimelineSimulation TimelineAfter;
 		public ActionCostBreakdown Breakdown;
 	}
@@ -2663,6 +2756,7 @@ public static partial class TerrainTutorialPlanner
 			Cost = double.MaxValue,
 			TimelineAfter = timeline
 		};
+		double bestDistance = double.MaxValue;
 		int bestSequence = int.MaxValue;
 		for (int bucketIndex = 0; bucketIndex < buckets.Count; bucketIndex++)
 		{
@@ -2698,16 +2792,22 @@ public static partial class TerrainTutorialPlanner
 				nearest.CostEdit,
 				out TimelineSimulation timelineAfter,
 				out ActionCostBreakdown breakdown);
+			double distanceSquared = nearestDistance;
 			double cost = breakdown.TotalSeconds;
 			int sequence = nearest.CostEdit.Sequence;
-			if (cost < best.Cost - 0.0001 || (Math.Abs(cost - best.Cost) <= 0.0001 && sequence < bestSequence))
+			if (best.CandidateIndex < 0
+			    || distanceSquared < bestDistance - 0.0001
+			    || (Math.Abs(distanceSquared - bestDistance) <= 0.0001
+			        && (cost < best.Cost - 0.0001 || (Math.Abs(cost - best.Cost) <= 0.0001 && sequence < bestSequence))))
 			{
 				best.CandidateIndex = nearestCandidateIndex;
 				best.BucketIndex = bucketIndex;
 				best.PositionInBucket = nearestPosition;
 				best.Cost = cost;
+				best.DistanceSquared = distanceSquared;
 				best.TimelineAfter = timelineAfter;
 				best.Breakdown = breakdown;
+				bestDistance = distanceSquared;
 				bestSequence = sequence;
 			}
 		}
@@ -3075,6 +3175,7 @@ public static partial class TerrainTutorialPlanner
 
 			int swatch = targetMaterials[start];
 			var component = new TextureComponent { Swatch = swatch };
+			bool hasVisibleVertex = false;
 			visited[start] = true;
 			queue.Clear();
 			queue.Enqueue(start);
@@ -3082,9 +3183,13 @@ public static partial class TerrainTutorialPlanner
 			{
 				int vertex = queue.Dequeue();
 				component.Vertices.Add(vertex);
-				if (currentMaterials[vertex] != swatch)
+				if (context.IsTextureVertexVisible(channel, vertex))
 				{
-					component.HasMismatch = true;
+					hasVisibleVertex = true;
+					if (currentMaterials[vertex] != swatch)
+					{
+						component.HasMismatch = true;
+					}
 				}
 
 				int vertexX = vertex % stride;
@@ -3130,7 +3235,7 @@ public static partial class TerrainTutorialPlanner
 				}
 			}
 
-			if (component.HasMismatch)
+			if (hasVisibleVertex && component.HasMismatch)
 			{
 				component.Vertices.Sort((first, second) =>
 				{

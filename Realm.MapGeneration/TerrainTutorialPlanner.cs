@@ -431,8 +431,7 @@ public static partial class TerrainTutorialPlanner
 			Depth = target.Depth;
 			Stride = Width + 1;
 			VertexCount = Stride * (Depth + 1);
-			DefaultGround = target.Textures.Count > 0 ? target.Textures[0].SwatchIndex : 0;
-			DefaultCliff = target.Textures.Count > 1 ? target.Textures[1].SwatchIndex : DefaultGround;
+			(DefaultGround, DefaultCliff) = TerrainHiddenDataFileCleaner.ResolveDefaultSwatchIndices(target);
 			ActionDuration = actionDuration;
 			PlaybackSpeed = playbackSpeed;
 			TargetHeights = FitFloatArray(target.VertexHeights, VertexCount, 0f);
@@ -493,6 +492,54 @@ public static partial class TerrainTutorialPlanner
 					LastConfigAdjustmentTime = double.NegativeInfinity
 				};
 			}
+		}
+
+		public bool IsTextureVertexVisible(PaintChannel channel, int vertex)
+		{
+			if (vertex < 0 || vertex >= VertexCount)
+			{
+				return true;
+			}
+
+			bool[] visibility = channel == PaintChannel.Ground ? Target.GroundVertexVisible : Target.CliffVertexVisible;
+			return vertex >= visibility.Length || visibility[vertex];
+		}
+
+		public bool ChannelTargetIsUniform(PaintChannel channel)
+		{
+			int[] targetMaterials = channel == PaintChannel.Ground ? TargetGround : TargetCliff;
+			int firstSwatch = int.MinValue;
+			bool hasVisibleVertex = false;
+			for (int vertex = 0; vertex < VertexCount; vertex++)
+			{
+				if (!IsTextureVertexVisible(channel, vertex))
+				{
+					continue;
+				}
+
+				int swatch = targetMaterials[vertex];
+				if (!hasVisibleVertex)
+				{
+					firstSwatch = swatch;
+					hasVisibleVertex = true;
+				}
+				else if (swatch != firstSwatch)
+				{
+					return false;
+				}
+			}
+
+			return hasVisibleVertex;
+		}
+
+		public bool ShouldUseHeightTextureWrites(PaintChannel channel)
+		{
+			if (channel != PaintChannel.Ground && channel != PaintChannel.Cliff)
+			{
+				return false;
+			}
+
+			return !ChannelTargetIsUniform(channel);
 		}
 	}
 
@@ -665,12 +712,14 @@ public static partial class TerrainTutorialPlanner
 		context.CliffMatchCount = 0;
 		for (int vertex = 0; vertex < context.VertexCount; vertex++)
 		{
-			if (context.CurrentGround[vertex] == context.TargetGround[vertex])
+			if (context.IsTextureVertexVisible(PaintChannel.Ground, vertex)
+			    && context.CurrentGround[vertex] == context.TargetGround[vertex])
 			{
 				context.GroundMatchCount++;
 			}
 
-			if (context.CurrentCliff[vertex] == context.TargetCliff[vertex])
+			if (context.IsTextureVertexVisible(PaintChannel.Cliff, vertex)
+			    && context.CurrentCliff[vertex] == context.TargetCliff[vertex])
 			{
 				context.CliffMatchCount++;
 			}
@@ -682,12 +731,14 @@ public static partial class TerrainTutorialPlanner
 		context.CliffMatchCount = 0;
 		for (int vertex = 0; vertex < context.VertexCount; vertex++)
 		{
-			if (context.CurrentGround[vertex] == context.TargetGround[vertex])
+			if (context.IsTextureVertexVisible(PaintChannel.Ground, vertex)
+			    && context.CurrentGround[vertex] == context.TargetGround[vertex])
 			{
 				context.GroundMatchCount++;
 			}
 
-			if (context.CurrentCliff[vertex] == context.TargetCliff[vertex])
+			if (context.IsTextureVertexVisible(PaintChannel.Cliff, vertex)
+			    && context.CurrentCliff[vertex] == context.TargetCliff[vertex])
 			{
 				context.CliffMatchCount++;
 			}

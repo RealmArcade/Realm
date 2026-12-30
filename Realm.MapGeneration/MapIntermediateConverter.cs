@@ -21,6 +21,7 @@ public static class MapIntermediateConverter
 		}
 
 		MapFolderTerrain intermediate = MapQuantizer.QuantizeMap(source);
+		TerrainHiddenDataFileCleaner.CanonicalizeHiddenSplatData(intermediate);
 		int cellCount = intermediate.Width * intermediate.Depth;
 		if (intermediate.PathingCodes.Length != cellCount)
 		{
@@ -28,6 +29,9 @@ public static class MapIntermediateConverter
 		}
 
 		Array.Fill(intermediate.PathingCodes, (byte)BlankPathingCode);
+		intermediate.WaterModes = new byte[cellCount];
+		intermediate.WaterProfileIndices = new byte[cellCount];
+		intermediate.WaterSurfaceHeights = new float[cellCount];
 		intermediate.Props.Clear();
 		return intermediate;
 	}
@@ -69,8 +73,7 @@ public static class MapIntermediateConverter
 		int depth = target.Depth;
 		int vertexCount = (width + 1) * (depth + 1);
 		int cellCount = width * depth;
-		int defaultGround = target.Textures.Count > 0 ? target.Textures[0].SwatchIndex : 0;
-		int defaultCliff = target.Textures.Count > 1 ? target.Textures[1].SwatchIndex : defaultGround;
+		(int defaultGround, int defaultCliff) = TerrainHiddenDataFileCleaner.ResolveDefaultSwatchIndices(target);
 		var blank = new MapFolderTerrain
 		{
 			Width = width,

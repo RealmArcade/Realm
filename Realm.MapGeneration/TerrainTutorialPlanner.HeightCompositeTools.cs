@@ -301,6 +301,11 @@ public static partial class TerrainTutorialPlanner
 
 	private static TextureBorderFloodPlan? FindBestTextureBorderFloodPlan(BuildContext context, PaintChannel channel)
 	{
+		if (context.ChannelTargetIsUniform(channel))
+		{
+			return null;
+		}
+
 		int width = context.Width;
 		int depth = context.Depth;
 		int stride = context.Stride;
@@ -322,7 +327,7 @@ public static partial class TerrainTutorialPlanner
 			int targetSwatch = targetMaterials[seed];
 			int interiorSwatch = currentMaterials[seed];
 			visited[seed] = true;
-			if (targetSwatch == interiorSwatch)
+			if (!context.IsTextureVertexVisible(channel, seed) || targetSwatch == interiorSwatch)
 			{
 				continue;
 			}
@@ -920,6 +925,17 @@ public static partial class TerrainTutorialPlanner
 			return false;
 		}
 
+		int startVertex = startZ * context.Stride + startX;
+		int endVertex = endZ * context.Stride + endX;
+		float startTargetHeight = context.TargetHeights[startVertex];
+		float endTargetHeight = context.TargetHeights[endVertex];
+		if (MathF.Abs(startTargetHeight - endTargetHeight) < 0.5f)
+		{
+			return false;
+		}
+
+		float targetProfileError = 0f;
+		float targetProfileMaxError = 0f;
 		var temporary = new List<RampVertexChange>();
 		int minimumX = int.MaxValue;
 		int minimumZ = int.MaxValue;
@@ -963,6 +979,9 @@ public static partial class TerrainTutorialPlanner
 					continue;
 				}
 
+				float targetProfileDeviation = MathF.Abs(context.TargetHeights[vertex] - (startTargetHeight + (endTargetHeight - startTargetHeight) * interpolation));
+				targetProfileError += targetProfileDeviation;
+				targetProfileMaxError = MathF.Max(targetProfileMaxError, targetProfileDeviation);
 				temporary.Add(new RampVertexChange(vertex, newHeight));
 				minimumX = Math.Min(minimumX, gridX);
 				minimumZ = Math.Min(minimumZ, gridZ);
@@ -971,22 +990,31 @@ public static partial class TerrainTutorialPlanner
 			}
 		}
 
-		if (temporary.Count < 4)
+		if (temporary.Count < 4 || targetProfileError > temporary.Count * 0.2f || targetProfileMaxError > 0.5f)
 		{
 			return false;
 		}
 
+		bool writeGroundTexture = context.ShouldUseHeightTextureWrites(PaintChannel.Ground);
+		bool writeCliffTexture = context.ShouldUseHeightTextureWrites(PaintChannel.Cliff);
 		var groundCounts = new Dictionary<int, int>();
 		var cliffCounts = new Dictionary<int, int>();
 		for (int index = 0; index < temporary.Count; index++)
 		{
 			int vertex = temporary[index].Vertex;
-			IncrementCount(groundCounts, context.TargetGround[vertex]);
-			IncrementCount(cliffCounts, context.TargetCliff[vertex]);
+			if (writeGroundTexture && context.IsTextureVertexVisible(PaintChannel.Ground, vertex))
+			{
+				IncrementCount(groundCounts, context.TargetGround[vertex]);
+			}
+
+			if (writeCliffTexture && context.IsTextureVertexVisible(PaintChannel.Cliff, vertex))
+			{
+				IncrementCount(cliffCounts, context.TargetCliff[vertex]);
+			}
 		}
 
-		groundSwatch = SelectMostCommon(groundCounts);
-		cliffSwatch = SelectMostCommon(cliffCounts);
+		groundSwatch = writeGroundTexture && groundCounts.Count > 0 ? SelectMostCommon(groundCounts) : context.Timeline.Config.GroundSwatchIndex;
+		cliffSwatch = writeCliffTexture && cliffCounts.Count > 0 ? SelectMostCommon(cliffCounts) : context.Timeline.Config.CliffSwatchIndex;
 		double oldHeightError = 0.0;
 		double newHeightError = 0.0;
 		int fixedCount = 0;
@@ -1020,10 +1048,17 @@ public static partial class TerrainTutorialPlanner
 		for (int index = 0; index < temporary.Count; index++)
 		{
 			int vertex = temporary[index].Vertex;
-			if (context.CurrentGround[vertex] != context.TargetGround[vertex]) oldGroundMismatch++;
-			if (groundSwatch != context.TargetGround[vertex]) newGroundMismatch++;
-			if (context.CurrentCliff[vertex] != context.TargetCliff[vertex]) oldCliffMismatch++;
-			if (cliffSwatch != context.TargetCliff[vertex]) newCliffMismatch++;
+			if (writeGroundTexture && context.IsTextureVertexVisible(PaintChannel.Ground, vertex))
+			{
+				if (context.CurrentGround[vertex] != context.TargetGround[vertex]) oldGroundMismatch++;
+				if (groundSwatch != context.TargetGround[vertex]) newGroundMismatch++;
+			}
+
+			if (writeCliffTexture && context.IsTextureVertexVisible(PaintChannel.Cliff, vertex))
+			{
+				if (context.CurrentCliff[vertex] != context.TargetCliff[vertex]) oldCliffMismatch++;
+				if (cliffSwatch != context.TargetCliff[vertex]) newCliffMismatch++;
+			}
 		}
 
 		if (newGroundMismatch + newCliffMismatch > oldGroundMismatch + oldCliffMismatch + Math.Max(4, fixedCount / 2))
@@ -1079,6 +1114,15 @@ public static partial class TerrainTutorialPlanner
 		float endWorldZ = (endZ - context.Depth * 0.5f) * QuadSize;
 		float startWorldY = SampleCurrentHeight(context, startWorldX, startWorldZ);
 		float endWorldY = SampleCurrentHeight(context, endWorldX, endWorldZ);
+		bool writeGroundTexture = context.ShouldUseHeightTextureWrites(PaintChannel.Ground);
+		bool writeCliffTexture = context.ShouldUseHeightTextureWrites(PaintChannel.Cliff);
+		PaintChannel toolChannel = writeGroundTexture && writeCliffTexture
+			? PaintChannel.Both
+			: writeGroundTexture
+				? PaintChannel.Ground
+				: writeCliffTexture
+					? PaintChannel.Cliff
+					: PaintChannel.None;
 		int minimumX = int.MaxValue;
 		int minimumZ = int.MaxValue;
 		int maximumX = int.MinValue;
@@ -1087,8 +1131,16 @@ public static partial class TerrainTutorialPlanner
 		{
 			int vertex = changes[index].Vertex;
 			context.CurrentHeights[vertex] = changes[index].Height;
-			context.CurrentGround[vertex] = groundSwatch;
-			context.CurrentCliff[vertex] = cliffSwatch;
+			if (writeGroundTexture && context.IsTextureVertexVisible(PaintChannel.Ground, vertex))
+			{
+				context.CurrentGround[vertex] = groundSwatch;
+			}
+
+			if (writeCliffTexture && context.IsTextureVertexVisible(PaintChannel.Cliff, vertex))
+			{
+				context.CurrentCliff[vertex] = cliffSwatch;
+			}
+
 			int vertexX = vertex % context.Stride;
 			int vertexZ = vertex / context.Stride;
 			minimumX = Math.Min(minimumX, vertexX);
@@ -1104,8 +1156,8 @@ public static partial class TerrainTutorialPlanner
 			maximumX,
 			maximumZ,
 			includeHeights: true,
-			includeGround: true,
-			includeCliff: true);
+			includeGround: writeGroundTexture,
+			includeCliff: writeCliffTexture);
 		for (int clickIndex = 0; clickIndex < 2; clickIndex++)
 		{
 			float worldX = clickIndex == 0 ? startWorldX : endWorldX;
@@ -1121,7 +1173,7 @@ public static partial class TerrainTutorialPlanner
 				BrushRadius = brushRadius,
 				BrushStrength = 1f,
 				Square = false,
-				Channel = PaintChannel.Both,
+				Channel = toolChannel,
 				GroundSwatchIndex = groundSwatch,
 				CliffSwatchIndex = cliffSwatch,
 				MaterialSwatch = groundSwatch,
@@ -1146,7 +1198,7 @@ public static partial class TerrainTutorialPlanner
 					GroundSwatchIndex = groundSwatch,
 					CliffSwatchIndex = cliffSwatch,
 					WaterProfileIndex = -1,
-					PaintChannel = "Both",
+					PaintChannel = PaintChannelName(toolChannel),
 					BlockMode = false,
 					BlockLevelHeight = 2f,
 					BrushRadius = brushRadius,
@@ -1582,18 +1634,28 @@ public static partial class TerrainTutorialPlanner
 		float[] simulatedHeights = (float[])context.CurrentHeights.Clone();
 		int[] simulatedCliff = (int[])context.CurrentCliff.Clone();
 		float plateauHeight = targetLevel;
+		bool writeCliffTexture = context.ShouldUseHeightTextureWrites(PaintChannel.Cliff);
 		var cliffCounts = new Dictionary<int, int>();
-		for (int index = 0; index < component.Count; index++)
+		if (writeCliffTexture)
 		{
-			IncrementCount(cliffCounts, context.TargetCliff[component[index]]);
+			for (int index = 0; index < component.Count; index++)
+			{
+				int vertex = component[index];
+				if (context.IsTextureVertexVisible(PaintChannel.Cliff, vertex))
+				{
+					IncrementCount(cliffCounts, context.TargetCliff[vertex]);
+				}
+			}
 		}
 
-		int cliffSwatch = SelectMostCommon(cliffCounts);
+		int cliffSwatch = writeCliffTexture && cliffCounts.Count > 0
+			? SelectMostCommon(cliffCounts)
+			: context.Timeline.Config.CliffSwatchIndex;
 		for (int positionIndex = 0; positionIndex < positions.Count; positionIndex++)
 		{
 			for (int tick = 0; tick < ticksPerPosition; tick++)
 			{
-				ApplyPlateauTick(context, simulatedHeights, simulatedCliff, positions[positionIndex].X, positions[positionIndex].Z, brushRadius, plateauHeight, cliffSwatch);
+				ApplyPlateauTick(context, simulatedHeights, simulatedCliff, positions[positionIndex].X, positions[positionIndex].Z, brushRadius, plateauHeight, cliffSwatch, writeCliffTexture);
 			}
 		}
 
@@ -1663,7 +1725,7 @@ public static partial class TerrainTutorialPlanner
 				float worldX = (positions[positionIndex].X - width * 0.5f) * QuadSize;
 				float worldZ = (positions[positionIndex].Z - depth * 0.5f) * QuadSize;
 				float worldY = SampleCurrentHeight(context, worldX, worldZ);
-				ApplyPlateauTick(context, context.CurrentHeights, context.CurrentCliff, positions[positionIndex].X, positions[positionIndex].Z, brushRadius, plateauHeight, cliffSwatch);
+				ApplyPlateauTick(context, context.CurrentHeights, context.CurrentCliff, positions[positionIndex].X, positions[positionIndex].Z, brushRadius, plateauHeight, cliffSwatch, writeCliffTexture);
 				int radiusCells = Math.Max(1, (int)MathF.Ceiling(brushRadius / QuadSize));
 				int patchMinimumX = Math.Max(0, positions[positionIndex].X - radiusCells - 2);
 				int patchMaximumX = Math.Min(width, positions[positionIndex].X + radiusCells + 1);
@@ -1677,7 +1739,7 @@ public static partial class TerrainTutorialPlanner
 					patchMaximumZ,
 					includeHeights: true,
 					includeGround: false,
-					includeCliff: true);
+					includeCliff: writeCliffTexture);
 				var edit = new PlannedEdit
 				{
 					Kind = EditKind.HeightExact,
@@ -1715,7 +1777,8 @@ public static partial class TerrainTutorialPlanner
 		int centerVertexZ,
 		float radius,
 		float targetHeight,
-		int cliffSwatch)
+		int cliffSwatch,
+		bool writeCliffTexture)
 	{
 		float centerWorldX = (centerVertexX - context.Width * 0.5f) * QuadSize;
 		float centerWorldZ = (centerVertexZ - context.Depth * 0.5f) * QuadSize;
@@ -1747,6 +1810,11 @@ public static partial class TerrainTutorialPlanner
 				}
 
 				heights[vertex] = newHeight;
+				if (!writeCliffTexture)
+				{
+					continue;
+				}
+
 				int cliffMinimumX = Math.Max(0, vertexX - 2);
 				int cliffMaximumX = Math.Min(context.Width - 1, vertexX + 1);
 				int cliffMinimumZ = Math.Max(0, vertexZ - 2);
@@ -1756,7 +1824,11 @@ public static partial class TerrainTutorialPlanner
 					int cliffRow = cliffZ * context.Stride;
 					for (int cliffX = cliffMinimumX; cliffX <= cliffMaximumX; cliffX++)
 					{
-						cliff[cliffRow + cliffX] = cliffSwatch;
+						int cliffVertex = cliffRow + cliffX;
+						if (context.IsTextureVertexVisible(PaintChannel.Cliff, cliffVertex))
+						{
+							cliff[cliffVertex] = cliffSwatch;
+						}
 					}
 				}
 			}

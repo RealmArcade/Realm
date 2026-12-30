@@ -76,6 +76,94 @@ public static class TerrainHiddenDataFileCleaner
 		return (groundIndex, groundIndex);
 	}
 
+	public static (int Ground, int Cliff) ResolveDefaultSwatchIndices(MapFolderTerrain terrain)
+	{
+		if (terrain == null)
+		{
+			throw new ArgumentNullException(nameof(terrain));
+		}
+
+		if (!string.IsNullOrWhiteSpace(terrain.FolderPath)
+		    && Directory.Exists(terrain.FolderPath)
+		    && File.Exists(Path.Combine(terrain.FolderPath, "metadata.json")))
+		{
+			return ResolveDefaultSwatchIndices(terrain.FolderPath);
+		}
+
+		var swatchIndices = new SortedSet<int>();
+		foreach (MapTextureSource texture in terrain.Textures)
+		{
+			if (texture.SwatchIndex >= 0)
+			{
+				swatchIndices.Add(texture.SwatchIndex);
+			}
+		}
+
+		if (swatchIndices.Count == 0)
+		{
+			return (FallbackGroundTextureIndex, FallbackCliffTextureIndex);
+		}
+
+		int groundIndex = 0;
+		int cliffIndex = 0;
+		int swatchPosition = 0;
+		foreach (int swatchIndex in swatchIndices)
+		{
+			if (swatchPosition == 0)
+			{
+				groundIndex = swatchIndex;
+			}
+
+			if (swatchPosition == 1)
+			{
+				cliffIndex = swatchIndex;
+				return (groundIndex, cliffIndex);
+			}
+
+			swatchPosition++;
+		}
+
+		return (groundIndex, groundIndex);
+	}
+
+	public static void CanonicalizeHiddenSplatData(MapFolderTerrain terrain)
+	{
+		if (terrain == null)
+		{
+			throw new ArgumentNullException(nameof(terrain));
+		}
+
+		int width = terrain.Width;
+		int depth = terrain.Depth;
+		int stride = width + 1;
+		int vertexCount = stride * (depth + 1);
+		if (terrain.SplatIndices.Length < vertexCount || terrain.CliffSplatIndices.Length < vertexCount)
+		{
+			return;
+		}
+
+		bool[] groundVertexVisible = terrain.GroundVertexVisible;
+		bool[] cliffVertexVisible = terrain.CliffVertexVisible;
+		if (groundVertexVisible.Length < vertexCount || cliffVertexVisible.Length < vertexCount)
+		{
+			return;
+		}
+
+		(int defaultGround, int defaultCliff) = ResolveDefaultSwatchIndices(terrain);
+		for (int vertex = 0; vertex < vertexCount; vertex++)
+		{
+			if (!groundVertexVisible[vertex])
+			{
+				terrain.SplatIndices[vertex] = defaultGround;
+			}
+
+			if (!cliffVertexVisible[vertex])
+			{
+				terrain.CliffSplatIndices[vertex] = defaultCliff;
+			}
+		}
+	}
+
 	public static TerrainHiddenDataCleanupSummary CleanFolder(string folderPath, IProgress<(double Progress, string Status)>? progress = null)
 	{
 		if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
@@ -558,64 +646,65 @@ public static class TerrainHiddenDataFileCleaner
 				continue;
 			}
 
-			bool hasAccumulatedWeight =
-				weights[baseIndex] > SplatWeightVisibilityThreshold ||
-				weights[baseIndex + 1] > SplatWeightVisibilityThreshold ||
-				weights[baseIndex + 2] > SplatWeightVisibilityThreshold ||
-				weights[baseIndex + 3] > SplatWeightVisibilityThreshold;
+			int dominantSlot = 0;
+			float dominantWeight = weights[baseIndex];
+			for (int slot = 1; slot < 4; slot++)
+			{
+				float candidateWeight = weights[baseIndex + slot];
+				if (candidateWeight > dominantWeight)
+				{
+					dominantWeight = candidateWeight;
+					dominantSlot = slot;
+				}
+			}
 
+			if (!(dominantWeight > SplatWeightVisibilityThreshold))
+			{
+				dominantSlot = 0;
+			}
+
+			int roundedDominantIndex = (int)MathF.Round(indices[baseIndex + dominantSlot]);
+			float canonicalDominantIndex = roundedDominantIndex;
 			for (int slot = 0; slot < 4; slot++)
 			{
 				int channelIndex = baseIndex + slot;
-				float rawWeight = weights[channelIndex];
 				float rawIndex = indices[channelIndex];
-
-				if (rawWeight == 0f)
+				bool slotChanged = false;
+				if (rawIndex != canonicalDominantIndex)
 				{
-					bool slotChanged = false;
-					if (slot == 0 && !hasAccumulatedWeight)
+					indices[channelIndex] = canonicalDominantIndex;
+					indicesChanged = true;
+					int roundedRawIndex = (int)MathF.Round(rawIndex);
+					if (rawIndex != (float)roundedRawIndex)
 					{
-						int roundedIndex = (int)MathF.Round(rawIndex);
-						float canonicalIndex = roundedIndex;
-						if (rawIndex != canonicalIndex)
-						{
-							indices[channelIndex] = canonicalIndex;
-							indicesChanged = true;
-							canonicalValuesReset++;
-						}
-					}
-					else
-					{
-						if (rawIndex != defaultTextureIndex)
-						{
-							indices[channelIndex] = defaultTextureIndex;
-							indicesChanged = true;
-							slotChanged = true;
-						}
+						canonicalValuesReset++;
 					}
 
-					if (BitConverter.SingleToInt32Bits(rawWeight) != 0)
+					if (roundedRawIndex != roundedDominantIndex)
 					{
-						weights[channelIndex] = 0f;
+						slotChanged = true;
+					}
+				}
+
+				if (slot == 0)
+				{
+					if (weights[channelIndex] != 1f)
+					{
+						weights[channelIndex] = 1f;
 						weightsChanged = true;
 						slotChanged = true;
 					}
-
-					if (slotChanged)
-					{
-						slotsReset++;
-					}
 				}
-				else
+				else if (BitConverter.SingleToInt32Bits(weights[channelIndex]) != 0)
 				{
-					int roundedIndex = (int)MathF.Round(rawIndex);
-					float canonicalIndex = roundedIndex;
-					if (rawIndex != canonicalIndex)
-					{
-						indices[channelIndex] = canonicalIndex;
-						indicesChanged = true;
-						canonicalValuesReset++;
-					}
+					weights[channelIndex] = 0f;
+					weightsChanged = true;
+					slotChanged = true;
+				}
+
+				if (slotChanged)
+				{
+					slotsReset++;
 				}
 			}
 		}
