@@ -58,13 +58,13 @@ public static class AssetFinalizeService
 	private const string DefaultMaskColor = "#FF00FF";
 	private const string RigModeNone = "None";
 	private const string RigModeHumanoid = "Humanoid";
-	private const string RigModeCreature = "Creature";
+	private const string RigModeGeneric = "Generic";
 
 	private static string NormalizeRigMode(string? rigMode, bool legacyAutoRig)
 	{
 		if (!string.IsNullOrWhiteSpace(rigMode))
 		{
-			if (rigMode.Trim().Equals(RigModeCreature, StringComparison.OrdinalIgnoreCase)) return RigModeCreature;
+			if (rigMode.Trim().Equals(RigModeGeneric, StringComparison.OrdinalIgnoreCase)) return RigModeGeneric;
 			if (rigMode.Trim().Equals(RigModeHumanoid, StringComparison.OrdinalIgnoreCase)) return RigModeHumanoid;
 			return RigModeNone;
 		}
@@ -737,7 +737,7 @@ public static class AssetFinalizeService
 		if (!cleanedMaskColor.StartsWith('#')) cleanedMaskColor = "#" + cleanedMaskColor;
 		string normalizedRigMode = NormalizeRigMode(rigMode, autoRig);
 		bool shouldAutoRig = assetKind == ReferenceAssetKind.Character && normalizedRigMode != RigModeNone;
-		bool rigCreature = normalizedRigMode == RigModeCreature;
+		bool rigGeneric = normalizedRigMode == RigModeGeneric;
 		string stepRigMode = shouldAutoRig ? normalizedRigMode : RigModeNone;
 		bool shouldMaskPlayerColor = (assetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building) && applyPlayerColor;
 		string title = string.Format(TranslationServer.Translate("Finalizing asset: {0}"), cleanName);
@@ -757,7 +757,7 @@ public static class AssetFinalizeService
 				["AssetKind"] = assetKind.ToString(),
 				["AutoRig"] = shouldAutoRig.ToString(),
 				["RigMode"] = stepRigMode,
-				["RigCreature"] = (shouldAutoRig && rigCreature).ToString(),
+				["RigGeneric"] = (shouldAutoRig && rigGeneric).ToString(),
 				["ApplyPlayerColor"] = shouldMaskPlayerColor.ToString(),
 				["MaskColor"] = cleanedMaskColor
 			}
@@ -835,7 +835,7 @@ public static class AssetFinalizeService
 		{
 			autoRig = !string.Equals(rigMode, RigModeNone, StringComparison.OrdinalIgnoreCase);
 		}
-		bool rigCreature = ParseBoolParameter(step, "RigCreature", string.Equals(rigMode, RigModeCreature, StringComparison.OrdinalIgnoreCase));
+		bool rigGeneric = ParseBoolParameter(step, "RigGeneric", string.Equals(rigMode, RigModeGeneric, StringComparison.OrdinalIgnoreCase));
 		bool applyPlayerColor = ParseBoolParameter(step, "ApplyPlayerColor", ParseBoolOption(currentItem, "ApplyPlayerColor", false));
 		string maskColor = step.Parameters.TryGetValue("MaskColor", out string? storedMaskColor) && !string.IsNullOrWhiteSpace(storedMaskColor)
 			? storedMaskColor
@@ -856,7 +856,7 @@ public static class AssetFinalizeService
 			assetKind,
 			shouldAutoRig,
 			shouldMaskPlayerColor,
-			rigCreature,
+			rigGeneric,
 			cleanedMaskColor,
 			finalizeOutputPath,
 			log,
@@ -957,7 +957,7 @@ public static class AssetFinalizeService
 		ReferenceAssetKind assetKind,
 		bool autoRig,
 		bool applyPlayerColor,
-		bool rigCreature,
+		bool rigGeneric,
 		string maskColor,
 		string finalizeOutputPath,
 		Action<string> log,
@@ -996,8 +996,8 @@ public static class AssetFinalizeService
 				currentPath = baseMeshPath;
 
 				AssetWorkflowQueue.WaitWhilePaused();
-				log(rigCreature
-					? TranslationServer.Translate("Auto-rigging creature skeleton...")
+				log(rigGeneric
+					? TranslationServer.Translate("Auto-rigging generic skeleton...")
 					: TranslationServer.Translate("Auto-rigging humanoid skeleton..."));
 				string riggedPath = Path.Combine(tempWorkingDirectory, $"{assetName}_rigged.glb");
 				long rigStartTimestamp = WorkflowTiming.Start();
@@ -1005,8 +1005,8 @@ public static class AssetFinalizeService
 				{
 					LogCallback = message => log(message)
 				};
-				GlbAutoRiggerResult rigResult = rigCreature
-					? GlbAutoRigger.RigCreature(currentPath, riggedPath, rigOptions)
+				GlbAutoRiggerResult rigResult = rigGeneric
+					? GlbAutoRigger.RigGeneric(currentPath, riggedPath, rigOptions)
 					: GlbAutoRigger.RigHumanoid(currentPath, riggedPath, rigOptions);
 				WorkflowTiming.Record("finalize.auto_rig", rigStartTimestamp);
 				if (!rigResult.Success)
@@ -1132,7 +1132,7 @@ public static class AssetFinalizeService
 					["AssetKind"] = assetKind.ToString(),
 					["SubFolder"] = subFolder,
 					["AutoRigged"] = autoRig.ToString(),
-					["RigMode"] = autoRig ? (rigCreature ? RigModeCreature : RigModeHumanoid) : RigModeNone,
+					["RigMode"] = autoRig ? (rigGeneric ? RigModeGeneric : RigModeHumanoid) : RigModeNone,
 					["PlayerColorMasked"] = applyPlayerColor.ToString(),
 					["ChromaKey"] = applyPlayerColor ? effectiveChromaKey : string.Empty,
 					["Blake3Hash"] = blake3Hash,
@@ -1161,7 +1161,7 @@ public static class AssetFinalizeService
 				AssetName = assetName,
 				AssetKind = assetKind,
 				AutoRigged = autoRig,
-				RigMode = autoRig ? (rigCreature ? RigModeCreature : RigModeHumanoid) : RigModeNone,
+				RigMode = autoRig ? (rigGeneric ? RigModeGeneric : RigModeHumanoid) : RigModeNone,
 				PlayerColorMasked = applyPlayerColor,
 				ChromaKey = applyPlayerColor ? effectiveChromaKey : string.Empty,
 				Tags = tags,

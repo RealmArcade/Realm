@@ -29,7 +29,7 @@ public static class AssetWorkflowEstimates
 	private const double MusicTeraflops = 1801.0;
 	private const double VoiceTeraflops = 5998.2;
 	private const double RiggingTeraflops = 18361.4;
-	private const double CreatureRiggingTeraflops = 33826.6;
+	private const double GenericRiggingTeraflops = 33826.6;
 	private const double AnimationGenerationTeraflops = 72504.8;
 	private const double Finalize3DTeraflops = 108.6;
 	private const double FinalizeGenericTeraflops = 188.3;
@@ -138,7 +138,7 @@ public static class AssetWorkflowEstimates
 		steps.Add(new WorkflowEstimateStep(GameAssetTexModel.RecommendedVramMegabytes, PaintTextureTeraflops));
 		if (riggedCharacter)
 		{
-			steps.Add(new WorkflowEstimateStep(SkinTokensSetup.RecommendedVramMegabytes, rigKind == RealmAnimationRigKind.Creature ? CreatureRiggingTeraflops : RiggingTeraflops));
+			steps.Add(new WorkflowEstimateStep(SkinTokensSetup.RecommendedVramMegabytes, rigKind == RealmAnimationRigKind.Generic ? GenericRiggingTeraflops : RiggingTeraflops));
 		}
 		steps.Add(new WorkflowEstimateStep(0, Finalize3DTeraflops));
 		return steps;

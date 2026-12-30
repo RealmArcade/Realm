@@ -296,7 +296,7 @@ public static class AnimationRetargetingService
 	public static bool IsCompatibleRig(RealmAnimationData animData, Skeleton3D skeleton)
 	{
 		if (animData == null || skeleton == null) return false;
-		if (animData.RigKind != RealmAnimationRigKind.Creature) return true;
+		if (animData.RigKind != RealmAnimationRigKind.Generic) return true;
 		if (string.IsNullOrEmpty(animData.SkeletonSignature)) return true;
 		return RealmSkeletonSignature.Matches(animData.SkeletonSignature, RealmAnimationRigBuilder.ComputeSignature(skeleton));
 	}
@@ -316,7 +316,7 @@ public static class AnimationRetargetingService
 
 		if (animData.RigKind != RealmAnimationRigKind.Humanoid || !RealmAnimationRigBuilder.IsHumanoidSkeleton(targetSkeleton))
 		{
-			return RetargetCreatureAnimation(godotAnim, animData, targetSkeleton, skelPathStr, isDeath) ? godotAnim : null;
+			return RetargetGenericAnimation(godotAnim, animData, targetSkeleton, skelPathStr, isDeath) ? godotAnim : null;
 		}
 
 		var boneMap = targetSkeleton.BuildSkeletonBoneMap();
@@ -547,7 +547,7 @@ public static class AnimationRetargetingService
 		}
 	}
 
-	private static bool RetargetCreatureAnimation(GAnimation godotAnim, RealmAnimationData animData, Skeleton3D targetSkeleton, string skelPathStr, bool isDeath)
+	private static bool RetargetGenericAnimation(GAnimation godotAnim, RealmAnimationData animData, Skeleton3D targetSkeleton, string skelPathStr, bool isDeath)
 	{
 		bool matchedAny = false;
 		var sourceRestByBone = new Dictionary<string, RealmAnimationBoneRestPose>(StringComparer.OrdinalIgnoreCase);

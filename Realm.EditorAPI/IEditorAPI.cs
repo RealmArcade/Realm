@@ -545,7 +545,7 @@ public interface IEditorAPI
 	/// <param name="sessionId">Existing workflow session id, or empty to start a new session.</param>
 	/// <param name="genderValues">Character gender values to include: Male, Female, both or neither for a random single gender; ignored for non-Character asset kinds.</param>
 	/// <param name="teamColorMask">True to include the neon magenta (#FF00FF) team-color accent instruction on Characters and Buildings.</param>
-	/// <param name="rigMode">Rig preset for Character assets: None, Humanoid or Creature. Empty uses Humanoid; Creature selects the creature skeleton preset and skips the reference re-pose pass; ignored for other asset kinds. The mode is stored in the session and reused by FinalizeAiAssetMesh when autoRig is true.</param>
+	/// <param name="rigMode">Rig preset for Character assets: None, Humanoid or Generic. Empty uses Humanoid; Generic selects the generic skeleton preset and skips the reference re-pose pass; ignored for other asset kinds. The mode is stored in the session and reused by FinalizeAiAssetMesh when autoRig is true.</param>
 	/// <param name="regenerateReferenceAssetBlake3">Existing asset BLAKE3 hash from manifest.json to regenerate as an alternate version; empty generates a normal new asset. The finalized alternate is stored in the local generated asset library without importing it into the open map.</param>
 	/// <returns>The launch result with the workflow session id, enhancement job id and built prompts.</returns>
 	AiAssetGenerationLaunchResult GenerateAiAssetImages(string subject, string assetKind = "Prop", string[]? styleValues = null, string sessionId = "", string[]? genderValues = null, bool teamColorMask = true, string rigMode = "", string regenerateReferenceAssetBlake3 = "");
@@ -747,7 +747,7 @@ public interface IEditorAPI
 	/// Finalizes a generated textured GLB model into a .rmesh asset, auto-rigs Characters with the selected rig preset, masks player color for Characters and Buildings, then imports the result into the open map workspace with metadata, tags and a manifest entry.
 	/// </summary>
 	/// <remarks>
-	/// The session GLB stays in the workflow session as the editable intermediate. Finalization runs asynchronously in the workflow queue; poll <see cref="GetAiAssetGenerationStatus"/> for the imported .rmesh path under FinalizedModels. For creatures, pass rigMode "Creature" or set it when calling <see cref="GenerateAiAssetImages"/>.
+	/// The session GLB stays in the workflow session as the editable intermediate. Finalization runs asynchronously in the workflow queue; poll <see cref="GetAiAssetGenerationStatus"/> for the imported .rmesh path under FinalizedModels. For generic rigs, pass rigMode "Generic" or set it when calling <see cref="GenerateAiAssetImages"/>.
 	/// </remarks>
 	/// <param name="texturedVersionId">Textured model version id; empty selects the latest textured model in the session.</param>
 	/// <param name="assetName">File and template base name for the imported asset; empty derives one from the version id.</param>
@@ -756,7 +756,7 @@ public interface IEditorAPI
 	/// <param name="autoRig">True to auto-rig Characters with the session's rig mode before player color masking; false disables rigging. Ignored when rigMode is not empty or for non-Character asset kinds.</param>
 	/// <param name="applyPlayerColor">True to mask player color on Characters and Buildings; ignored for Props.</param>
 	/// <param name="sessionId">Existing workflow session id, or empty to use the latest session.</param>
-	/// <param name="rigMode">Rig preset for Character assets: None, Humanoid or Creature. When provided, overrides autoRig; Creature uses the creature skeleton preset. When empty and autoRig is true, the rig mode stored by GenerateAiAssetImages is used. Ignored for other asset kinds.</param>
+	/// <param name="rigMode">Rig preset for Character assets: None, Humanoid or Generic. When provided, overrides autoRig; Generic uses the generic skeleton preset. When empty and autoRig is true, the rig mode stored by GenerateAiAssetImages is used. Ignored for other asset kinds.</param>
 	/// <returns>Success when finalization was queued, or a refusal explaining why not.</returns>
 	EditorOperationResult FinalizeAiAssetMesh(
 		string texturedVersionId = "",
@@ -773,6 +773,6 @@ public interface IEditorAPI
 	/// </summary>
 	/// <param name="sessionId">Workflow session id, or empty to read the latest session.</param>
 	/// <param name="workflowKind">Workflow kind to read when sessionId is empty, for example reference_3d or animation; empty reads the latest 3D mesh workflow session.</param>
-	/// <returns>The current session status, including job states and generated output paths. FinalizedModels holds the imported .rmesh assets for 3D sessions with their RigMode (None, Humanoid or Creature); FinalizedAssets holds imported .rmesh, .rtex, .raud or .ranim paths for any workflow.</returns>
+	/// <returns>The current session status, including job states and generated output paths. FinalizedModels holds the imported .rmesh assets for 3D sessions with their RigMode (None, Humanoid or Generic); FinalizedAssets holds imported .rmesh, .rtex, .raud or .ranim paths for any workflow.</returns>
 	AiAssetGenerationStatus GetAiAssetGenerationStatus(string sessionId = "", string workflowKind = "");
 }

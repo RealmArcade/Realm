@@ -18,7 +18,7 @@ public partial class EditorService
 {
 	private static readonly string[] ValidNoiseTypes = ["Perlin", "Simplex", "SimplexSmooth", "Cellular", "ValueCubic", "Value"];
 	private static readonly string[] ValidFractalTypes = ["Fbm", "Ridged", "PingPong", "None"];
-	private static readonly string[] ValidAiAssetRigModes = ["None", "Humanoid", "Creature"];
+	private static readonly string[] ValidAiAssetRigModes = ["None", "Humanoid", "Generic"];
 
 	public EditorOperationResult GenerateNoiseTexture(
 		string assetName = "",
@@ -139,7 +139,7 @@ public partial class EditorService
 		RealmAnimationRigKind? rigKind = normalizedRigMode switch
 		{
 			"Humanoid" => RealmAnimationRigKind.Humanoid,
-			"Creature" => RealmAnimationRigKind.Creature,
+			"Generic" => RealmAnimationRigKind.Generic,
 			_ => null
 		};
 		List<string> prompts = ReferencePromptBuilder.Expand(kind, resolvedSubject, selections, randomizeOrder: true, teamColorMask: teamColorMask, rig: rigKind)
@@ -513,7 +513,7 @@ public partial class EditorService
 		string? matchedRigMode = ValidAiAssetRigModes.FirstOrDefault(mode => string.Equals(mode, trimmedRigMode, StringComparison.OrdinalIgnoreCase));
 		if (matchedRigMode == null)
 		{
-			error = $"Unknown rig mode '{rigMode}'. Allowed: None, Humanoid, Creature.";
+			error = $"Unknown rig mode '{rigMode}'. Allowed: None, Humanoid, Generic.";
 			return false;
 		}
 		normalizedRigMode = matchedRigMode;

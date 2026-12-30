@@ -62,8 +62,8 @@ public static class ReferencePromptBuilder
 		Use a plain pure white background, even flat lighting with no cast shadows, no ground plane, no extra objects and no text.
 		""";
 
-	public const string CreatureReferenceRepairPrompt = """
-		Edit this creature reference image to fix the pose. Keep the same creature identity, species, body shape, head, limbs, wings, tail, horns, colors, materials, markings and art style. Neutral pose with the whole body turned in a clear three-quarter view toward the camera, all legs, wings, tail and other limbs fully visible and separated from the body, no overlapping limbs, and no object held or carried. Make the whole body visible from head to tail and feet, centered in the frame.
+	public const string GenericReferenceRepairPrompt = """
+		Edit this generic reference image to fix the pose. Keep the same subject identity, species, body shape, head, limbs, wings, tail, horns, colors, materials, markings and art style. Neutral pose with the whole body turned in a clear three-quarter view toward the camera, all legs, wings, tail and other limbs fully visible and separated from the body, no overlapping limbs, and no object held or carried. Make the whole body visible from head to tail and feet, centered in the frame.
 
 		Use a plain pure white background, even flat lighting with no cast shadows, no ground plane, no extra objects and no text.
 		""";

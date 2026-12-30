@@ -220,13 +220,26 @@ public static class AssetWorkflowQueue
 		return true;
 	}
 
-	public static int ClearFinishedItems()
+	public static int ClearSuccessfulItems()
 	{
 		int removedCount = 0;
 		IReadOnlyList<AssetWorkflowItem> items = AssetWorkflowQueueStore.ListItems();
 		foreach (AssetWorkflowItem item in items)
 		{
-			if (item.HasActiveOrPendingSteps()) continue;
+			if (!item.HasCompletedSuccessfully()) continue;
+			if (RemoveItem(item.ItemId)) removedCount++;
+		}
+
+		return removedCount;
+	}
+
+	public static int ClearFailedItems()
+	{
+		int removedCount = 0;
+		IReadOnlyList<AssetWorkflowItem> items = AssetWorkflowQueueStore.ListItems();
+		foreach (AssetWorkflowItem item in items)
+		{
+			if (!item.HasFinishedWithFailure()) continue;
 			if (RemoveItem(item.ItemId)) removedCount++;
 		}
 

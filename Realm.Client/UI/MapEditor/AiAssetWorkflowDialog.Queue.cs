@@ -75,7 +75,8 @@ public partial class AiAssetWorkflowDialog
 		ApplyPauseButtonStyle(paused);
 		int activeCount = allItems.Count(item => !item.IsCancelled && item.HasActiveOrPendingSteps());
 		int waitingCount = allItems.Count(item => !item.IsCancelled && item.GetNextPendingStep() != null);
-		_btnQueueClearFinished.Disabled = allItems.All(item => item.HasActiveOrPendingSteps());
+		_btnQueueClearFinished.Disabled = !allItems.Any(item => item.HasCompletedSuccessfully());
+		_btnQueueClearFailures.Disabled = !allItems.Any(item => item.HasFinishedWithFailure());
 		AssetWorkflowItem? runningItem = allItems.FirstOrDefault(item => item.Steps.Any(step => step.State == AssetWorkflowStepState.Running));
 		Color summaryColor;
 		if (paused)
@@ -670,7 +671,18 @@ public partial class AiAssetWorkflowDialog
 
 	private void OnQueueClearFinishedPressed()
 	{
-		AssetWorkflowQueue.ClearFinishedItems();
+		AssetWorkflowQueue.ClearSuccessfulItems();
+		RefreshAfterQueueCleared();
+	}
+
+	private void OnQueueClearFailuresPressed()
+	{
+		AssetWorkflowQueue.ClearFailedItems();
+		RefreshAfterQueueCleared();
+	}
+
+	private void RefreshAfterQueueCleared()
+	{
 		if (!string.IsNullOrEmpty(_selectedQueueItemId) && AssetWorkflowQueueStore.GetItem(_selectedQueueItemId) == null)
 		{
 			_selectedQueueItemId = null;

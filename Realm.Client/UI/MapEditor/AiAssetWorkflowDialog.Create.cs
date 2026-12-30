@@ -261,7 +261,7 @@ public partial class AiAssetWorkflowDialog
 	private string GetSelectedRigMode()
 	{
 		if (_selectedAssetKind != ReferenceAssetKind.Character || _chkRiggedHumanoid == null || !_chkRiggedHumanoid.ButtonPressed) return "None";
-		return _optRigMode != null && _optRigMode.Selected == 1 ? "Creature" : "Humanoid";
+		return _optRigMode != null && _optRigMode.Selected == 1 ? "Generic" : "Humanoid";
 	}
 
 	private void OnMaskColorPickerChanged(Color color)
@@ -460,9 +460,9 @@ public partial class AiAssetWorkflowDialog
 		{
 			parts.Add(TranslationServer.Translate("Rigged humanoid"));
 		}
-		else if (rigMode == "Creature")
+		else if (rigMode == "Generic")
 		{
-			parts.Add(TranslationServer.Translate("Rigged creature"));
+			parts.Add(TranslationServer.Translate("Rigged generic"));
 		}
 		if (_selectedAssetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building && _chkTeamColorMask != null && _chkTeamColorMask.ButtonPressed)
 		{
@@ -660,6 +660,9 @@ public partial class AiAssetWorkflowDialog
 			return;
 		}
 		_selectedQueueItemId = itemId;
+		_txtFinalizeAssetName.Text = string.Empty;
+		_txtSubject.Text = string.Empty;
+		OnSubjectTextChanged();
 		ResetItemViewState();
 		_lastQueueListSignature = string.Empty;
 		_lastQueueDetailSignature = string.Empty;
@@ -902,6 +905,8 @@ public partial class AiAssetWorkflowDialog
 			return;
 		}
 		_selectedQueueItemId = itemId;
+		_txtGenericSubject.Text = string.Empty;
+		OnGenericSubjectTextChanged();
 		ResetItemViewState();
 		_lastQueueListSignature = string.Empty;
 		_lastQueueDetailSignature = string.Empty;

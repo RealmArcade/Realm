@@ -11,7 +11,7 @@ public static class AssetWorkflowService
 {
 	private const string RigModeNone = "None";
 	private const string RigModeHumanoid = "Humanoid";
-	private const string RigModeCreature = "Creature";
+	private const string RigModeGeneric = "Generic";
 
 	public const string Reference3DWorkflowKind = AssetWorkflowKinds.Reference3D;
 	public const string ReferenceSourceStage = "reference_source";
@@ -115,7 +115,7 @@ public static class AssetWorkflowService
 		string normalizedRigMode = NormalizeRigModeOption(rigMode, riggedHumanoid);
 		bool isRiggedCharacter = isCharacter && normalizedRigMode != RigModeNone;
 		bool isRiggedHumanoid = isCharacter && normalizedRigMode == RigModeHumanoid;
-		bool rigCreature = normalizedRigMode == RigModeCreature;
+		bool rigGeneric = normalizedRigMode == RigModeGeneric;
 		string assetKindValue = assetKind.ToString();
 		string trimmedInitialPrompt = initialPrompt?.Trim() ?? string.Empty;
 		if (!sourceImageMode && trimmedInitialPrompt.Length == 0) return string.Empty;
@@ -195,7 +195,7 @@ public static class AssetWorkflowService
 			("AssetKind", assetKindValue),
 			("AutoRig", isRiggedCharacter.ToString()),
 			("RigMode", isRiggedCharacter ? normalizedRigMode : RigModeNone),
-			("RigCreature", (isRiggedCharacter && rigCreature).ToString()),
+			("RigGeneric", (isRiggedCharacter && rigGeneric).ToString()),
 			("ApplyPlayerColor", applyPlayerColor.ToString()),
 			("MaskColor", maskColor ?? string.Empty));
 		steps.Add(finalizeStep);
@@ -234,7 +234,7 @@ public static class AssetWorkflowService
 	{
 		if (!string.IsNullOrWhiteSpace(rigMode))
 		{
-			if (rigMode.Trim().Equals(RigModeCreature, StringComparison.OrdinalIgnoreCase)) return RigModeCreature;
+			if (rigMode.Trim().Equals(RigModeGeneric, StringComparison.OrdinalIgnoreCase)) return RigModeGeneric;
 			if (rigMode.Trim().Equals(RigModeHumanoid, StringComparison.OrdinalIgnoreCase)) return RigModeHumanoid;
 			return RigModeNone;
 		}
@@ -355,7 +355,7 @@ public static class AssetWorkflowService
 		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
 		try
 		{
-			string tempGlbPath = Path.Combine(tempDirectory, "creature.glb");
+			string tempGlbPath = Path.Combine(tempDirectory, "generic.glb");
 			string referenceExtension = Path.GetExtension(referenceMeshPath).ToLowerInvariant();
 			if (referenceExtension is ".glb" or ".gltf")
 			{
@@ -1248,9 +1248,9 @@ public static class AssetWorkflowService
 
 		int width = ParseIntOption(item, "Width", 1024);
 		int height = ParseIntOption(item, "Height", 1024);
-		bool isCreatureRig = string.Equals(GetOption(item, "RigMode"), RigModeCreature, StringComparison.OrdinalIgnoreCase);
-		string repairPrompt = isCreatureRig
-			? ReferencePromptBuilder.CreatureReferenceRepairPrompt
+		bool isGenericRig = string.Equals(GetOption(item, "RigMode"), RigModeGeneric, StringComparison.OrdinalIgnoreCase);
+		string repairPrompt = isGenericRig
+			? ReferencePromptBuilder.GenericReferenceRepairPrompt
 			: ReferencePromptBuilder.CharacterReferenceRepairPrompt;
 		long repairSeed = RandomSeed();
 		string repairedOutputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, ReferenceReposedStage, WorkflowIntermediateStore.ImageExtension);
@@ -2020,7 +2020,7 @@ public static class AssetWorkflowService
 		bool legacyHumanoid = bool.TryParse(GetOption(item, "RiggedHumanoid"), out bool parsedRiggedHumanoid) && parsedRiggedHumanoid;
 		string rigMode = NormalizeRigModeOption(GetOption(item, "RigMode"), legacyHumanoid);
 		if (rigMode == RigModeHumanoid) return RealmAnimationRigKind.Humanoid;
-		if (rigMode == RigModeCreature) return RealmAnimationRigKind.Creature;
+		if (rigMode == RigModeGeneric) return RealmAnimationRigKind.Generic;
 		return null;
 	}
 

@@ -31,7 +31,7 @@ public readonly record struct AiAssetGenerationJobInfo(string JobId, string Titl
 /// <param name="Prompt">Prompt used to generate the file, or an empty string.</param>
 /// <param name="Tags">Tags assigned to the generated reference image, or an empty string.</param>
 /// <param name="CreatedUtc">UTC timestamp when the version was created.</param>
-/// <param name="RigMode">Rig mode recorded on a finalized 3D model version (None, Humanoid or Creature), or an empty string for other versions.</param>
+/// <param name="RigMode">Rig mode recorded on a finalized 3D model version (None, Humanoid or Generic), or an empty string for other versions.</param>
 public readonly record struct AiAssetGenerationVersionInfo(string VersionId, string Stage, string ParentVersionId, string OutputPath, string Prompt, string Tags, string CreatedUtc, string RigMode);
 
 /// <summary>

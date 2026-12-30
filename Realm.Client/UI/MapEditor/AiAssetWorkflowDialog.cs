@@ -221,6 +221,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private OptionButton _optQueueMapFilter = null!;
 	private Button _btnQueuePause = null!;
 	private Button _btnQueueClearFinished = null!;
+	private Button _btnQueueClearFailures = null!;
 	private Panel _queueSummaryDot = null!;
 	private Label _lblQueueSummary = null!;
 	private ScrollContainer _queueListScroll = null!;
@@ -980,7 +981,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private RealmAnimationRigKind? GetSelectedRigKind()
 	{
 		string rigMode = GetSelectedRigMode();
-		if (rigMode == "Creature") return RealmAnimationRigKind.Creature;
+		if (rigMode == "Generic") return RealmAnimationRigKind.Generic;
 		if (rigMode == "Humanoid") return RealmAnimationRigKind.Humanoid;
 		return null;
 	}

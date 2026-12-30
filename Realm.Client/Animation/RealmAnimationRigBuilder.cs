@@ -40,7 +40,7 @@ public static class RealmAnimationRigBuilder
 		if (animData == null || skeleton == null) return;
 
 		animData.FormatVersion = 2;
-		animData.RigKind = IsHumanoidSkeleton(skeleton) ? RealmAnimationRigKind.Humanoid : RealmAnimationRigKind.Creature;
+		animData.RigKind = IsHumanoidSkeleton(skeleton) ? RealmAnimationRigKind.Humanoid : RealmAnimationRigKind.Generic;
 		animData.BoneRestPoses = ExtractRestPoses(skeleton);
 		animData.SkeletonSignature = RealmSkeletonSignature.Compute(animData.BoneRestPoses);
 		animData.RootBoneName = ResolveRootBoneName(skeleton);

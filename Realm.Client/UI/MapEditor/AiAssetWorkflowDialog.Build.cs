@@ -608,24 +608,21 @@ public partial class AiAssetWorkflowDialog
 		var riggedRow = new HBoxContainer { Name = "RiggedHumanoidRow_HBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		riggedRow.AddThemeConstantOverride("separation", 8);
 		_riggedColumn.AddChild(riggedRow);
+		string rigModeTooltip = TranslationServer.Translate("Humanoid's can all share each other's animations, but do not support 4 legs, tails, wings, etc and cannot animate their clothing or gear. Generic can animate anything but need to generate custom animations");
 		var riggedLabel = MakeLabel(TranslationServer.Translate("Rig Model"), 11, ColorTextSecondary, "RiggedHumanoidLabel_Label");
 		riggedLabel.CustomMinimumSize = new Vector2(92, 0);
+		riggedLabel.MouseFilter = MouseFilterEnum.Stop;
+		riggedLabel.TooltipText = rigModeTooltip;
 		riggedRow.AddChild(riggedLabel);
-		_chkRiggedHumanoid = new CheckButton { Name = "ChkRiggedHumanoid_CheckButton", Text = string.Empty, ButtonPressed = true, FocusMode = FocusModeEnum.None };
+		_chkRiggedHumanoid = new CheckButton { Name = "ChkRiggedHumanoid_CheckButton", Text = string.Empty, ButtonPressed = true, FocusMode = FocusModeEnum.None, TooltipText = rigModeTooltip };
 		_chkRiggedHumanoid.Toggled += OnRiggedHumanoidToggled;
 		riggedRow.AddChild(_chkRiggedHumanoid);
-		_optRigMode = new OptionButton { Name = "OptRigMode_OptionButton", CustomMinimumSize = new Vector2(128, 28), FocusMode = FocusModeEnum.None };
+		_optRigMode = new OptionButton { Name = "OptRigMode_OptionButton", CustomMinimumSize = new Vector2(128, 28), FocusMode = FocusModeEnum.None, TooltipText = rigModeTooltip };
 		_optRigMode.AddItem(TranslationServer.Translate("Humanoid"), 0);
-		_optRigMode.AddItem(TranslationServer.Translate("Creature"), 1);
+		_optRigMode.AddItem(TranslationServer.Translate("Generic"), 1);
 		_optRigMode.Selected = 0;
 		_optRigMode.ItemSelected += OnRigModeSelected;
 		riggedRow.AddChild(_optRigMode);
-		var riggedHelperMargin = new MarginContainer { Name = "RiggedHumanoidHelperMargin_MarginContainer" };
-		riggedHelperMargin.AddThemeConstantOverride("margin_left", 100);
-		Label riggedHelperLabel = MakeWrappedLabel(TranslationServer.Translate("Humanoid's can all share each other's animations, but do not support 4 legs, tails, wings, etc. Creature's need custom generated animations"), 10, ColorTextMuted, 0);
-		riggedHelperLabel.Name = "RiggedHumanoidHelper_Label";
-		riggedHelperMargin.AddChild(riggedHelperLabel);
-		_riggedColumn.AddChild(riggedHelperMargin);
 
 		var nameGroup = new VBoxContainer { Name = "AssetNameGroup_VBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		nameGroup.AddThemeConstantOverride("separation", 4);
@@ -1119,7 +1116,7 @@ public partial class AiAssetWorkflowDialog
 		_lblQueueSummary.ClipText = true;
 		summaryRow.AddChild(_lblQueueSummary);
 		_btnQueueClearFinished = MakeFlatButton("BtnQueueClearFinished_Button", TranslationServer.Translate("Clear Finished"), 10, Colors.White, new Vector2(104, 24));
-		_btnQueueClearFinished.TooltipText = TranslationServer.Translate("Remove completed and failed items from the queue");
+		_btnQueueClearFinished.TooltipText = TranslationServer.Translate("Remove completed items from the queue");
 		_btnQueueClearFinished.Pressed += OnQueueClearFinishedPressed;
 		ApplySecondaryButtonStyle(_btnQueueClearFinished);
 		_btnQueueClearFinished.AddThemeColorOverride("font_color", Colors.White);
@@ -1127,6 +1124,16 @@ public partial class AiAssetWorkflowDialog
 		_btnQueueClearFinished.AddThemeColorOverride("font_pressed_color", Colors.White);
 		_btnQueueClearFinished.AddThemeColorOverride("font_disabled_color", ColorTextMuted);
 		summaryRow.AddChild(_btnQueueClearFinished);
+
+		_btnQueueClearFailures = MakeFlatButton("BtnQueueClearFailures_Button", TranslationServer.Translate("Clear Failures"), 10, Colors.White, new Vector2(104, 24));
+		_btnQueueClearFailures.TooltipText = TranslationServer.Translate("Remove failed and cancelled items from the queue");
+		_btnQueueClearFailures.Pressed += OnQueueClearFailuresPressed;
+		ApplySecondaryButtonStyle(_btnQueueClearFailures);
+		_btnQueueClearFailures.AddThemeColorOverride("font_color", Colors.White);
+		_btnQueueClearFailures.AddThemeColorOverride("font_hover_color", Colors.White);
+		_btnQueueClearFailures.AddThemeColorOverride("font_pressed_color", Colors.White);
+		_btnQueueClearFailures.AddThemeColorOverride("font_disabled_color", ColorTextMuted);
+		summaryRow.AddChild(_btnQueueClearFailures);
 
 		queueColumn.AddChild(new ColorRect { Name = "QueueHeaderDivider_ColorRect", Color = ColorBorder, CustomMinimumSize = new Vector2(0, 1) });
 

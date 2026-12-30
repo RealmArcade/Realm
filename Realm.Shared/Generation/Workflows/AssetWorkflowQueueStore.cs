@@ -86,6 +86,23 @@ public class AssetWorkflowItem
 
 		return false;
 	}
+
+	public bool HasCompletedSuccessfully()
+	{
+		if (IsCancelled) return false;
+		foreach (AssetWorkflowStep step in Steps)
+		{
+			if (step.State != AssetWorkflowStepState.Succeeded) return false;
+		}
+
+		return true;
+	}
+
+	public bool HasFinishedWithFailure()
+	{
+		if (HasActiveOrPendingSteps()) return false;
+		return !HasCompletedSuccessfully();
+	}
 }
 
 public static class AssetWorkflowQueueStore
