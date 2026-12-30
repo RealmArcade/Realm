@@ -17,6 +17,7 @@ public partial class EditorService
 {
 	private static readonly string[] ValidNoiseTypes = ["Perlin", "Simplex", "SimplexSmooth", "Cellular", "ValueCubic", "Value"];
 	private static readonly string[] ValidFractalTypes = ["Fbm", "Ridged", "PingPong", "None"];
+	private static readonly string[] ValidAiAssetRigModes = ["None", "Humanoid", "Creature"];
 
 	public EditorOperationResult GenerateNoiseTexture(
 		string assetName = "",
@@ -111,12 +112,16 @@ public partial class EditorService
 		string[]? styleValues = null,
 		string sessionId = "",
 		string[]? genderValues = null,
-		bool teamColorMask = true)
+		bool teamColorMask = true,
+		string rigMode = "")
 	{
 		if (!Enum.TryParse(assetKind, true, out ReferenceAssetKind kind))
 		{
 			return new AiAssetGenerationLaunchResult(false, $"Unknown asset kind '{assetKind}'. Allowed: Prop, Character, Building, Weapon, Projectile.", sessionId ?? string.Empty, string.Empty, Array.Empty<string>());
 		}
+		if (!TryNormalizeAiAssetRigMode(rigMode, out string normalizedRigMode, out string rigModeError))
+			return new AiAssetGenerationLaunchResult(false, rigModeError, sessionId ?? string.Empty, string.Empty, Array.Empty<string>());
+		if (normalizedRigMode.Length == 0) normalizedRigMode = "Humanoid";
 
 		if (!TryResolvePromptOptionValues("style", styleValues, GameSettings.ReferenceStyleSelections, out List<string> resolvedStyles, out string styleError))
 			return new AiAssetGenerationLaunchResult(false, styleError, sessionId ?? string.Empty, string.Empty, Array.Empty<string>());
@@ -157,10 +162,11 @@ public partial class EditorService
 			selections,
 			teamColorMask,
 			ReferencePromptBuilder.DefaultTeamColorHex,
-			riggedHumanoid: true,
+			riggedHumanoid: string.Equals(normalizedRigMode, "Humanoid", StringComparison.Ordinal),
 			width: 1024,
 			height: 1024,
-			priority: WorkflowJobPriority.Foreground);
+			priority: WorkflowJobPriority.Foreground,
+			rigMode: normalizedRigMode);
 		if (string.IsNullOrEmpty(itemId))
 			return new AiAssetGenerationLaunchResult(false, "The queued item was not found, was cancelled, or could not be queued.", existingItemId, string.Empty, prompts.ToArray());
 
@@ -180,6 +186,10 @@ public partial class EditorService
 		if (descriptor.OutputKind == AssetWorkflowOutputKind.Reference3D)
 		{
 			return new AiAssetGenerationLaunchResult(false, "Use GenerateAiAssetImages and GenerateAiAssetMesh for the 3D mesh workflow.", sessionId ?? string.Empty, string.Empty, Array.Empty<string>());
+		}
+		if (descriptor.OutputKind == AssetWorkflowOutputKind.Animation)
+		{
+			return new AiAssetGenerationLaunchResult(false, "Use GenerateAiAssetAnimation with a reference mesh for the animation workflow.", sessionId ?? string.Empty, string.Empty, Array.Empty<string>());
 		}
 		if (string.IsNullOrWhiteSpace(subject))
 		{
@@ -250,6 +260,48 @@ public partial class EditorService
 	public AiAssetGenerationLaunchResult GenerateAiAssetVfxVertical(string subject, string sessionId = "") =>
 		GenerateAiAsset(AssetWorkflowKinds.Vfx, subject, AssetWorkflowDefinitions.VerticalVariant, sessionId);
 
+	public AiAssetGenerationLaunchResult GenerateAiAssetAnimation(
+		string subject,
+		string referenceMeshPath,
+		string assetName = "",
+		string sessionId = "")
+	{
+		string trimmedSubject = subject?.Trim() ?? string.Empty;
+		string existingItemId = sessionId?.Trim() ?? string.Empty;
+		if (trimmedSubject.Length == 0)
+			return new AiAssetGenerationLaunchResult(false, "Subject is empty.", existingItemId, string.Empty, Array.Empty<string>());
+
+		if (existingItemId.Length > 0)
+		{
+			AssetWorkflowItem? existingItem = AssetWorkflowQueueStore.GetItem(existingItemId);
+			if (existingItem == null)
+				return new AiAssetGenerationLaunchResult(false, $"Queued item '{existingItemId}' was not found.", existingItemId, string.Empty, Array.Empty<string>());
+			if (!string.Equals(existingItem.WorkflowKind, AssetWorkflowKinds.Animation, StringComparison.Ordinal))
+				return new AiAssetGenerationLaunchResult(false, $"Queued item '{existingItemId}' belongs to workflow '{existingItem.WorkflowKind}', not '{AssetWorkflowKinds.Animation}'.", existingItemId, string.Empty, Array.Empty<string>());
+		}
+
+		string workspacePath = ResolveAiWorkspacePath();
+		if (string.IsNullOrWhiteSpace(workspacePath))
+			return new AiAssetGenerationLaunchResult(false, "No map workspace is open.", existingItemId, string.Empty, Array.Empty<string>());
+		string resolvedMeshPath = ResolveAiAnimationReferenceMeshPath(referenceMeshPath, workspacePath);
+		if (resolvedMeshPath.Length == 0)
+			return new AiAssetGenerationLaunchResult(false, $"Reference mesh not found: '{referenceMeshPath}'. Pass an existing .rmesh path, absolute or relative to the open map workspace.", existingItemId, string.Empty, Array.Empty<string>());
+
+		string mapName = AssetWorkflowService.ResolveMapName(workspacePath);
+		string itemId = AssetWorkflowService.QueueAnimationWorkflow(
+			workspacePath,
+			mapName,
+			resolvedMeshPath,
+			trimmedSubject,
+			assetName?.Trim() ?? string.Empty,
+			onImported: null,
+			priority: WorkflowJobPriority.Foreground,
+			existingItemId: existingItemId.Length > 0 ? existingItemId : null);
+		if (string.IsNullOrEmpty(itemId))
+			return new AiAssetGenerationLaunchResult(false, "The queued item was not found, was cancelled, or the animation workflow could not be queued.", existingItemId, string.Empty, Array.Empty<string>());
+		return new AiAssetGenerationLaunchResult(true, string.Empty, itemId, itemId, [trimmedSubject]);
+	}
+
 	public EditorOperationResult FinalizeAiAsset(
 		string versionId = "",
 		string assetName = "",
@@ -297,10 +349,13 @@ public partial class EditorService
 		string maskColor = "#FF00FF",
 		bool autoRig = true,
 		bool applyPlayerColor = true,
-		string sessionId = "")
+		string sessionId = "",
+		string rigMode = "")
 	{
 		AssetWorkflowItem? item = ResolveQueueItem(sessionId, AssetWorkflowService.Reference3DWorkflowKind, out string queueItemError);
 		if (item == null) return EditorOperationResult.Failed(queueItemError);
+		if (!TryNormalizeAiAssetRigMode(rigMode, out string normalizedRigMode, out string rigModeError))
+			return EditorOperationResult.Failed(rigModeError);
 
 		ReferenceAssetKind? requestedKind = null;
 		if (!string.IsNullOrWhiteSpace(assetKind))
@@ -310,6 +365,17 @@ public partial class EditorService
 				return EditorOperationResult.Failed($"Unknown asset kind '{assetKind}'. Allowed: Prop, Character, Building, Weapon, Projectile.");
 			}
 			requestedKind = parsedKind;
+		}
+
+		string? effectiveRigMode = null;
+		if (normalizedRigMode.Length > 0)
+		{
+			effectiveRigMode = normalizedRigMode;
+		}
+		else if (autoRig && item.Options.TryGetValue("RigMode", out string? storedRigMode))
+		{
+			TryNormalizeAiAssetRigMode(storedRigMode, out string normalizedStoredRigMode, out _);
+			if (normalizedStoredRigMode.Length > 0) effectiveRigMode = normalizedStoredRigMode;
 		}
 
 		string workspacePath = ResolveAiWorkspacePath();
@@ -324,7 +390,9 @@ public partial class EditorService
 			applyPlayerColor,
 			maskColor,
 			WorkflowJobPriority.Foreground,
-			out string queueError);
+			out string queueError,
+			onImported: null,
+			rigMode: effectiveRigMode);
 		return queued ? EditorOperationResult.Succeeded() : EditorOperationResult.Failed(queueError);
 	}
 
@@ -422,6 +490,36 @@ public partial class EditorService
 		};
 	}
 
+	private static bool TryNormalizeAiAssetRigMode(string? rigMode, out string normalizedRigMode, out string error)
+	{
+		normalizedRigMode = string.Empty;
+		error = string.Empty;
+		if (string.IsNullOrWhiteSpace(rigMode)) return true;
+		string trimmedRigMode = rigMode.Trim();
+		string? matchedRigMode = ValidAiAssetRigModes.FirstOrDefault(mode => string.Equals(mode, trimmedRigMode, StringComparison.OrdinalIgnoreCase));
+		if (matchedRigMode == null)
+		{
+			error = $"Unknown rig mode '{rigMode}'. Allowed: None, Humanoid, Creature.";
+			return false;
+		}
+		normalizedRigMode = matchedRigMode;
+		return true;
+	}
+
+	private static string ResolveAiAnimationReferenceMeshPath(string? referenceMeshPath, string workspacePath)
+	{
+		string trimmedPath = referenceMeshPath?.Trim() ?? string.Empty;
+		if (trimmedPath.Length == 0) return string.Empty;
+		if (Path.IsPathRooted(trimmedPath))
+		{
+			return File.Exists(trimmedPath) ? Path.GetFullPath(trimmedPath) : string.Empty;
+		}
+		string workspaceCandidate = Path.GetFullPath(Path.Combine(workspacePath, trimmedPath));
+		if (File.Exists(workspaceCandidate)) return workspaceCandidate;
+		string assetsCandidate = Path.GetFullPath(Path.Combine(workspacePath, "Assets", trimmedPath));
+		return File.Exists(assetsCandidate) ? assetsCandidate : string.Empty;
+	}
+
 	private string ResolveAiWorkspacePath()
 	{
 		return string.IsNullOrEmpty(_editingDirectory) ? GetWorkspacePath() : _editingDirectory;
@@ -517,7 +615,8 @@ public partial class EditorService
 			version.OutputPath,
 			version.Prompt ?? string.Empty,
 			version.Tags ?? string.Empty,
-			version.CreatedUtc);
+			version.CreatedUtc,
+			version.Metadata.TryGetValue("RigMode", out string? rigMode) ? rigMode : string.Empty);
 
 	private static string BuildUniqueNoiseBaseName(string wsPath)
 	{

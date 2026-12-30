@@ -2,8 +2,9 @@
 Realm is an RTS Game Engine with a custom map editor for UGC arcade maps.
 
 ## Skills
-Separate skill files are located in the `.agents/skills` folder.
+Separate skill files are located in the `.agent/skills` folder.
 - `skill-assign-asset`: Automatically queries storage and assigns random matching assets to templates. **Always call `skill-assign-asset` (`AssignRandomAssetsToTemplates(false)` via IPC) after creating a new template in `metadata.json`** to populate missing asset references.
+- `skill-generate-asset`: Runs the local AI asset generators through `IEditorAPI`: procedural noise, reference images, 3D `.rmesh` generation with Humanoid or Creature rigging, skeletal `.ranim` animation clips, and 2D/audio workflows.
 - `skill-translate-map`: Extracts, translates, verifies and prunes this map's own `locale/*.json` catalogs so template names and tooltips render in each player's language. Map text only — it never touches the Realm client's catalogs.
 
 ## Map Scripting & Editor API

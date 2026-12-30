@@ -10,6 +10,7 @@ using Realm.Client.Animation;
 using Realm.Client.Services;
 using Realm.Client.Utils;
 using Realm.Shared;
+using Realm.Shared.Animation;
 using Realm.Shared.Generation;
 using Realm.Shared.Generation.Workflows;
 using Realm.Shared.ModelOptimization;
@@ -928,14 +929,14 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	{
 		if (_lblEstimate3D == null || _lblEstimateGeneric == null) return;
 		GpuFlopsBenchmarkResult? benchmark = GpuFlopsBenchmarkService.GetCachedResult();
-		bool riggedHumanoid = _selectedAssetKind == ReferenceAssetKind.Character && _chkRiggedHumanoid != null && _chkRiggedHumanoid.ButtonPressed;
+		string rigMode = GetSelectedRigMode();
 		string signature = string.Format(
 			CultureInfo.InvariantCulture,
 			"{0}|{1}|{2}|{3}|{4:F3}|{5}|{6}",
 			_selectedWorkflowKind,
 			_inputMode,
 			_selectedAssetKind,
-			riggedHumanoid,
+			rigMode,
 			benchmark?.Teraflops ?? 0.0,
 			benchmark?.VramMegabytes ?? 0,
 			GpuFlopsBenchmarkService.IsRunning);
@@ -987,8 +988,15 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 
 	private IReadOnlyList<WorkflowEstimateStep> GetReference3DEstimateSteps()
 	{
-		bool riggedHumanoid = _selectedAssetKind == ReferenceAssetKind.Character && _chkRiggedHumanoid != null && _chkRiggedHumanoid.ButtonPressed;
-		return AssetWorkflowEstimates.GetSteps(AssetWorkflowKinds.Reference3D, _inputMode == 1, riggedHumanoid);
+		return AssetWorkflowEstimates.GetSteps(AssetWorkflowKinds.Reference3D, _inputMode == 1, GetSelectedRigKind());
+	}
+
+	private RealmAnimationRigKind? GetSelectedRigKind()
+	{
+		string rigMode = GetSelectedRigMode();
+		if (rigMode == "Creature") return RealmAnimationRigKind.Creature;
+		if (rigMode == "Humanoid") return RealmAnimationRigKind.Humanoid;
+		return null;
 	}
 
 	private static string FormatEstimateText(IReadOnlyList<WorkflowEstimateStep> steps)

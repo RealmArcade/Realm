@@ -31,7 +31,8 @@ public readonly record struct AiAssetGenerationJobInfo(string JobId, string Titl
 /// <param name="Prompt">Prompt used to generate the file, or an empty string.</param>
 /// <param name="Tags">Tags assigned to the generated reference image, or an empty string.</param>
 /// <param name="CreatedUtc">UTC timestamp when the version was created.</param>
-public readonly record struct AiAssetGenerationVersionInfo(string VersionId, string Stage, string ParentVersionId, string OutputPath, string Prompt, string Tags, string CreatedUtc);
+/// <param name="RigMode">Rig mode recorded on a finalized 3D model version (None, Humanoid or Creature), or an empty string for other versions.</param>
+public readonly record struct AiAssetGenerationVersionInfo(string VersionId, string Stage, string ParentVersionId, string OutputPath, string Prompt, string Tags, string CreatedUtc, string RigMode);
 
 /// <summary>
 /// Current state of a local AI asset generation session, including its jobs and generated files.
@@ -42,10 +43,10 @@ public readonly record struct AiAssetGenerationVersionInfo(string VersionId, str
 /// <param name="Jobs">Jobs belonging to the session in queue order.</param>
 /// <param name="ReferenceImages">Generated reference image versions in creation order.</param>
 /// <param name="TexturedModels">Generated textured 3D model versions in creation order.</param>
-/// <param name="FinalizedModels">Finalized .rmesh asset versions imported into map workspaces in creation order.</param>
-/// <param name="WorkflowKind">Workflow kind the session belongs to.</param>
-/// <param name="GeneratedOutputs">Generated output versions for the session's workflow in creation order.</param>
-/// <param name="FinalizedAssets">Finalized asset versions imported into map workspaces for any workflow in creation order.</param>
+/// <param name="FinalizedModels">Finalized .rmesh asset versions imported into map workspaces in creation order; RigMode reports the rig preset used for each model.</param>
+/// <param name="WorkflowKind">Workflow kind the session belongs to, for example reference_3d or animation.</param>
+/// <param name="GeneratedOutputs">Generated output versions for the session's workflow in creation order. For animation sessions these are the raw animation .glb clips.</param>
+/// <param name="FinalizedAssets">Finalized asset versions imported into map workspaces for any workflow in creation order. For animation sessions these are the imported .ranim clips.</param>
 public readonly record struct AiAssetGenerationStatus(
 	string SessionId,
 	string State,

@@ -556,7 +556,7 @@ public static class AssetWorkflowService
 	{
 		string source = string.IsNullOrWhiteSpace(assetName) ? $"generated_asset_{fallback}" : assetName.Trim();
 		string sourceExtension = Path.GetExtension(source);
-		if (sourceExtension.Length > 0 && sourceExtension is ".rmesh" or ".glb" or ".rtex" or ".raud" or ".png" or ".wav" or ".ogg")
+		if (sourceExtension.Length > 0 && sourceExtension is ".rmesh" or ".glb" or ".rtex" or ".raud" or ".ranim" or ".png" or ".wav" or ".ogg")
 		{
 			source = source[..^sourceExtension.Length];
 		}
@@ -806,7 +806,7 @@ public static class AssetWorkflowService
 			long enhanceSeed = RandomSeed();
 			TextModelResult result = GemmaModel.Generate(new TextModelRequest(ReferencePromptBuilder.BuildEnhancementRequest(enhancementPrompt), Seed: enhanceSeed), log);
 			WorkflowTiming.Record("gemma.prompt_enhance", enhanceStart, $"seed={enhanceSeed}, success={result.Success}", item.ItemId);
-			string enhancedSubject = result.Success && !string.IsNullOrWhiteSpace(result.Text) ? result.Text.Trim() : initialPrompt;
+			string enhancedSubject = result.Success && !string.IsNullOrWhiteSpace(result.Text) ? ReferencePromptBuilder.NormalizeEnhancedResponse(result.Text, initialPrompt) : initialPrompt;
 			AssetWorkflowQueueStore.UpdateItem(item.ItemId, storedItem =>
 			{
 				storedItem.Options["EnhancedPrompt"] = enhancedSubject;
@@ -1226,6 +1226,10 @@ public static class AssetWorkflowService
 
 		int width = ParseIntOption(item, "Width", 1024);
 		int height = ParseIntOption(item, "Height", 1024);
+		bool isCreatureRig = string.Equals(GetOption(item, "RigMode"), RigModeCreature, StringComparison.OrdinalIgnoreCase);
+		string repairPrompt = isCreatureRig
+			? ReferencePromptBuilder.CreatureReferenceRepairPrompt
+			: ReferencePromptBuilder.CharacterReferenceRepairPrompt;
 		long repairSeed = RandomSeed();
 		string repairedOutputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, ReferenceReposedStage, WorkflowIntermediateStore.ImageExtension);
 		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
@@ -1238,7 +1242,7 @@ public static class AssetWorkflowService
 			long repairStartTimestamp = WorkflowTiming.Start();
 			GenerationResult repairResult = Flux2KleinImageModel.Generate(
 				new ImageGenerationRequest(
-					Prompt: ReferencePromptBuilder.CharacterReferenceRepairPrompt,
+					Prompt: repairPrompt,
 					OutputPath: repairedRawPath,
 					ReferenceImagePath: rawInputPath,
 					Width: width,

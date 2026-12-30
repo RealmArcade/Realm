@@ -1210,7 +1210,7 @@
   "Hue Shift": "Hue Shift",
   "Human-readable name": "Human-readable name",
   "Humanoid": "Humanoid",
-  "Humanoid uses standard humanoid bones. Creature uses universal predicted bones kept from the model rig.": "Humanoid uses standard humanoid bones. Creature uses universal predicted bones kept from the model rig.",
+  "Humanoid's can all share each other's animations, but do not support 4 legs, tails, wings, etc. Creature's need custom generated animations": "Humanoid's can all share each other's animations, but do not support 4 legs, tails, wings, etc. Creature's need custom generated animations",
   "I": "I",
   "I ACCEPT": "I ACCEPT",
   "IDENTITY": "IDENTITY",

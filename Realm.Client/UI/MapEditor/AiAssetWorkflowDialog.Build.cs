@@ -600,7 +600,7 @@ public partial class AiAssetWorkflowDialog
 		riggedRow.AddChild(_optRigMode);
 		var riggedHelperMargin = new MarginContainer { Name = "RiggedHumanoidHelperMargin_MarginContainer" };
 		riggedHelperMargin.AddThemeConstantOverride("margin_left", 100);
-		Label riggedHelperLabel = MakeWrappedLabel(TranslationServer.Translate("Humanoid uses standard humanoid bones. Creature uses universal predicted bones kept from the model rig."), 10, ColorTextMuted, 0);
+		Label riggedHelperLabel = MakeWrappedLabel(TranslationServer.Translate("Humanoid's can all share each other's animations, but do not support 4 legs, tails, wings, etc. Creature's need custom generated animations"), 10, ColorTextMuted, 0);
 		riggedHelperLabel.Name = "RiggedHumanoidHelper_Label";
 		riggedHelperMargin.AddChild(riggedHelperLabel);
 		_riggedColumn.AddChild(riggedHelperMargin);

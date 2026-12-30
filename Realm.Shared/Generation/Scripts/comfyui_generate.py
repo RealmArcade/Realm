@@ -478,6 +478,7 @@ def task_gemma(args, context: dict) -> Path:
             "sampling_mode.seed": seed,
             "thinking": bool(args.think),
             "use_default_template": True,
+            "system_prompt": "You are a precise text assistant. Follow the user's instructions and output format exactly. Return only the requested output with no extra text, labels, options, or markdown fences.",
         }},
         "preview": {"class_type": "PreviewAny", "inputs": {"source": ["generate", 0]}},
     }

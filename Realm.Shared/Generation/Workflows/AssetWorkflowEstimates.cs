@@ -6,17 +6,18 @@ public record WorkflowEstimateStep(int VramMegabytes, double Teraflops);
 
 public static class AssetWorkflowEstimates
 {
-	private const double PenaltyCurveExponent = 6.638444;
-	private const double PenaltyCurveScale = 18.719071;
+	private const double PenaltyCurveExponent = 12.580069;
+	private const double PenaltyCurveScale = 103.424496;
 	private const int ReferenceImageWidth = 1024;
 	private const int ReferenceImageHeight = 1024;
 
 	private const double PromptEnhanceTeraflops = 1170.5;
 	private const double PromptTranslateTeraflops = 1170.5;
 	private const double RemoveTextTeraflops = 2624.9;
-	private const double SeamlessTeraflops = 2624.9;
+	private const double SeamlessTeraflops = 6534.1;
 	private const double ReposeTeraflops = 2624.9;
 	private const int ImageEditVramMegabytes = 7319;
+	private const int SeamlessVramMegabytes = 6582;
 	private const double PhotorealReferenceTeraflops = 1542.3;
 	private const int PhotorealReferenceVramMegabytes = 6614;
 	private const double RemoveBackgroundTeraflops = 680.7;
@@ -28,9 +29,12 @@ public static class AssetWorkflowEstimates
 	private const double MusicTeraflops = 1801.0;
 	private const double VoiceTeraflops = 5998.2;
 	private const double RiggingTeraflops = 18361.4;
-	private const double AnimationGenerationTeraflops = 8000.0;
+	private const double CreatureRiggingTeraflops = 33826.6;
+	private const double AnimationGenerationTeraflops = 72504.8;
 	private const double Finalize3DTeraflops = 108.6;
 	private const double FinalizeGenericTeraflops = 188.3;
+	private const double FinalizePbrTextureTeraflops = 1471.3;
+	private const double FinalizeAnimationTeraflops = 38.9;
 
 	private static readonly ImageResolutionEstimate[] ImageResolutionEstimates =
 	[
@@ -43,11 +47,11 @@ public static class AssetWorkflowEstimates
 
 	private readonly record struct ImageResolutionEstimate(int Width, int Height, int VramMegabytes, double Teraflops);
 
-	public static IReadOnlyList<WorkflowEstimateStep> GetSteps(string workflowKind, bool sourceImageMode = false, bool riggedCharacter = false)
+	public static IReadOnlyList<WorkflowEstimateStep> GetSteps(string workflowKind, bool sourceImageMode = false, RealmAnimationRigKind? rigKind = null)
 	{
 		if (string.Equals(workflowKind, AssetWorkflowKinds.Reference3D, StringComparison.Ordinal))
 		{
-			return BuildReference3DSteps(sourceImageMode, riggedCharacter);
+			return BuildReference3DSteps(sourceImageMode, rigKind);
 		}
 		return BuildGenericSteps(workflowKind);
 	}
@@ -104,8 +108,9 @@ public static class AssetWorkflowEstimates
 		return last;
 	}
 
-	private static IReadOnlyList<WorkflowEstimateStep> BuildReference3DSteps(bool sourceImageMode, bool riggedCharacter)
+	private static IReadOnlyList<WorkflowEstimateStep> BuildReference3DSteps(bool sourceImageMode, RealmAnimationRigKind? rigKind)
 	{
+		bool riggedCharacter = rigKind.HasValue;
 		var steps = new List<WorkflowEstimateStep>();
 		if (sourceImageMode)
 		{
@@ -132,7 +137,7 @@ public static class AssetWorkflowEstimates
 		steps.Add(new WorkflowEstimateStep(GameAssetTexModel.RecommendedVramMegabytes, PaintTextureTeraflops));
 		if (riggedCharacter)
 		{
-			steps.Add(new WorkflowEstimateStep(SkinTokensSetup.RecommendedVramMegabytes, RiggingTeraflops));
+			steps.Add(new WorkflowEstimateStep(SkinTokensSetup.RecommendedVramMegabytes, rigKind == RealmAnimationRigKind.Creature ? CreatureRiggingTeraflops : RiggingTeraflops));
 		}
 		steps.Add(new WorkflowEstimateStep(0, Finalize3DTeraflops));
 		return steps;
@@ -159,7 +164,7 @@ public static class AssetWorkflowEstimates
 			}
 			if (workflowKind == AssetWorkflowKinds.Tilesheets)
 			{
-				steps.Add(new WorkflowEstimateStep(ImageEditVramMegabytes, SeamlessTeraflops));
+				steps.Add(new WorkflowEstimateStep(SeamlessVramMegabytes, SeamlessTeraflops));
 			}
 			if (descriptor.RemoveBackground)
 			{
@@ -182,7 +187,13 @@ public static class AssetWorkflowEstimates
 		{
 			steps.Add(new WorkflowEstimateStep(ChimeraAnimationModel.RecommendedVramMegabytes, AnimationGenerationTeraflops));
 		}
-		steps.Add(new WorkflowEstimateStep(0, FinalizeGenericTeraflops));
+		double finalizeTeraflops = workflowKind switch
+		{
+			AssetWorkflowKinds.Decals or AssetWorkflowKinds.Tilesheets => FinalizePbrTextureTeraflops,
+			AssetWorkflowKinds.Animation => FinalizeAnimationTeraflops,
+			_ => FinalizeGenericTeraflops
+		};
+		steps.Add(new WorkflowEstimateStep(0, finalizeTeraflops));
 		return steps;
 	}
 }

@@ -13,7 +13,7 @@ public record AnimationGenerationRequest(
 public static class ChimeraAnimationModel
 {
 	public const string ModelId = "chimera-animation";
-	public const int RecommendedVramMegabytes = 16384;
+	public const int RecommendedVramMegabytes = 13494;
 
 	public static GenerationResult GenerateAnimation(AnimationGenerationRequest request, Action<string>? log = null)
 	{

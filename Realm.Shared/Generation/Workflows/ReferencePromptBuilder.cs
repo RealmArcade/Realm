@@ -60,6 +60,12 @@ public static class ReferencePromptBuilder
 		Use a plain pure white background, even flat lighting with no cast shadows, no ground plane, no extra objects and no text.
 		""";
 
+	public const string CreatureReferenceRepairPrompt = """
+		Edit this creature reference image to fix the pose. Keep the same creature identity, species, body shape, head, limbs, wings, tail, horns, colors, materials, markings and art style. Neutral pose with the whole body turned in a clear three-quarter view toward the camera, all legs, wings, tail and other limbs fully visible and separated from the body, no overlapping limbs, and no object held or carried. Make the whole body visible from head to tail and feet, centered in the frame.
+
+		Use a plain pure white background, even flat lighting with no cast shadows, no ground plane, no extra objects and no text.
+		""";
+
 	private const string EnhanceInstruction = "Rewrite into a detailed flux prompt. Do not add background scenery or additional objects that were not in the description.";
 
 	private const string QualitySuffix = "Plain pure white background, no ground plane, no cast shadow, no border, no text, no watermark, no additional objects, soft even studio lighting, crisp focus, game asset reference image.";
@@ -204,13 +210,35 @@ public static class ReferencePromptBuilder
 		return result;
 	}
 
-	public static string BuildEnhancementRequest(string prompt) => $"{EnhanceInstruction}\n\nPrompt: {prompt}";
+	public static string BuildEnhancementRequest(string prompt) => $"{EnhanceInstruction} Return only the rewritten prompt with no label or markdown.\n\nPrompt: {prompt}";
+
+	public static string NormalizeEnhancedResponse(string response, string fallback)
+	{
+		if (string.IsNullOrWhiteSpace(response)) return fallback;
+		string cleaned = response.Trim();
+		if (cleaned.StartsWith("```", StringComparison.Ordinal) && cleaned.EndsWith("```", StringComparison.Ordinal))
+		{
+			string[] lines = cleaned.Split('\n');
+			if (lines.Length >= 3)
+			{
+				cleaned = string.Join('\n', lines.Skip(1).Take(lines.Length - 2)).Trim();
+			}
+		}
+		const string header = "Flux Prompt:";
+		int headerIndex = cleaned.LastIndexOf(header, StringComparison.OrdinalIgnoreCase);
+		if (headerIndex >= 0)
+		{
+			cleaned = cleaned[(headerIndex + header.Length)..];
+		}
+		cleaned = cleaned.Trim().Trim('*', ':', '"', '\'', '`').Trim();
+		return cleaned.Length > 0 ? cleaned : fallback;
+	}
 
 	public static string GetSeedLanguage(long seed) => SupportedLanguages[(int)(Math.Abs(seed) % SupportedLanguages.Length)];
 
 	public static string BuildTranslationRequest(string text, string language)
 	{
-		return $@"Translate the following phrase into {language} language.
+		return $@"Translate the following phrase into {language} language. Return only the translated phrase with no explanation, alternatives, quotes, or markdown.
 
 Phrase to translate:
 {text}";
@@ -226,6 +254,15 @@ Phrase to translate:
 			if (lines.Length >= 3)
 			{
 				result = string.Join('\n', lines.Skip(1).Take(lines.Length - 2)).Trim();
+			}
+		}
+		string[] responseLines = result.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+		if (responseLines.Length > 1)
+		{
+			string? quotedLine = responseLines.FirstOrDefault(line => line.StartsWith("> ", StringComparison.Ordinal));
+			if (quotedLine != null)
+			{
+				result = quotedLine[2..].Trim().Trim('*').Trim();
 			}
 		}
 		if (result.Length >= 2 && result.StartsWith("\"") && result.EndsWith("\"") && !fallback.StartsWith("\""))

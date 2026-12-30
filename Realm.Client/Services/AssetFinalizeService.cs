@@ -688,6 +688,7 @@ public static class AssetFinalizeService
 		string normalizedRigMode = NormalizeRigMode(rigMode, autoRig);
 		bool shouldAutoRig = assetKind == ReferenceAssetKind.Character && normalizedRigMode != RigModeNone;
 		bool rigCreature = normalizedRigMode == RigModeCreature;
+		string stepRigMode = shouldAutoRig ? normalizedRigMode : RigModeNone;
 		bool shouldMaskPlayerColor = (assetKind is ReferenceAssetKind.Character or ReferenceAssetKind.Building) && applyPlayerColor;
 		string title = string.Format(TranslationServer.Translate("Finalizing asset: {0}"), cleanName);
 
@@ -705,8 +706,8 @@ public static class AssetFinalizeService
 				["AssetName"] = cleanName,
 				["AssetKind"] = assetKind.ToString(),
 				["AutoRig"] = shouldAutoRig.ToString(),
-				["RigMode"] = normalizedRigMode,
-				["RigCreature"] = rigCreature.ToString(),
+				["RigMode"] = stepRigMode,
+				["RigCreature"] = (shouldAutoRig && rigCreature).ToString(),
 				["ApplyPlayerColor"] = shouldMaskPlayerColor.ToString(),
 				["MaskColor"] = cleanedMaskColor
 			}
@@ -840,6 +841,8 @@ public static class AssetFinalizeService
 
 	private static ReferenceAssetKind ResolveAssetKind(AssetWorkflowItem item, WorkflowVersion texturedVersion, ReferenceAssetKind? requestedAssetKind)
 	{
+		if (requestedAssetKind.HasValue) return requestedAssetKind.Value;
+
 		string? referenceVersionId = null;
 		if (texturedVersion.Metadata.TryGetValue("ReferenceVersionId", out string? storedReferenceId) && !string.IsNullOrWhiteSpace(storedReferenceId))
 		{
@@ -869,7 +872,7 @@ public static class AssetFinalizeService
 			}
 		}
 
-		return requestedAssetKind ?? ReferenceAssetKind.Prop;
+		return ReferenceAssetKind.Prop;
 	}
 
 	private static bool TryReadAssetKind(WorkflowVersion version, out ReferenceAssetKind assetKind)
