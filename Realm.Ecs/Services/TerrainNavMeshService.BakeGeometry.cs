@@ -30,7 +30,7 @@ public partial class TerrainNavMeshService
 		return bakeHeights;
 	}
 
-	private void AddObstacleVolumes(List<(Vector3 Pos, float Radius)> obstacles, SimpleInputGeomProvider geom, float[,] bakeHeights, int width, int depth, float quadSize, float cellSize, float halfW, float halfD)
+	private void AddObstacleVolumes(List<(Vector3 Pos, float Radius)> obstacles, RcSampleInputGeomProvider geom, float[,] bakeHeights, int width, int depth, float quadSize, float cellSize, float halfW, float halfD)
 	{
 		const int segments = 16;
 		foreach (var obs in obstacles)
@@ -79,7 +79,7 @@ public partial class TerrainNavMeshService
 		return north + (south - north) * fractionZ;
 	}
 
-	private SimpleInputGeomProvider CreateInputGeom(float[,] bakeHeights, int width, int depth, float quadSize)
+	private RcSampleInputGeomProvider CreateInputGeom(float[,] bakeHeights, int width, int depth, float quadSize)
 	{
 		var meshVerts = new List<float>();
 		for (int z = 0; z <= depth; z++)
@@ -112,10 +112,10 @@ public partial class TerrainNavMeshService
 			}
 		}
 
-		return new SimpleInputGeomProvider(meshVerts, indices);
+		return new RcSampleInputGeomProvider(meshVerts, indices);
 	}
 
-	private void AddUnwalkableVolumes(in TerrainState state, SimpleInputGeomProvider geom, int width, int depth, float quadSize)
+	private void AddUnwalkableVolumes(in TerrainState state, RcSampleInputGeomProvider geom, int width, int depth, float quadSize)
 	{
 		for (int z = 0; z < depth; z++)
 		{
@@ -249,7 +249,7 @@ public partial class TerrainNavMeshService
 		return count;
 	}
 
-	private void BuildNavMesh(ref TerrainState state, SimpleInputGeomProvider geom, int width, int depth, float quadSize)
+	private void BuildNavMesh(ref TerrainState state, RcSampleInputGeomProvider geom, int width, int depth, float quadSize)
 	{
 		RcConfig cfg = new RcConfig(
 			RcPartition.WATERSHED,

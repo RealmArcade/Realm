@@ -12,8 +12,8 @@ public static class ExrImageCodec
 
 	public static float[] DecodeRgbaFloat(ReadOnlySpan<byte> bytes, out int width, out int height)
 	{
-		ResultCode result = Exr.LoadEXRFromMemory(bytes, out float[] rgba, out int decodedWidth, out int decodedHeight);
-		if (result != ResultCode.Success)
+		ExrResult result = Exr.LoadEXRFromMemory(bytes, out float[] rgba, out int decodedWidth, out int decodedHeight);
+		if (result != ExrResult.Success)
 		{
 			throw new InvalidDataException($"An EXR of {bytes.Length} bytes did not decode: {result}.");
 		}
@@ -25,8 +25,8 @@ public static class ExrImageCodec
 
 	public static float[] DecodeRgbaFloat(string path, out int width, out int height)
 	{
-		ResultCode result = Exr.LoadEXR(path, out float[] rgba, out int decodedWidth, out int decodedHeight);
-		if (result != ResultCode.Success)
+		ExrResult result = Exr.LoadEXR(path, out float[] rgba, out int decodedWidth, out int decodedHeight);
+		if (result != ExrResult.Success)
 		{
 			throw new InvalidDataException($"The EXR at '{path}' did not decode: {result}.");
 		}
@@ -40,8 +40,8 @@ public static class ExrImageCodec
 	{
 		EnsurePixelCount(rgba.Length, width, height);
 
-		ResultCode result = Exr.SaveEXRToMemory(rgba, width, height, ChannelsPerPixel, asFp16: false, out byte[] encoded);
-		if (result != ResultCode.Success)
+		ExrResult result = Exr.SaveEXRToMemory(rgba, width, height, ChannelsPerPixel, asFp16: false, out byte[] encoded);
+		if (result != ExrResult.Success)
 		{
 			throw new InvalidDataException($"A {width}x{height} EXR did not encode: {result}.");
 		}
