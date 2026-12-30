@@ -16,13 +16,85 @@ public static class GpuMemoryDetector
 	private const uint PdhFmtDouble = 0x00000200;
 	private const uint PdhMoreData = 0x800007D2;
 
-	private static readonly Lazy<int?> CachedTotalVramMegabytes = new(DetectTotalVramMegabytes);
+	private static readonly object CacheSyncRoot = new();
+	private static int? _cachedTotalVramMegabytes;
+	private static bool _totalVramLoaded;
+	private static GpuMemoryUsage? _cachedMemoryUsage;
+	private static Task? _refreshTask;
+	private static long _lastRefreshTicks;
 
 	private static readonly Guid DxgiFactory1Id = new("770aae78-f26f-4dba-a829-253c83d1b387");
 
 	private static readonly int ItemSize = Marshal.SizeOf<PdhCounterValueItem>();
 
-	public static int? GetTotalVramMegabytes() => CachedTotalVramMegabytes.Value;
+	public static int? GetTotalVramMegabytes()
+	{
+		lock (CacheSyncRoot)
+		{
+			if (_totalVramLoaded) return _cachedTotalVramMegabytes;
+		}
+
+		int? detectedMegabytes = DetectTotalVramMegabytes();
+		lock (CacheSyncRoot)
+		{
+			if (!_totalVramLoaded)
+			{
+				_cachedTotalVramMegabytes = detectedMegabytes;
+				_totalVramLoaded = true;
+			}
+			return _cachedTotalVramMegabytes;
+		}
+	}
+
+	public static int? TryGetTotalVramMegabytes()
+	{
+		RequestBackgroundRefresh();
+		lock (CacheSyncRoot)
+		{
+			return _totalVramLoaded ? _cachedTotalVramMegabytes : null;
+		}
+	}
+
+	public static GpuMemoryUsage? TryGetCurrentMemoryUsage()
+	{
+		RequestBackgroundRefresh();
+		lock (CacheSyncRoot)
+		{
+			return _cachedMemoryUsage;
+		}
+	}
+
+	public static void RequestBackgroundRefresh()
+	{
+		lock (CacheSyncRoot)
+		{
+			if (_refreshTask is { IsCompleted: false }) return;
+			if (_lastRefreshTicks != 0 && Environment.TickCount64 - _lastRefreshTicks < 1000) return;
+			_refreshTask = Task.Run(RefreshCachedReadings);
+		}
+	}
+
+	private static void RefreshCachedReadings()
+	{
+		bool needsTotalVram;
+		lock (CacheSyncRoot)
+		{
+			needsTotalVram = !_totalVramLoaded;
+		}
+
+		int? detectedTotalVram = needsTotalVram ? DetectTotalVramMegabytes() : null;
+		GpuMemoryUsage? currentUsage = GetCurrentMemoryUsage();
+		lock (CacheSyncRoot)
+		{
+			if (needsTotalVram && !_totalVramLoaded)
+			{
+				_cachedTotalVramMegabytes = detectedTotalVram;
+				_totalVramLoaded = true;
+			}
+			_cachedMemoryUsage = currentUsage;
+			_lastRefreshTicks = Environment.TickCount64;
+		}
+	}
 
 	public static GpuMemoryUsage? GetCurrentMemoryUsage()
 	{

@@ -28,7 +28,6 @@ public partial class MapEditorHUD : Control
 		AssetWorkflowService.EnsureStepExecutorsRegistered();
 		AssetFinalizeService.EnsureStepExecutorsRegistered();
 		MapAssetTaggingService.EnsureStepExecutorsRegistered();
-		GpuFlopsBenchmarkService.EnsureCachedOrRetestInBackground(GameLog.LogToConsole);
 		if (AssetWorkflowQueueStore.HasUnfinishedPersistedItems())
 		{
 			AssetWorkflowQueue.InitializeAndResume();

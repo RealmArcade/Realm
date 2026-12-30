@@ -135,7 +135,6 @@ def main():
         "device": "",
         "backend": "",
         "dtype": "",
-        "low_accuracy": False,
     }
     try:
         import torch
@@ -165,34 +164,20 @@ def main():
 
         start = time.perf_counter()
         window_start = start
-        window_flops = 0.0
         total_flops = 0.0
-        samples = []
         while True:
             for _ in range(batch):
                 runner()
             synchronize(torch, device)
             now = time.perf_counter()
-            window_flops += flops_per_run * batch
             total_flops += flops_per_run * batch
             if now - start >= 10.0:
-                if now > window_start:
-                    samples.append(window_flops / (now - window_start))
                 elapsed = now - start
                 break
-            if now - window_start >= 0.5:
-                if now - start >= 1.0:
-                    samples.append(window_flops / (now - window_start))
-                window_flops = 0.0
-                window_start = now
 
         tflops = total_flops / elapsed / 1e12 if elapsed > 0.0 else 0.0
         result["tflops"] = round(tflops, 3)
         result["ok"] = tflops > 0.0
-        if len(samples) >= 3:
-            fastest = max(samples)
-            slowest = min(samples)
-            result["low_accuracy"] = fastest > 0.0 and slowest < fastest * 0.70
     except Exception as error:
         result["error"] = str(error)
     emit(result)

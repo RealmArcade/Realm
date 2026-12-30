@@ -11,7 +11,6 @@ public class GpuFlopsBenchmarkResult
 	public int BenchmarkVersion { get; set; }
 	public double Teraflops { get; set; }
 	public int VramMegabytes { get; set; }
-	public bool RequiresRetest { get; set; }
 	public string Device { get; set; } = string.Empty;
 	public string Backend { get; set; } = string.Empty;
 	public string Dtype { get; set; } = string.Empty;
@@ -70,26 +69,38 @@ public static class GpuFlopsBenchmarkService
 		}
 	}
 
-	public static void EnsureCachedOrRetestInBackground(Action<string>? log = null)
+	public static bool EnsureCachedInBackground(Action<string>? log = null)
 	{
-		GpuFlopsBenchmarkResult? cached = GetCachedResult();
-		if (cached != null && cached.Teraflops > 0.0 && !cached.RequiresRetest) return;
-		RunInBackground(null, log);
+		return StartBenchmark(null, log, onlyWhenUncached: true);
 	}
 
 	public static bool RunInBackground(Action<GpuFlopsBenchmarkResult?>? onCompleted = null, Action<string>? log = null)
+	{
+		return StartBenchmark(onCompleted, log, onlyWhenUncached: false);
+	}
+
+	private static bool StartBenchmark(Action<GpuFlopsBenchmarkResult?>? onCompleted, Action<string>? log, bool onlyWhenUncached)
 	{
 		Task<GpuFlopsBenchmarkResult?> task;
 		lock (SyncRoot)
 		{
 			if (_runningTask is { IsCompleted: false }) return false;
-			_runningTask = Task.Run(() => ExecuteBenchmark(log));
+			_runningTask = Task.Run(() => RunBenchmarkTask(log, onlyWhenUncached));
 			task = _runningTask;
 		}
 		task.ContinueWith(
 			completed => onCompleted?.Invoke(completed.Status == TaskStatus.RanToCompletion ? completed.Result : null),
 			TaskScheduler.Default);
 		return true;
+	}
+
+	private static GpuFlopsBenchmarkResult? RunBenchmarkTask(Action<string>? log, bool onlyWhenUncached)
+	{
+		if (onlyWhenUncached && GetCachedResult() is { Teraflops: > 0.0 } cachedResult)
+		{
+			return cachedResult;
+		}
+		return ExecuteBenchmark(log);
 	}
 
 	private static GpuFlopsBenchmarkResult? ExecuteBenchmark(Action<string>? log)
@@ -127,7 +138,7 @@ public static class GpuFlopsBenchmarkService
 				_cachedResult = result;
 				_cacheLoaded = true;
 			}
-			log?.Invoke($"[GpuFlopsBenchmark] {result.Teraflops:F1} TFLOPS on {result.Device} ({result.Backend}, {result.Dtype}), VRAM {result.VramMegabytes} MB, retest {result.RequiresRetest}.");
+			log?.Invoke($"[GpuFlopsBenchmark] {result.Teraflops:F1} TFLOPS on {result.Device} ({result.Backend}, {result.Dtype}), VRAM {result.VramMegabytes} MB.");
 			return result;
 		}
 		catch (Exception exception)
@@ -164,7 +175,6 @@ public static class GpuFlopsBenchmarkService
 				{
 					Teraflops = teraflops,
 					VramMegabytes = root.TryGetProperty("vram_mb", out JsonElement vramElement) && vramElement.TryGetInt32(out int vramMegabytes) ? vramMegabytes : 0,
-					RequiresRetest = root.TryGetProperty("low_accuracy", out JsonElement retestElement) && retestElement.ValueKind == JsonValueKind.True,
 					Device = root.TryGetProperty("device", out JsonElement deviceElement) ? deviceElement.GetString() ?? string.Empty : string.Empty,
 					Backend = root.TryGetProperty("backend", out JsonElement backendElement) ? backendElement.GetString() ?? string.Empty : string.Empty,
 					Dtype = root.TryGetProperty("dtype", out JsonElement dtypeElement) ? dtypeElement.GetString() ?? string.Empty : string.Empty

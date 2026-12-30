@@ -207,9 +207,46 @@ public static class AssetFinalizeService
 		{
 			currentStep.OutputVersionId = finalizeVersionId;
 		}, persist: false);
+		QueueGenericSearchTagStep(outcome);
 		GenericAssetFinalizationOutcome completedOutcome = outcome;
 		Callable.From(() => ApplyGenericFinalizedAsset(completedOutcome, null)).CallDeferred();
 		return new GenerationResult(true, outcome.DestinationPath);
+	}
+
+	private static void QueueGenericSearchTagStep(GenericAssetFinalizationOutcome outcome)
+	{
+		string fileName = Path.GetFileName(outcome.DestinationPath);
+		bool added = false;
+		AssetWorkflowQueueStore.UpdateItem(outcome.ItemId, storedItem =>
+		{
+			if (storedItem.Steps.Any(step =>
+				string.Equals(step.Stage, AssetWorkflowService.SearchTagsStage, StringComparison.Ordinal)
+				&& step.Parameters.TryGetValue("FilePath", out string? existingPath)
+				&& string.Equals(existingPath, outcome.DestinationPath, StringComparison.OrdinalIgnoreCase)
+				&& step.State is AssetWorkflowStepState.Pending or AssetWorkflowStepState.Queued or AssetWorkflowStepState.Running or AssetWorkflowStepState.Succeeded))
+			{
+				return false;
+			}
+
+			storedItem.Steps.Add(new AssetWorkflowStep
+			{
+				StepId = Guid.NewGuid().ToString("N"),
+				Stage = AssetWorkflowService.SearchTagsStage,
+				ModelKey = AssetWorkflowModelKeys.Gemma,
+				DisplayName = $"Search tags: {fileName}",
+				State = AssetWorkflowStepState.Pending,
+				Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
+				{
+					["WorkspacePath"] = outcome.WorkspacePath,
+					["Category"] = outcome.ManifestCategory,
+					["AssetKey"] = fileName,
+					["FilePath"] = outcome.DestinationPath
+				}
+			});
+			added = true;
+			return true;
+		});
+		if (added) AssetWorkflowQueue.Wake();
 	}
 
 	private static GenericAssetFinalizationOutcome ExecuteGenericFinalization(
@@ -758,33 +795,7 @@ public static class AssetFinalizeService
 
 	public static string NormalizeAssetName(string? assetName, string fallback)
 	{
-		string source = string.IsNullOrWhiteSpace(assetName) ? $"generated_asset_{fallback}" : assetName.Trim();
-		string sourceExtension = Path.GetExtension(source);
-		if (sourceExtension.Length > 0 && sourceExtension is ".rmesh" or ".glb" or ".rtex" or ".raud" or ".png" or ".wav" or ".ogg")
-		{
-			source = source[..^sourceExtension.Length];
-		}
-		char[] invalidCharacters = Path.GetInvalidFileNameChars();
-		var cleanedCharacters = new List<char>(source.Length);
-		foreach (char character in source)
-		{
-			if (char.IsWhiteSpace(character) || character == '-')
-			{
-				cleanedCharacters.Add('_');
-				continue;
-			}
-			if (char.IsLetterOrDigit(character) || character == '_')
-			{
-				cleanedCharacters.Add(char.ToLowerInvariant(character));
-				continue;
-			}
-			if (invalidCharacters.Contains(character)) continue;
-			cleanedCharacters.Add('_');
-		}
-
-		string cleaned = new string(cleanedCharacters.ToArray());
-		while (cleaned.Contains("__", StringComparison.Ordinal)) cleaned = cleaned.Replace("__", "_", StringComparison.Ordinal);
-		return cleaned.Trim('_');
+		return AssetWorkflowService.NormalizeAssetName(assetName, fallback);
 	}
 
 	private static AssetFinalizationOutcome ExecuteFinalization(

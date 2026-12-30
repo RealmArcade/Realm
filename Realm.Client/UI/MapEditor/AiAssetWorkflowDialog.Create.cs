@@ -706,7 +706,10 @@ public partial class AiAssetWorkflowDialog
 			? (_vfxOrientation == 1 ? AssetWorkflowDefinitions.VerticalVariant : AssetWorkflowDefinitions.RadialVariant)
 			: string.Empty;
 		string mapName = AssetWorkflowService.ResolveMapName(workspacePath);
-		string itemId = AssetWorkflowService.QueueGenericWorkflow(descriptor.Kind, subject, variant, workspacePath, mapName, WorkflowJobPriority.Foreground);
+		string requestedName = _txtGenericAssetName.Text.Trim();
+		if (requestedName.Length == 0) requestedName = subject;
+		string cleanAssetName = AssetFinalizeService.NormalizeAssetName(requestedName, Guid.NewGuid().ToString("N"));
+		string itemId = AssetWorkflowService.QueueGenericWorkflow(descriptor.Kind, subject, variant, workspacePath, mapName, WorkflowJobPriority.Foreground, assetName: cleanAssetName);
 		if (string.IsNullOrEmpty(itemId))
 		{
 			SetGenericPromptStatus(TranslationServer.Translate("Could not queue the workflow."), isError: true);

@@ -357,6 +357,37 @@ public static class AssetWorkflowService
 		return true;
 	}
 
+	public static string NormalizeAssetName(string? assetName, string fallback)
+	{
+		string source = string.IsNullOrWhiteSpace(assetName) ? $"generated_asset_{fallback}" : assetName.Trim();
+		string sourceExtension = Path.GetExtension(source);
+		if (sourceExtension.Length > 0 && sourceExtension is ".rmesh" or ".glb" or ".rtex" or ".raud" or ".png" or ".wav" or ".ogg")
+		{
+			source = source[..^sourceExtension.Length];
+		}
+		char[] invalidCharacters = Path.GetInvalidFileNameChars();
+		var cleanedCharacters = new List<char>(source.Length);
+		foreach (char character in source)
+		{
+			if (char.IsWhiteSpace(character) || character == '-')
+			{
+				cleanedCharacters.Add('_');
+				continue;
+			}
+			if (char.IsLetterOrDigit(character) || character == '_')
+			{
+				cleanedCharacters.Add(char.ToLowerInvariant(character));
+				continue;
+			}
+			if (invalidCharacters.Contains(character)) continue;
+			cleanedCharacters.Add('_');
+		}
+
+		string cleaned = new string(cleanedCharacters.ToArray());
+		while (cleaned.Contains("__", StringComparison.Ordinal)) cleaned = cleaned.Replace("__", "_", StringComparison.Ordinal);
+		return cleaned.Trim('_');
+	}
+
 	public static string QueueGenericWorkflow(
 		string workflowKind,
 		string subject,
@@ -364,7 +395,8 @@ public static class AssetWorkflowService
 		string workspacePath,
 		string mapName,
 		WorkflowJobPriority priority,
-		string? existingItemId = null)
+		string? existingItemId = null,
+		string assetName = "")
 	{
 		if (!AssetWorkflowDefinitions.TryGet(workflowKind, out AssetWorkflowDescriptor descriptor)
 			|| descriptor.OutputKind == AssetWorkflowOutputKind.Reference3D)
@@ -375,13 +407,15 @@ public static class AssetWorkflowService
 		string normalizedSubject = string.IsNullOrWhiteSpace(subject) ? string.Empty : subject.Trim();
 		if (normalizedSubject.Length == 0) return string.Empty;
 		string normalizedVariant = AssetWorkflowDefinitions.NormalizeVariant(descriptor, variant);
+		string cleanAssetName = NormalizeAssetName(string.IsNullOrWhiteSpace(assetName) ? normalizedSubject : assetName, Guid.NewGuid().ToString("N"));
 
 		var options = new Dictionary<string, string>(StringComparer.Ordinal)
 		{
 			["WorkspacePath"] = workspacePath ?? string.Empty,
 			["MapName"] = mapName ?? string.Empty,
 			["Subject"] = normalizedSubject,
-			["Variant"] = normalizedVariant
+			["Variant"] = normalizedVariant,
+			["AssetName"] = cleanAssetName
 		};
 
 		var steps = new List<AssetWorkflowStep>
@@ -428,6 +462,14 @@ public static class AssetWorkflowService
 			string audioModelKey = workflowKind == AssetWorkflowKinds.Music ? AssetWorkflowModelKeys.StableAudioMusic : AssetWorkflowModelKeys.StableAudioSfx;
 			steps.Add(CreateStep(GenerateAudioStage, audioModelKey, "Generate audio (Stable Audio 3)"));
 		}
+
+		steps.Add(CreateStep(
+			FinalizeAssetStage,
+			AssetWorkflowModelKeys.AssetFinalize,
+			$"Finalizing asset: {cleanAssetName}",
+			("VersionId", string.Empty),
+			("WorkspacePath", workspacePath ?? string.Empty),
+			("AssetName", cleanAssetName)));
 
 		if (!string.IsNullOrWhiteSpace(existingItemId))
 		{

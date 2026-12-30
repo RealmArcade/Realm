@@ -365,13 +365,58 @@ public partial class AiAssetWorkflowDialog
 			? AssetWorkflowDefinitions.NormalizeVariant(descriptor, storedVariant)
 			: string.Empty;
 		string targetCategory = AssetWorkflowDefinitions.ResolveManifestCategory(descriptor, variant);
-		bool imported = Hud?.ImportAssetIntoMap(selectedVersion.OutputPath, targetCategory) ?? false;
-		if (imported)
+		WorkflowVersion? finalizedVersion = item?.Versions.LastOrDefault(candidate =>
+			string.Equals(candidate.Stage, descriptor.FinalizeStage, StringComparison.Ordinal)
+			&& candidate.Metadata.TryGetValue("GeneratedVersionId", out string? generatedVersionId)
+			&& string.Equals(generatedVersionId, selectedVersion.VersionId, StringComparison.Ordinal)
+			&& File.Exists(candidate.OutputPath));
+		if (finalizedVersion != null)
 		{
-			SetGenericPromptStatus(string.Format(TranslationServer.Translate("Imported {0} into the map."), Path.GetFileName(selectedVersion.OutputPath)));
+			bool imported = Hud?.ImportAssetIntoMap(finalizedVersion.OutputPath, targetCategory) ?? false;
+			if (imported)
+			{
+				SetGenericPromptStatus(string.Format(TranslationServer.Translate("Imported {0} into the map."), Path.GetFileName(finalizedVersion.OutputPath)));
+				return;
+			}
+			SetGenericPromptStatus(TranslationServer.Translate("Could not import the result into the map."), isError: true);
 			return;
 		}
-		SetGenericPromptStatus(TranslationServer.Translate("Could not import the result into the map."), isError: true);
+		if (item == null)
+		{
+			SetGenericPromptStatus(TranslationServer.Translate("Could not import the result into the map."), isError: true);
+			return;
+		}
+		if (item.Steps.Any(step => string.Equals(step.Stage, AssetWorkflowService.FinalizeAssetStage, StringComparison.Ordinal)
+			&& step.State is AssetWorkflowStepState.Pending or AssetWorkflowStepState.Queued or AssetWorkflowStepState.Running))
+		{
+			SetGenericPromptStatus(TranslationServer.Translate("Finalizing the selected result..."));
+			return;
+		}
+		string workspacePath = MapWorkspaceService.GetActiveWorkspacePath();
+		if (string.IsNullOrWhiteSpace(workspacePath) || !Directory.Exists(workspacePath))
+		{
+			SetGenericPromptStatus(TranslationServer.Translate("No map workspace is open."), isError: true);
+			return;
+		}
+		string assetName = item.Options.TryGetValue("AssetName", out string? storedAssetName) && !string.IsNullOrWhiteSpace(storedAssetName)
+			? storedAssetName
+			: (item.Options.TryGetValue("Subject", out string? storedSubject) ? storedSubject : string.Empty);
+		bool queued = AssetFinalizeService.QueueWorkflowFinalization(
+			item.ItemId,
+			selectedVersion.VersionId,
+			workspacePath,
+			assetName,
+			WorkflowJobPriority.Foreground,
+			null,
+			out string queueError);
+		if (queued)
+		{
+			SetGenericPromptStatus(TranslationServer.Translate("Finalizing the selected result..."));
+			return;
+		}
+		SetGenericPromptStatus(string.IsNullOrWhiteSpace(queueError)
+			? TranslationServer.Translate("Could not import the result into the map.")
+			: queueError, isError: true);
 	}
 
 	private void SelectCameraPreset(Button button, float yawDegrees, float pitchDegrees)

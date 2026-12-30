@@ -291,6 +291,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	{
 		AssetWorkflowQueue.UnreadAlerts = false;
 		ComfyUiRuntime.StartServerInBackground(GameLog.LogToConsole);
+		GpuFlopsBenchmarkService.EnsureCachedInBackground(GameLog.LogToConsole);
 		bool isNoiseWorkflow = string.Equals(workflowKind, GenerateNoiseWorkflowKind, StringComparison.Ordinal);
 		if (!isNoiseWorkflow && !AssetWorkflowDefinitions.TryGet(workflowKind, out _))
 		{
@@ -842,8 +843,8 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 
 	private void UpdateVramUi()
 	{
-		int? maxVramMegabytes = GpuMemoryDetector.GetTotalVramMegabytes();
-		GpuMemoryUsage? memoryUsage = GpuMemoryDetector.GetCurrentMemoryUsage();
+		int? maxVramMegabytes = GpuMemoryDetector.TryGetTotalVramMegabytes();
+		GpuMemoryUsage? memoryUsage = GpuMemoryDetector.TryGetCurrentMemoryUsage();
 		WorkflowVramReport report = AssetWorkflowVramRequirements.GetReport(_selectedWorkflowKind);
 		if (maxVramMegabytes.HasValue && maxVramMegabytes.Value > 0 && memoryUsage.HasValue)
 		{
@@ -916,9 +917,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 			UpdateEstimateLabels(force: true);
 			return;
 		}
-		string message = result.RequiresRetest
-			? string.Format(TranslationServer.Translate("GPU benchmark finished: {0:F1} TFLOPS. Accuracy was low from GPU load, so it will run again on next restart."), result.Teraflops)
-			: string.Format(TranslationServer.Translate("GPU benchmark finished: {0:F1} TFLOPS."), result.Teraflops);
+		string message = string.Format(TranslationServer.Translate("GPU benchmark finished: {0:F1} TFLOPS."), result.Teraflops);
 		SetStatusMessage(message);
 		UpdateEstimateLabels(force: true);
 	}
@@ -930,14 +929,13 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		bool riggedHumanoid = _selectedAssetKind == ReferenceAssetKind.Character && _chkRiggedHumanoid != null && _chkRiggedHumanoid.ButtonPressed;
 		string signature = string.Format(
 			CultureInfo.InvariantCulture,
-			"{0}|{1}|{2}|{3}|{4:F3}|{5}|{6}|{7}",
+			"{0}|{1}|{2}|{3}|{4:F3}|{5}|{6}",
 			_selectedWorkflowKind,
 			_inputMode,
 			_selectedAssetKind,
 			riggedHumanoid,
 			benchmark?.Teraflops ?? 0.0,
 			benchmark?.VramMegabytes ?? 0,
-			benchmark?.RequiresRetest ?? false,
 			GpuFlopsBenchmarkService.IsRunning);
 		if (force || !string.Equals(signature, _lastEstimateSignature, StringComparison.Ordinal))
 		{
@@ -1028,7 +1026,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		if (benchmark == null || benchmark.Teraflops <= 0.0) return null;
 		int gpuVramMegabytes = benchmark.VramMegabytes > 0
 			? benchmark.VramMegabytes
-			: GpuMemoryDetector.GetTotalVramMegabytes() ?? 0;
+			: GpuMemoryDetector.TryGetTotalVramMegabytes() ?? 0;
 		return AssetWorkflowEstimates.EstimateMinutes(steps, benchmark.Teraflops, gpuVramMegabytes);
 	}
 
