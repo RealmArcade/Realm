@@ -740,9 +740,10 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		}
 		else
 		{
-			text = GetDefaultStatusText();
+			text = string.Empty;
 			textColor = ColorTextSecondary;
 		}
+		_statusBarPanel.Visible = text.Length > 0;
 		_statusBarIcon.Visible = iconGlyph != null;
 		if (iconGlyph != null)
 		{
@@ -753,14 +754,6 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		if (string.Equals(_lastStatusBarText, text, StringComparison.Ordinal) && _statusBarLabel.Text == text) return;
 		_lastStatusBarText = text;
 		_statusBarLabel.Text = text;
-	}
-
-	private string GetDefaultStatusText()
-	{
-		string workspacePath = MapWorkspaceService.GetActiveWorkspacePath();
-		if (string.IsNullOrWhiteSpace(workspacePath)) return TranslationServer.Translate("No map workspace is open.");
-		string mapName = AssetWorkflowService.ResolveMapName(workspacePath);
-		return string.Format(TranslationServer.Translate("Map: {0}"), mapName);
 	}
 
 	private void SetStatusMessage(string text, bool isError = false)
