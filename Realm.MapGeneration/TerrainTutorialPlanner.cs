@@ -1402,10 +1402,11 @@ public static partial class TerrainTutorialPlanner
 		ToolConfigState targetConfig = BuildTargetConfigStateForEdit(simulation.Config, edit);
 		double transitionStartTime = simulation.Time;
 		RunConfigTransition(context, ref simulation, targetConfig, null, out TransitionMetrics transitionMetrics);
-		timelineAfter = simulation;
 		double rawEventDuration = edit.Kind == EditKind.Water
 			? Math.Max(context.ActionDuration, WaterBasinDelaySeconds)
 			: context.ActionDuration;
+		timelineAfter = simulation;
+		timelineAfter.Time = simulation.Time + rawEventDuration;
 		double authoredSeconds = simulation.Time - transitionStartTime + rawEventDuration;
 		double scheduleSeconds = authoredSeconds;
 		float startZoomHeight = ComputeCursorZoomHeight(context, timelineBefore.Config.BrushRadius);
@@ -1431,6 +1432,26 @@ public static partial class TerrainTutorialPlanner
 			HotkeyAdjustments = transitionMetrics.HotkeyAdjustmentCount
 		};
 		return breakdown.TotalSeconds;
+	}
+
+	private static double EstimateActionComplexity(PlannedEdit edit)
+	{
+		double complexity = 1.0;
+		if (edit.Kind == EditKind.PaintFloodFill)
+		{
+			complexity = 0.5;
+		}
+		else if (edit.Kind == EditKind.PaintUniform)
+		{
+			complexity += MathF.Max(1f, edit.BrushRadius) * 0.1;
+		}
+
+		if (!string.IsNullOrEmpty(edit.DragPhase))
+		{
+			complexity += 1.0;
+		}
+
+		return complexity;
 	}
 
 	private static float ComputeCursorZoomHeight(BuildContext context, float brushRadius)
