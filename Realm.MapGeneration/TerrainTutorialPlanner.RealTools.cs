@@ -38,6 +38,7 @@ public static partial class TerrainTutorialPlanner
 		public bool Square;
 		public int CursorVertexX;
 		public int CursorVertexZ;
+		public bool ForceCellStamp;
 	}
 
 	private class HeightCoverWorkspace
@@ -285,6 +286,59 @@ public static partial class TerrainTutorialPlanner
 		}
 	}
 
+	private static long EstimateContinuousHeightTicks(BuildContext context)
+	{
+		float continuousDelta = ContinuousRaiseStrength * MathF.Sin(MathF.PI / 2f) * ContinuousTickSeconds;
+		long totalTicks = 0;
+		for (int vertex = 0; vertex < context.VertexCount; vertex++)
+		{
+			float residual = MathF.Abs(context.TargetHeights[vertex] - context.CurrentHeights[vertex]);
+			if (residual > HeightCoverMargin)
+			{
+				totalTicks += Math.Max(1, (long)MathF.Round(residual / continuousDelta));
+			}
+		}
+
+		return totalTicks;
+	}
+
+	private static void EmitHeightBlockGridFill(BuildContext context, float[] planningHeights)
+	{
+		int width = context.Width;
+		int depth = context.Depth;
+		int stride = context.Stride;
+		var simulatedHeights = (float[])context.CurrentHeights.Clone();
+		var plans = new List<BlockHeightPlan>(width * depth);
+		for (int cellZ = 0; cellZ < depth; cellZ++)
+		{
+			for (int cellX = 0; cellX < width; cellX++)
+			{
+				int northWest = cellZ * stride + cellX;
+				float level = MathF.Round(planningHeights[northWest] / MapQuantizer.HeightRoundingStep, MidpointRounding.AwayFromZero) * MapQuantizer.HeightRoundingStep;
+				if (MathF.Abs(simulatedHeights[northWest] - level) <= HeightCoverMargin)
+				{
+					continue;
+				}
+
+				simulatedHeights[northWest] = level;
+				simulatedHeights[northWest + 1] = level;
+				simulatedHeights[northWest + stride] = level;
+				simulatedHeights[northWest + stride + 1] = level;
+				plans.Add(new BlockHeightPlan
+				{
+					Level = level,
+					Span = 1,
+					Square = true,
+					CursorVertexX = cellX,
+					CursorVertexZ = cellZ,
+					ForceCellStamp = true
+				});
+			}
+		}
+
+		ExecuteHeightBlockPlans(context, plans, preservePlanOrder: true, allowTextureWrites: false);
+	}
+
 	private static void BuildHeightsWithRealTools(BuildContext context)
 	{
 		if (context.AllowPaintTexture && context.AllowFloodFillTexture && context.AllowHeightFill)
@@ -319,6 +373,11 @@ public static partial class TerrainTutorialPlanner
 				noFixedVertices,
 				out _);
 			ExecuteHeightLevelPlans(context, baselineLevels);
+			long totalTicks = EstimateContinuousHeightTicks(context);
+			if (totalTicks > context.VertexCount * 4L)
+			{
+				EmitHeightBlockGridFill(context, planningHeights);
+			}
 		}
 
 		if (context.AllowRaise || context.AllowLower)
@@ -857,16 +916,16 @@ public static partial class TerrainTutorialPlanner
 		workspace.Good[vertex] = false;
 	}
 
-	private static int ExecuteHeightBlockPlans(BuildContext context, List<BlockHeightPlan> plans)
+	private static int ExecuteHeightBlockPlans(BuildContext context, List<BlockHeightPlan> plans, bool preservePlanOrder = false, bool allowTextureWrites = true)
 	{
 		int emittedCount = 0;
-		List<BlockHeightPlan> orderedPlans = SortHeightBlockPlans(context, plans);
+		List<BlockHeightPlan> orderedPlans = preservePlanOrder ? plans : SortHeightBlockPlans(context, plans);
 		foreach (BlockHeightPlan plan in orderedPlans)
 		{
 			int cursorX = plan.CursorVertexX;
 			int cursorZ = plan.CursorVertexZ;
 			float worldY = context.CurrentHeights[cursorZ * context.Stride + cursorX];
-			TerrainTutorialPatch? patch = SimulateHeightBlock(context, plan, out PaintChannel paintChannel, out int groundSwatchIndex, out int cliffSwatchIndex);
+			TerrainTutorialPatch? patch = SimulateHeightBlock(context, plan, out PaintChannel paintChannel, out int groundSwatchIndex, out int cliffSwatchIndex, allowTextureWrites);
 			if (patch == null)
 			{
 				continue;
@@ -1117,7 +1176,7 @@ public static partial class TerrainTutorialPlanner
 
 				int northWest = cellZ * stride + cellX;
 				float centerHeight = (simulatedHeights[northWest] + simulatedHeights[northWest + 1] + simulatedHeights[northWest + stride + 1] + simulatedHeights[northWest + stride]) * 0.25f;
-				if (MathF.Abs(centerHeight - targetHeight) <= 0.001f)
+				if (!plan.ForceCellStamp && MathF.Abs(centerHeight - targetHeight) <= 0.001f)
 				{
 					continue;
 				}
@@ -1234,7 +1293,8 @@ public static partial class TerrainTutorialPlanner
 		BlockHeightPlan plan,
 		out PaintChannel paintChannel,
 		out int groundSwatchIndex,
-		out int cliffSwatchIndex)
+		out int cliffSwatchIndex,
+		bool allowTextureWrites = true)
 	{
 		paintChannel = PaintChannel.None;
 		groundSwatchIndex = context.Timeline.Config.GroundSwatchIndex;
@@ -1281,7 +1341,7 @@ public static partial class TerrainTutorialPlanner
 				float heightSouthEast = context.CurrentHeights[northWest + stride + 1];
 				float heightSouthWest = context.CurrentHeights[northWest + stride];
 				float centerHeight = (heightNorthWest + heightNorthEast + heightSouthEast + heightSouthWest) * 0.25f;
-				if (MathF.Abs(centerHeight - targetHeight) <= 0.001f)
+				if (!plan.ForceCellStamp && MathF.Abs(centerHeight - targetHeight) <= 0.001f)
 				{
 					continue;
 				}
@@ -1312,50 +1372,58 @@ public static partial class TerrainTutorialPlanner
 		int cliffMinimumZ = Math.Max(0, minimumCellZ - 1);
 		int cliffMaximumX = Math.Min(context.Width, maximumCellX + 2);
 		int cliffMaximumZ = Math.Min(context.Depth, maximumCellZ + 2);
-		var groundImpactedVertices = new HashSet<int>();
-		var cliffImpactedVertices = new HashSet<int>();
-		for (int cellIndex = 0; cellIndex < changedCells.Count; cellIndex++)
+		int chosenGroundSwatch = context.Timeline.Config.GroundSwatchIndex;
+		int chosenCliffSwatch = context.Timeline.Config.CliffSwatchIndex;
+		bool applyGroundTexture = false;
+		bool applyCliffTexture = false;
+		if (allowTextureWrites)
 		{
-			int changedCell = changedCells[cellIndex];
-			int cellX = changedCell % context.Width;
-			int cellZ = changedCell / context.Width;
-			for (int vertexZ = cellZ; vertexZ <= cellZ + 1; vertexZ++)
+			var groundImpactedVertices = new HashSet<int>();
+			var cliffImpactedVertices = new HashSet<int>();
+			for (int cellIndex = 0; cellIndex < changedCells.Count; cellIndex++)
 			{
-				int row = vertexZ * stride;
-				for (int vertexX = cellX; vertexX <= cellX + 1; vertexX++)
+				int changedCell = changedCells[cellIndex];
+				int cellX = changedCell % context.Width;
+				int cellZ = changedCell / context.Width;
+				for (int vertexZ = cellZ; vertexZ <= cellZ + 1; vertexZ++)
 				{
-					groundImpactedVertices.Add(row + vertexX);
+					int row = vertexZ * stride;
+					for (int vertexX = cellX; vertexX <= cellX + 1; vertexX++)
+					{
+						groundImpactedVertices.Add(row + vertexX);
+					}
+				}
+
+				for (int vertexZ = Math.Max(0, cellZ - 1); vertexZ <= Math.Min(context.Depth, cellZ + 2); vertexZ++)
+				{
+					int row = vertexZ * stride;
+					for (int vertexX = Math.Max(0, cellX - 1); vertexX <= Math.Min(context.Width, cellX + 2); vertexX++)
+					{
+						cliffImpactedVertices.Add(row + vertexX);
+					}
 				}
 			}
 
-			for (int vertexZ = Math.Max(0, cellZ - 1); vertexZ <= Math.Min(context.Depth, cellZ + 2); vertexZ++)
-			{
-				int row = vertexZ * stride;
-				for (int vertexX = Math.Max(0, cellX - 1); vertexX <= Math.Min(context.Width, cellX + 2); vertexX++)
-				{
-					cliffImpactedVertices.Add(row + vertexX);
-				}
-			}
+			chosenGroundSwatch = SelectHeightBlockTexture(
+				context,
+				PaintChannel.Ground,
+				groundImpactedVertices,
+				context.CurrentGround,
+				context.TargetGround,
+				context.Timeline.Config.GroundSwatchIndex,
+				out applyGroundTexture);
+			chosenCliffSwatch = SelectHeightBlockTexture(
+				context,
+				PaintChannel.Cliff,
+				cliffImpactedVertices,
+				context.CurrentCliff,
+				context.TargetCliff,
+				context.Timeline.Config.CliffSwatchIndex,
+				out applyCliffTexture);
+			applyGroundTexture = applyGroundTexture && context.ShouldUseHeightTextureWrites(PaintChannel.Ground);
+			applyCliffTexture = applyCliffTexture && context.ShouldUseHeightTextureWrites(PaintChannel.Cliff);
 		}
 
-		int chosenGroundSwatch = SelectHeightBlockTexture(
-			context,
-			PaintChannel.Ground,
-			groundImpactedVertices,
-			context.CurrentGround,
-			context.TargetGround,
-			context.Timeline.Config.GroundSwatchIndex,
-			out bool applyGroundTexture);
-		int chosenCliffSwatch = SelectHeightBlockTexture(
-			context,
-			PaintChannel.Cliff,
-			cliffImpactedVertices,
-			context.CurrentCliff,
-			context.TargetCliff,
-			context.Timeline.Config.CliffSwatchIndex,
-			out bool applyCliffTexture);
-		applyGroundTexture = applyGroundTexture && context.ShouldUseHeightTextureWrites(PaintChannel.Ground);
-		applyCliffTexture = applyCliffTexture && context.ShouldUseHeightTextureWrites(PaintChannel.Cliff);
 		if (applyGroundTexture)
 		{
 			groundSwatchIndex = chosenGroundSwatch;

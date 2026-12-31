@@ -1577,7 +1577,8 @@ public static partial class TerrainTutorialPlanner
 		}
 		else
 		{
-			double earliestHotkeyTime = timeline.LastHotkeyTime + HotkeyLabelThrottleSeconds;
+			double hotkeyThrottleSeconds = field == "exactHeight" ? 0.0 : HotkeyLabelThrottleSeconds;
+			double earliestHotkeyTime = timeline.LastHotkeyTime + hotkeyThrottleSeconds;
 			actionTime = Math.Max(timeline.Time, earliestHotkeyTime);
 			timeline.LastHotkeyTime = actionTime;
 			timeline.LastConfigAdjustmentTime = actionTime;
