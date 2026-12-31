@@ -214,19 +214,21 @@ public static class AssetFinalizeService
 		string finalizeOutputPath = AssetWorkflowQueueStore.CreateStageOutputPath(currentItem.ItemId, descriptor.FinalizeStage, descriptor.FinalizedExtension);
 		string alternateReferenceBlake3 = GetAlternateReferenceBlake3(currentItem);
 
-		GenericAssetFinalizationOutcome outcome = ExecuteGenericFinalization(
-			currentItem.ItemId,
-			finalizeVersionId,
-			sourceVersion,
-			descriptor,
-			variant,
-			manifestCategory,
-			subFolder,
-			workspaceFullPath,
-			cleanName,
-			finalizeOutputPath,
-			alternateReferenceBlake3,
-			log);
+		GenericAssetFinalizationOutcome outcome = descriptor.Kind == AssetWorkflowKinds.VoiceSet
+			? ExecuteVoiceSetFinalization(currentItem, step, descriptor, workspaceFullPath, cleanName, finalizeVersionId, finalizeOutputPath, log)
+			: ExecuteGenericFinalization(
+				currentItem.ItemId,
+				finalizeVersionId,
+				sourceVersion,
+				descriptor,
+				variant,
+				manifestCategory,
+				subFolder,
+				workspaceFullPath,
+				cleanName,
+				finalizeOutputPath,
+				alternateReferenceBlake3,
+				log);
 		AssetWorkflowQueueStore.UpdateStep(currentItem.ItemId, step.StepId, currentStep =>
 		{
 			currentStep.OutputVersionId = finalizeVersionId;
@@ -243,6 +245,161 @@ public static class AssetFinalizeService
 			Callable.From(() => ApplyGenericFinalizedAsset(completedOutcome, null)).CallDeferred();
 		}
 		return new GenerationResult(true, outcome.DestinationPath);
+	}
+
+	private static GenericAssetFinalizationOutcome ExecuteVoiceSetFinalization(
+		AssetWorkflowItem item,
+		AssetWorkflowStep step,
+		AssetWorkflowDescriptor descriptor,
+		string workspacePath,
+		string assetName,
+		string finalizeVersionId,
+		string finalizeOutputPath,
+		Action<string> log)
+	{
+		string versionIdsValue = step.Parameters.TryGetValue("VersionIds", out string? storedVersionIds) ? storedVersionIds : string.Empty;
+		var requestedIds = new HashSet<string>((versionIdsValue ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.OrdinalIgnoreCase);
+		List<WorkflowVersion> sourceVersions = item.Versions
+			.Where(version => string.Equals(version.Stage, descriptor.OutputStage, StringComparison.Ordinal) && File.Exists(version.OutputPath))
+			.Where(version => requestedIds.Count == 0 || requestedIds.Contains(version.VersionId))
+			.ToList();
+		if (sourceVersions.Count == 0) throw new InvalidOperationException("No generated voice clips are available to commit to the set.");
+
+		string archivePath = step.Parameters.TryGetValue("ArchivePath", out string? storedArchive) ? storedArchive : string.Empty;
+		if (string.IsNullOrWhiteSpace(archivePath) && item.Options.TryGetValue("VoiceSetArchivePath", out string? optionArchive)) archivePath = optionArchive;
+		if (string.IsNullOrWhiteSpace(archivePath)) archivePath = sourceVersions[0].Metadata.TryGetValue("ArchivePath", out string? versionArchive) ? versionArchive : string.Empty;
+		if (string.IsNullOrWhiteSpace(archivePath)) archivePath = Path.Combine(workspacePath, "Assets", "audio", "sfx", assetName + ".raud");
+		if (!Path.IsPathRooted(archivePath)) archivePath = Path.GetFullPath(Path.Combine(workspacePath, archivePath));
+		archivePath = Path.GetFullPath(archivePath);
+
+		AudioSetSnapshot? snapshot = File.Exists(archivePath) ? AudioSetService.LoadFile(archivePath) : null;
+		if (snapshot != null && snapshot.Document.VoiceProfile == null)
+			throw new InvalidOperationException("The target archive is not a voice set with a voice profile, so it cannot be replaced.");
+
+		string expectedRevision = string.Empty;
+		if (step.Parameters.TryGetValue("ExpectedRevision", out string? stepRevision)) expectedRevision = stepRevision;
+		if (string.IsNullOrWhiteSpace(expectedRevision) && item.Options.TryGetValue("VoiceSetRevision", out string? optionRevision)) expectedRevision = optionRevision;
+		if (string.IsNullOrWhiteSpace(expectedRevision) && sourceVersions[0].Metadata.TryGetValue("ExpectedRevision", out string? versionRevision)) expectedRevision = versionRevision;
+		if (snapshot != null && !string.IsNullOrWhiteSpace(expectedRevision)
+			&& !string.Equals(snapshot.Revision, expectedRevision, StringComparison.OrdinalIgnoreCase))
+			throw new InvalidOperationException("The voice set changed during generation. Reload the set and generate the lines again.");
+
+		if (snapshot == null)
+		{
+			WorkflowVersion first = sourceVersions[0];
+			string referencePath = first.Metadata.TryGetValue("ReferencePath", out string? storedReference) ? storedReference : string.Empty;
+			if (string.IsNullOrWhiteSpace(referencePath) || !File.Exists(referencePath) || !AudioConverter.TryReadOggBytes(referencePath, out byte[] referenceOgg, out string referenceError))
+				throw new InvalidOperationException(string.IsNullOrWhiteSpace(referencePath) ? "The voice profile reference clip is missing." : "Could not read the voice profile reference clip.");
+			var profile = new AudioVoiceProfile
+			{
+				ProfileId = first.Metadata.TryGetValue("ProfileId", out string? profileId) ? profileId : Guid.NewGuid().ToString("N"),
+				ModelId = first.Metadata.TryGetValue("ModelId", out string? modelId) ? modelId : string.Empty,
+				ModelKind = first.Metadata.TryGetValue("ModelKind", out string? modelKind) ? modelKind : "Base",
+				Instruction = first.Metadata.TryGetValue("VoiceInstruction", out string? instruction) ? instruction : string.Empty,
+				ReferenceEntry = "reference",
+				ReferenceText = first.Metadata.TryGetValue("ReferenceText", out string? referenceText) ? referenceText : string.Empty,
+				Language = first.Metadata.TryGetValue("Language", out string? language) ? language : "English",
+				CreatedUtc = DateTime.UtcNow.ToString("O")
+			};
+			AudioSetOperationResult createResult = AudioSetService.CreateVoiceSet(archivePath, profile, new AudioClipInput
+			{
+				Entry = "reference",
+				DisplayName = "Reference voice",
+				Transcript = profile.ReferenceText,
+				Source = "reference",
+				AudioData = referenceOgg
+			});
+			if (!createResult.Success || createResult.Snapshot == null) throw new InvalidOperationException(createResult.Error);
+			snapshot = createResult.Snapshot;
+			expectedRevision = snapshot.Revision;
+		}
+
+		var existingIds = new HashSet<string>(snapshot.Document.Clips.Select(clip => clip.ClipId), StringComparer.OrdinalIgnoreCase);
+		var existingEntries = new HashSet<string>(snapshot.Document.Clips.Select(clip => clip.Entry), StringComparer.OrdinalIgnoreCase);
+		var inputs = new List<AudioClipInput>();
+		foreach (WorkflowVersion version in sourceVersions)
+		{
+			if (existingIds.Contains(version.VersionId)) continue;
+			if (!AudioConverter.TryReadOggBytes(version.OutputPath, out byte[] oggBytes, out string conversionError))
+				throw new InvalidOperationException(conversionError);
+			string line = version.Metadata.TryGetValue("LineText", out string? storedLine) && !string.IsNullOrWhiteSpace(storedLine) ? storedLine.Trim() : version.Prompt ?? string.Empty;
+			string baseEntry = AssetWorkflowService.NormalizeAssetName(line.Length > 0 ? line : "clip", version.VersionId[..Math.Min(8, version.VersionId.Length)]);
+			if (baseEntry.Length > 24) baseEntry = baseEntry[..24].Trim('_');
+			string entry = string.IsNullOrWhiteSpace(baseEntry) ? $"clip_{version.VersionId[..8]}" : baseEntry;
+			int suffix = 2;
+			while (existingEntries.Contains(entry)) entry = $"{baseEntry}_{suffix++}";
+			existingEntries.Add(entry);
+			string tags = version.Metadata.TryGetValue("EventTags", out string? storedTags) ? storedTags : string.Empty;
+			inputs.Add(new AudioClipInput
+			{
+				ClipId = version.VersionId,
+				Entry = entry,
+				DisplayName = line.Length > 48 ? line[..48] : line,
+				Transcript = line,
+				EventTags = tags.Split(new[] { ',', ';', '|' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+				Source = "generated",
+				AudioData = oggBytes,
+				SourceData = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+				{
+					["workflow_item"] = item.ItemId,
+					["version_id"] = version.VersionId,
+					["profile_id"] = version.Metadata.TryGetValue("ProfileId", out string? storedProfileId) ? storedProfileId : string.Empty
+				}
+			});
+		}
+
+		if (inputs.Count > 0)
+		{
+			AudioSetOperationResult addResult = AudioSetService.AddClips(archivePath, expectedRevision, inputs);
+			if (!addResult.Success || addResult.Snapshot == null) throw new InvalidOperationException(addResult.Error);
+			snapshot = addResult.Snapshot;
+		}
+
+		byte[] archiveBytes = File.ReadAllBytes(archivePath);
+		string blake3Hash = RealmMetadataHelper.ComputeBlake3(archiveBytes, ".raud");
+		string fileName = Path.GetFileName(archivePath);
+		MapAssetHelper.UpdateManifestAsset(workspacePath, "SoundEffect", fileName, blake3Hash);
+		File.WriteAllBytes(finalizeOutputPath, archiveBytes);
+		var finalizedVersion = new WorkflowVersion
+		{
+			VersionId = finalizeVersionId,
+			Stage = descriptor.FinalizeStage,
+			ParentVersionId = sourceVersions[sourceVersions.Count - 1].VersionId,
+			OutputPath = archivePath,
+			Prompt = sourceVersions[sourceVersions.Count - 1].Prompt,
+			CreatedUtc = DateTime.UtcNow.ToString("O"),
+			Metadata = new Dictionary<string, string>
+			{
+				["WorkflowKind"] = descriptor.Kind,
+				["GeneratedVersionIds"] = string.Join(",", sourceVersions.Select(version => version.VersionId)),
+				["ArchivePath"] = archivePath,
+				["WorkspacePath"] = workspacePath,
+				["AssetName"] = Path.GetFileNameWithoutExtension(archivePath),
+				["ManifestCategory"] = "SoundEffect",
+				["SubFolder"] = "audio/sfx",
+				["Blake3Hash"] = blake3Hash,
+				["ProfileId"] = snapshot.Document.VoiceProfile?.ProfileId ?? string.Empty
+			}
+		};
+		AssetWorkflowQueueStore.UpdateItem(item.ItemId, storedItem =>
+		{
+			storedItem.Versions.Add(finalizedVersion);
+			storedItem.Options["VoiceSetArchivePath"] = archivePath;
+			storedItem.Options["VoiceSetRevision"] = snapshot.Revision;
+			return true;
+		});
+		log(string.Format(TranslationServer.Translate("Committed voice set to {0}"), archivePath));
+		return new GenericAssetFinalizationOutcome
+		{
+			ItemId = item.ItemId,
+			WorkflowKind = descriptor.Kind,
+			VersionId = finalizeVersionId,
+			WorkspacePath = workspacePath,
+			DestinationPath = archivePath,
+			AssetName = Path.GetFileNameWithoutExtension(archivePath),
+			ManifestCategory = "SoundEffect",
+			WorkspaceSubFolder = "audio/sfx"
+		};
 	}
 
 	private static string GetAlternateReferenceBlake3(AssetWorkflowItem item)
@@ -532,6 +689,10 @@ public static class AssetFinalizeService
 			if (outcome.WorkflowKind == AssetWorkflowKinds.Animation)
 			{
 				AnimationRetargetingService.ClearCache();
+			}
+			if (outcome.WorkflowKind == AssetWorkflowKinds.VoiceSet)
+			{
+				GameContext.AudioService?.InvalidateAudioSet(outcome.DestinationPath);
 			}
 
 			GameContext.AssetIndexService?.RefreshLocalGeneratedAssets();

@@ -43,6 +43,7 @@ public static class AssetWorkflowKinds
 	public const string SoundEffects = "sound_effects";
 	public const string Music = "music";
 	public const string VoiceLines = "voice_lines";
+	public const string VoiceSet = "voice_set";
 	public const string SpellSpritesheets = "spell_spritesheets";
 	public const string Skyboxes = "skyboxes";
 	public const string Ribbons = "ribbons";
@@ -188,6 +189,25 @@ public static class AssetWorkflowDefinitions
 		false,
 		false);
 
+	private static readonly AssetWorkflowDescriptor VoiceSetDescriptor = new(
+		AssetWorkflowKinds.VoiceSet,
+		AssetWorkflowOutputKind.Audio,
+		"voice_set_audio",
+		AssetWorkflowService.FinalizeStage,
+		"SoundEffect",
+		"audio/sfx",
+		".raud",
+		".raud",
+		0,
+		0,
+		false,
+		0,
+		false,
+		false,
+		false,
+		false,
+		false);
+
 	private static readonly AssetWorkflowDescriptor SpellSpritesheetsDescriptor = new(
 		AssetWorkflowKinds.SpellSpritesheets,
 		AssetWorkflowOutputKind.Image,
@@ -293,6 +313,7 @@ public static class AssetWorkflowDefinitions
 		SoundEffectsDescriptor,
 		MusicDescriptor,
 		VoiceLinesDescriptor,
+		VoiceSetDescriptor,
 		SpellSpritesheetsDescriptor,
 		SkyboxesDescriptor,
 		RibbonsDescriptor,
@@ -375,6 +396,7 @@ public static class AssetWorkflowPromptBuilder
 			case AssetWorkflowKinds.Music:
 				return $"Generate a detailed music generation AI prompt for a video game music track with this description: {description}. Output ONLY the prompt.";
 			case AssetWorkflowKinds.VoiceLines:
+			case AssetWorkflowKinds.VoiceSet:
 				return BuildVoiceLinesRequest(description);
 			case AssetWorkflowKinds.Animation:
 				return $"Rewrite the requested creature or character motion as one vivid description of a short skeletal animation for a 3D game model. Requested motion: '{description}'. Describe which body parts move, in which direction, with what timing and repetitions, and state that the motion ends in the starting pose. Return only the rewritten motion description with no extra words.";
@@ -417,7 +439,7 @@ public static class AssetWorkflowPromptBuilder
 	public static string ParseEnhancedPrompt(string workflowKind, string response, string fallback)
 	{
 		if (string.IsNullOrWhiteSpace(response)) return fallback;
-		if (workflowKind is not (AssetWorkflowKinds.SoundEffects or AssetWorkflowKinds.Music or AssetWorkflowKinds.VoiceLines or AssetWorkflowKinds.Animation))
+		if (workflowKind is not (AssetWorkflowKinds.SoundEffects or AssetWorkflowKinds.Music or AssetWorkflowKinds.VoiceLines or AssetWorkflowKinds.VoiceSet or AssetWorkflowKinds.Animation))
 		{
 			string? jsonPrompt = ParseFluxPromptResponse(response);
 			if (!string.IsNullOrWhiteSpace(jsonPrompt)) return jsonPrompt.Trim();
@@ -440,6 +462,7 @@ public static class AssetWorkflowPromptBuilder
 			AssetWorkflowKinds.SoundEffects => "a game sound effect",
 			AssetWorkflowKinds.Music => "a game music track",
 			AssetWorkflowKinds.VoiceLines => "a game character voice line",
+			AssetWorkflowKinds.VoiceSet => "a game character voice set",
 			AssetWorkflowKinds.SpellSpritesheets => "a spell animation spritesheet",
 			AssetWorkflowKinds.Skyboxes => "a panoramic skybox background",
 			AssetWorkflowKinds.Ribbons => "a horizontal particle ribbon trail texture",

@@ -69,7 +69,7 @@ public static class AssetWorkflowVramRequirements
 			AssetWorkflowKinds.Decals or AssetWorkflowKinds.Tilesheets or AssetWorkflowKinds.SpellSpritesheets or AssetWorkflowKinds.Skyboxes or AssetWorkflowKinds.Ribbons or AssetWorkflowKinds.Vfx => ImageModels,
 			AssetWorkflowKinds.SoundEffects => SoundEffectModels,
 			AssetWorkflowKinds.Music => MusicModels,
-			AssetWorkflowKinds.VoiceLines => VoiceModels,
+			AssetWorkflowKinds.VoiceLines or AssetWorkflowKinds.VoiceSet => VoiceModels,
 			AssetWorkflowKinds.Animation => AnimationModels,
 			_ => Array.Empty<WorkflowVramModel>()
 		};

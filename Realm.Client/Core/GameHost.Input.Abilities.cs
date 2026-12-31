@@ -223,7 +223,7 @@ public partial class GameHost
 
 		if (hasCaster && focusedUnit != null)
 		{
-			GameContext.AudioService?.PlayUnitSound(focusedUnit.UnitId, UnitSoundEvent.SpellCast, position, 0f, AudioPriorityTier.Critical);
+			GameContext.AudioService?.PlayUnitSound(focusedUnit.Entity.Id, focusedUnit.UnitId, UnitSoundEvent.SpellCast, position, 0f, AudioPriorityTier.Critical);
 		}
 
 		OnSpellCast?.Invoke(caster, spellId, new System.Numerics.Vector3(position.X, position.Y, position.Z), targetEntityId > 0 ? new UnitId(targetEntityId) : UnitId.Invalid);

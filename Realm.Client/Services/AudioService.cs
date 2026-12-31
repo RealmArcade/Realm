@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Godot;
 using Realm.Client.Core;
 using Realm.Client.UI;
@@ -19,6 +20,8 @@ public class AudioService
 
 	public const float MinimumAudibleMasterVolumePercent = 5f;
 
+	public bool SuppressAutomaticSpawnLines { get; set; }
+
 	private const int Max2DPlayers = 16;
 	public const int MaxPositionalVoices = 32;
 	public const int CriticalPositionalVoices = 8;
@@ -34,6 +37,27 @@ public class AudioService
 	private readonly PositionalVoiceState[] _positionalVoices = new PositionalVoiceState[MaxPositionalVoices];
 	private readonly Random _random = new();
 	private readonly Dictionary<string, ulong> _unitSoundLastPlayedMs = new(StringComparer.OrdinalIgnoreCase);
+	private readonly UnitVoiceSelectionService _voiceSelection = new();
+	private readonly Dictionary<string, CachedAudioSet> _audioSetCache = new(StringComparer.OrdinalIgnoreCase);
+	private readonly List<PendingSelectionVoice> _pendingSelectionVoices = new();
+	private bool _selectionSettleScheduled;
+	private ulong _lastVoiceClockMs;
+
+	private class CachedAudioSet
+	{
+		public long WriteTicks;
+		public long Length;
+		public AudioSetDocument? Document;
+	}
+
+	private class PendingSelectionVoice
+	{
+		public int InstanceHandle;
+		public string TemplateId = string.Empty;
+		public Vector3 Position;
+		public float VolumeDb;
+		public AudioPriorityTier Tier;
+	}
 
 	private AudioListener _listener = AudioListener.Default;
 	private AudioListener3D? _listenerNode;
@@ -563,82 +587,220 @@ public class AudioService
 		return nowTicksMs - _positionalVoices[slotIndex].StartedTicksMs >= VoiceGracePeriodMs;
 	}
 
-	public void PlayUnitSound(string unitId, UnitSoundEvent eventType, Vector3 position, float volumeDb = 0f, AudioPriorityTier tier = AudioPriorityTier.General)
+	private double VoiceClockSeconds()
 	{
-		if (string.IsNullOrEmpty(unitId)) return;
-		if (GameHost.TryGetUnitOrBuildingMetadata(unitId, out var meta))
+		ulong nowMs = Time.GetTicksMsec();
+		if (nowMs < _lastVoiceClockMs) _lastVoiceClockMs = nowMs;
+		return _lastVoiceClockMs / 1000.0;
+	}
+
+	private static string BuildUnitInstanceKey(int instanceHandle, string templateId)
+	{
+		string template = templateId ?? string.Empty;
+		return instanceHandle > 0 ? $"{template}#{instanceHandle}" : template;
+	}
+
+	public void InvalidateAudioSet(string assetPath)
+	{
+		if (string.IsNullOrWhiteSpace(assetPath)) return;
+		string normalized = assetPath.Trim();
+		foreach (string key in _audioSetCache.Keys.Where(k => k.Contains(normalized, StringComparison.OrdinalIgnoreCase)).ToList())
 		{
-			PlayUnitSound(meta, eventType, position, volumeDb, tier);
+			_audioSetCache.Remove(key);
+		}
+		foreach (string key in _streamCache.Keys.Where(k => k.StartsWith(normalized, StringComparison.OrdinalIgnoreCase) || k.EndsWith("/" + normalized, StringComparison.OrdinalIgnoreCase)).ToList())
+		{
+			_streamCache.Remove(key);
 		}
 	}
 
-	public void PlayUnitSound(UnitMetadata meta, UnitSoundEvent eventType, Vector3 position, float volumeDb = 0f, AudioPriorityTier tier = AudioPriorityTier.General)
+	private AudioSetDocument? ResolveAudioSetDocument(string setPath)
 	{
-		if (meta.Sounds == null) return;
+		if (string.IsNullOrWhiteSpace(setPath)) return null;
+		try
+		{
+			string fullPath = ResolveExternalAudioPath(setPath.Trim());
+			if (!File.Exists(fullPath))
+			{
+				string workspace = MapWorkspaceService.GetActiveWorkspacePath();
+				string candidate = Path.Combine(workspace, setPath.Trim());
+				if (candidate.EndsWith(".raud", StringComparison.OrdinalIgnoreCase) && File.Exists(candidate)) fullPath = candidate;
+				else if (File.Exists(candidate + ".raud")) fullPath = candidate + ".raud";
+			}
+			if (!File.Exists(fullPath)) return null;
+			FileInfo info = new FileInfo(fullPath);
+			if (_audioSetCache.TryGetValue(fullPath, out CachedAudioSet? cached)
+				&& cached.WriteTicks == info.LastWriteTimeUtc.Ticks
+				&& cached.Length == info.Length)
+			{
+				return cached.Document;
+			}
+			AudioSetSnapshot? snapshot = AudioSetService.LoadFile(fullPath);
+			_audioSetCache[fullPath] = new CachedAudioSet
+			{
+				WriteTicks = info.LastWriteTimeUtc.Ticks,
+				Length = info.Length,
+				Document = snapshot?.Document
+			};
+			return snapshot?.Document;
+		}
+		catch (Exception ex)
+		{
+			GameLog.LogError($"[AudioService] Failed to read audio set '{setPath}': {ex.Message}");
+			return null;
+		}
+	}
 
-		string[]? pool = GetSoundPool(meta.Sounds, eventType);
-		if (pool == null || pool.Length == 0) return;
+	public List<UnitVoiceClip> GetUnitVoicePool(UnitMetadata meta, UnitSoundEvent eventType)
+	{
+		return UnitVoicePoolBuilder.Build(meta?.Sounds, eventType, ResolveAudioSetDocument);
+	}
 
-		string clip = pool.Length == 1 ? pool[0] : pool[_random.Next(pool.Length)];
-		if (string.IsNullOrEmpty(clip)) return;
+	public AudioStream? LoadVoiceClipStream(string setPath, string entry)
+	{
+		return LoadAudioStream(UnitVoiceClipKey.Build(setPath, entry));
+	}
 
-		string soundKey = string.IsNullOrWhiteSpace(meta.Sounds.VoiceAsset)
-			? clip
-			: BuildRaudEntryKey(meta.Sounds.VoiceAsset, clip);
+	public void QueueSelectionVoice(int instanceHandle, string unitId, Vector3 position, float volumeDb = 0f, AudioPriorityTier tier = AudioPriorityTier.Critical)
+	{
+		if (string.IsNullOrEmpty(unitId)) return;
+		string instanceKey = BuildUnitInstanceKey(instanceHandle, unitId);
+		_pendingSelectionVoices.RemoveAll(v => string.Equals(BuildUnitInstanceKey(v.InstanceHandle, v.TemplateId), instanceKey, StringComparison.OrdinalIgnoreCase));
+		_pendingSelectionVoices.Add(new PendingSelectionVoice
+		{
+			InstanceHandle = instanceHandle,
+			TemplateId = unitId,
+			Position = position,
+			VolumeDb = volumeDb,
+			Tier = tier
+		});
+		if (_selectionSettleScheduled) return;
+		SceneTree? tree = _audioRoot != null && GodotObject.IsInstanceValid(_audioRoot) ? _audioRoot.GetTree() : Engine.GetMainLoop() as SceneTree;
+		if (tree == null)
+		{
+			FlushPendingSelectionVoices();
+			return;
+		}
+		_selectionSettleScheduled = true;
+		SceneTreeTimer timer = tree.CreateTimer(_voiceSelection.Tuning.SelectionSettleSeconds);
+		timer.Timeout += FlushPendingSelectionVoices;
+	}
 
-		PlaySound3D(soundKey, position, volumeDb, 0.08f, AudioPlaybackChannel.Voice, tier, PositionalAudioProfile.VoiceMaxDistance);
+	private void FlushPendingSelectionVoices()
+	{
+		_selectionSettleScheduled = false;
+		if (_pendingSelectionVoices.Count == 0) return;
+		PendingSelectionVoice[] pending = _pendingSelectionVoices.ToArray();
+		_pendingSelectionVoices.Clear();
+		foreach (PendingSelectionVoice voice in pending)
+		{
+			if (PlayUnitSound(voice.InstanceHandle, voice.TemplateId, UnitSoundEvent.Select, voice.Position, voice.VolumeDb, voice.Tier, acknowledgement: true)) break;
+		}
+	}
+
+	public void PlayUnitSound(string unitId, UnitSoundEvent eventType, Vector3 position, float volumeDb = 0f, AudioPriorityTier tier = AudioPriorityTier.General)
+	{
+		PlayUnitSound(0, unitId, eventType, position, volumeDb, tier, acknowledgement: eventType == UnitSoundEvent.Select);
+	}
+
+	public bool PlayUnitSound(int instanceHandle, string unitId, UnitSoundEvent eventType, Vector3 position, float volumeDb = 0f, AudioPriorityTier tier = AudioPriorityTier.General, bool acknowledgement = false)
+	{
+		if (string.IsNullOrEmpty(unitId)) return false;
+		if (!GameHost.TryGetUnitOrBuildingMetadata(unitId, out UnitMetadata? meta)) return false;
+		return PlayAutomaticUnitVoice(BuildUnitInstanceKey(instanceHandle, unitId), meta, eventType, position, volumeDb, tier, acknowledgement);
+	}
+
+	public bool PlayUnitSound(UnitMetadata meta, UnitSoundEvent eventType, Vector3 position, float volumeDb = 0f, AudioPriorityTier tier = AudioPriorityTier.General)
+	{
+		if (meta == null) return false;
+		string key = string.IsNullOrWhiteSpace(meta.TemplateID) ? meta.Name ?? "unit" : meta.TemplateID;
+		return PlayAutomaticUnitVoice(key, meta, eventType, position, volumeDb, tier, acknowledgement: eventType == UnitSoundEvent.Select);
+	}
+
+	private bool PlayAutomaticUnitVoice(string instanceKey, UnitMetadata meta, UnitSoundEvent eventType, Vector3 position, float volumeDb, AudioPriorityTier tier, bool acknowledgement)
+	{
+		List<UnitVoiceClip> pool = GetUnitVoicePool(meta, eventType);
+		if (pool.Count == 0) return false;
+		VoiceSelectionDecision decision = _voiceSelection.SelectAutomatic(new UnitVoiceSelectionRequest
+		{
+			UnitKey = instanceKey,
+			Event = eventType,
+			Pool = pool,
+			NowSeconds = VoiceClockSeconds(),
+			ClipDurationSeconds = ResolveClipDuration(pool[0]),
+			IsAcknowledgement = acknowledgement
+		});
+		if (!decision.Selected || decision.Clip == null) return false;
+		AudioPriorityTier playTier = UnitSoundEvents.IsImportant(eventType) ? AudioPriorityTier.Critical : tier;
+		if (!PlayVoiceClipInternal(decision.Clip, position, volumeDb, playTier))
+		{
+			_voiceSelection.FinishVoice(decision.VoiceHandle);
+			return false;
+		}
+		return true;
+	}
+
+	private double ResolveClipDuration(UnitVoiceClip clip)
+	{
+		AudioStream? stream = LoadVoiceClipStream(clip.SetPath, clip.Entry);
+		double length = stream?.GetLength() ?? 0.0;
+		return length > 0.05 ? length : _voiceSelection.Tuning.DefaultClipDurationSeconds;
+	}
+
+	private bool PlayVoiceClipInternal(UnitVoiceClip clip, Vector3 position, float volumeDb, AudioPriorityTier tier)
+	{
+		string key = UnitVoiceClipKey.Build(clip.SetPath, clip.Entry);
+		if (string.IsNullOrWhiteSpace(key)) return false;
+		if (LoadAudioStream(key) == null) return false;
+		PlaySound3D(key, position, volumeDb, 0.08f, AudioPlaybackChannel.Voice, tier, PositionalAudioProfile.VoiceMaxDistance);
+		return true;
+	}
+
+	public bool PlayUnitVoiceClipExplicit(int instanceHandle, string templateId, UnitVoiceClip clip, Vector3 position, float volumeDb = 0f, bool bypassRateLimits = true)
+	{
+		if (clip == null || string.IsNullOrWhiteSpace(templateId)) return false;
+		string instanceKey = BuildUnitInstanceKey(instanceHandle, templateId);
+		VoiceSelectionDecision decision = _voiceSelection.SelectExplicit(instanceKey, UnitSoundEvent.Select, clip, VoiceClockSeconds(), ResolveClipDuration(clip), bypassRateLimits);
+		if (!decision.Selected) return false;
+		if (!PlayVoiceClipInternal(clip, position, volumeDb, AudioPriorityTier.Critical))
+		{
+			_voiceSelection.FinishVoice(decision.VoiceHandle);
+			return false;
+		}
+		return true;
+	}
+
+	public bool PlayPresentedUnitVoiceEvent(int serverHandle, string templateId, string eventTag, Vector3 position)
+	{
+		if (string.IsNullOrWhiteSpace(templateId)) return false;
+		if (!UnitSoundEvents.TryParse(eventTag, out UnitSoundEvent soundEvent)) return false;
+		if (!GameHost.TryGetUnitOrBuildingMetadata(templateId, out UnitMetadata? meta)) return false;
+		return PlayAutomaticUnitVoice(BuildUnitInstanceKey(serverHandle, templateId), meta, soundEvent, position, 0f, AudioPriorityTier.General, acknowledgement: false);
+	}
+
+	public bool PlayPresentedUnitVoiceClip(int serverHandle, string templateId, string clipKey, Vector3 position, bool bypassRateLimits = true)
+	{
+		if (string.IsNullOrWhiteSpace(templateId) || string.IsNullOrWhiteSpace(clipKey)) return false;
+		string setPath = string.Empty;
+		string entry = clipKey.Trim();
+		int separator = entry.IndexOf('#');
+		if (separator >= 0)
+		{
+			setPath = entry[..separator];
+			entry = entry[(separator + 1)..];
+		}
+		var clip = new UnitVoiceClip { SetPath = setPath, Entry = RaudFile.NormalizeEntryName(entry) };
+		return PlayUnitVoiceClipExplicit(serverHandle, templateId, clip, position, 0f, bypassRateLimits);
 	}
 
 	public void PlayUnitSoundThrottled(string unitId, UnitSoundEvent eventType, Vector3 position, float minIntervalSeconds, float volumeDb = 0f, AudioPriorityTier tier = AudioPriorityTier.General)
 	{
-		if (string.IsNullOrEmpty(unitId)) return;
-
-		if (minIntervalSeconds > 0f)
-		{
-			ulong nowMs = Time.GetTicksMsec();
-			ulong intervalMs = (ulong)MathF.Max(minIntervalSeconds * 1000f, 1f);
-			string key = unitId + "|" + (int)eventType;
-
-			if (_unitSoundLastPlayedMs.TryGetValue(key, out ulong lastMs) && nowMs >= lastMs && nowMs - lastMs < intervalMs) return;
-
-			if (_unitSoundLastPlayedMs.Count >= MaxTrackedUnitSoundCooldowns) PruneUnitSoundCooldowns(nowMs);
-			_unitSoundLastPlayedMs[key] = nowMs;
-		}
-
 		PlayUnitSound(unitId, eventType, position, volumeDb, tier);
 	}
 
-	private void PruneUnitSoundCooldowns(ulong nowMs)
+	public void PlayUnitSoundThrottled(int instanceHandle, string unitId, UnitSoundEvent eventType, Vector3 position, float minIntervalSeconds, float volumeDb = 0f, AudioPriorityTier tier = AudioPriorityTier.General)
 	{
-		const ulong expiryMs = 60000;
-		List<string>? staleKeys = null;
-		foreach (var entry in _unitSoundLastPlayedMs)
-		{
-			if (nowMs < entry.Value || nowMs - entry.Value < expiryMs) continue;
-			(staleKeys ??= new List<string>()).Add(entry.Key);
-		}
-
-		if (staleKeys != null)
-		{
-			foreach (string key in staleKeys) _unitSoundLastPlayedMs.Remove(key);
-		}
-
-		if (_unitSoundLastPlayedMs.Count >= MaxTrackedUnitSoundCooldowns) _unitSoundLastPlayedMs.Clear();
-	}
-
-	private string[]? GetSoundPool(UnitSoundsMetadata sounds, UnitSoundEvent eventType)
-	{
-		return eventType switch
-		{
-			UnitSoundEvent.Select => sounds.OnSelect,
-			UnitSoundEvent.MoveOrder => sounds.OnMoveOrder,
-			UnitSoundEvent.AttackOrder => sounds.OnAttackOrder,
-			UnitSoundEvent.Wounded => sounds.OnWounded,
-			UnitSoundEvent.Death => sounds.OnDeath,
-			UnitSoundEvent.Ready => sounds.OnReady,
-			UnitSoundEvent.SpellCast => sounds.OnSpellCast,
-			_ => null
-		};
+		PlayUnitSound(instanceHandle, unitId, eventType, position, volumeDb, tier, acknowledgement: eventType == UnitSoundEvent.Select);
 	}
 
 	public (bool Success, string Message, string FileName, string Blake3, string AudioCategory) ImportAudioAsset(string sourceFilePath, string audioType, string editingDirectory)

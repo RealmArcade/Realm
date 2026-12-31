@@ -440,9 +440,29 @@ public partial class AiAssetWorkflowDialog
 		}
 	}
 
+	private void OnPreviewPlayerColorSelected(long index)
+	{
+		_previewPlayerColorIndex = Mathf.Clamp((int)index, 0, PlayerColorConfig.Palette.Length - 1);
+		ApplyPreviewPlayerColor();
+	}
+
+	private void ApplyPreviewPlayerColor()
+	{
+		if (_previewModelRoot == null || !GodotObject.IsInstanceValid(_previewModelRoot)) return;
+		if (_previewPlayerColorRow == null || !GodotObject.IsInstanceValid(_previewPlayerColorRow) || !_previewPlayerColorRow.Visible) return;
+		ModelShaderManager.ApplyPlayerColorShader(_previewModelRoot, PlayerColorConfig.GetColor(_previewPlayerColorIndex));
+	}
+
+	private void SetPreviewPlayerColorVisible(bool visible)
+	{
+		if (_previewPlayerColorRow == null || !GodotObject.IsInstanceValid(_previewPlayerColorRow)) return;
+		_previewPlayerColorRow.Visible = visible;
+	}
+
 	private void ShowModelPreviewEmpty(string text)
 	{
 		if (_modelPreviewStage != null) _modelPreviewStage.Visible = false;
+		SetPreviewPlayerColorVisible(false);
 		if (_modelPreviewEmptyLabel != null)
 		{
 			_modelPreviewEmptyLabel.Visible = true;
@@ -501,6 +521,9 @@ public partial class AiAssetWorkflowDialog
 			_previewModelRoot = modelRoot;
 			PreviewSceneRoot.AddChild(modelRoot);
 			ModelPreviewFraming.ApplyLod0Only(modelRoot);
+			bool supportsPlayerColorMask = ModelShaderManager.ModelHasPlayerMask(modelRoot);
+			SetPreviewPlayerColorVisible(supportsPlayerColorMask);
+			if (supportsPlayerColorMask) ApplyPreviewPlayerColor();
 			FrameCameraOnNode(modelRoot);
 			ClearActiveCameraPreset();
 			_modelPreviewStage.Visible = true;
@@ -516,6 +539,7 @@ public partial class AiAssetWorkflowDialog
 
 	private void ClearPreviewModel()
 	{
+		SetPreviewPlayerColorVisible(false);
 		if (PreviewSceneRoot == null) return;
 		foreach (Node child in PreviewSceneRoot.GetChildren())
 		{

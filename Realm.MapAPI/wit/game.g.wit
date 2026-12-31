@@ -122,6 +122,8 @@ interface game-api {
     get-unit-type-abilities-count: func(unit-type-id: string) -> s32;
     get-unit-type-abilities-get: func(unit-type-id: string, index: s32) -> string;
     get-unit-type-stat: func(unit-type-id: string, stat-name: string) -> f32;
+    get-unit-voice-clips-count: func(unit-id: s32, sound-event: string) -> s32;
+    get-unit-voice-clips-get: func(unit-id: s32, sound-event: string, index: s32) -> string;
     get-unit-worker-assignment: func(unit-id: s32) -> string;
     get-units-in-radius: func(center-x: f32, center-y: f32, center-z: f32, radius: f32) -> list<s32>;
     get-units-owned-by-player: func(player-index: s32) -> list<s32>;
@@ -157,6 +159,8 @@ interface game-api {
     ping-player-minimap: func(player-index: s32, position-x: f32, position-y: f32, position-z: f32);
     play-player-click-sound: func(player-index: s32);
     play-player-warning-sound: func(player-index: s32);
+    play-unit-voice-clip: func(unit-id: s32, clip-id: string, bypass-rate-limits: bool) -> bool;
+    play-unit-voice-line: func(unit-id: s32, sound-event: string) -> bool;
     random-float: func(min: f32, max: f32) -> f32;
     random-int: func(min: s32, max: s32) -> s32;
     read-saved-data: func(file-name: string, source-map-name: string) -> string;

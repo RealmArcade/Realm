@@ -7,6 +7,7 @@ using Godot;
 using Realm.Client.Animation;
 using Realm.Client.Core;
 using Realm.Client.Services;
+using Realm.Shared.Audio;
 
 namespace Realm.Client.UI.MapEditor;
 
@@ -66,6 +67,10 @@ public partial class EntityVisualEditDialog : FloatingDialogBase
 
 	private VBoxContainer _transformSection = null!;
 	private VBoxContainer _shaderSection = null!;
+	private VBoxContainer _voiceSetsSection = null!;
+	private VBoxContainer _voiceSetsList = null!;
+	private readonly List<string> _selectedVoiceSets = new();
+	private readonly List<(CheckBox Box, string Path)> _voiceSetBoxes = new();
 
 	private HSlider _sldScale = null!;
 	private Label _lblScale = null!;
@@ -117,6 +122,12 @@ public partial class EntityVisualEditDialog : FloatingDialogBase
 		_shaderSection.AddThemeConstantOverride("separation", 6);
 		contentVBox.AddChild(_shaderSection);
 		BuildProceduralAnimationSection(_shaderSection);
+
+		_voiceSetsSection = new VBoxContainer();
+		_voiceSetsSection.Name = "VoiceSetsSection_VBoxContainer";
+		_voiceSetsSection.AddThemeConstantOverride("separation", 6);
+		contentVBox.AddChild(_voiceSetsSection);
+		BuildVoiceSetSection(_voiceSetsSection);
 
 		UpdateStudioButtonVisibility();
 	}
@@ -636,6 +647,98 @@ public partial class EntityVisualEditDialog : FloatingDialogBase
 	private static bool IsItemCategory(string? category)
 	{
 		return string.Equals(category, "items", StringComparison.OrdinalIgnoreCase);
+	}
+
+	private void BuildVoiceSetSection(VBoxContainer parent)
+	{
+		AddSectionHeader(parent, "🔊 " + TranslationServer.Translate("VOICE SETS"), new Color(0.95f, 0.8f, 0.4f));
+		var hint = new Label();
+		hint.Name = "LblVoiceSetsHint_Label";
+		hint.Text = TranslationServer.Translate("Select one or more voice sets. Automatic playback uses only clips tagged for the event. Manage clips in Templates Manager > Audio Sets.");
+		hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		hint.AddThemeFontSizeOverride("font_size", 10);
+		hint.AddThemeColorOverride("font_color", new Color(0.65f, 0.65f, 0.7f));
+		parent.AddChild(hint);
+
+		_voiceSetsList = CreateScrollBody(120);
+		_voiceSetsList.Name = "VoiceSetsList_VBoxContainer";
+		parent.AddChild(_voiceSetsList);
+	}
+
+	private void RefreshVoiceSetsList()
+	{
+		if (_voiceSetsList == null) return;
+		if (_voiceSetsSection != null) _voiceSetsSection.Visible = _category is "units" or "buildings";
+		if (!(_category is "units" or "buildings")) return;
+
+		foreach (Node child in _voiceSetsList.GetChildren()) child.QueueFree();
+		_voiceSetBoxes.Clear();
+
+		string workspacePath = MapWorkspaceService.GetActiveWorkspacePath();
+		string sfxDirectory = Path.Combine(workspacePath, "Assets", "audio", "sfx");
+		var candidates = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+		if (Directory.Exists(sfxDirectory))
+		{
+			foreach (string file in Directory.EnumerateFiles(sfxDirectory, "*.raud"))
+			{
+				AudioSetSnapshot? snapshot = AudioSetService.LoadFile(file);
+				if (snapshot?.Document.VoiceProfile == null) continue;
+				candidates[$"Assets/audio/sfx/{Path.GetFileName(file)}"] = file;
+			}
+		}
+		foreach (string selected in _selectedVoiceSets)
+		{
+			if (candidates.ContainsKey(selected)) continue;
+			string absolute = Path.IsPathRooted(selected) ? selected : Path.Combine(workspacePath, selected.Replace('/', Path.DirectorySeparatorChar));
+			if (File.Exists(absolute)) candidates[selected] = absolute;
+		}
+
+		if (candidates.Count == 0)
+		{
+			var noneLabel = new Label();
+			noneLabel.Name = "LblNoVoiceSets_Label";
+			noneLabel.Text = TranslationServer.Translate("No voice sets found. Create one in the AI workflow or Templates Manager > Audio Sets.");
+			noneLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+			noneLabel.AddThemeFontSizeOverride("font_size", 10);
+			noneLabel.AddThemeColorOverride("font_color", new Color(0.65f, 0.65f, 0.7f));
+			_voiceSetsList.AddChild(noneLabel);
+			return;
+		}
+
+		foreach (KeyValuePair<string, string> candidate in candidates)
+		{
+			string path = candidate.Key;
+			AudioSetSnapshot? snapshot = AudioSetService.LoadFile(candidate.Value);
+			string instruction = snapshot?.Document.VoiceProfile?.Instruction ?? string.Empty;
+			string clipCount = snapshot != null ? $" ({snapshot.Document.Clips.Count})" : string.Empty;
+			string label = Path.GetFileName(path) + clipCount;
+			if (!string.IsNullOrWhiteSpace(instruction))
+			{
+				string shortInstruction = instruction.Length > 48 ? instruction[..48] + "..." : instruction;
+				label += $" — {shortInstruction}";
+			}
+			var box = new CheckBox();
+			box.Name = "ChkVoiceSet_" + NormalizeVoiceSetCheckName(path);
+			box.Text = label;
+			box.ButtonPressed = _selectedVoiceSets.Contains(path, StringComparer.OrdinalIgnoreCase);
+			box.AddThemeFontSizeOverride("font_size", 11);
+			string capturedPath = path;
+			box.Toggled += pressed =>
+			{
+				if (_isSyncing) return;
+				_selectedVoiceSets.RemoveAll(existing => string.Equals(existing, capturedPath, StringComparison.OrdinalIgnoreCase));
+				if (pressed) _selectedVoiceSets.Add(capturedPath);
+			};
+			_voiceSetsList.AddChild(box);
+			_voiceSetBoxes.Add((box, path));
+		}
+	}
+
+	private static string NormalizeVoiceSetCheckName(string path)
+	{
+		string name = Path.GetFileName(path);
+		foreach (char invalid in Path.GetInvalidFileNameChars()) name = name.Replace(invalid, '_');
+		return name.Replace('.', '_');
 	}
 
 	private void SyncVisualModeControl()

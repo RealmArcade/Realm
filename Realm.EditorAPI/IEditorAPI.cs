@@ -6,7 +6,7 @@ namespace Realm.EditorAPI;
 /// <summary>
 /// Provides domain service capabilities for map editing operations.
 /// </summary>
-public interface IEditorAPI
+public partial interface IEditorAPI
 {
 	/// <summary>
 	/// Creates or updates a named map coordinate trigger region with grid extents.

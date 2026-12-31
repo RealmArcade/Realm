@@ -1189,13 +1189,35 @@
                       "null"
                     ],
                     "title": "VoiceAsset",
-                    "description": "The voice set the unit speaks with, which its individual lines are drawn from.",
+                    "description": "The legacy single voice asset the unit speaks with. New maps reference one or more voice sets instead.",
                     "x-realm-asset": {
                       "kinds": [
                         "raud"
                       ],
                       "folders": [
                         "Assets/audio/sfx"
+                      ]
+                    }
+                  },
+                  "VoiceSets": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "title": "VoiceSets",
+                    "description": "The voice sets the unit speaks with. Each entry names one .raud voice set archive whose tagged clips answer this unit's sound events.",
+                    "x-realm-asset": {
+                      "kinds": [
+                        "raud"
+                      ],
+                      "folders": [
+                        "Assets/audio/sfx"
+                      ]
+                    },
+                    "items": {
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     }
                   },

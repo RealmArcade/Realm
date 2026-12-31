@@ -50,6 +50,7 @@ public partial class TemplateManagerDialog : FloatingPreview3DDialogBase
 	private TerrainTextureEditDialog _textureEditDialog = null!;
 	private ItemEditDialog _itemEditDialog = null!;
 	private UpgradeEditDialog _upgradeEditDialog = null!;
+	private AudioSetEditorDialog _audioSetDialog = null!;
 
 	private string _currentCategory = "units";
 	private string _searchFilter = "";
@@ -81,6 +82,7 @@ public partial class TemplateManagerDialog : FloatingPreview3DDialogBase
 		_textureEditDialog = new TerrainTextureEditDialog(hud);
 		_itemEditDialog = new ItemEditDialog(hud);
 		_upgradeEditDialog = new UpgradeEditDialog(hud);
+		_audioSetDialog = new AudioSetEditorDialog(hud);
 
 		_entityVisualEditDialog.DialogClosed += ReloadCurrentPreview;
 		_weaponVfxDialog.DialogClosed += ReloadCurrentPreview;
@@ -93,6 +95,7 @@ public partial class TemplateManagerDialog : FloatingPreview3DDialogBase
 		_textureEditDialog.DialogClosed += ReloadCurrentPreview;
 		_itemEditDialog.DialogClosed += ReloadCurrentPreview;
 		_upgradeEditDialog.DialogClosed += ReloadCurrentPreview;
+		_audioSetDialog.DialogClosed += ReloadCurrentPreview;
 
 		DefaultDistance = 5.0f;
 		CameraDistance = 5.0f;
@@ -240,6 +243,8 @@ public partial class TemplateManagerDialog : FloatingPreview3DDialogBase
 		_optObjectCategory.SetItemMetadata(11, "shaders");
 		_optObjectCategory.AddItem(TranslationServer.Translate("✨ VFX (vfx/...)"), 12);
 		_optObjectCategory.SetItemMetadata(12, "vfx");
+		_optObjectCategory.AddItem(TranslationServer.Translate("🔊 Audio Sets (.raud)"), 13);
+		_optObjectCategory.SetItemMetadata(13, "audiosets");
 
 		_optObjectCategory.ItemSelected += (idx) =>
 		{

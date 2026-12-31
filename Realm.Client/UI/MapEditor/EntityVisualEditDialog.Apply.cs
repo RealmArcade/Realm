@@ -7,6 +7,7 @@ using Godot;
 using Realm.Client.Animation;
 using Realm.Client.Core;
 using Realm.Client.Services;
+using Realm.Shared.Metadata;
 
 namespace Realm.Client.UI.MapEditor;
 
@@ -216,6 +217,7 @@ public partial class EntityVisualEditDialog
 			u.DespillPlayerColor = _despillPlayerColor;
 			u.SpawnShader = string.IsNullOrWhiteSpace(spawnKey) ? null : spawnKey;
 			u.DeathShader = string.IsNullOrWhiteSpace(deathKey) ? null : deathKey;
+			ApplySelectedVoiceSets(u);
 			return u;
 		});
 		if (!updatedU)
@@ -241,6 +243,15 @@ public partial class EntityVisualEditDialog
 				SpawnShader = string.IsNullOrWhiteSpace(spawnKey) ? null : spawnKey,
 				DeathShader = string.IsNullOrWhiteSpace(deathKey) ? null : deathKey
 			});
+			if (_selectedVoiceSets.Count > 0)
+			{
+				UnitMetadata? createdUnit = meta.GetUnit(newTemplateID);
+				if (createdUnit != null)
+				{
+					ApplySelectedVoiceSets(createdUnit);
+					meta.AddOrUpdateUnit(createdUnit);
+				}
+			}
 		}
 	}
 
@@ -264,6 +275,7 @@ public partial class EntityVisualEditDialog
 			b.DespillPlayerColor = _despillPlayerColor;
 			b.SpawnShader = string.IsNullOrWhiteSpace(spawnKey) ? null : spawnKey;
 			b.DeathShader = string.IsNullOrWhiteSpace(deathKey) ? null : deathKey;
+			ApplySelectedVoiceSets(b);
 			return b;
 		});
 		if (!updatedB)
@@ -289,6 +301,15 @@ public partial class EntityVisualEditDialog
 				SpawnShader = string.IsNullOrWhiteSpace(spawnKey) ? null : spawnKey,
 				DeathShader = string.IsNullOrWhiteSpace(deathKey) ? null : deathKey
 			});
+			if (_selectedVoiceSets.Count > 0)
+			{
+				UnitMetadata? createdBuilding = meta.GetBuilding(newTemplateID);
+				if (createdBuilding != null)
+				{
+					ApplySelectedVoiceSets(createdBuilding);
+					meta.AddOrUpdateBuilding(createdBuilding);
+				}
+			}
 		}
 	}
 

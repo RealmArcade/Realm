@@ -28,6 +28,20 @@ public sealed class PasteSettingsPanel
 	public Button PasteReflection { get; private set; } = null!;
 	public Button PasteAnchor { get; private set; } = null!;
 	public Label Telemetry { get; private set; } = null!;
+	private CheckBox PasteHeightsCheck { get; set; } = null!;
+	private CheckBox PasteWaterCheck { get; set; } = null!;
+	private CheckBox PasteTexturesCheck { get; set; } = null!;
+	private CheckBox PasteEntitiesCheck { get; set; } = null!;
+	private CheckBox PastePathingCheck { get; set; } = null!;
+
+	public void SetLayerToggles(bool heights, bool water, bool textures, bool entities, bool pathing)
+	{
+		PasteHeightsCheck?.SetPressedNoSignal(heights);
+		PasteWaterCheck?.SetPressedNoSignal(water);
+		PasteTexturesCheck?.SetPressedNoSignal(textures);
+		PasteEntitiesCheck?.SetPressedNoSignal(entities);
+		PastePathingCheck?.SetPressedNoSignal(pathing);
+	}
 
 	public void Build(PasteSettingsHooks hooks)
 	{
@@ -40,18 +54,23 @@ public sealed class PasteSettingsPanel
 	{
 		Container = hooks.Owner.GetNode<VBoxContainer>(ContainerPath);
 		var chkPasteHeights = hooks.Owner.GetNode<CheckBox>(ContainerPath + "/PasteOptionsBox/ChkPasteHeights");
+		PasteHeightsCheck = chkPasteHeights;
 		chkPasteHeights.Text = TranslationServer.Translate("HeightMap");
 		chkPasteHeights.ButtonPressed = true;
 		var chkPasteWater = hooks.Owner.GetNode<CheckBox>(ContainerPath + "/PasteOptionsBox/ChkPasteWater");
+		PasteWaterCheck = chkPasteWater;
 		chkPasteWater.Text = TranslationServer.Translate("Water");
 		chkPasteWater.ButtonPressed = true;
 		var chkPasteTextures = hooks.Owner.GetNode<CheckBox>(ContainerPath + "/PasteOptionsBox/ChkPasteTextures");
+		PasteTexturesCheck = chkPasteTextures;
 		chkPasteTextures.Text = TranslationServer.Translate("Textures");
 		chkPasteTextures.ButtonPressed = true;
 		var chkPasteEntities = hooks.Owner.GetNode<CheckBox>(ContainerPath + "/PasteOptionsBox/ChkPasteEntities");
+		PasteEntitiesCheck = chkPasteEntities;
 		chkPasteEntities.Text = TranslationServer.Translate("Objects");
 		chkPasteEntities.ButtonPressed = true;
 		var chkPastePathing = hooks.Owner.GetNode<CheckBox>(ContainerPath + "/PasteOptionsBox/ChkPastePathing");
+		PastePathingCheck = chkPastePathing;
 		chkPastePathing.Text = TranslationServer.Translate("Pathing");
 		chkPastePathing.ButtonPressed = true;
 

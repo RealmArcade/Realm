@@ -122,7 +122,11 @@ public enum PresentationKind : byte
 
 	UnitAnimationLayerCleared,
 
-	UnitAnimationLayersCleared
+	UnitAnimationLayersCleared,
+
+	UnitVoiceEvent,
+
+	UnitVoiceClip
 }
 
 [MemoryPackable]

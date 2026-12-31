@@ -531,6 +531,7 @@ public static class AssetWorkflowQueue
 
 		GenerationResult result;
 		bool exceptionOccurred = false;
+		double stepWallSeconds = 0.0;
 		try
 		{
 			if (_shuttingDown)
@@ -557,6 +558,7 @@ public static class AssetWorkflowQueue
 		}
 		finally
 		{
+			stepWallSeconds = WorkflowTiming.ElapsedMilliseconds(runStartTimestamp) / 1000.0;
 			WorkflowTiming.Record("item.step", runStartTimestamp, $"stage={step.Stage} model={step.ModelKey} item={item.DisplayName}", itemId);
 			_currentItemId = null;
 		}
@@ -582,6 +584,10 @@ public static class AssetWorkflowQueue
 
 		bool cancelled = currentItem.IsCancelled || IsItemCancelled(itemId);
 		bool succeeded = !cancelled && result.Success;
+		if (succeeded)
+		{
+			AssetWorkflowStepTimings.RecordCompletedStep(currentItem, step, stepWallSeconds);
+		}
 		string finishedUtc = DateTime.UtcNow.ToString("O");
 		AssetWorkflowQueueStore.UpdateStep(itemId, stepId, currentStep =>
 		{

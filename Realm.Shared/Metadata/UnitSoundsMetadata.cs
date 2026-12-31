@@ -5,9 +5,13 @@ namespace Realm.Shared.Metadata;
 [SchemaDescription("The voice lines and sound effects a unit plays, grouped by the moment that triggers them.")]
 public class UnitSoundsMetadata
 {
-	[SchemaDescription("The voice set the unit speaks with, which its individual lines are drawn from.")]
+	[SchemaDescription("The legacy single voice asset the unit speaks with. New maps reference one or more voice sets instead.")]
 	[SchemaAsset(new[] { "raud" }, new[] { "Assets/audio/sfx" })]
 	public string? VoiceAsset { get; set; }
+
+	[SchemaDescription("The voice sets the unit speaks with. Each entry names one .raud voice set archive whose tagged clips answer this unit's sound events.")]
+	[SchemaAsset(new[] { "raud" }, new[] { "Assets/audio/sfx" })]
+	public string[]? VoiceSets { get; set; }
 
 	[SchemaDescription("The lines played when the unit is selected.")]
 	[SchemaAsset(new[] { "raud" }, new[] { "Assets/audio/sfx" })]

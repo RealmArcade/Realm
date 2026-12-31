@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Realm.Shared.Animation;
+using Realm.Shared.Audio;
 using Realm.Shared.Distribution;
 using Realm.Shared.ModelOptimization;
 using Realm.Shared.Services;
@@ -39,6 +40,8 @@ public static class AssetWorkflowService
 	public const string GenerateAudioStage = "generate_audio";
 	public const string AnimationMotionStage = "animation_motion";
 	public const string GenerateVoiceStage = "generate_voice";
+	public const string GenerateVoiceSetStage = "generate_voice_set";
+	public const string VoiceSetReferenceSampleText = "Yes, commander? Standing ready.";
 	public const string ReferenceAnalysisStage = "reference_analysis";
 	public const string SearchTagsStage = "search_tags";
 	public const string Finalize3DStage = "finalize_3d";
@@ -73,6 +76,7 @@ public static class AssetWorkflowService
 		AssetWorkflowQueue.RegisterStepExecutor(GenerateAudioStage, ExecuteGenerateAudio);
 		AssetWorkflowQueue.RegisterStepExecutor(AnimationMotionStage, ExecuteGenerateAnimation);
 		AssetWorkflowQueue.RegisterStepExecutor(GenerateVoiceStage, ExecuteGenerateVoice);
+		AssetWorkflowQueue.RegisterStepExecutor(GenerateVoiceSetStage, ExecuteGenerateVoiceSet);
 		AssetWorkflowQueue.RegisterStepExecutor(ReferenceAnalysisStage, ExecuteReferenceAnalysis);
 	}
 
@@ -838,7 +842,7 @@ public static class AssetWorkflowService
 			return new GenerationResult(true);
 		}
 
-		if (item.WorkflowKind == AssetWorkflowKinds.VoiceLines)
+		if (item.WorkflowKind is AssetWorkflowKinds.VoiceLines or AssetWorkflowKinds.VoiceSet)
 		{
 			string subject = GetOption(item, "Subject");
 			if (string.IsNullOrWhiteSpace(subject))
@@ -1875,6 +1879,281 @@ public static class AssetWorkflowService
 		}
 	}
 
+	public static string QueueVoiceSetWorkflow(
+		string workspacePath,
+		string mapName,
+		string subject,
+		string existingArchivePath,
+		string suppliedReferenceClipPath,
+		string assetName,
+		WorkflowJobPriority priority = WorkflowJobPriority.Foreground,
+		string? existingItemId = null,
+		string eventTags = "",
+		string profileId = "",
+		string modelId = "",
+		string referenceText = "",
+		string language = "English")
+	{
+		string trimmedSubject = subject?.Trim() ?? string.Empty;
+		if (trimmedSubject.Length == 0) return string.Empty;
+		string cleanAssetName = NormalizeAssetName(string.IsNullOrWhiteSpace(assetName) ? trimmedSubject : assetName, Guid.NewGuid().ToString("N"));
+		string resolvedExisting = string.Empty;
+		string baseRevision = string.Empty;
+		if (!string.IsNullOrWhiteSpace(existingArchivePath))
+		{
+			resolvedExisting = Path.IsPathRooted(existingArchivePath) ? Path.GetFullPath(existingArchivePath) : Path.GetFullPath(Path.Combine(workspacePath ?? string.Empty, existingArchivePath));
+			if (!File.Exists(resolvedExisting)) return string.Empty;
+			AudioSetSnapshot? snapshot = AudioSetService.LoadFile(resolvedExisting);
+			if (snapshot?.Document.VoiceProfile == null) return string.Empty;
+			baseRevision = snapshot.Revision;
+			cleanAssetName = Path.GetFileNameWithoutExtension(resolvedExisting);
+		}
+		var options = new Dictionary<string, string>(StringComparer.Ordinal)
+		{
+			["WorkspacePath"] = workspacePath ?? string.Empty,
+			["MapName"] = mapName ?? string.Empty,
+			["Subject"] = trimmedSubject,
+			["AssetName"] = cleanAssetName,
+			["VoiceSetArchivePath"] = resolvedExisting,
+			["VoiceSetAddMode"] = (resolvedExisting.Length > 0).ToString(),
+			["VoiceSetRevision"] = baseRevision,
+			["ReferenceClipPath"] = string.IsNullOrWhiteSpace(suppliedReferenceClipPath) ? string.Empty : Path.GetFullPath(suppliedReferenceClipPath),
+			["ReferenceText"] = referenceText ?? string.Empty,
+			["VoiceLanguage"] = string.IsNullOrWhiteSpace(language) ? "English" : language.Trim(),
+			["VoiceModelId"] = modelId ?? string.Empty,
+			["VoiceProfileId"] = profileId ?? string.Empty,
+			["VoiceSetEventTags"] = eventTags ?? string.Empty
+		};
+		AssetWorkflowStep finalizeStep = CreateStep(
+			FinalizeAssetStage,
+			AssetWorkflowModelKeys.AssetFinalize,
+			$"Committing voice set: {cleanAssetName}",
+			("VersionIds", string.Empty),
+			("WorkspacePath", workspacePath ?? string.Empty),
+			("AssetName", cleanAssetName));
+		var steps = new List<AssetWorkflowStep>
+		{
+			CreateStep(PromptEnhanceStage, AssetWorkflowModelKeys.Gemma, "Design voice and lines (Gemma 4)"),
+			CreateStep(GenerateVoiceSetStage, AssetWorkflowModelKeys.Qwen3Tts, resolvedExisting.Length > 0 ? "Generate lines with saved voice profile (Qwen3 TTS)" : "Create voice profile and generate lines (Qwen3 TTS)"),
+			finalizeStep
+		};
+		if (!string.IsNullOrWhiteSpace(existingItemId))
+		{
+			AssetWorkflowItem? existingItem = AssetWorkflowQueueStore.GetItem(existingItemId);
+			if (existingItem == null || existingItem.IsCancelled || !string.Equals(existingItem.WorkflowKind, AssetWorkflowKinds.VoiceSet, StringComparison.Ordinal)) return string.Empty;
+			bool updated = AssetWorkflowQueueStore.UpdateItem(existingItem.ItemId, storedItem =>
+			{
+				foreach (KeyValuePair<string, string> option in options) storedItem.Options[option.Key] = option.Value;
+				storedItem.Steps.AddRange(steps);
+				return true;
+			});
+			if (!updated) return string.Empty;
+			AssetWorkflowQueue.Wake();
+			return existingItem.ItemId;
+		}
+		var item = new AssetWorkflowItem
+		{
+			ItemId = NewItemId(),
+			WorkflowKind = AssetWorkflowKinds.VoiceSet,
+			DisplayName = $"{GetWorkflowJobTitle(AssetWorkflowKinds.VoiceSet)}: {Truncate(trimmedSubject, 48)}",
+			MapName = mapName ?? string.Empty,
+			WorkspacePath = workspacePath ?? string.Empty,
+			Priority = priority,
+			Steps = steps,
+			Options = options
+		};
+		return AssetWorkflowQueue.EnqueueItem(item);
+	}
+
+	private static GenerationResult ExecuteGenerateVoiceSet(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
+	{
+		AssetWorkflowQueue.WaitWhilePaused();
+		AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
+		if (!AssetWorkflowDefinitions.TryGet(item.WorkflowKind, out AssetWorkflowDescriptor descriptor))
+			return new GenerationResult(false, Error: $"Unknown workflow kind '{item.WorkflowKind}'.");
+
+		string workspacePath = GetOption(item, "WorkspacePath");
+		string archivePath = GetOption(item, "VoiceSetArchivePath");
+		if (string.IsNullOrWhiteSpace(archivePath))
+		{
+			string assetName = NormalizeAssetName(GetOption(item, "AssetName"), Guid.NewGuid().ToString("N"));
+			archivePath = Path.Combine(workspacePath, "Assets", "audio", "sfx", assetName + ".raud");
+		}
+		archivePath = Path.GetFullPath(archivePath);
+		string instruction = GetOption(item, "VoiceInstruction");
+		if (string.IsNullOrWhiteSpace(instruction)) instruction = $"A fitting voice for {GetOption(item, "Subject")}.";
+		string language = GetOption(item, "VoiceLanguage");
+		if (string.IsNullOrWhiteSpace(language)) language = "English";
+		string referenceText = GetOption(item, "ReferenceText");
+		string suppliedReferencePath = GetOption(item, "ReferenceClipPath");
+		if (!string.IsNullOrWhiteSpace(suppliedReferencePath) && !File.Exists(suppliedReferencePath)) suppliedReferencePath = string.Empty;
+
+		AudioSetSnapshot? existingSnapshot = File.Exists(archivePath) ? AudioSetService.LoadFile(archivePath) : null;
+		if (existingSnapshot != null && existingSnapshot.Document.VoiceProfile == null && string.Equals(GetOption(item, "VoiceSetAddMode"), "True", StringComparison.OrdinalIgnoreCase))
+			return new GenerationResult(false, Error: "The selected audio archive is not a voice set with a voice profile.");
+
+		var lines = new List<string>();
+		string serializedLines = GetOption(item, "VoiceLinesJson");
+		if (!string.IsNullOrWhiteSpace(serializedLines))
+		{
+			try
+			{
+				List<string>? parsed = JsonSerializer.Deserialize<List<string>>(serializedLines);
+				if (parsed != null)
+				{
+					foreach (string line in parsed) if (!string.IsNullOrWhiteSpace(line)) lines.Add(line.Trim());
+				}
+			}
+			catch { }
+		}
+		if (lines.Count == 0)
+		{
+			string subject = GetOption(item, "Subject");
+			if (string.IsNullOrWhiteSpace(subject)) return new GenerationResult(false, Error: "Voice line text is empty.");
+			lines.Add(subject);
+		}
+
+		string tempDirectory = WorkflowIntermediateStore.CreateTempDirectory();
+		try
+		{
+			AudioVoiceProfile profile;
+			string expectedRevision;
+			string referenceForModelPath;
+			if (existingSnapshot != null)
+			{
+				profile = existingSnapshot.Document.VoiceProfile!;
+				expectedRevision = existingSnapshot.Revision;
+				string storedRevision = GetOption(item, "VoiceSetRevision");
+				if (!string.IsNullOrWhiteSpace(storedRevision)) expectedRevision = storedRevision;
+				else AssetWorkflowQueueStore.UpdateItem(item.ItemId, storedItem => { storedItem.Options["VoiceSetRevision"] = existingSnapshot.Revision; return true; });
+				byte[]? referenceBytes = AudioSetService.GetClipBytes(existingSnapshot, profile.ReferenceClipId);
+				if (referenceBytes == null || referenceBytes.Length == 0)
+				{
+					AudioClipRecord? refClip = existingSnapshot.Document.Clips.FirstOrDefault(c => string.Equals(c.Entry, profile.ReferenceEntry, StringComparison.OrdinalIgnoreCase));
+					referenceBytes = refClip != null ? AudioSetService.GetClipBytes(existingSnapshot, refClip.ClipId) : null;
+				}
+				if (referenceBytes == null || referenceBytes.Length == 0)
+					return new GenerationResult(false, Error: "The voice profile reference clip is missing from the archive.");
+				referenceForModelPath = Path.Combine(tempDirectory, "profile_reference.ogg");
+				File.WriteAllBytes(referenceForModelPath, referenceBytes);
+				if (string.IsNullOrWhiteSpace(referenceText)) referenceText = profile.ReferenceText;
+				if (string.IsNullOrWhiteSpace(instruction)) instruction = profile.Instruction;
+				if (string.IsNullOrWhiteSpace(language)) language = profile.Language;
+			}
+			else
+			{
+				string referenceSourcePath = suppliedReferencePath;
+				if (string.IsNullOrWhiteSpace(referenceSourcePath))
+				{
+					referenceSourcePath = Path.Combine(tempDirectory, "designed_reference.wav");
+					GenerationResult designResult = Qwen3TtsModel.GenerateSpeech(
+						new VoiceGenerationRequest(VoiceModelKind.VoiceDesign, VoiceSetReferenceSampleText, referenceSourcePath, Instruction: instruction, Language: language, Seed: RandomSeed()), log);
+					if (!designResult.Success) return designResult;
+					if (string.IsNullOrWhiteSpace(referenceText)) referenceText = VoiceSetReferenceSampleText;
+				}
+				if (!AudioConverter.TryReadOggBytes(referenceSourcePath, out byte[] referenceOgg, out string referenceError))
+					return new GenerationResult(false, Error: referenceError);
+				string configuredProfileId = GetOption(item, "VoiceProfileId");
+				string configuredModelId = GetOption(item, "VoiceModelId");
+				profile = new AudioVoiceProfile
+				{
+					ProfileId = string.IsNullOrWhiteSpace(configuredProfileId) ? Guid.NewGuid().ToString("N") : configuredProfileId,
+					ModelId = string.IsNullOrWhiteSpace(configuredModelId) ? Qwen3TtsModel.ModelId : configuredModelId,
+					ModelKind = "Base",
+					Instruction = instruction,
+					ReferenceEntry = "reference",
+					ReferenceText = referenceText ?? string.Empty,
+					Language = language,
+					CreatedUtc = DateTime.UtcNow.ToString("O")
+				};
+				profile.Parameters["cloning"] = "Base";
+				profile.Parameters["model_package"] = "qwen3-tts";
+				AudioSetOperationResult createResult = AudioSetService.CreateVoiceSet(archivePath, profile, new AudioClipInput
+				{
+					Entry = "reference",
+					DisplayName = "Reference voice",
+					Transcript = referenceText ?? string.Empty,
+					Source = string.IsNullOrWhiteSpace(suppliedReferencePath) ? "generated" : "supplied",
+					AudioData = referenceOgg
+				});
+				if (!createResult.Success || createResult.Snapshot == null)
+					return new GenerationResult(false, Error: createResult.Error);
+				profile = createResult.Snapshot.Document.VoiceProfile!;
+				expectedRevision = createResult.Snapshot.Revision;
+				referenceForModelPath = referenceSourcePath;
+			}
+
+			AssetWorkflowQueueStore.UpdateItem(item.ItemId, storedItem =>
+			{
+				storedItem.Options["VoiceSetArchivePath"] = archivePath;
+				storedItem.Options["VoiceSetRevision"] = expectedRevision;
+				storedItem.Options["VoiceProfileId"] = profile.ProfileId;
+				storedItem.Options["VoiceModelId"] = profile.ModelId;
+				return true;
+			});
+
+			string lastOutputPath = string.Empty;
+			string eventTagsOption = GetOption(item, "VoiceSetEventTags");
+			int lineIndex = 0;
+			foreach (string line in lines)
+			{
+				AssetWorkflowQueue.WaitWhilePaused();
+				AssetWorkflowQueue.ThrowIfCurrentItemCancelled();
+				lineIndex++;
+				string outputPath = AssetWorkflowQueueStore.CreateStageOutputPath(item.ItemId, descriptor.OutputStage, WorkflowIntermediateStore.AudioExtension);
+				long seed = RandomSeed();
+				string rawOutputPath = Path.Combine(tempDirectory, $"line_{Guid.NewGuid():N}.wav");
+				bool useBase = profile.ModelKind.Length == 0 || profile.ModelKind.Equals("Base", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrWhiteSpace(referenceForModelPath);
+				GenerationResult speechResult = Qwen3TtsModel.GenerateSpeech(
+					new VoiceGenerationRequest(
+						Kind: useBase ? VoiceModelKind.Base : VoiceModelKind.VoiceDesign,
+						Text: line,
+						OutputPath: rawOutputPath,
+						Instruction: string.IsNullOrWhiteSpace(profile.Instruction) ? instruction : profile.Instruction,
+						VoiceReferencePath: referenceForModelPath,
+						ReferenceText: string.IsNullOrWhiteSpace(profile.ReferenceText) ? referenceText : profile.ReferenceText,
+						Language: string.IsNullOrWhiteSpace(profile.Language) ? language : profile.Language,
+						Seed: seed),
+					log);
+				if (!speechResult.Success) return speechResult;
+				GenerationResult storeResult = WorkflowIntermediateStore.StoreAudio(rawOutputPath, outputPath);
+				if (!storeResult.Success) return storeResult;
+				lastOutputPath = outputPath;
+				var version = new WorkflowVersion
+				{
+					VersionId = Guid.NewGuid().ToString("N"),
+					Stage = descriptor.OutputStage,
+					OutputPath = outputPath,
+					Prompt = line,
+					Seed = seed,
+					CreatedUtc = DateTime.UtcNow.ToString("O"),
+					Metadata = new Dictionary<string, string>
+					{
+						["WorkflowKind"] = descriptor.Kind,
+						["AudioKind"] = "VoiceSet",
+						["LineText"] = line,
+						["VoiceInstruction"] = profile.Instruction,
+						["ProfileId"] = profile.ProfileId,
+						["ModelId"] = profile.ModelId,
+						["ModelKind"] = profile.ModelKind,
+						["ArchivePath"] = archivePath,
+						["ExpectedRevision"] = expectedRevision,
+						["ReferencePath"] = string.IsNullOrWhiteSpace(suppliedReferencePath) && existingSnapshot == null && File.Exists(Path.Combine(tempDirectory, "designed_reference.wav")) ? string.Empty : referenceForModelPath,
+						["ReferenceText"] = profile.ReferenceText,
+						["Language"] = profile.Language,
+						["EventTags"] = eventTagsOption
+					}
+				};
+				AddVersion(item, step, version);
+			}
+			return new GenerationResult(true, lastOutputPath);
+		}
+		finally
+		{
+			WorkflowIntermediateStore.DeleteTempDirectory(tempDirectory);
+		}
+	}
+
 	private static GenerationResult ExecuteReferenceAnalysis(AssetWorkflowItem item, AssetWorkflowStep step, Action<string> log)
 	{
 		AssetWorkflowQueue.WaitWhilePaused();
@@ -2108,6 +2387,7 @@ public static class AssetWorkflowService
 			AssetWorkflowKinds.SoundEffects => "Generating sound effect",
 			AssetWorkflowKinds.Music => "Generating music",
 			AssetWorkflowKinds.VoiceLines => "Generating voice lines",
+			AssetWorkflowKinds.VoiceSet => "Generating voice set",
 			AssetWorkflowKinds.SpellSpritesheets => "Generating spell spritesheet",
 			AssetWorkflowKinds.Skyboxes => "Generating skybox",
 			AssetWorkflowKinds.Ribbons => "Generating ribbon",

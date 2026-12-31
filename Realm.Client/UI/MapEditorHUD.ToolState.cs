@@ -71,6 +71,70 @@ namespace Realm.Client.UI
 			}
 		}
 
+		public void ApplyWaterActionExternal(bool remove)
+		{
+			if (GameContext.EditorService != null) GameContext.EditorService.Tools.IsWaterRemove = remove;
+			_waterPanel?.SetRemoveActionView(remove);
+		}
+
+		public void SetWaterProfileExternal(int profileIndex)
+		{
+			if (GameContext.Host != null) GameContext.Host.ActiveWaterProfileIndex = (byte)Math.Clamp(profileIndex, 0, 255);
+			_waterPanel?.SelectProfileView(profileIndex);
+		}
+
+		public void SetEyedropperModeExternal(string mode)
+		{
+			if (_optEyedropperMode == null) return;
+			int index = mode switch
+			{
+				"3d" => 1,
+				"decal" => 2,
+				"terrain" => 3,
+				"height" => 4,
+				_ => 0
+			};
+			_optEyedropperMode.Select(index);
+		}
+
+		public void ApplyPlacementSettingsExternal(bool randomRotation, bool randomScale, bool clumpMode, float clumpCount, float clumpScale, bool snapToGrid, int playerIndex)
+		{
+			if (GameContext.Host == null || GameContext.EditorService == null) return;
+			MapEditorPlacementSettings? placementSettings = _placementSettingsController;
+			MapEditorHUDViewModel? viewModel = _viewModel;
+			if (placementSettings != null && viewModel != null)
+			{
+				GameContext.Host.EditorClumpMode = clumpMode;
+				GameContext.Host.EditorClumpCount = clumpCount;
+				GameContext.Host.EditorClumpScale = clumpScale;
+				GameContext.EditorService.Tools.RandomRotation = randomRotation;
+				GameContext.EditorService.Tools.RandomScale = randomScale;
+				GameContext.Host.EditorSnapToGrid = snapToGrid;
+				viewModel.UpdateFromHost();
+				placementSettings.Update(viewModel);
+			}
+
+			GameContext.EditorService.Tools.RandomRotation = randomRotation;
+			GameContext.EditorService.Tools.RandomScale = randomScale;
+			GameContext.Host.EditorSnapToGrid = snapToGrid;
+			GameContext.Host.EditorClumpMode = clumpMode;
+			GameContext.Host.EditorClumpCount = clumpCount;
+			GameContext.Host.EditorClumpScale = clumpScale;
+			UpdateGridSnapExternal(snapToGrid);
+			SetSpawnPlayer(playerIndex);
+		}
+
+		public void ApplyPasteSettingsExternal(bool pasteHeights, bool pasteWater, bool pasteTextures, bool pasteEntities, bool pastePathing)
+		{
+			if (GameContext.EditorService == null) return;
+			GameContext.EditorService.Tools.PasteHeights = pasteHeights;
+			GameContext.EditorService.Tools.PasteWater = pasteWater;
+			GameContext.EditorService.Tools.PasteTextures = pasteTextures;
+			GameContext.EditorService.Tools.PasteEntities = pasteEntities;
+			GameContext.Host!.PasteOptionPathing = pastePathing;
+			_pastePanel?.SetLayerToggles(pasteHeights, pasteWater, pasteTextures, pasteEntities, pastePathing);
+		}
+
 		public void OpenCoordinateNamingPanel(int minX, int minZ, int maxX, int maxZ)
 		{
 			GameContext.EditorService.SetPendingCoordinatesDomain(minX, minZ, maxX, maxZ);
@@ -331,7 +395,9 @@ namespace Realm.Client.UI
 				case EditorTool.PasteArea: targetBtn = _toolPanel.PasteButton; break;
 				case EditorTool.PlaceUnit:
 				case EditorTool.PlaceProp:
+				case EditorTool.PlacePropClump:
 				case EditorTool.PlaceDecal:
+				case EditorTool.PlaceVfx:
 				case EditorTool.PlaceItem:
 					targetBtn = _toolPanel.AddObjectButton;
 					break;

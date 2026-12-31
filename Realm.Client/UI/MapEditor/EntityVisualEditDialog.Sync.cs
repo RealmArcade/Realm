@@ -23,6 +23,7 @@ public partial class EntityVisualEditDialog
 			SyncTransformControls();
 			SyncAppearanceControls();
 			SyncShaderControls();
+			RefreshVoiceSetsList();
 
 			ValidateSlug();
 			UpdateStudioButtonVisibility();

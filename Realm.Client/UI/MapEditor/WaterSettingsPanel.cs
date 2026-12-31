@@ -1,4 +1,5 @@
 using System;
+using System;
 using Godot;
 using Realm.Client.Services;
 using Realm.Ecs.Components.Terrain;
@@ -226,6 +227,29 @@ public sealed class WaterSettingsPanel
 		SwapProfilesButton.AddThemeFontSizeOverride("font_size", 11);
 		SwapProfilesButton.Pressed += () => hooks.OpenProfileSwap();
 		Content.AddChild(SwapProfilesButton);
+	}
+
+	public void SetRemoveActionView(bool remove)
+	{
+		Button target = remove ? ActionRemove : ActionAdd;
+		target.EmitSignal(BaseButton.SignalName.Pressed);
+	}
+
+	public void SelectProfileView(int profileIndex)
+	{
+		if (ModeOption == null) return;
+		byte profile = (byte)Math.Clamp(profileIndex, 0, 255);
+		for (int index = 0; index < ModeOption.ItemCount; index++)
+		{
+			var metadata = ModeOption.GetItemMetadata(index);
+			if (metadata.VariantType != Variant.Type.Nil && (byte)(int)metadata == profile)
+			{
+				ModeOption.Selected = index;
+				break;
+			}
+		}
+
+		GameContext.EnvironmentService.SetActiveWaterProfileIndex(profile);
 	}
 
 	public void RefreshSwatches()

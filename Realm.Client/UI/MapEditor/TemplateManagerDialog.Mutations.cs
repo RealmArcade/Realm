@@ -208,6 +208,11 @@ public partial class TemplateManagerDialog
 
 	private void AddNewObjectForCategory(string category)
 	{
+		if (string.Equals(category, "audiosets", StringComparison.OrdinalIgnoreCase))
+		{
+			OpenNewAudioSetDialog();
+			return;
+		}
 		string wsPath = MapWorkspaceService.GetActiveWorkspacePath();
 		string objectType = GetObjectTypeFromCategory(category);
 		var existingIDs = GetExistingObjectIDs(wsPath, category);
@@ -243,7 +248,8 @@ public partial class TemplateManagerDialog
 		{ "shader", "SpawnShader" },
 		{ "spawnshader", "SpawnShader" },
 		{ "spawnshaders", "SpawnShader" },
-		{ "vfx", "vfx" }
+		{ "vfx", "vfx" },
+		{ "audiosets", "audioset" }
 	};
 
 	private string GetObjectTypeFromCategory(string category)

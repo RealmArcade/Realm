@@ -96,6 +96,9 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private ulong _toastUntilMs;
 	private Color _vramFillColor = new(0, 0, 0, 0);
 	private Button? _activeCameraPresetButton;
+	private HBoxContainer _previewPlayerColorRow = null!;
+	private OptionButton _optPreviewPlayerColor = null!;
+	private int _previewPlayerColorIndex = PlayerColorConfig.NEUTRAL_PLAYER_INDEX;
 	private AudioStreamPlayer _audioPlayer = null!;
 	private AudioStream? _genericAudioStream;
 	private string _genericAudioPath = string.Empty;
@@ -206,6 +209,13 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private Action<string> _setGenericAnimationMeshValue = null!;
 	private Button _btnGenericAnimationMeshDropdown = null!;
 	private Button _btnGenericAnimationPreview = null!;
+	private HBoxContainer _voiceSetConfigRow = null!;
+	private OptionButton _optVoiceSet = null!;
+	private LineEdit _txtVoiceSetTags = null!;
+	private LineEdit _txtVoiceSetReference = null!;
+	private Button _btnVoiceSetReference = null!;
+	private Button _btnVoiceSetCommit = null!;
+	private readonly List<string> _voiceSetArchivePaths = new();
 	private readonly List<string> _animationMeshPaths = new();
 	private readonly List<string> _animationMeshRelativePaths = new();
 	private string _selectedAnimationMeshPath = string.Empty;
@@ -224,6 +234,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private Button _btnQueueClearFailures = null!;
 	private Panel _queueSummaryDot = null!;
 	private Label _lblQueueSummary = null!;
+	private Label _lblQueuePendingRemaining = null!;
 	private ScrollContainer _queueListScroll = null!;
 	private VBoxContainer _queueList = null!;
 	private ScrollContainer _queueDetailScroll = null!;
@@ -622,6 +633,10 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		{
 			_genericVfxOrientationRow.Visible = descriptor.SupportsVfxOrientation;
 			if (_btnGenericAnimationPreview != null) _btnGenericAnimationPreview.Visible = descriptor.IsAnimationWorkflow;
+			bool isVoiceSet = string.Equals(descriptor.Kind, AssetWorkflowKinds.VoiceSet, StringComparison.Ordinal);
+			if (_voiceSetConfigRow != null) _voiceSetConfigRow.Visible = isVoiceSet;
+			if (_btnVoiceSetCommit != null) _btnVoiceSetCommit.Visible = isVoiceSet;
+			if (_btnGenericImportIntoMap != null) _btnGenericImportIntoMap.Visible = !isVoiceSet;
 		}
 	}
 
@@ -638,6 +653,7 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 			AssetWorkflowKinds.SoundEffects => TranslationServer.Translate("Sound Effects"),
 			AssetWorkflowKinds.Music => TranslationServer.Translate("Music"),
 			AssetWorkflowKinds.VoiceLines => TranslationServer.Translate("Voice Lines"),
+			AssetWorkflowKinds.VoiceSet => TranslationServer.Translate("Voice Sets"),
 			AssetWorkflowKinds.SpellSpritesheets => TranslationServer.Translate("Spell Spritesheets"),
 			AssetWorkflowKinds.Skyboxes => TranslationServer.Translate("Skyboxes"),
 			AssetWorkflowKinds.Ribbons => TranslationServer.Translate("Ribbons"),
@@ -919,14 +935,15 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		string rigMode = GetSelectedRigMode();
 		string signature = string.Format(
 			CultureInfo.InvariantCulture,
-			"{0}|{1}|{2}|{3}|{4:F3}|{5}|{6}",
+			"{0}|{1}|{2}|{3}|{4:F3}|{5}|{6}|{7}",
 			_selectedWorkflowKind,
 			_inputMode,
 			_selectedAssetKind,
 			rigMode,
 			benchmark?.Teraflops ?? 0.0,
 			benchmark?.VramMegabytes ?? 0,
-			GpuFlopsBenchmarkService.IsRunning);
+			GpuFlopsBenchmarkService.IsRunning,
+			AssetWorkflowStepTimings.Revision);
 		if (force || !string.Equals(signature, _lastEstimateSignature, StringComparison.Ordinal))
 		{
 			_lastEstimateSignature = signature;
@@ -952,25 +969,25 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private string Render3DEstimateText()
 	{
 		if (!string.Equals(_selectedWorkflowKind, AssetWorkflowKinds.Reference3D, StringComparison.Ordinal)) return string.Empty;
-		return FormatEstimateText(GetReference3DEstimateSteps());
+		return FormatEstimateText(AssetWorkflowKinds.Reference3D, GetReference3DEstimateSteps());
 	}
 
 	private string RenderGenericEstimateText()
 	{
 		if (!AssetWorkflowDefinitions.TryGet(_selectedWorkflowKind, out _)) return string.Empty;
-		return FormatEstimateText(AssetWorkflowEstimates.GetSteps(_selectedWorkflowKind));
+		return FormatEstimateText(_selectedWorkflowKind, AssetWorkflowEstimates.GetSteps(_selectedWorkflowKind));
 	}
 
 	private double? Render3DEstimateMinutes()
 	{
 		if (!string.Equals(_selectedWorkflowKind, AssetWorkflowKinds.Reference3D, StringComparison.Ordinal)) return null;
-		return EstimateMinutes(GetReference3DEstimateSteps());
+		return EstimateMinutes(AssetWorkflowKinds.Reference3D, GetReference3DEstimateSteps());
 	}
 
 	private double? RenderGenericEstimateMinutes()
 	{
 		if (!AssetWorkflowDefinitions.TryGet(_selectedWorkflowKind, out _)) return null;
-		return EstimateMinutes(AssetWorkflowEstimates.GetSteps(_selectedWorkflowKind));
+		return EstimateMinutes(_selectedWorkflowKind, AssetWorkflowEstimates.GetSteps(_selectedWorkflowKind));
 	}
 
 	private IReadOnlyList<WorkflowEstimateStep> GetReference3DEstimateSteps()
@@ -986,11 +1003,11 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		return null;
 	}
 
-	private static string FormatEstimateText(IReadOnlyList<WorkflowEstimateStep> steps)
+	private static string FormatEstimateText(string workflowKind, IReadOnlyList<WorkflowEstimateStep> steps)
 	{
 		int maximumVramMegabytes = AssetWorkflowEstimates.GetMaximumVramMegabytes(steps);
 		string vramText = FormatVramGigabytes(maximumVramMegabytes);
-		double? estimatedMinutes = EstimateMinutes(steps);
+		double? estimatedMinutes = EstimateMinutes(workflowKind, steps);
 		if (!estimatedMinutes.HasValue)
 		{
 			return string.Format(TranslationServer.Translate("* Estimate: ~ {0} VRAM.  {1} min"), vramText, "--:--");
@@ -1016,15 +1033,15 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 		return string.Format(CultureInfo.InvariantCulture, "{0}:{1:00}", totalSeconds / 60, totalSeconds % 60);
 	}
 
-	private static double? EstimateMinutes(IReadOnlyList<WorkflowEstimateStep> steps)
+	private static double? EstimateMinutes(string workflowKind, IReadOnlyList<WorkflowEstimateStep> steps)
 	{
 		if (steps.Count == 0) return null;
 		GpuFlopsBenchmarkResult? benchmark = GpuFlopsBenchmarkService.GetCachedResult();
-		if (benchmark == null || benchmark.Teraflops <= 0.0) return null;
-		int gpuVramMegabytes = benchmark.VramMegabytes > 0
+		double benchmarkTeraflops = benchmark != null && benchmark.Teraflops > 0.0 ? benchmark.Teraflops : 0.0;
+		int gpuVramMegabytes = benchmark != null && benchmark.VramMegabytes > 0
 			? benchmark.VramMegabytes
 			: GpuMemoryDetector.TryGetTotalVramMegabytes() ?? 0;
-		return AssetWorkflowEstimates.EstimateMinutes(steps, benchmark.Teraflops, gpuVramMegabytes);
+		return AssetWorkflowEstimates.EstimateSessionMinutes(workflowKind, steps, benchmarkTeraflops, gpuVramMegabytes);
 	}
 
 	private static void ApplyEstimateTextColor(Label label, double? estimatedMinutes)

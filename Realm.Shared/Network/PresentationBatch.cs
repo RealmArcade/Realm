@@ -27,6 +27,8 @@ public partial struct PresentationBatch
 			PresentationKind.CastSound => false,
 			PresentationKind.UnitMeshImpulse => false,
 			PresentationKind.ResourceMeshImpulse => false,
+			PresentationKind.UnitVoiceEvent => false,
+			PresentationKind.UnitVoiceClip => false,
 			_ => true
 		};
 	}

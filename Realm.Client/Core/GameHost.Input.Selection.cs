@@ -448,8 +448,8 @@ public partial class GameHost
 		{
 			SelectedUnits.Add(unit);
 			unit.IsSelected = true;
-			GameContext.AudioService?.PlayUnitSound(unit.UnitId, UnitSoundEvent.Select, unit.GlobalPosition, 0f, AudioPriorityTier.Critical);
-			GameContext.AudioService?.PlayUnitSoundThrottled(unit.UnitId, UnitSoundEvent.Ready, unit.GlobalPosition, UnitReadySoundThrottleSeconds, 0f, AudioPriorityTier.Critical);
+			GameContext.AudioService?.QueueSelectionVoice(unit.Entity.Id, unit.UnitId, unit.GlobalPosition, 0f, AudioPriorityTier.Critical);
+			GameContext.AudioService?.PlayUnitSoundThrottled(unit.Entity.Id, unit.UnitId, UnitSoundEvent.Ready, unit.GlobalPosition, UnitReadySoundThrottleSeconds, 0f, AudioPriorityTier.Critical);
 			OnUnitSelected?.Invoke((UnitId)unit.Entity.Id);
 		}
 	}

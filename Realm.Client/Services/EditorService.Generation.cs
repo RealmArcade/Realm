@@ -193,6 +193,10 @@ public partial class EditorService
 		{
 			return new AiAssetGenerationLaunchResult(false, $"Unknown workflow kind '{workflowKind}'.", sessionId ?? string.Empty, string.Empty, Array.Empty<string>());
 		}
+		if (string.Equals(descriptor.Kind, AssetWorkflowKinds.VoiceSet, StringComparison.Ordinal))
+		{
+			return GenerateAiAssetVoiceSet(subject, sessionId: sessionId);
+		}
 		if (descriptor.OutputKind == AssetWorkflowOutputKind.Reference3D)
 		{
 			return new AiAssetGenerationLaunchResult(false, "Use GenerateAiAssetImages and GenerateAiAssetMesh for the 3D mesh workflow.", sessionId ?? string.Empty, string.Empty, Array.Empty<string>());

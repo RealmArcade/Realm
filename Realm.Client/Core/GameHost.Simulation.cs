@@ -39,7 +39,7 @@ public partial class GameHost
 			OnUnitDied?.Invoke(victimId, killerId);
 		}
 
-		GameContext.AudioService?.PlayUnitSound(unit.UnitId, UnitSoundEvent.Death, unit.GlobalPosition);
+		GameContext.AudioService?.PlayUnitSound(unit.Entity.Id, unit.UnitId, UnitSoundEvent.Death, unit.GlobalPosition);
 		RemoveUnitFromCollections(unit);
 		HandleUnitDeathEconomy(unit);
 		HandleMultiplayerUnitDeath(unit);

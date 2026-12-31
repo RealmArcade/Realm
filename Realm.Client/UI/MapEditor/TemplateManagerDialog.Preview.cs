@@ -33,6 +33,7 @@ public partial class TemplateManagerDialog
 			case "shaders" or "shader": LoadShaderPreview(item); break;
 			case "weapons": LoadWeaponPreview(item); break;
 			case "vfx": LoadVfxPreview(item); break;
+			case "audiosets": LoadAudioSetPreview(item); break;
 			default:
 				if (!string.IsNullOrEmpty(item.ModelPath)) LoadModelPreview(item);
 				else if (!string.IsNullOrEmpty(item.IconPath)) LoadIconPreview(item);

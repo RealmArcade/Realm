@@ -48,6 +48,9 @@ public partial class TemplateManagerDialog
 			case "vfx":
 				OpenVfxEditDialog(item, wsPath);
 				break;
+			case "audiosets":
+				OpenAudioSetEditDialog(item);
+				break;
 			default:
 				OpenDefaultEditDialog(item);
 				break;

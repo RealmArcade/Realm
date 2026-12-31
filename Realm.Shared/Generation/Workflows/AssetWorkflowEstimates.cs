@@ -2,7 +2,7 @@ using Realm.Shared.Animation;
 
 namespace Realm.Shared.Generation.Workflows;
 
-public record WorkflowEstimateStep(int VramMegabytes, double Teraflops);
+public record WorkflowEstimateStep(string Stage, string ModelKey, int VramMegabytes, double Teraflops);
 
 public static class AssetWorkflowEstimates
 {
@@ -56,6 +56,27 @@ public static class AssetWorkflowEstimates
 		return BuildGenericSteps(workflowKind);
 	}
 
+	public static IReadOnlyList<WorkflowEstimateStep> GetStepsForItem(AssetWorkflowItem item)
+	{
+		if (!string.Equals(item.WorkflowKind, AssetWorkflowKinds.Reference3D, StringComparison.Ordinal))
+		{
+			return GetSteps(item.WorkflowKind);
+		}
+
+		bool sourceImageMode = item.Options.TryGetValue("InputMode", out string? inputMode)
+			&& string.Equals(inputMode, "source", StringComparison.Ordinal);
+		RealmAnimationRigKind? rigKind = ResolveItemRigKind(item);
+		return GetSteps(item.WorkflowKind, sourceImageMode, rigKind);
+	}
+
+	private static RealmAnimationRigKind? ResolveItemRigKind(AssetWorkflowItem item)
+	{
+		if (!item.Options.TryGetValue("RigMode", out string? rigMode) || string.IsNullOrWhiteSpace(rigMode)) return null;
+		if (string.Equals(rigMode, "Humanoid", StringComparison.OrdinalIgnoreCase)) return RealmAnimationRigKind.Humanoid;
+		if (string.Equals(rigMode, "Generic", StringComparison.OrdinalIgnoreCase)) return RealmAnimationRigKind.Generic;
+		return null;
+	}
+
 	public static int GetMaximumVramMegabytes(IReadOnlyList<WorkflowEstimateStep> steps)
 	{
 		int maximumMegabytes = 0;
@@ -73,17 +94,51 @@ public static class AssetWorkflowEstimates
 		return Math.Exp(PenaltyCurveScale * Math.Pow(deficit, PenaltyCurveExponent));
 	}
 
-	public static double EstimateMinutes(IReadOnlyList<WorkflowEstimateStep> steps, double benchmarkTeraflops, int gpuVramMegabytes)
+	public static double EstimateStepSeconds(WorkflowEstimateStep step, double benchmarkTeraflops, int gpuVramMegabytes)
 	{
-		if (benchmarkTeraflops <= 0.0) return 0.0;
+		if (benchmarkTeraflops <= 0.0 || step.Teraflops <= 0.0) return 0.0;
+		double penalty = GetPenaltyMultiplier(step.VramMegabytes, gpuVramMegabytes);
+		return step.Teraflops / benchmarkTeraflops * penalty;
+	}
+
+	public static double? EstimateSessionMinutes(string workflowKind, IReadOnlyList<WorkflowEstimateStep> steps, double benchmarkTeraflops, int gpuVramMegabytes)
+	{
+		if (steps.Count == 0) return null;
 		double totalSeconds = 0.0;
 		foreach (WorkflowEstimateStep step in steps)
 		{
+			string stepKey = AssetWorkflowStepTimings.BuildStepKey(workflowKind, step.Stage, step.ModelKey);
+			if (AssetWorkflowStepTimings.TryGetAverageSeconds(stepKey, out double averageSeconds))
+			{
+				totalSeconds += averageSeconds;
+				continue;
+			}
 			if (step.Teraflops <= 0.0) continue;
-			double penalty = GetPenaltyMultiplier(step.VramMegabytes, gpuVramMegabytes);
-			totalSeconds += step.Teraflops / benchmarkTeraflops * penalty;
+			if (benchmarkTeraflops <= 0.0) return null;
+			totalSeconds += EstimateStepSeconds(step, benchmarkTeraflops, gpuVramMegabytes);
 		}
 		return totalSeconds / 60.0;
+	}
+
+	public static double EstimateSessionStepSeconds(string workflowKind, AssetWorkflowStep step, IReadOnlyList<WorkflowEstimateStep> defaultSteps, double benchmarkTeraflops, int gpuVramMegabytes)
+	{
+		string stepKey = AssetWorkflowStepTimings.BuildStepKey(workflowKind, step.Stage, step.ModelKey);
+		if (AssetWorkflowStepTimings.TryGetAverageSeconds(stepKey, out double averageSeconds)) return averageSeconds;
+		WorkflowEstimateStep? defaultStep = FindDefaultStep(defaultSteps, step.Stage, step.ModelKey);
+		if (defaultStep == null) return 0.0;
+		return EstimateStepSeconds(defaultStep, benchmarkTeraflops, gpuVramMegabytes);
+	}
+
+	private static WorkflowEstimateStep? FindDefaultStep(IReadOnlyList<WorkflowEstimateStep> steps, string stage, string modelKey)
+	{
+		WorkflowEstimateStep? stageMatch = null;
+		foreach (WorkflowEstimateStep step in steps)
+		{
+			if (!string.Equals(step.Stage, stage, StringComparison.Ordinal)) continue;
+			if (string.Equals(step.ModelKey, modelKey, StringComparison.Ordinal)) return step;
+			stageMatch ??= step;
+		}
+		return stageMatch;
 	}
 
 	private static ImageResolutionEstimate ResolveImageResolution(int width, int height)
@@ -115,32 +170,37 @@ public static class AssetWorkflowEstimates
 		var steps = new List<WorkflowEstimateStep>();
 		if (sourceImageMode)
 		{
-			steps.Add(new WorkflowEstimateStep(0, 0.0));
-			steps.Add(new WorkflowEstimateStep(Ben3BackgroundRemovalModel.RecommendedVramMegabytes, RemoveBackgroundTeraflops));
+			steps.Add(new WorkflowEstimateStep(AssetWorkflowService.PrepareSourceImageStage, AssetWorkflowModelKeys.LocalIo, 0, 0.0));
+			steps.Add(new WorkflowEstimateStep(AssetWorkflowService.RemoveBackgroundStage, AssetWorkflowModelKeys.Ben3, Ben3BackgroundRemovalModel.RecommendedVramMegabytes, RemoveBackgroundTeraflops));
 		}
 		else
 		{
 			ImageResolutionEstimate referenceImage = ResolveImageResolution(ReferenceImageWidth, ReferenceImageHeight);
-			steps.Add(new WorkflowEstimateStep(GemmaModel.RecommendedVramMegabytes, PromptEnhanceTeraflops));
-			steps.Add(new WorkflowEstimateStep(GemmaModel.RecommendedVramMegabytes, PromptTranslateTeraflops));
-			steps.Add(new WorkflowEstimateStep(referenceImage.VramMegabytes, referenceImage.Teraflops));
-			steps.Add(new WorkflowEstimateStep(Ben3BackgroundRemovalModel.RecommendedVramMegabytes, RemoveBackgroundTeraflops));
+			steps.Add(new WorkflowEstimateStep(AssetWorkflowService.PromptEnhanceStage, AssetWorkflowModelKeys.Gemma, GemmaModel.RecommendedVramMegabytes, PromptEnhanceTeraflops));
+			steps.Add(new WorkflowEstimateStep(AssetWorkflowService.PromptTranslateStage, AssetWorkflowModelKeys.Gemma, GemmaModel.RecommendedVramMegabytes, PromptTranslateTeraflops));
+			steps.Add(new WorkflowEstimateStep(AssetWorkflowService.GenerateImageStage, AssetWorkflowModelKeys.Flux2, referenceImage.VramMegabytes, referenceImage.Teraflops));
+			steps.Add(new WorkflowEstimateStep(AssetWorkflowService.RemoveBackgroundStage, AssetWorkflowModelKeys.Ben3, Ben3BackgroundRemovalModel.RecommendedVramMegabytes, RemoveBackgroundTeraflops));
 		}
 		if (riggedHumanoid)
 		{
-			steps.Add(new WorkflowEstimateStep(ImageEditVramMegabytes, ReposeTeraflops));
-			steps.Add(new WorkflowEstimateStep(Ben3BackgroundRemovalModel.RecommendedVramMegabytes, RemoveBackgroundTeraflops));
+			steps.Add(new WorkflowEstimateStep(AssetWorkflowService.ReposeImageStage, AssetWorkflowModelKeys.Flux2, ImageEditVramMegabytes, ReposeTeraflops));
+			steps.Add(new WorkflowEstimateStep(AssetWorkflowService.RemoveBackgroundStage, AssetWorkflowModelKeys.Ben3, Ben3BackgroundRemovalModel.RecommendedVramMegabytes, RemoveBackgroundTeraflops));
 		}
-		steps.Add(new WorkflowEstimateStep(Trellis2MeshModel.RecommendedVramMegabytes, MeshGenerationTeraflops + MeshDecimationTeraflops));
-		steps.Add(new WorkflowEstimateStep(0, 0.0));
-		steps.Add(new WorkflowEstimateStep(PhotorealReferenceVramMegabytes, PhotorealReferenceTeraflops));
-		steps.Add(new WorkflowEstimateStep(SuperMatModel.RecommendedVramMegabytes, PbrEstimationTeraflops));
-		steps.Add(new WorkflowEstimateStep(GameAssetTexModel.RecommendedVramMegabytes, PaintTextureTeraflops));
+		steps.Add(new WorkflowEstimateStep(AssetWorkflowService.GenerateMeshStage, AssetWorkflowModelKeys.Trellis2Turbo, Trellis2MeshModel.RecommendedVramMegabytes, MeshGenerationTeraflops + MeshDecimationTeraflops));
+		steps.Add(new WorkflowEstimateStep(AssetWorkflowService.PbrAlbedoStage, AssetWorkflowModelKeys.LocalIo, 0, 0.0));
+		steps.Add(new WorkflowEstimateStep(AssetWorkflowService.PhotorealReferenceStage, AssetWorkflowModelKeys.Flux2, PhotorealReferenceVramMegabytes, PhotorealReferenceTeraflops));
+		steps.Add(new WorkflowEstimateStep(AssetWorkflowService.PbrReferenceStage, AssetWorkflowModelKeys.SuperMat, SuperMatModel.RecommendedVramMegabytes, PbrEstimationTeraflops));
+		steps.Add(new WorkflowEstimateStep(AssetWorkflowService.PaintTextureStage, AssetWorkflowModelKeys.GameAssetTex, GameAssetTexModel.RecommendedVramMegabytes, PaintTextureTeraflops));
+		double finalizeTeraflops = Finalize3DTeraflops;
+		int finalizeVramMegabytes = 0;
+		string finalizeModelKey = AssetWorkflowModelKeys.AssetFinalize;
 		if (riggedCharacter)
 		{
-			steps.Add(new WorkflowEstimateStep(SkinTokensSetup.RecommendedVramMegabytes, rigKind == RealmAnimationRigKind.Generic ? GenericRiggingTeraflops : RiggingTeraflops));
+			finalizeTeraflops += rigKind == RealmAnimationRigKind.Generic ? GenericRiggingTeraflops : RiggingTeraflops;
+			finalizeVramMegabytes = SkinTokensSetup.RecommendedVramMegabytes;
+			finalizeModelKey = AssetWorkflowModelKeys.SkinTokens;
 		}
-		steps.Add(new WorkflowEstimateStep(0, Finalize3DTeraflops));
+		steps.Add(new WorkflowEstimateStep(AssetWorkflowService.Finalize3DStage, finalizeModelKey, finalizeVramMegabytes, finalizeTeraflops));
 		return steps;
 	}
 
@@ -153,40 +213,44 @@ public static class AssetWorkflowEstimates
 
 		var steps = new List<WorkflowEstimateStep>
 		{
-			new(GemmaModel.RecommendedVramMegabytes, PromptEnhanceTeraflops)
+			new(AssetWorkflowService.PromptEnhanceStage, AssetWorkflowModelKeys.Gemma, GemmaModel.RecommendedVramMegabytes, PromptEnhanceTeraflops)
 		};
 		if (descriptor.OutputKind == AssetWorkflowOutputKind.Image)
 		{
 			ImageResolutionEstimate imageEstimate = ResolveImageResolution(descriptor.ImageWidth, descriptor.ImageHeight);
-			steps.Add(new WorkflowEstimateStep(imageEstimate.VramMegabytes, imageEstimate.Teraflops));
+			steps.Add(new WorkflowEstimateStep(AssetWorkflowService.GenerateImageStage, AssetWorkflowModelKeys.Flux2, imageEstimate.VramMegabytes, imageEstimate.Teraflops));
 			if (workflowKind == AssetWorkflowKinds.Icons)
 			{
-				steps.Add(new WorkflowEstimateStep(ImageEditVramMegabytes, RemoveTextTeraflops));
+				steps.Add(new WorkflowEstimateStep(AssetWorkflowService.RemoveTextStage, AssetWorkflowModelKeys.Flux2, ImageEditVramMegabytes, RemoveTextTeraflops));
 			}
 			if (workflowKind == AssetWorkflowKinds.Tilesheets)
 			{
-				steps.Add(new WorkflowEstimateStep(SeamlessVramMegabytes, SeamlessTeraflops));
+				steps.Add(new WorkflowEstimateStep(AssetWorkflowService.SeamlessStage, AssetWorkflowModelKeys.Flux2, SeamlessVramMegabytes, SeamlessTeraflops));
 			}
 			if (descriptor.RemoveBackground)
 			{
-				steps.Add(new WorkflowEstimateStep(Ben3BackgroundRemovalModel.RecommendedVramMegabytes, RemoveBackgroundTeraflops));
+				steps.Add(new WorkflowEstimateStep(AssetWorkflowService.RemoveBackgroundStage, AssetWorkflowModelKeys.Ben3, Ben3BackgroundRemovalModel.RecommendedVramMegabytes, RemoveBackgroundTeraflops));
 			}
 		}
 		else if (workflowKind == AssetWorkflowKinds.VoiceLines)
 		{
-			steps.Add(new WorkflowEstimateStep(Qwen3TtsModel.RecommendedVramMegabytes, VoiceTeraflops));
+			steps.Add(new WorkflowEstimateStep(AssetWorkflowService.GenerateVoiceStage, AssetWorkflowModelKeys.Qwen3Tts, Qwen3TtsModel.RecommendedVramMegabytes, VoiceTeraflops));
+		}
+		else if (workflowKind == AssetWorkflowKinds.VoiceSet)
+		{
+			steps.Add(new WorkflowEstimateStep(AssetWorkflowService.GenerateVoiceSetStage, AssetWorkflowModelKeys.Qwen3Tts, Qwen3TtsModel.RecommendedVramMegabytes, VoiceTeraflops));
 		}
 		else if (workflowKind == AssetWorkflowKinds.Music)
 		{
-			steps.Add(new WorkflowEstimateStep(StableAudio3Model.RecommendedVramMegabytes(AudioModelKind.Music), MusicTeraflops));
+			steps.Add(new WorkflowEstimateStep(AssetWorkflowService.GenerateAudioStage, AssetWorkflowModelKeys.StableAudioMusic, StableAudio3Model.RecommendedVramMegabytes(AudioModelKind.Music), MusicTeraflops));
 		}
 		else if (workflowKind == AssetWorkflowKinds.SoundEffects)
 		{
-			steps.Add(new WorkflowEstimateStep(StableAudio3Model.RecommendedVramMegabytes(AudioModelKind.Sfx), SoundEffectTeraflops));
+			steps.Add(new WorkflowEstimateStep(AssetWorkflowService.GenerateAudioStage, AssetWorkflowModelKeys.StableAudioSfx, StableAudio3Model.RecommendedVramMegabytes(AudioModelKind.Sfx), SoundEffectTeraflops));
 		}
 		else if (descriptor.OutputKind == AssetWorkflowOutputKind.Animation)
 		{
-			steps.Add(new WorkflowEstimateStep(ChimeraAnimationModel.RecommendedVramMegabytes, AnimationGenerationTeraflops));
+			steps.Add(new WorkflowEstimateStep(AssetWorkflowService.AnimationMotionStage, AssetWorkflowModelKeys.ChimeraAnimation, ChimeraAnimationModel.RecommendedVramMegabytes, AnimationGenerationTeraflops));
 		}
 		double finalizeTeraflops = workflowKind switch
 		{
@@ -194,7 +258,7 @@ public static class AssetWorkflowEstimates
 			AssetWorkflowKinds.Animation => FinalizeAnimationTeraflops,
 			_ => FinalizeGenericTeraflops
 		};
-		steps.Add(new WorkflowEstimateStep(0, finalizeTeraflops));
+		steps.Add(new WorkflowEstimateStep(AssetWorkflowService.FinalizeAssetStage, AssetWorkflowModelKeys.AssetFinalize, 0, finalizeTeraflops));
 		return steps;
 	}
 }

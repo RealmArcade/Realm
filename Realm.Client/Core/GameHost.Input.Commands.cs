@@ -144,7 +144,7 @@ public partial class GameHost
 		if (selectedEntities.Count > 0 && SelectedUnits.Count > 0)
 		{
 			var primaryUnit = SelectedUnits[0];
-			GameContext.AudioService?.PlayUnitSound(primaryUnit.UnitId, UnitSoundEvent.MoveOrder, primaryUnit.GlobalPosition, 0f, AudioPriorityTier.Critical);
+			GameContext.AudioService?.PlayUnitSound(primaryUnit.Entity.Id, primaryUnit.UnitId, UnitSoundEvent.MoveOrder, primaryUnit.GlobalPosition, 0f, AudioPriorityTier.Critical);
 		}
 	}
 
@@ -201,7 +201,7 @@ public partial class GameHost
 		if (selectedEntities.Count > 0 && SelectedUnits.Count > 0)
 		{
 			var primaryUnit = SelectedUnits[0];
-			GameContext.AudioService?.PlayUnitSound(primaryUnit.UnitId, UnitSoundEvent.AttackOrder, primaryUnit.GlobalPosition, 0f, AudioPriorityTier.Critical);
+			GameContext.AudioService?.PlayUnitSound(primaryUnit.Entity.Id, primaryUnit.UnitId, UnitSoundEvent.AttackOrder, primaryUnit.GlobalPosition, 0f, AudioPriorityTier.Critical);
 		}
 	}
 

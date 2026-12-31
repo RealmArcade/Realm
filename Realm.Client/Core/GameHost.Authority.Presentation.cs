@@ -339,6 +339,14 @@ public partial class GameHost
 				PresentCastSound(message, position);
 				break;
 
+			case PresentationKind.UnitVoiceEvent:
+				PresentUnitVoiceEvent(message, position);
+				break;
+
+			case PresentationKind.UnitVoiceClip:
+				PresentUnitVoiceClip(message, position);
+				break;
+
 			case PresentationKind.PlayerKicked:
 				clientRpc.ShowFeedbackText(message.PlayerIndex, message.Text, color);
 				break;

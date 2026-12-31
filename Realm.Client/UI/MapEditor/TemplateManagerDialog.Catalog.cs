@@ -33,11 +33,13 @@ public partial class TemplateManagerDialog
 		{ "shader", (dialog, meta) => dialog.GetShadersInfo(meta) },
 		{ "spawnshader", (dialog, meta) => dialog.GetShadersInfo(meta) },
 		{ "spawnshaders", (dialog, meta) => dialog.GetShadersInfo(meta) },
-		{ "vfx", (dialog, meta) => dialog.GetVfxInfo(meta) }
+		{ "vfx", (dialog, meta) => dialog.GetVfxInfo(meta) },
+		{ "audiosets", (dialog, meta) => dialog.GetAudioSetsInfo(meta) }
 	};
 
 	private List<ObjectItemInfo> GetObjectsForCategory(string category)
 	{
+		if (string.Equals(category, "audiosets", StringComparison.OrdinalIgnoreCase)) return GetAudioSetsInfo(null);
 		string wsPath = MapWorkspaceService.GetActiveWorkspacePath();
 		if (!GameContext.MetadataService.TryLoadMetadata(wsPath, out var meta) || meta == null)
 		{

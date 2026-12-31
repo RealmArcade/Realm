@@ -84,7 +84,7 @@ public static class AssetWorkflowModels
 			AssetWorkflowKinds.Tilesheets or AssetWorkflowKinds.SpellSpritesheets or AssetWorkflowKinds.Skyboxes or AssetWorkflowKinds.Vfx => SimpleImageWorkflowModels,
 			AssetWorkflowKinds.SoundEffects => SoundEffectWorkflowModels,
 			AssetWorkflowKinds.Music => MusicWorkflowModels,
-			AssetWorkflowKinds.VoiceLines => VoiceWorkflowModels,
+			AssetWorkflowKinds.VoiceLines or AssetWorkflowKinds.VoiceSet => VoiceWorkflowModels,
 			AssetWorkflowKinds.Animation => AnimationWorkflowModels,
 			_ => Array.Empty<string>()
 		};

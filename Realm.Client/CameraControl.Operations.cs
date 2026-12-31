@@ -83,6 +83,23 @@ public partial class CameraControl : Camera3D
 		IsLocked = lockCameraInput;
 	}
 
+	public float GetScriptCameraYaw()
+	{
+		return _currentYaw;
+	}
+
+	public void SetScriptCameraYawImmediate(float yawDegrees)
+	{
+		FollowTarget = null;
+		_pendingAttachedFollowUnitServerId = 0;
+		_attachedFollowConfigured = false;
+		_attachedViewActive = true;
+		_yawSwing = 0.0f;
+		_targetYaw = yawDegrees;
+		_currentYaw = yawDegrees;
+		RotationDegrees = new Vector3(_currentPitch + _pitchSwing, _currentYaw + _yawSwing, 0.0f);
+	}
+
 	public void ResetScriptCamera()
 	{
 		IsLocked = false;

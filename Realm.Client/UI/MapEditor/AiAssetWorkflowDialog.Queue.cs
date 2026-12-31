@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using Godot;
+using Realm.Shared.Generation;
 using Realm.Shared.Generation.Workflows;
 
 namespace Realm.Client.UI.MapEditor;
@@ -13,6 +14,9 @@ public partial class AiAssetWorkflowDialog
 	private const string ReferenceImageDisplayNamePrefix = "Reference image: ";
 	private readonly List<QueueCardEntry> _queueCards = new();
 	private readonly Dictionary<string, Label> _queueDetailStepDurationLabels = new(StringComparer.Ordinal);
+	private string _lastQueuePendingRemainingText = string.Empty;
+	private int _queuePendingCount;
+	private int _queueRemainingSeconds;
 
 	private class QueueCardEntry
 	{
@@ -100,6 +104,7 @@ public partial class AiAssetWorkflowDialog
 			_lblQueueSummary.Text = TranslationServer.Translate("Idle");
 		}
 		_queueSummaryDot.AddThemeStyleboxOverride("panel", CreatePlate(summaryColor, summaryColor, 0, 4));
+		UpdateQueuePendingRemainingLabel(allItems);
 
 		List<AssetWorkflowItem> filteredItems = string.IsNullOrEmpty(_selectedQueueMapFilter)
 			? allItems.ToList()
@@ -117,6 +122,43 @@ public partial class AiAssetWorkflowDialog
 		}
 		UpdateQueueCardStates(filteredItems, selectedItem);
 		RefreshQueueDetail(selectedItem);
+	}
+
+	private void UpdateQueuePendingRemainingLabel(IReadOnlyList<AssetWorkflowItem> allItems)
+	{
+		if (_lblQueuePendingRemaining == null) return;
+		GpuFlopsBenchmarkResult? benchmark = GpuFlopsBenchmarkService.GetCachedResult();
+		double benchmarkTeraflops = benchmark != null && benchmark.Teraflops > 0.0 ? benchmark.Teraflops : 0.0;
+		int gpuVramMegabytes = benchmark != null && benchmark.VramMegabytes > 0
+			? benchmark.VramMegabytes
+			: GpuMemoryDetector.TryGetTotalVramMegabytes() ?? 0;
+		int pendingCount = 0;
+		double remainingSeconds = 0.0;
+		foreach (AssetWorkflowItem item in allItems)
+		{
+			if (GetItemProgressPercent(item) < 100) pendingCount++;
+			if (!item.HasActiveOrPendingSteps()) continue;
+			IReadOnlyList<WorkflowEstimateStep> defaultSteps = AssetWorkflowEstimates.GetStepsForItem(item);
+			foreach (AssetWorkflowStep step in item.Steps)
+			{
+				if (step.State is not (AssetWorkflowStepState.Pending or AssetWorkflowStepState.Queued or AssetWorkflowStepState.Running)) continue;
+				remainingSeconds += AssetWorkflowEstimates.EstimateSessionStepSeconds(item.WorkflowKind, step, defaultSteps, benchmarkTeraflops, gpuVramMegabytes);
+			}
+		}
+		int roundedSeconds = Math.Max(0, (int)Math.Round(remainingSeconds));
+		string timeText = string.Format(CultureInfo.InvariantCulture, "{0}:{1:00}", roundedSeconds / 60, roundedSeconds % 60);
+		string text = string.Format(TranslationServer.Translate("Pending: {0} ~ Remaining: {1} min"), pendingCount, timeText);
+		if (string.Equals(text, _lastQueuePendingRemainingText, StringComparison.Ordinal)) return;
+		_lastQueuePendingRemainingText = text;
+		_queuePendingCount = pendingCount;
+		_queueRemainingSeconds = roundedSeconds;
+		LocalizedText.Bind(_lblQueuePendingRemaining, RenderQueuePendingRemainingText);
+	}
+
+	private string RenderQueuePendingRemainingText()
+	{
+		string timeText = string.Format(CultureInfo.InvariantCulture, "{0}:{1:00}", _queueRemainingSeconds / 60, _queueRemainingSeconds % 60);
+		return string.Format(TranslationServer.Translate("Pending: {0} ~ Remaining: {1} min"), _queuePendingCount, timeText);
 	}
 
 	private void RebuildQueueList(List<AssetWorkflowItem> filteredItems)

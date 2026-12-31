@@ -171,6 +171,21 @@ public partial class EntityVisualEditDialog
 	private void LoadFromUnitMetadata(UnitMetadata u)
 	{
 		ApplyBaseMetadataProperties(u.TemplateID, u.ModelPath, u.PortraitModelPath, u.VisualMode, u.Name, u.Description, u.Scale, u.YOffset, u.CollisionCircle, u.Brightness, u.Tint, u.NormalizeLuminance, u.IgnorePlayerColor, u.DespillPlayerColor, u.SpawnShader, u.DeathShader, u.WeaponSocket);
+		_selectedVoiceSets.Clear();
+		if (u.Sounds?.VoiceSets != null)
+		{
+			foreach (string set in u.Sounds.VoiceSets)
+			{
+				if (!string.IsNullOrWhiteSpace(set) && !_selectedVoiceSets.Contains(set, StringComparer.OrdinalIgnoreCase)) _selectedVoiceSets.Add(set.Trim());
+			}
+		}
+	}
+
+	private void ApplySelectedVoiceSets(UnitMetadata unit)
+	{
+		if (_category is not ("units" or "buildings")) return;
+		unit.Sounds ??= new UnitSoundsMetadata();
+		unit.Sounds.VoiceSets = _selectedVoiceSets.Count > 0 ? _selectedVoiceSets.ToArray() : null;
 	}
 
 	private void LoadFromResourceMetadata(ResourceMetadata r)

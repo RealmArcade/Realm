@@ -685,6 +685,10 @@ public partial class AiAssetWorkflowDialog
 		{
 			_genericAnimationMeshPreviewPanel.Visible = false;
 		}
+		if (string.Equals(_selectedWorkflowKind, AssetWorkflowKinds.VoiceSet, StringComparison.Ordinal))
+		{
+			RefreshVoiceSetOptions();
+		}
 		UpdateVramUi();
 	}
 
@@ -838,6 +842,7 @@ public partial class AiAssetWorkflowDialog
 			AssetWorkflowKinds.SoundEffects => TranslationServer.Translate("Describe the sound effect, such as a heavy sword clang. A short audio clip is generated and you can play it here before adding it to the library."),
 			AssetWorkflowKinds.Music => TranslationServer.Translate("Describe the music track, such as a slow heroic battle theme with drums. The track is generated and you can play it here before adding it to the library."),
 			AssetWorkflowKinds.VoiceLines => TranslationServer.Translate("Describe the character and the line to speak, such as an old wizard greeting the player. Voice lines are generated and you can play them here before adding them to the library."),
+			AssetWorkflowKinds.VoiceSet => TranslationServer.Translate("Describe the character's voice and the lines to speak, one line per line of text. Choose New voice set to create a reusable voice profile, or pick an existing set to generate with its saved voice. Preview results, tag event names, then add the selected clip to the set."),
 			AssetWorkflowKinds.Animation => TranslationServer.Translate("Pick the reference .rmesh whose skeleton should act, then describe the motion, such as flap wings twice or wag the tail."),
 			_ => TranslationServer.Translate("Describe the asset to generate, then add it to the asset library.")
 		};
@@ -873,6 +878,11 @@ public partial class AiAssetWorkflowDialog
 		if (string.IsNullOrWhiteSpace(workspacePath))
 		{
 			SetGenericPromptStatus(TranslationServer.Translate("No map workspace is open."), isError: true);
+			return;
+		}
+		if (string.Equals(descriptor.Kind, AssetWorkflowKinds.VoiceSet, StringComparison.Ordinal))
+		{
+			OnVoiceSetGeneratePressed(subject, workspacePath);
 			return;
 		}
 		string variant = descriptor.SupportsVfxOrientation

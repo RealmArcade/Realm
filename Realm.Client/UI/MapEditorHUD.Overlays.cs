@@ -553,6 +553,27 @@ namespace Realm.Client.UI
 			_waterPanel.HeightSlider.Value = next;
 		}
 
+		public void SetWaterHeightExternal(float height)
+		{
+			if (_waterPanel?.HeightSlider == null) return;
+
+			float clamped = Mathf.Clamp(height, (float)_waterPanel.HeightSlider.MinValue, (float)_waterPanel.HeightSlider.MaxValue);
+			if (!Mathf.IsEqualApprox((float)_waterPanel.HeightSlider.Value, clamped))
+			{
+				_waterPanel.HeightSlider.Value = clamped;
+			}
+
+			if (_waterPanel.HeightValue != null)
+			{
+				_waterPanel.HeightValue.Text = clamped.ToString("F1") + "m";
+			}
+
+			if (GameContext.Host != null)
+			{
+				GameContext.EditorService.Tools.WaterHeight = clamped;
+			}
+		}
+
 		private TextureSwatchGrid? _swatchGrid;
 
 		public TextureSwatchGrid Swatches => _swatchGrid ??= new TextureSwatchGrid(

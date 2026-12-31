@@ -355,7 +355,7 @@ public partial class GameHost
 		if (TryGetUnit3D(targetEntity, out var targetUnit3D))
 		{
 			GameContext.FXService.SpawnDamageNumber(this, targetUnit3D.GlobalPosition, damage);
-			GameContext.AudioService?.PlayUnitSound(targetUnit3D.UnitId, UnitSoundEvent.Wounded, targetUnit3D.GlobalPosition);
+			GameContext.AudioService?.PlayUnitSound(targetUnit3D.Entity.Id, targetUnit3D.UnitId, UnitSoundEvent.Wounded, targetUnit3D.GlobalPosition);
 			targetUnit3D.TriggerImpulse(0.5f, 0.35f);
 		}
 	}
@@ -370,7 +370,11 @@ public partial class GameHost
 	{
 		if (!World.IsAlive(attackerEntity) || !World.IsAlive(targetEntity)) return;
 
-		if (TryGetUnit3D(attackerEntity, out var attackerUnit3D)) attackerUnit3D.PlayAnimation("Attack");
+		if (TryGetUnit3D(attackerEntity, out var attackerUnit3D))
+		{
+			attackerUnit3D.PlayAnimation("Attack");
+			GameContext.AudioService?.PlayUnitSound(attackerUnit3D.Entity.Id, attackerUnit3D.UnitId, UnitSoundEvent.AttackImpact, attackerUnit3D.GlobalPosition);
+		}
 		OnUnitAttacked?.Invoke((UnitId)attackerEntity.Id, (UnitId)targetEntity.Id);
 	}
 
@@ -587,6 +591,7 @@ public partial class GameHost
 
 	private void SchedulePostInitializationTasks()
 	{
+		if (GameContext.AudioService != null) GameContext.AudioService.SuppressAutomaticSpawnLines = false;
 		var timer = GetTree().CreateTimer(0.1f);
 		timer.Timeout += () =>
 		{
@@ -611,6 +616,7 @@ public partial class GameHost
 
 	private void ClearWorldNodesForRebuild()
 	{
+		if (GameContext.AudioService != null) GameContext.AudioService.SuppressAutomaticSpawnLines = true;
 		GameContext.ReplayPlayback.StopReplay();
 		StopRecording();
 

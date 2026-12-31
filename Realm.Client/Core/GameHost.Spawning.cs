@@ -147,15 +147,16 @@ public partial class GameHost
 
 		if (executeSpawnShader) ExecuteSpawnShader(unit3D, id);
 
-		PlayUnitSpawnSound(id, pos);
+		PlayUnitSpawnSound(unit3D, id, pos);
 
 		return unit3D;
 	}
 
-	private static void PlayUnitSpawnSound(string id, Vector3 position)
+	private void PlayUnitSpawnSound(Unit3D unit3D, string id, Vector3 position)
 	{
 		if (GameContext.SessionState.IsMapEditorMode) return;
-		GameContext.AudioService?.PlayUnitSound(id, UnitSoundEvent.Ready, position);
+		if (IsBuildingMatchWorld || GameContext.SaveLoadService.IsLoadingMap || GameContext.AudioService?.SuppressAutomaticSpawnLines == true) return;
+		GameContext.AudioService?.PlayUnitSound(unit3D.Entity.Id, id, UnitSoundEvent.Ready, position);
 	}
 
 	private void SetupUnitEntityComponents(Entity entity, string id, int playerIndex)

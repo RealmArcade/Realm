@@ -153,6 +153,44 @@ public static class AudioConverter
 		return [new RaudEntry(entryName, oggBytes)];
 	}
 
+	public static bool TryReadOggBytes(string inputAudioPath, out byte[] oggBytes, out string errorMessage)
+	{
+		oggBytes = Array.Empty<byte>();
+		errorMessage = string.Empty;
+		if (string.IsNullOrWhiteSpace(inputAudioPath) || !File.Exists(inputAudioPath))
+		{
+			errorMessage = $"Input audio file not found: {inputAudioPath}";
+			return false;
+		}
+		string fullInput = Path.GetFullPath(inputAudioPath);
+		string ext = Path.GetExtension(fullInput).ToLowerInvariant();
+		try
+		{
+			if (ext == ".raud")
+			{
+				byte[] raudBytes = File.ReadAllBytes(fullInput);
+				var (_, entries, _) = RaudFile.Parse(raudBytes);
+				foreach (RaudEntry entry in entries)
+				{
+					if (entry.Data == null || entry.Data.Length == 0) continue;
+					oggBytes = entry.Data;
+					return true;
+				}
+				errorMessage = "Input RAUD file contains no audio entries.";
+				return false;
+			}
+			byte[]? bytes = GetSingleOggBytes(fullInput, ext, out errorMessage);
+			if (bytes == null) return false;
+			oggBytes = bytes;
+			return true;
+		}
+		catch (Exception ex)
+		{
+			errorMessage = ex.Message;
+			return false;
+		}
+	}
+
 	private static byte[]? GetSingleOggBytes(string fullInput, string ext, out string errorMessage)
 	{
 		errorMessage = string.Empty;

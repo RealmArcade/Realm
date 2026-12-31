@@ -359,30 +359,171 @@
             <param name="fallback">The fallback value to return if parsing fails.</param>
             <returns>The parsed <see cref="T:Realm.EditorAPI.AssetType"/> or the specified fallback value.</returns>
         </member>
-        <member name="T:Realm.EditorAPI.EditorOperationResult">
+        <member name="T:Realm.EditorAPI.AudioSetClipInfo">
             <summary>
-            What became of one editor operation. An operation is asked for by something that may not be able to see the
-            editor's screen — a tool, a script, or a second process over the editor's API — so a refusal is reported to the
-            caller rather than shown only as a line of feedback in the editor.
+            One clip in an audio set archive, with its stable identifier and metadata.
             </summary>
         </member>
-        <member name="M:Realm.EditorAPI.EditorOperationResult.#ctor(System.Boolean,System.String)">
+        <member name="P:Realm.EditorAPI.AudioSetClipInfo.ClipId">
+            <summary>Stable identifier of the clip inside its set.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AudioSetClipInfo.Entry">
+            <summary>Entry name of the clip inside the .raud archive.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AudioSetClipInfo.DisplayName">
+            <summary>Display name shown by editor dialogs.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AudioSetClipInfo.Transcript">
+            <summary>Transcript or spoken line of the clip.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AudioSetClipInfo.EventTags">
+            <summary>Sound event tags that let automatic playback select this clip.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AudioSetClipInfo.Source">
+            <summary>Where the clip came from, such as generated, imported, supplied or reference.</summary>
+        </member>
+        <member name="T:Realm.EditorAPI.AudioSetInfo">
             <summary>
-            What became of one editor operation. An operation is asked for by something that may not be able to see the
-            editor's screen — a tool, a script, or a second process over the editor's API — so a refusal is reported to the
-            caller rather than shown only as a line of feedback in the editor.
+            Snapshot of one audio set archive: its kind, voice profile and clips.
             </summary>
         </member>
-        <member name="M:Realm.EditorAPI.EditorOperationResult.Succeeded">
-            <summary>An operation that did what it was asked to do.</summary>
+        <member name="P:Realm.EditorAPI.AudioSetInfo.Path">
+            <summary>Absolute path of the .raud archive.</summary>
         </member>
-        <member name="M:Realm.EditorAPI.EditorOperationResult.Failed(System.String)">
-            <summary>An operation that was refused, and why, in words the caller can act on.</summary>
+        <member name="P:Realm.EditorAPI.AudioSetInfo.Revision">
+            <summary>Content revision of the archive at the time it was read.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AudioSetInfo.ArchiveKind">
+            <summary>Archive kind: SingleClip, SoundSet or VoiceSet.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AudioSetInfo.ProfileId">
+            <summary>Voice profile identifier, or an empty string when the set has no profile.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AudioSetInfo.ModelId">
+            <summary>Model identifier saved with the voice profile.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AudioSetInfo.ModelKind">
+            <summary>Model kind saved with the voice profile, such as Base.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AudioSetInfo.Instruction">
+            <summary>Voice design instruction saved with the voice profile.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AudioSetInfo.ReferenceText">
+            <summary>Transcript of the reference clip saved with the voice profile.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AudioSetInfo.ReferenceEntry">
+            <summary>Entry name of the reference clip inside the archive.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AudioSetInfo.ReferenceClipId">
+            <summary>Clip identifier of the reference clip.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AudioSetInfo.Language">
+            <summary>Language saved with the voice profile.</summary>
+        </member>
+        <member name="P:Realm.EditorAPI.AudioSetInfo.Clips">
+            <summary>Clips held by the archive.</summary>
         </member>
         <member name="T:Realm.EditorAPI.IEditorAPI">
             <summary>
             Provides domain service capabilities for map editing operations.
             </summary>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.CreateVoiceSet(System.String,System.String,System.String,System.String,System.String,System.String,System.String)">
+            <summary>
+            Creates a voice set archive in the open map workspace from a supplied reference voice clip. The reference clip is
+            saved inside the archive together with its voice profile, so later lines can reuse the same voice.
+            </summary>
+            <param name="setName">File name of the new set without extension; it is created under Assets/audio/sfx.</param>
+            <param name="referenceClipPath">Audio file used as the reference voice, such as WAV or OGG.</param>
+            <param name="voiceInstruction">Voice design instruction stored with the profile.</param>
+            <param name="referenceText">Transcript spoken in the reference clip, or an empty string.</param>
+            <param name="language">Language of the voice.</param>
+            <param name="modelId">Model identifier stored with the profile; empty uses the local Qwen3 TTS identifier.</param>
+            <param name="displayName">Display name of the reference clip; empty uses a default name.</param>
+            <returns>The result of creating the archive.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.CreateSoundSet(System.String,System.String[],System.String[])">
+            <summary>
+            Creates a sound set archive in the open map workspace from one or more audio clips. Sound sets use the same
+            archive format as voice sets but have no voice profile, and their event tags are optional.
+            </summary>
+            <param name="setName">File name of the new set without extension.</param>
+            <param name="clipPaths">Audio files to place inside the set.</param>
+            <param name="eventTags">Optional sound event tags applied to every clip.</param>
+            <returns>The result of creating the archive.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.GetAudioSetInfo(System.String)">
+            <summary>
+            Reads one audio set archive and returns its profile and clips. Returns null when the set does not exist or cannot be read.
+            </summary>
+            <param name="setPath">Archive path, relative to the map workspace or absolute, or a set name under Assets/audio/sfx.</param>
+            <returns>The set snapshot, or null when it cannot be read.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.AddVoiceSetLines(System.String,System.String[],System.String[],System.String[],System.String)">
+            <summary>
+            Adds audio clips to an existing voice set, keeping the saved voice profile and existing clips. The commit is atomic:
+            when the archive changed since the expected revision, the operation fails and leaves the old archive intact.
+            </summary>
+            <param name="setPath">Archive path or set name of the voice set.</param>
+            <param name="clipPaths">Audio files to add as clips.</param>
+            <param name="clipEventTags">Event tags per clip, comma separated, for example "Select,Death"; empty leaves the clip untagged.</param>
+            <param name="clipDisplayNames">Optional display names per clip; null or an empty item uses the file name.</param>
+            <param name="expectedRevision">Revision read before generation, or empty to use the current revision.</param>
+            <returns>The result of the atomic update.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.UpdateAudioSetClip(System.String,System.String,System.String,System.String,System.String[])">
+            <summary>
+            Changes the display name, transcript or event tags of one clip in an audio set without changing its stable clip identifier.
+            </summary>
+            <param name="setPath">Archive path or set name.</param>
+            <param name="clipId">Stable clip identifier.</param>
+            <param name="displayName">New display name, or null to keep it.</param>
+            <param name="transcript">New transcript, or null to keep it.</param>
+            <param name="eventTags">New event tags, or null to keep them.</param>
+            <returns>The result of the atomic update.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.RemoveAudioSetClip(System.String,System.String,System.String)">
+            <summary>
+            Removes one clip from an audio set. The voice profile reference clip cannot be removed.
+            </summary>
+            <param name="setPath">Archive path or set name.</param>
+            <param name="clipId">Stable clip identifier.</param>
+            <param name="expectedRevision">Revision read before the edit, or empty to use the current revision.</param>
+            <returns>The result of the atomic update.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.ExportAudioSetClip(System.String,System.String,System.String)">
+            <summary>
+            Exports one clip from an audio set as a single-clip .raud archive that keeps the clip metadata and the voice profile.
+            </summary>
+            <param name="setPath">Archive path or set name.</param>
+            <param name="clipId">Stable clip identifier to export.</param>
+            <param name="outputRaudPath">Destination .raud path, relative to the map workspace or absolute.</param>
+            <returns>The result of the export.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.GenerateAiAssetVoiceSet(System.String,System.String,System.String,System.String,System.String,System.String)">
+            <summary>
+            Queues the two-step voice set workflow. With no existing set it creates the voice profile and archive, using a
+            supplied reference clip or a generated one; with an existing set it loads the saved profile and generates new
+            lines with that same voice without replacing the profile.
+            </summary>
+            <param name="subject">Description of the voice or character.</param>
+            <param name="existingSetPath">Existing voice set path or name to add lines to, or empty to create a new set.</param>
+            <param name="referenceClipPath">Optional supplied reference voice clip for a new set.</param>
+            <param name="assetName">File name for a new set; empty derives it from the subject.</param>
+            <param name="sessionId">Existing voice_set workflow session id, or empty to start a new session.</param>
+            <param name="eventTags">Optional comma-separated event tags stored on generated candidate clips.</param>
+            <returns>The launch result with the workflow session id and queued job id.</returns>
+        </member>
+        <member name="M:Realm.EditorAPI.IEditorAPI.CommitAiVoiceSetLines(System.String,System.String,System.String[],System.String[])">
+            <summary>
+            Commits selected generated lines from a voice_set workflow session into an existing voice set, atomically and with
+            event tags. The commit uses the revision captured when generation started, so an archive changed meanwhile is not overwritten.
+            </summary>
+            <param name="sessionId">Identifier of the voice_set workflow session.</param>
+            <param name="setPath">Voice set archive path or name; empty uses the set recorded by the session.</param>
+            <param name="versionIds">Generated version identifiers to add; empty adds every generated line of the session.</param>
+            <param name="clipEventTags">Event tags per selected line, comma separated; null uses the tags saved on each generated line.</param>
+            <returns>The result of the atomic update.</returns>
         </member>
         <member name="M:Realm.EditorAPI.IEditorAPI.CommitCoordinate(System.String,System.Int32,System.Int32,System.Int32,System.Int32)">
             <summary>
@@ -1127,6 +1268,26 @@
             <param name="sessionId">Workflow session id, or empty to read the latest session.</param>
             <param name="workflowKind">Workflow kind to read when sessionId is empty, for example reference_3d or animation; empty reads the latest 3D mesh workflow session.</param>
             <returns>The current session status, including job states and generated output paths. FinalizedModels holds the imported .rmesh assets for 3D sessions with their RigMode (None, Humanoid or Generic); FinalizedAssets holds imported .rmesh, .rtex, .raud or .ranim paths for any workflow.</returns>
+        </member>
+        <member name="T:Realm.EditorAPI.EditorOperationResult">
+            <summary>
+            What became of one editor operation. An operation is asked for by something that may not be able to see the
+            editor's screen — a tool, a script, or a second process over the editor's API — so a refusal is reported to the
+            caller rather than shown only as a line of feedback in the editor.
+            </summary>
+        </member>
+        <member name="M:Realm.EditorAPI.EditorOperationResult.#ctor(System.Boolean,System.String)">
+            <summary>
+            What became of one editor operation. An operation is asked for by something that may not be able to see the
+            editor's screen — a tool, a script, or a second process over the editor's API — so a refusal is reported to the
+            caller rather than shown only as a line of feedback in the editor.
+            </summary>
+        </member>
+        <member name="M:Realm.EditorAPI.EditorOperationResult.Succeeded">
+            <summary>An operation that did what it was asked to do.</summary>
+        </member>
+        <member name="M:Realm.EditorAPI.EditorOperationResult.Failed(System.String)">
+            <summary>An operation that was refused, and why, in words the caller can act on.</summary>
         </member>
         <member name="T:Realm.EditorAPI.TemplateType">
             <summary>

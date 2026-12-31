@@ -213,7 +213,8 @@ public partial class AiAssetWorkflowDialog
 			AssetWorkflowKinds.Vfx,
 			AssetWorkflowKinds.SoundEffects,
 			AssetWorkflowKinds.Music,
-			AssetWorkflowKinds.VoiceLines
+			AssetWorkflowKinds.VoiceLines,
+			AssetWorkflowKinds.VoiceSet
 		];
 		foreach (string workflowKind in railOrder)
 		{
@@ -839,7 +840,36 @@ public partial class AiAssetWorkflowDialog
 		Button lightButton = MakeToolButton("BtnCameraLight_Button", TranslationServer.Translate("Light"), TranslationServer.Translate("Toggle lighting"));
 		lightButton.Pressed += TogglePreviewLight;
 		toolbar.AddChild(lightButton);
+		AddPreviewPlayerColorDropdown(toolbar);
 		return toolbar;
+	}
+
+	private void AddPreviewPlayerColorDropdown(HFlowContainer toolbar)
+	{
+		_previewPlayerColorRow = new HBoxContainer { Name = "ModelPlayerColorRow_HBoxContainer", Visible = false };
+		_previewPlayerColorRow.AddThemeConstantOverride("separation", 4);
+		var playerLabel = MakeLabel(TranslationServer.Translate("Player"), 10, ColorChipText, "LblModelPlayerColor_Label");
+		playerLabel.VerticalAlignment = VerticalAlignment.Center;
+		_previewPlayerColorRow.AddChild(playerLabel);
+
+		_optPreviewPlayerColor = new OptionButton
+		{
+			Name = "OptModelPlayerColor_OptionButton",
+			CustomMinimumSize = new Vector2(0, 24),
+			FocusMode = FocusModeEnum.None,
+			TooltipText = TranslationServer.Translate("Preview the model with a player color mask")
+		};
+		_optPreviewPlayerColor.Set("icon_max_width", 0);
+		_optPreviewPlayerColor.AddThemeFontSizeOverride("font_size", 10);
+		ApplyOptionButtonStyle(_optPreviewPlayerColor);
+		for (int index = 0; index < PlayerColorConfig.Palette.Length; index++)
+		{
+			_optPreviewPlayerColor.AddItem(PlayerColorConfig.GetPaletteLabel(index), index);
+		}
+		_optPreviewPlayerColor.Selected = _previewPlayerColorIndex;
+		_optPreviewPlayerColor.ItemSelected += OnPreviewPlayerColorSelected;
+		_previewPlayerColorRow.AddChild(_optPreviewPlayerColor);
+		toolbar.AddChild(_previewPlayerColorRow);
 	}
 
 	private void AddCameraPresetButton(HFlowContainer toolbar, string name, string text, string tooltip, float yawDegrees, float pitchDegrees)
@@ -870,6 +900,24 @@ public partial class AiAssetWorkflowDialog
 		ApplyTextEditStyle(_txtGenericSubject, 12, accentBorder: false);
 		_txtGenericSubject.TextChanged += OnGenericSubjectTextChanged;
 		createColumn.AddChild(_txtGenericSubject);
+
+		_voiceSetConfigRow = new HBoxContainer { Name = "VoiceSetConfigRow_HBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false };
+		_voiceSetConfigRow.AddThemeConstantOverride("separation", 8);
+		createColumn.AddChild(_voiceSetConfigRow);
+		_optVoiceSet = new OptionButton { Name = "OptVoiceSet_OptionButton", CustomMinimumSize = new Vector2(220, 28), FocusMode = FocusModeEnum.None };
+		ApplyOptionButtonStyle(_optVoiceSet);
+		_optVoiceSet.ItemSelected += _ => OnVoiceSetOptionSelected();
+		_voiceSetConfigRow.AddChild(_optVoiceSet);
+		_txtVoiceSetTags = new LineEdit { Name = "TxtVoiceSetTags_LineEdit", PlaceholderText = TranslationServer.Translate("Event tags, e.g. Select,MoveOrder,Death"), SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(180, 28) };
+		ApplyLineEditStyle(_txtVoiceSetTags, 11, accentBorder: false);
+		_voiceSetConfigRow.AddChild(_txtVoiceSetTags);
+		_txtVoiceSetReference = new LineEdit { Name = "TxtVoiceSetReference_LineEdit", PlaceholderText = TranslationServer.Translate("Optional reference clip for a new set"), SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(180, 28) };
+		ApplyLineEditStyle(_txtVoiceSetReference, 11, accentBorder: false);
+		_voiceSetConfigRow.AddChild(_txtVoiceSetReference);
+		_btnVoiceSetReference = MakeFlatButton("BtnVoiceSetReference_Button", "📁", 11, ColorText, new Vector2(34, 28));
+		ApplySecondaryButtonStyle(_btnVoiceSetReference);
+		_btnVoiceSetReference.Pressed += OnVoiceSetBrowseReferencePressed;
+		_voiceSetConfigRow.AddChild(_btnVoiceSetReference);
 
 		(_txtGenericAnimationMesh, _setGenericAnimationMeshValue) = AddAssetFilterDropdown(
 			createColumn,
@@ -976,6 +1024,11 @@ public partial class AiAssetWorkflowDialog
 		ApplySecondaryButtonStyle(_btnGenericImportIntoMap);
 		_btnGenericImportIntoMap.Pressed += OnImportIntoMapPressed;
 		headerRow.AddChild(_btnGenericImportIntoMap);
+		_btnVoiceSetCommit = MakeFlatButton("BtnVoiceSetCommit_Button", TranslationServer.Translate("Add Selected Clip to Set"), 10, ColorText, new Vector2(170, 28));
+		ApplySecondaryButtonStyle(_btnVoiceSetCommit);
+		_btnVoiceSetCommit.Visible = false;
+		_btnVoiceSetCommit.Pressed += OnVoiceSetCommitPressed;
+		headerRow.AddChild(_btnVoiceSetCommit);
 		_btnGenericOpenFolder = MakeFlatButton("BtnGenericOpenFolder_Button", TranslationServer.Translate("Open Output Folder"), 10, ColorText, new Vector2(132, 28));
 		ApplySecondaryButtonStyle(_btnGenericOpenFolder);
 		_btnGenericOpenFolder.Pressed += OnGenericOpenFolderPressed;
@@ -1136,6 +1189,12 @@ public partial class AiAssetWorkflowDialog
 		summaryRow.AddChild(_btnQueueClearFailures);
 
 		queueColumn.AddChild(new ColorRect { Name = "QueueHeaderDivider_ColorRect", Color = ColorBorder, CustomMinimumSize = new Vector2(0, 1) });
+
+		_lblQueuePendingRemaining = MakeLabel(string.Empty, 10, ColorTextSecondary, "LblQueuePendingRemaining_Label");
+		_lblQueuePendingRemaining.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		_lblQueuePendingRemaining.ClipText = true;
+		queueColumn.AddChild(_lblQueuePendingRemaining);
+		LocalizedText.Bind(_lblQueuePendingRemaining, RenderQueuePendingRemainingText);
 
 		var split = new VSplitContainer { Name = "QueueSplit_VSplitContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
 		queueColumn.AddChild(split);
@@ -1534,6 +1593,7 @@ public partial class AiAssetWorkflowDialog
 			AssetWorkflowKinds.SoundEffects => UnicodeIcons.BURST,
 			AssetWorkflowKinds.Music => UnicodeIcons.AUDIO,
 			AssetWorkflowKinds.VoiceLines => UnicodeIcons.MICROPHONE,
+			AssetWorkflowKinds.VoiceSet => UnicodeIcons.MICROPHONE,
 			GenerateNoiseWorkflowKind => UnicodeIcons.NOISE,
 			_ => UnicodeIcons.CUBE
 		};

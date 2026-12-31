@@ -341,4 +341,20 @@ public partial class GameHost
 		GameContext.AudioService?.PlaySound3D(soundPath, place);
 	}
 
+	private void PresentUnitVoiceEvent(PresentationMessage message, System.Numerics.Vector3 position)
+	{
+		if (!TryPresentUnit(message.Handle, out Unit3D? unit3D)) return;
+		var place = new Vector3(position.X, position.Y, position.Z);
+		string templateId = string.IsNullOrWhiteSpace(message.Text) ? unit3D.UnitId : message.Text;
+		GameContext.AudioService?.PlayPresentedUnitVoiceEvent(message.Handle, templateId, message.Key, place);
+	}
+
+	private void PresentUnitVoiceClip(PresentationMessage message, System.Numerics.Vector3 position)
+	{
+		if (!TryPresentUnit(message.Handle, out Unit3D? unit3D)) return;
+		var place = new Vector3(position.X, position.Y, position.Z);
+		string templateId = string.IsNullOrWhiteSpace(message.Text2) ? unit3D.UnitId : message.Text2;
+		GameContext.AudioService?.PlayPresentedUnitVoiceClip(message.Handle, templateId, message.Key, place, message.Flag);
+	}
+
 }
