@@ -6,6 +6,7 @@ using Realm.Client.Core;
 using Realm.Client.Services;
 using Realm.Client.UI;
 using Realm.Ecs.Components.Core;
+using Realm.Ecs.Components.Terrain;
 using Realm.MapGeneration;
 
 namespace Realm.Client.ReplaySystem;
@@ -112,6 +113,7 @@ public partial class MapEditorReplayPlayback : Node
 				return;
 			}
 
+			PositionMouseAtFirstRecordedEvent();
 			RestoreCameraState();
 			RestoreEditorState(hud);
 			CreateOverlay();
@@ -216,6 +218,33 @@ public partial class MapEditorReplayPlayback : Node
 		return true;
 	}
 
+	private void PositionMouseAtFirstRecordedEvent()
+	{
+		if (_replay == null || _replay.Events.Count == 0)
+		{
+			return;
+		}
+
+		foreach (TerrainTutorialEvent replayEvent in _replay.Events)
+		{
+			TerrainTutorialInputEvent? inputEvent = replayEvent.Input;
+			if (inputEvent == null)
+			{
+				continue;
+			}
+
+			if (inputEvent.Kind != "mouse_motion" && inputEvent.Kind != "mouse_button")
+			{
+				continue;
+			}
+
+			Viewport? viewport = GetViewport();
+			Transform2D finalTransform = viewport != null ? viewport.GetFinalTransform() : Transform2D.Identity;
+			Input.WarpMouse(finalTransform * new Vector2(inputEvent.PositionX, inputEvent.PositionY));
+			return;
+		}
+	}
+
 	private void RestoreCameraState()
 	{
 		TerrainTutorialCameraState? cameraState = _replay?.Camera;
@@ -255,27 +284,85 @@ public partial class MapEditorReplayPlayback : Node
 			return;
 		}
 
+		TerrainTutorialToolConfig config = editorState.Config;
 		Input.MouseMode = (Input.MouseModeEnum)editorState.MouseMode;
-		host.ActivePlaceId = editorState.ActivePlaceId;
-		host.EditorBrushRadius = editorState.BrushRadius;
-		host.EditorBrushStrength = editorState.BrushStrength;
-		host.EditorBrushIsSquare = editorState.BrushIsSquare;
-		host.EditorBlockMode = editorState.BlockMode;
-		host.EditorBlockLevelHeight = editorState.BlockLevelHeight;
-		host.EditorExactHeight = editorState.ExactHeight;
-		host.ActiveWaterProfileIndex = (byte)Math.Clamp(editorState.WaterProfileIndex, 0, 255);
 
-		if (Enum.TryParse(editorState.ActiveTool, out EditorTool activeTool))
+		if (Enum.TryParse(config.Tool, out EditorTool activeTool))
 		{
 			hud.SelectToolFromHotkey(activeTool);
 		}
 
+		host.ActivePlaceId = string.IsNullOrEmpty(config.PropTemplate) ? editorState.ActivePlaceId : config.PropTemplate;
+		host.EditorBrushRadius = config.BrushRadius;
+		host.EditorBrushStrength = config.BrushStrength;
+		host.EditorBrushIsSquare = config.Square;
+		host.EditorBlockMode = config.BlockMode;
+		host.EditorBlockLevelHeight = config.BlockLevelHeight;
+		host.EditorExactHeight = config.ExactHeight;
+		host.EditorWaterMode = ParseWaterMode(config.WaterMode);
+		host.ActiveWaterProfileIndex = (byte)Math.Clamp(config.WaterProfileIndex, 0, 255);
+		host.EditorPlacementScale = config.PropScale;
+
+		EditorService? editorService = GameContext.EditorService;
+		if (editorService != null)
+		{
+			editorService.SetMirrorModeDomain(ParseMirrorMode(config.MirrorMode));
+			editorService.Tools.WaterHeight = config.WaterHeight;
+			editorService.Tools.IsWaterRemove = config.WaterRemove;
+			editorService.Tools.HeightFillRaises = config.HeightFillRaises;
+			editorService.Tools.PlacementRotation = config.PropRotation;
+			editorService.Tools.PasteRotation = config.PasteRotation;
+			editorService.Tools.PasteReflectionMode = ParsePasteReflection(config.PasteReflection);
+		}
+
+		hud.UpdateMirrorDropdowns();
 		hud.UpdateBrushSizeExternal(host.EditorBrushRadius);
 		hud.UpdateBrushStrengthExternal(host.EditorBrushStrength);
 		hud.UpdateBrushShapeExternal(host.EditorBrushIsSquare);
 		hud.UpdateBlockModeExternal(host.EditorBlockMode);
 		hud.UpdateBlockLevelHeightExternal(host.EditorBlockLevelHeight);
 		hud.UpdateExactHeightExternal(host.EditorExactHeight);
+		hud.UpdateHeightFillRaisesExternal(config.HeightFillRaises);
+		hud.UpdateRotationExternal(config.PropRotation);
+		hud.UpdateScaleExternal(config.PropScale);
+		hud.SetWaterHeightExternal(config.WaterHeight);
+		hud.SetWaterProfileExternal(config.WaterProfileIndex);
+		hud.ApplyWaterActionExternal(config.WaterRemove);
+		hud.SetGroundSwatchView(config.GroundSwatchIndex);
+		hud.SetCliffSwatchView(config.CliffSwatchIndex);
+		hud.SetPaintSurfaceModeExternal(ParsePaintChannel(config.PaintChannel));
+		hud.SetPathingSelectionExternal(config.PathingMask, config.PathingAdd);
+		hud.SetEyedropperModeExternal(config.EyedropperMode);
+		hud.ApplyPlacementSettingsExternal(config.RandomRotation, config.RandomScale, config.ClumpMode, config.ClumpCount, config.ClumpScale, config.SnapToGrid, config.PlaceUnitPlayerIndex);
+		hud.ApplyPasteSettingsExternal(config.PasteHeights, config.PasteWater, config.PasteTextures, config.PasteEntities, config.PastePathing);
+		hud.UpdatePasteRotationExternal(config.PasteRotation);
+		hud.UpdatePasteReflectionExternal(ParsePasteReflection(config.PasteReflection));
+	}
+
+	private static MirrorMode ParseMirrorMode(string value)
+	{
+		return Enum.TryParse(value, out MirrorMode mode) ? mode : MirrorMode.None;
+	}
+
+	private static WaterType ParseWaterMode(string value)
+	{
+		return Enum.TryParse(value, out WaterType mode) ? mode : WaterType.None;
+	}
+
+	private static PasteReflection ParsePasteReflection(string value)
+	{
+		return Enum.TryParse(value, out PasteReflection reflection) ? reflection : PasteReflection.None;
+	}
+
+	private static EditorPaintSurfaceMode ParsePaintChannel(string paintChannel)
+	{
+		return paintChannel switch
+		{
+			"Ground" => EditorPaintSurfaceMode.GroundOnly,
+			"Cliff" => EditorPaintSurfaceMode.CliffOnly,
+			"None" => EditorPaintSurfaceMode.None,
+			_ => EditorPaintSurfaceMode.GroundAndCliff
+		};
 	}
 
 	private void CreateOverlay()
@@ -434,7 +521,15 @@ public partial class MapEditorReplayPlayback : Node
 
 	private void InjectInput(TerrainTutorialInputEvent inputEvent)
 	{
-		InputEvent? input = BuildInputEvent(inputEvent);
+		Viewport? viewport = GetViewport();
+		Transform2D finalTransform = viewport != null ? viewport.GetFinalTransform() : Transform2D.Identity;
+		if (inputEvent.Kind == "mouse_motion" || inputEvent.Kind == "mouse_button")
+		{
+			Vector2 windowPosition = finalTransform * new Vector2(inputEvent.PositionX, inputEvent.PositionY);
+			Input.WarpMouse(windowPosition);
+		}
+
+		InputEvent? input = BuildInputEvent(inputEvent, finalTransform);
 		if (input == null)
 		{
 			return;
@@ -452,16 +547,16 @@ public partial class MapEditorReplayPlayback : Node
 		}
 	}
 
-	private static InputEvent? BuildInputEvent(TerrainTutorialInputEvent inputEvent)
+	private static InputEvent? BuildInputEvent(TerrainTutorialInputEvent inputEvent, Transform2D finalTransform)
 	{
 		switch (inputEvent.Kind)
 		{
 			case "mouse_motion":
 				return new InputEventMouseMotion
 				{
-					Position = new Vector2(inputEvent.PositionX, inputEvent.PositionY),
-					GlobalPosition = new Vector2(inputEvent.GlobalPositionX, inputEvent.GlobalPositionY),
-					Relative = new Vector2(inputEvent.RelativeX, inputEvent.RelativeY),
+					Position = finalTransform * new Vector2(inputEvent.PositionX, inputEvent.PositionY),
+					GlobalPosition = finalTransform * new Vector2(inputEvent.GlobalPositionX, inputEvent.GlobalPositionY),
+					Relative = finalTransform.BasisXform(new Vector2(inputEvent.RelativeX, inputEvent.RelativeY)),
 					ButtonMask = (MouseButtonMask)inputEvent.ButtonMask,
 					Pressure = inputEvent.Pressure,
 					ShiftPressed = inputEvent.ShiftPressed,
@@ -472,8 +567,8 @@ public partial class MapEditorReplayPlayback : Node
 			case "mouse_button":
 				return new InputEventMouseButton
 				{
-					Position = new Vector2(inputEvent.PositionX, inputEvent.PositionY),
-					GlobalPosition = new Vector2(inputEvent.GlobalPositionX, inputEvent.GlobalPositionY),
+					Position = finalTransform * new Vector2(inputEvent.PositionX, inputEvent.PositionY),
+					GlobalPosition = finalTransform * new Vector2(inputEvent.GlobalPositionX, inputEvent.GlobalPositionY),
 					ButtonIndex = (MouseButton)inputEvent.ButtonIndex,
 					ButtonMask = (MouseButtonMask)inputEvent.ButtonMask,
 					Pressed = inputEvent.Pressed,

@@ -16,7 +16,8 @@ public class MapEditorReplayService : IDisposable
 	private const double MaxIdleSeconds = 1.0;
 
 	private readonly List<TerrainTutorialEvent> _events = new();
-	private MapEditorReplayInputRecorder? _inputRecorder;
+	private readonly List<MapEditorReplayInputRecorder> _inputRecorders = new();
+	private SceneTree? _recorderTree;
 	private string _recordingPath = string.Empty;
 	private string _snapshotDirectory = string.Empty;
 	private string _mapName = string.Empty;
@@ -103,14 +104,14 @@ public class MapEditorReplayService : IDisposable
 		return true;
 	}
 
-	public void RecordInput(InputEvent @event)
+	public void RecordInput(InputEvent @event, Window? sourceWindow = null)
 	{
 		if (!_recording)
 		{
 			return;
 		}
 
-		TerrainTutorialInputEvent? inputEvent = SerializeInputEvent(@event);
+		TerrainTutorialInputEvent? inputEvent = SerializeInputEvent(@event, sourceWindow);
 		if (inputEvent == null)
 		{
 			return;
@@ -130,14 +131,65 @@ public class MapEditorReplayService : IDisposable
 
 		_lastInputRealTime = now;
 		GameHost? host = GameContext.Host;
-		_events.Add(new TerrainTutorialEvent
+		TerrainTutorialToolConfig config = host != null ? CaptureToolConfig(host) : new TerrainTutorialToolConfig();
+		var replayEvent = new TerrainTutorialEvent
 		{
 			Kind = "input",
 			Time = _replayTime,
-			Tool = host?.ActiveEditorTool.ToString() ?? string.Empty,
-			ToolConfigHash = host != null ? CaptureToolConfig(host).ComputeHash() : string.Empty,
+			Tool = config.Tool,
+			ToolConfigHash = config.ComputeHash(),
+			GroundSwatchIndex = config.GroundSwatchIndex,
+			CliffSwatchIndex = config.CliffSwatchIndex,
+			SwatchIndex = config.GroundSwatchIndex,
+			WaterProfileIndex = config.WaterProfileIndex,
+			WaterHeight = config.WaterHeight,
+			PaintChannel = config.PaintChannel,
+			PropTemplate = config.PropTemplate,
+			PropRotation = config.PropRotation,
+			PropScale = config.PropScale,
+			BrushRadius = config.BrushRadius,
+			BrushStrength = config.BrushStrength,
+			Square = config.Square,
+			BlockMode = config.BlockMode,
+			HeightFillRaises = config.HeightFillRaises,
+			BlockLevelHeight = config.BlockLevelHeight,
+			ExactHeight = config.ExactHeight,
+			PathingMask = config.PathingMask,
+			PathingAdd = config.PathingAdd,
+			PasteLayers = DescribePasteLayers(config),
+			PasteRotation = config.PasteRotation,
+			PasteReflection = config.PasteReflection,
+			Config = config,
 			Input = inputEvent
-		});
+		};
+		CaptureSelectionIntoEvent(replayEvent);
+		_events.Add(replayEvent);
+	}
+
+	private static void CaptureSelectionIntoEvent(TerrainTutorialEvent replayEvent)
+	{
+		EditorInteractionState? interaction = GameContext.EditorService?.Interaction;
+		if (interaction?.SelectionStart == null || interaction.SelectionEnd == null)
+		{
+			return;
+		}
+
+		(int minX, int minZ, int maxX, int maxZ) = interaction.GetSelectionBounds();
+		replayEvent.SelectionMinX = minX;
+		replayEvent.SelectionMinZ = minZ;
+		replayEvent.SelectionMaxX = maxX;
+		replayEvent.SelectionMaxZ = maxZ;
+	}
+
+	private static string DescribePasteLayers(TerrainTutorialToolConfig config)
+	{
+		var layers = new List<string>();
+		if (config.PasteHeights) layers.Add("Heights");
+		if (config.PasteTextures) layers.Add("Textures");
+		if (config.PasteWater) layers.Add("Water");
+		if (config.PastePathing) layers.Add("Pathing");
+		if (config.PasteEntities) layers.Add("Entities");
+		return string.Join(",", layers);
 	}
 
 	public void StopRecording(bool save = true)
@@ -209,27 +261,66 @@ public class MapEditorReplayService : IDisposable
 			return;
 		}
 
-		_inputRecorder = new MapEditorReplayInputRecorder
-		{
-			Name = "MapEditorReplayInputRecorder"
-		};
-		tree.Root.AddChild(_inputRecorder);
+		_recorderTree = tree;
+		tree.NodeAdded += OnRecorderTreeNodeAdded;
+		AttachRecorderToHost(tree.Root, null);
+		AttachRecordersToExistingWindows(tree.Root);
 	}
 
-	private void DetachInputRecorder()
+	private void AttachRecordersToExistingWindows(Node node)
 	{
-		if (_inputRecorder == null)
+		if (node != _recorderTree?.Root && node is Window window)
+		{
+			AttachRecorderToHost(window, window);
+		}
+
+		foreach (Node child in node.GetChildren(true))
+		{
+			AttachRecordersToExistingWindows(child);
+		}
+	}
+
+	private void OnRecorderTreeNodeAdded(Node node)
+	{
+		if (!_recording || node is not Window window || window == _recorderTree?.Root)
 		{
 			return;
 		}
 
-		if (GodotObject.IsInstanceValid(_inputRecorder))
+		AttachRecorderToHost(window, window);
+	}
+
+	private void AttachRecorderToHost(Node host, Window? sourceWindow)
+	{
+		var recorder = new MapEditorReplayInputRecorder
 		{
-			_inputRecorder.GetParent()?.RemoveChild(_inputRecorder);
-			_inputRecorder.QueueFree();
+			Name = "MapEditorReplayInputRecorder",
+			SourceWindow = sourceWindow
+		};
+		host.AddChild(recorder);
+		_inputRecorders.Add(recorder);
+	}
+
+	private void DetachInputRecorder()
+	{
+		if (_recorderTree != null)
+		{
+			_recorderTree.NodeAdded -= OnRecorderTreeNodeAdded;
+			_recorderTree = null;
 		}
 
-		_inputRecorder = null;
+		foreach (MapEditorReplayInputRecorder recorder in _inputRecorders)
+		{
+			if (!GodotObject.IsInstanceValid(recorder))
+			{
+				continue;
+			}
+
+			recorder.GetParent()?.RemoveChild(recorder);
+			recorder.QueueFree();
+		}
+
+		_inputRecorders.Clear();
 	}
 
 	private static TerrainTutorialCameraState? CaptureCameraState()
@@ -286,7 +377,8 @@ public class MapEditorReplayService : IDisposable
 			PropRotation = config.PropRotation,
 			PropScale = config.PropScale,
 			MouseMode = (int)Input.MouseMode,
-			ToolConfigHash = config.ComputeHash()
+			ToolConfigHash = config.ComputeHash(),
+			Config = config
 		};
 	}
 
@@ -303,7 +395,9 @@ public class MapEditorReplayService : IDisposable
 		return new TerrainTutorialToolConfig
 		{
 			Tool = host.ActiveEditorTool.ToString(),
+			MirrorMode = host.EditorMirrorMode.ToString(),
 			BlockMode = host.EditorBlockMode,
+			HeightFillRaises = tools?.HeightFillRaises ?? true,
 			BlockLevelHeight = host.EditorBlockLevelHeight,
 			ExactHeight = host.EditorExactHeight,
 			BrushRadius = host.EditorBrushRadius,
@@ -313,25 +407,51 @@ public class MapEditorReplayService : IDisposable
 			CliffSwatchIndex = tools?.CliffPaintTextureIndex ?? 0,
 			WaterProfileIndex = host.ActiveWaterProfileIndex,
 			WaterHeight = tools?.WaterHeight ?? 0.9f,
+			WaterRemove = tools?.IsWaterRemove ?? false,
+			WaterMode = host.EditorWaterMode.ToString(),
 			PaintChannel = paintChannel,
 			PropTemplate = host.ActivePlaceId ?? string.Empty,
 			PropRotation = tools?.PlacementRotation ?? 0f,
-			PropScale = host.EditorPlacementScale
+			PropScale = host.EditorPlacementScale,
+			PlaceUnitPlayerIndex = tools?.PlaceUnitPlayerIndex ?? 0,
+			ClumpMode = host.EditorClumpMode,
+			ClumpCount = host.EditorClumpCount,
+			ClumpScale = host.EditorClumpScale,
+			RandomRotation = tools?.RandomRotation ?? false,
+			RandomScale = tools?.RandomScale ?? false,
+			SnapToGrid = host.EditorSnapToGrid,
+			EyedropperMode = GameContext.MapEditorHud?.GetEyedropperMode() ?? "all",
+			PathingMask = GameContext.MapEditorHud?.GetSelectedPathingMask() ?? 1,
+			PathingAdd = GameContext.MapEditorHud?.IsPathingAddMode() ?? true,
+			PasteHeights = tools?.PasteHeights ?? true,
+			PasteWater = tools?.PasteWater ?? true,
+			PasteTextures = tools?.PasteTextures ?? true,
+			PasteEntities = tools?.PasteEntities ?? true,
+			PastePathing = host.PasteOptionPathing,
+			PasteRotation = tools?.PasteRotation ?? 0f,
+			PasteReflection = tools?.PasteReflectionMode.ToString() ?? "None",
+			PasteAnchorIndex = GameContext.EditorService?.Clipboard.PasteAnchorIndex ?? 0
 		};
 	}
 
-	private static TerrainTutorialInputEvent? SerializeInputEvent(InputEvent @event)
+	private static TerrainTutorialInputEvent? SerializeInputEvent(InputEvent @event, Window? sourceWindow)
 	{
+		Vector2 windowOffset = Vector2.Zero;
+		if (sourceWindow != null && sourceWindow.GetTree()?.Root != sourceWindow)
+		{
+			windowOffset = new Vector2(sourceWindow.Position.X, sourceWindow.Position.Y);
+		}
+
 		switch (@event)
 		{
 			case InputEventMouseMotion mouseMotion:
 				return new TerrainTutorialInputEvent
 				{
 					Kind = "mouse_motion",
-					PositionX = mouseMotion.Position.X,
-					PositionY = mouseMotion.Position.Y,
-					GlobalPositionX = mouseMotion.GlobalPosition.X,
-					GlobalPositionY = mouseMotion.GlobalPosition.Y,
+					PositionX = mouseMotion.Position.X + windowOffset.X,
+					PositionY = mouseMotion.Position.Y + windowOffset.Y,
+					GlobalPositionX = mouseMotion.GlobalPosition.X + windowOffset.X,
+					GlobalPositionY = mouseMotion.GlobalPosition.Y + windowOffset.Y,
 					RelativeX = mouseMotion.Relative.X,
 					RelativeY = mouseMotion.Relative.Y,
 					ButtonMask = (int)mouseMotion.ButtonMask,
@@ -345,10 +465,10 @@ public class MapEditorReplayService : IDisposable
 				return new TerrainTutorialInputEvent
 				{
 					Kind = "mouse_button",
-					PositionX = mouseButton.Position.X,
-					PositionY = mouseButton.Position.Y,
-					GlobalPositionX = mouseButton.GlobalPosition.X,
-					GlobalPositionY = mouseButton.GlobalPosition.Y,
+					PositionX = mouseButton.Position.X + windowOffset.X,
+					PositionY = mouseButton.Position.Y + windowOffset.Y,
+					GlobalPositionX = mouseButton.GlobalPosition.X + windowOffset.X,
+					GlobalPositionY = mouseButton.GlobalPosition.Y + windowOffset.Y,
 					ButtonIndex = (int)mouseButton.ButtonIndex,
 					ButtonMask = (int)mouseButton.ButtonMask,
 					Pressed = mouseButton.Pressed,
