@@ -189,15 +189,6 @@ public partial class WeaponVfxDialog : FloatingPreview3DDialogBase
 	public WeaponVfxDialog(MapEditorHUD hud)
 		: base(hud, TranslationServer.Translate("Weapon Visual & Sound Effects"), new Vector2(480, 710))
 	{
-		DefaultDistance = 5.5f;
-		CameraDistance = 5.5f;
-		DefaultYaw = Mathf.DegToRad(30.0f);
-		DefaultPitch = Mathf.DegToRad(15.0f);
-		CameraYaw = Mathf.DegToRad(30.0f);
-		CameraPitch = Mathf.DegToRad(15.0f);
-		DefaultTargetPosition = new Vector3(0, 0.5f, 0);
-		TargetPosition = DefaultTargetPosition;
-
 		BuildControls();
 	}
 
@@ -469,7 +460,7 @@ public partial class WeaponVfxDialog : FloatingPreview3DDialogBase
 
 		_previewProjectile = new VisualProjectile3D();
 		_previewProjectile.Name = "PreviewProjectile_VisualProjectile3D";
-		PreviewSubViewport.AddChild(_previewProjectile);
+		PreviewSceneRoot.AddChild(_previewProjectile);
 
 		Vector3 startPos = new Vector3(-2.8f, 0.5f, 0f);
 		Vector3 targetPos = new Vector3(2.8f, 0.5f, 0f);

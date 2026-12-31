@@ -52,7 +52,7 @@ public partial class TemplateManagerDialog
 
 	private void LoadAudioSetPreview(ObjectItemInfo item)
 	{
-		PreviewSubViewport.GetParent<Control>().Visible = false;
+		PreviewViewport.SetViewportVisible(false);
 		_preview2DContainer.Visible = false;
 		_previewAudioContainer.Visible = true;
 		_audioPlayer.Stop();

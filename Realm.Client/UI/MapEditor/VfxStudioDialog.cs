@@ -17,7 +17,6 @@ public partial class VfxStudioDialog : FloatingPreview3DDialogBase
 	public VfxStudioDialog() { }
 
 	private ProceduralVfxInstance3D _previewVfxInstance = null!;
-	private MeshInstance3D _previewGroundGrid = null!;
 
 	private string _vfxId = "";
 	private string _slug = "";
@@ -169,47 +168,7 @@ public partial class VfxStudioDialog : FloatingPreview3DDialogBase
 	{
 		_spritesheetEditDialog = new SpritesheetAssetEditDialog(hud);
 
-		DefaultDistance = 4.0f;
-		CameraDistance = 4.0f;
-		DefaultYaw = Mathf.DegToRad(30.0f);
-		DefaultPitch = Mathf.DegToRad(20.0f);
-		CameraYaw = Mathf.DegToRad(30.0f);
-		CameraPitch = Mathf.DegToRad(20.0f);
-		DefaultTargetPosition = new Vector3(0.0f, 0.5f, 0.0f);
-		TargetPosition = DefaultTargetPosition;
-
 		BuildControls();
-	}
-
-	private void BuildTopToolbar(Control parent)
-	{
-		var topToolbar = new HBoxContainer();
-		topToolbar.Name = "TopToolbar_HBoxContainer";
-		topToolbar.AddThemeConstantOverride("separation", 4);
-
-		AddButton(topToolbar, $"{UnicodeIcons.PLAY} " + TranslationServer.Translate("VFX"), () =>
-		{
-			_lastPreviewKind = VfxPreviewKind.VisualEffect;
-			RestartPreviewVfx();
-		}, "Restart procedural effect", 10, new Vector2(0, 22));
-		AddButton(topToolbar, $"{UnicodeIcons.WATER} " + TranslationServer.Translate("Wave"), () => TriggerPreviewShockwave(), "Test directional ground planar shockwave", 10, new Vector2(0, 22));
-		AddButton(topToolbar, $"{UnicodeIcons.CIRCLE} " + TranslationServer.Translate("Ring"), () => TriggerPreviewRing(), "Test radial expanding ground ring", 10, new Vector2(0, 22));
-		AddButton(topToolbar, $"{UnicodeIcons.SUN} " + TranslationServer.Translate("Burst"), () => TriggerPreviewBurst(), "Test expanding 3D burst sphere", 10, new Vector2(0, 22));
-		AddButton(topToolbar, $"{UnicodeIcons.EXPAND_ARROWS} " + TranslationServer.Translate("Chain"), () => TriggerPreviewChain(), "Test multi-segment ribbon chain beam", 10, new Vector2(0, 22));
-		AddButton(topToolbar, $"{UnicodeIcons.CLOUD_SHOWERS} " + TranslationServer.Translate("Barrage"), () => TriggerPreviewBarrage(), "Test randomized area barrage volley", 10, new Vector2(0, 22));
-
-		var separator = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		topToolbar.AddChild(separator);
-
-		AddCameraPresetToolbar(topToolbar, includeBack: false, includeGridToggle: true, onToggleGrid: () =>
-		{
-			if (_previewGroundGrid != null && GodotObject.IsInstanceValid(_previewGroundGrid))
-			{
-				_previewGroundGrid.Visible = !_previewGroundGrid.Visible;
-			}
-		});
-
-		parent.AddChild(topToolbar);
 	}
 
 	private void BuildSubToolbar(Control parent)
@@ -225,10 +184,42 @@ public partial class VfxStudioDialog : FloatingPreview3DDialogBase
 
 	private void BuildControls()
 	{
-		Add3DPreviewViewport(BodyContainer, new Vector2(530, 220));
+		AssetPreviewViewport previewViewport = Add3DPreviewViewport(BodyContainer, new Vector2(530, 220), new AssetPreviewViewportConfig
+		{
+			DefaultYawDegrees = 30.0f,
+			DefaultPitchDegrees = 20.0f,
+			DefaultTargetPosition = new Vector3(0.0f, 0.5f, 0.0f),
+			FallbackDistance = 4.0f
+		});
 		CreatePreviewEnvironment();
 
-		BuildTopToolbar(BodyContainer);
+		previewViewport.SetPlaybackCallbacks(
+			() =>
+			{
+				_lastPreviewKind = VfxPreviewKind.VisualEffect;
+				RestartPreviewVfx();
+			},
+			StopPreviewVfxAnimation,
+			StopPreviewVfxAnimation,
+			setSpeed: speed =>
+			{
+				if (_previewVfxInstance != null && GodotObject.IsInstanceValid(_previewVfxInstance))
+				{
+					_previewVfxInstance.SetSpeedScale(speed);
+				}
+			});
+
+		previewViewport.AddToolbarButton("BtnPreviewVfxEffect_Button", $"{UnicodeIcons.PLAY} " + TranslationServer.Translate("VFX"), TranslationServer.Translate("Restart procedural effect"), () =>
+		{
+			_lastPreviewKind = VfxPreviewKind.VisualEffect;
+			RestartPreviewVfx();
+		}, 10, new Vector2(0, 22));
+		previewViewport.AddToolbarButton("BtnPreviewVfxWave_Button", $"{UnicodeIcons.WATER} " + TranslationServer.Translate("Wave"), TranslationServer.Translate("Test directional ground planar shockwave"), TriggerPreviewShockwave, 10, new Vector2(0, 22));
+		previewViewport.AddToolbarButton("BtnPreviewVfxRing_Button", $"{UnicodeIcons.CIRCLE} " + TranslationServer.Translate("Ring"), TranslationServer.Translate("Test radial expanding ground ring"), TriggerPreviewRing, 10, new Vector2(0, 22));
+		previewViewport.AddToolbarButton("BtnPreviewVfxBurst_Button", $"{UnicodeIcons.SUN} " + TranslationServer.Translate("Burst"), TranslationServer.Translate("Test expanding 3D burst sphere"), TriggerPreviewBurst, 10, new Vector2(0, 22));
+		previewViewport.AddToolbarButton("BtnPreviewVfxChain_Button", $"{UnicodeIcons.EXPAND_ARROWS} " + TranslationServer.Translate("Chain"), TranslationServer.Translate("Test multi-segment ribbon chain beam"), TriggerPreviewChain, 10, new Vector2(0, 22));
+		previewViewport.AddToolbarButton("BtnPreviewVfxBarrage_Button", $"{UnicodeIcons.CLOUD_SHOWERS} " + TranslationServer.Translate("Barrage"), TranslationServer.Translate("Test randomized area barrage volley"), TriggerPreviewBarrage, 10, new Vector2(0, 22));
+
 		BuildSubToolbar(BodyContainer);
 
 		var scrollBody = CreateScrollBody(440);

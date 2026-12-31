@@ -95,10 +95,6 @@ public partial class AiAssetWorkflowDialog : FloatingPreview3DDialogBase
 	private bool _toastIsError;
 	private ulong _toastUntilMs;
 	private Color _vramFillColor = new(0, 0, 0, 0);
-	private Button? _activeCameraPresetButton;
-	private HBoxContainer _previewPlayerColorRow = null!;
-	private OptionButton _optPreviewPlayerColor = null!;
-	private int _previewPlayerColorIndex = PlayerColorConfig.NEUTRAL_PLAYER_INDEX;
 	private AudioStreamPlayer _audioPlayer = null!;
 	private AudioStream? _genericAudioStream;
 	private string _genericAudioPath = string.Empty;

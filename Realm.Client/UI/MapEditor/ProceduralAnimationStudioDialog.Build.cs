@@ -28,8 +28,6 @@ public partial class ProceduralAnimationStudioDialog
 
 		Setup3DEnvironment();
 
-		AddCameraPresetToolbar(BodyContainer, includeBack: true, includeLightingToggle: true);
-
 		var templateRow = new HBoxContainer();
 		templateRow.Name = "TemplateRow_HBoxContainer";
 		templateRow.AddThemeConstantOverride("separation", 6);

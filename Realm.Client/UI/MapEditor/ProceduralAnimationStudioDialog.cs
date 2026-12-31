@@ -282,7 +282,7 @@ public partial class ProceduralAnimationStudioDialog : FloatingPreview3DDialogBa
 		parent.AddChild(hintLabel);
 	}
 
-	protected override void OnViewportGuiInput(InputEvent @event)
+	protected override bool OnViewportGuiInput(InputEvent @event)
 	{
 		if (_isRegionAutoDetectActive
 		    && @event is InputEventMouseButton regionPickMouseButton
@@ -290,10 +290,10 @@ public partial class ProceduralAnimationStudioDialog : FloatingPreview3DDialogBa
 		    && regionPickMouseButton.Pressed)
 		{
 			TryDetectRegionFromPreviewClick(regionPickMouseButton.Position);
-			return;
+			return true;
 		}
 
-		base.OnViewportGuiInput(@event);
+		return false;
 	}
 
 	private void ToggleRegionAutoDetect()

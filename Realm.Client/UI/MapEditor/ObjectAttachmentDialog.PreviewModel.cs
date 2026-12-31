@@ -62,6 +62,7 @@ public partial class ObjectAttachmentDialog
 		_currentActiveModelNode = null;
 		_uncommittedPreviewNode = null;
 		_uncommittedPreviewKey = null;
+		PreviewViewport?.ClearPreviewAssetState();
 	}
 
 	private void LoadTargetModelAndRig(string? targetId, Node3D? sourceModel)
@@ -83,6 +84,7 @@ public partial class ObjectAttachmentDialog
 
 		SetupSockets(sourceModel);
 		FinalizeModelLoading();
+		PreviewViewport.FrameCameraOnNode(_previewModel);
 	}
 
 	private Node3D? GetModelToInstantiate(string? targetId, Node3D? sourceModel)

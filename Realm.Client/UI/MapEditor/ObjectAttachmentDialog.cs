@@ -96,15 +96,6 @@ public partial class ObjectAttachmentDialog : FloatingPreview3DDialogBase
 	public ObjectAttachmentDialog(MapEditorHUD hud)
 		: base(hud, TranslationServer.Translate("Socket & VFX Attachment Studio"), new Vector2(580, 720))
 	{
-		DefaultDistance = 3.5f;
-		CameraDistance = 3.5f;
-		DefaultYaw = 0f;
-		DefaultPitch = 0.2f;
-		CameraYaw = 0f;
-		CameraPitch = 0.2f;
-		DefaultTargetPosition = new Vector3(0f, 1.0f, 0f);
-		TargetPosition = DefaultTargetPosition;
-
 		BuildControls();
 	}
 

@@ -15,25 +15,19 @@ public partial class VfxStudioDialog
 {
 	private void CreatePreviewEnvironment()
 	{
-		_previewGroundGrid = new MeshInstance3D();
-		_previewGroundGrid.Name = "GroundGrid";
-		var planeMesh = new PlaneMesh { Size = new Vector2(10f, 10f), SubdivideWidth = 10, SubdivideDepth = 10 };
-		_previewGroundGrid.Mesh = planeMesh;
-		var gridMat = new StandardMaterial3D
-		{
-			AlbedoColor = new Color(0.12f, 0.14f, 0.18f, 0.85f),
-			Roughness = 0.8f,
-			Transparency = BaseMaterial3D.TransparencyEnum.Alpha
-		};
-		_previewGroundGrid.MaterialOverride = gridMat;
-		_previewGroundGrid.Position = new Vector3(0, -0.01f, 0);
-		PreviewSceneRoot.AddChild(_previewGroundGrid);
-
 		_previewVfxInstance = new ProceduralVfxInstance3D();
 		_previewVfxInstance.IsPreview = true;
 		_previewVfxInstance.Name = "PreviewVfx";
 		PreviewSceneRoot.AddChild(_previewVfxInstance);
 		_previewVfxInstance.Initialize(_currentConfig);
+	}
+
+	private void StopPreviewVfxAnimation()
+	{
+		if (_previewVfxInstance != null && GodotObject.IsInstanceValid(_previewVfxInstance))
+		{
+			_previewVfxInstance.Stop();
+		}
 	}
 
 	private enum VfxPreviewKind

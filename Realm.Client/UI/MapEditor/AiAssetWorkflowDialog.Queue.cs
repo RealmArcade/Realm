@@ -16,7 +16,7 @@ public partial class AiAssetWorkflowDialog
 	private readonly Dictionary<string, Label> _queueDetailStepDurationLabels = new(StringComparer.Ordinal);
 	private string _lastQueuePendingRemainingText = string.Empty;
 	private int _queuePendingCount;
-	private int _queueRemainingSeconds;
+	private int _queueRemainingMinutes;
 
 	private class QueueCardEntry
 	{
@@ -136,7 +136,7 @@ public partial class AiAssetWorkflowDialog
 		double remainingSeconds = 0.0;
 		foreach (AssetWorkflowItem item in allItems)
 		{
-			if (GetItemProgressPercent(item) < 100) pendingCount++;
+			if (item.HasActiveOrPendingSteps() && GetItemProgressPercent(item) < 100) pendingCount++;
 			if (!item.HasActiveOrPendingSteps()) continue;
 			IReadOnlyList<WorkflowEstimateStep> defaultSteps = AssetWorkflowEstimates.GetStepsForItem(item);
 			foreach (AssetWorkflowStep step in item.Steps)
@@ -145,20 +145,18 @@ public partial class AiAssetWorkflowDialog
 				remainingSeconds += AssetWorkflowEstimates.EstimateSessionStepSeconds(item.WorkflowKind, step, defaultSteps, benchmarkTeraflops, gpuVramMegabytes);
 			}
 		}
-		int roundedSeconds = Math.Max(0, (int)Math.Round(remainingSeconds));
-		string timeText = string.Format(CultureInfo.InvariantCulture, "{0}:{1:00}", roundedSeconds / 60, roundedSeconds % 60);
-		string text = string.Format(TranslationServer.Translate("Pending: {0} ~ Remaining: {1} min"), pendingCount, timeText);
+		int remainingMinutes = Math.Max(0, (int)Math.Ceiling(remainingSeconds / 60.0));
+		string text = string.Format(TranslationServer.Translate("Pending: {0} ~ Remaining: {1} min"), pendingCount, remainingMinutes);
 		if (string.Equals(text, _lastQueuePendingRemainingText, StringComparison.Ordinal)) return;
 		_lastQueuePendingRemainingText = text;
 		_queuePendingCount = pendingCount;
-		_queueRemainingSeconds = roundedSeconds;
+		_queueRemainingMinutes = remainingMinutes;
 		LocalizedText.Bind(_lblQueuePendingRemaining, RenderQueuePendingRemainingText);
 	}
 
 	private string RenderQueuePendingRemainingText()
 	{
-		string timeText = string.Format(CultureInfo.InvariantCulture, "{0}:{1:00}", _queueRemainingSeconds / 60, _queueRemainingSeconds % 60);
-		return string.Format(TranslationServer.Translate("Pending: {0} ~ Remaining: {1} min"), _queuePendingCount, timeText);
+		return string.Format(TranslationServer.Translate("Pending: {0} ~ Remaining: {1} min"), _queuePendingCount, _queueRemainingMinutes);
 	}
 
 	private void RebuildQueueList(List<AssetWorkflowItem> filteredItems)

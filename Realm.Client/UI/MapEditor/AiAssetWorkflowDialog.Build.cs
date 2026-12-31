@@ -816,68 +816,7 @@ public partial class AiAssetWorkflowDialog
 		_modelPreviewStage = new VBoxContainer { Name = "ModelPreviewStage_VBoxContainer", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, Visible = false };
 		_modelPreviewStage.AddThemeConstantOverride("separation", 4);
 		previewStack.AddChild(_modelPreviewStage);
-		SubViewportContainer modelPreviewViewport = Add3DPreviewViewport(_modelPreviewStage, new Vector2(240, 200));
-		modelPreviewViewport.Name = "FinalOutputPreviewViewport_SubViewportContainer";
-		modelPreviewViewport.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-		modelPreviewViewport.SizeFlagsVertical = SizeFlags.ExpandFill;
-		_modelPreviewStage.AddChild(BuildCameraPresetToolbar());
-	}
-
-	private HFlowContainer BuildCameraPresetToolbar()
-	{
-		var toolbar = new HFlowContainer { Name = "ModelCameraToolbar_HFlowContainer" };
-		toolbar.AddThemeConstantOverride("h_separation", 4);
-		toolbar.AddThemeConstantOverride("v_separation", 4);
-		_activeCameraPresetButton = null;
-		AddCameraPresetButton(toolbar, "BtnCameraFront_Button", TranslationServer.Translate("Front"), TranslationServer.Translate("View front"), 0f, 0f);
-		AddCameraPresetButton(toolbar, "BtnCameraSide_Button", TranslationServer.Translate("Side"), TranslationServer.Translate("View side"), 90f, 0f);
-		AddCameraPresetButton(toolbar, "BtnCameraTop_Button", TranslationServer.Translate("Top"), TranslationServer.Translate("View top"), 0f, 85f);
-		AddCameraPresetButton(toolbar, "BtnCameraThreeQuarter_Button", TranslationServer.Translate("3/4"), TranslationServer.Translate("View three-quarter"), 45f, 25f);
-		AddCameraPresetButton(toolbar, "BtnCameraBack_Button", TranslationServer.Translate("Back"), TranslationServer.Translate("View back"), 180f, 0f);
-		Button resetButton = MakeToolButton("BtnCameraReset_Button", TranslationServer.Translate("Reset"), TranslationServer.Translate("Reset camera zoom and position"));
-		resetButton.Pressed += () => { ClearActiveCameraPreset(); ResetCameraDefault(); };
-		toolbar.AddChild(resetButton);
-		Button lightButton = MakeToolButton("BtnCameraLight_Button", TranslationServer.Translate("Light"), TranslationServer.Translate("Toggle lighting"));
-		lightButton.Pressed += TogglePreviewLight;
-		toolbar.AddChild(lightButton);
-		AddPreviewPlayerColorDropdown(toolbar);
-		return toolbar;
-	}
-
-	private void AddPreviewPlayerColorDropdown(HFlowContainer toolbar)
-	{
-		_previewPlayerColorRow = new HBoxContainer { Name = "ModelPlayerColorRow_HBoxContainer", Visible = false };
-		_previewPlayerColorRow.AddThemeConstantOverride("separation", 4);
-		var playerLabel = MakeLabel(TranslationServer.Translate("Player"), 10, ColorChipText, "LblModelPlayerColor_Label");
-		playerLabel.VerticalAlignment = VerticalAlignment.Center;
-		_previewPlayerColorRow.AddChild(playerLabel);
-
-		_optPreviewPlayerColor = new OptionButton
-		{
-			Name = "OptModelPlayerColor_OptionButton",
-			CustomMinimumSize = new Vector2(0, 24),
-			FocusMode = FocusModeEnum.None,
-			TooltipText = TranslationServer.Translate("Preview the model with a player color mask")
-		};
-		_optPreviewPlayerColor.Set("icon_max_width", 0);
-		_optPreviewPlayerColor.AddThemeFontSizeOverride("font_size", 10);
-		ApplyOptionButtonStyle(_optPreviewPlayerColor);
-		for (int index = 0; index < PlayerColorConfig.Palette.Length; index++)
-		{
-			_optPreviewPlayerColor.AddItem(PlayerColorConfig.GetPaletteLabel(index), index);
-		}
-		_optPreviewPlayerColor.Selected = _previewPlayerColorIndex;
-		_optPreviewPlayerColor.ItemSelected += OnPreviewPlayerColorSelected;
-		_previewPlayerColorRow.AddChild(_optPreviewPlayerColor);
-		toolbar.AddChild(_previewPlayerColorRow);
-	}
-
-	private void AddCameraPresetButton(HFlowContainer toolbar, string name, string text, string tooltip, float yawDegrees, float pitchDegrees)
-	{
-		Button button = MakeToolButton(name, text, tooltip);
-		button.Pressed += () => SelectCameraPreset(button, yawDegrees, pitchDegrees);
-		toolbar.AddChild(button);
-		_cameraPresetButtons.Add(button);
+		Add3DPreviewViewport(_modelPreviewStage, new Vector2(240, 200));
 	}
 
 	private void BuildGenericWorkflowPanel(VBoxContainer parent)

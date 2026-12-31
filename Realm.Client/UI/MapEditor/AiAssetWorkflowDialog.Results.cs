@@ -17,8 +17,6 @@ namespace Realm.Client.UI.MapEditor;
 
 public partial class AiAssetWorkflowDialog
 {
-	private readonly List<Button> _cameraPresetButtons = new();
-
 	private void Refresh3DState(AssetWorkflowItem? viewItem)
 	{
 		bool usedSourceImage = viewItem != null
@@ -419,50 +417,9 @@ public partial class AiAssetWorkflowDialog
 			: queueError, isError: true);
 	}
 
-	private void SelectCameraPreset(Button button, float yawDegrees, float pitchDegrees)
-	{
-		ClearActiveCameraPreset();
-		_activeCameraPresetButton = button;
-		ApplyChipButtonStyle(button, true);
-		SetCameraPreset(yawDegrees, pitchDegrees);
-	}
-
-	private void ClearActiveCameraPreset()
-	{
-		if (_activeCameraPresetButton != null && GodotObject.IsInstanceValid(_activeCameraPresetButton))
-		{
-			ApplyChipButtonStyle(_activeCameraPresetButton, false);
-		}
-		_activeCameraPresetButton = null;
-		foreach (Button button in _cameraPresetButtons)
-		{
-			if (GodotObject.IsInstanceValid(button)) ApplyChipButtonStyle(button, false);
-		}
-	}
-
-	private void OnPreviewPlayerColorSelected(long index)
-	{
-		_previewPlayerColorIndex = Mathf.Clamp((int)index, 0, PlayerColorConfig.Palette.Length - 1);
-		ApplyPreviewPlayerColor();
-	}
-
-	private void ApplyPreviewPlayerColor()
-	{
-		if (_previewModelRoot == null || !GodotObject.IsInstanceValid(_previewModelRoot)) return;
-		if (_previewPlayerColorRow == null || !GodotObject.IsInstanceValid(_previewPlayerColorRow) || !_previewPlayerColorRow.Visible) return;
-		ModelShaderManager.ApplyPlayerColorShader(_previewModelRoot, PlayerColorConfig.GetColor(_previewPlayerColorIndex));
-	}
-
-	private void SetPreviewPlayerColorVisible(bool visible)
-	{
-		if (_previewPlayerColorRow == null || !GodotObject.IsInstanceValid(_previewPlayerColorRow)) return;
-		_previewPlayerColorRow.Visible = visible;
-	}
-
 	private void ShowModelPreviewEmpty(string text)
 	{
 		if (_modelPreviewStage != null) _modelPreviewStage.Visible = false;
-		SetPreviewPlayerColorVisible(false);
 		if (_modelPreviewEmptyLabel != null)
 		{
 			_modelPreviewEmptyLabel.Visible = true;
@@ -521,11 +478,7 @@ public partial class AiAssetWorkflowDialog
 			_previewModelRoot = modelRoot;
 			PreviewSceneRoot.AddChild(modelRoot);
 			ModelPreviewFraming.ApplyLod0Only(modelRoot);
-			bool supportsPlayerColorMask = ModelShaderManager.ModelHasPlayerMask(modelRoot);
-			SetPreviewPlayerColorVisible(supportsPlayerColorMask);
-			if (supportsPlayerColorMask) ApplyPreviewPlayerColor();
 			FrameCameraOnNode(modelRoot);
-			ClearActiveCameraPreset();
 			_modelPreviewStage.Visible = true;
 			_modelPreviewEmptyLabel.Visible = false;
 		}
@@ -539,7 +492,7 @@ public partial class AiAssetWorkflowDialog
 
 	private void ClearPreviewModel()
 	{
-		SetPreviewPlayerColorVisible(false);
+		PreviewViewport?.ClearPreviewAssetState();
 		if (PreviewSceneRoot == null) return;
 		foreach (Node child in PreviewSceneRoot.GetChildren())
 		{

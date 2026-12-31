@@ -29,6 +29,8 @@ public partial class AnimationPreviewDialog
 			_previewModelRoot = null;
 			_animPlayer = null;
 		}
+
+		PreviewViewport?.ClearPreviewAssetState();
 	}
 
 	private void ClearAttachmentVisuals()
@@ -58,7 +60,7 @@ public partial class AnimationPreviewDialog
 		clonedNode.Rotation = Vector3.Zero;
 		clonedNode.Scale = Vector3.One;
 
-		PreviewSubViewport.AddChild(clonedNode);
+		PreviewSceneRoot.AddChild(clonedNode);
 		_previewModelRoot = clonedNode;
 		ModelPreviewFraming.ApplyLod0Only(clonedNode);
 
@@ -67,10 +69,10 @@ public partial class AnimationPreviewDialog
 			_previewModelRoot.PropagateNotification((int)Node3D.NotificationTransformChanged);
 		}
 
-		FrameCameraOnNode(_previewModelRoot);
-
 		SetupSocketAnchors();
 		MountAllConfiguredAttachments();
+
+		FrameCameraOnNode(_previewModelRoot);
 
 		_animPlayer = AnimationRetargetingService.FindOrCreateAnimationPlayer(_previewModelRoot);
 	}

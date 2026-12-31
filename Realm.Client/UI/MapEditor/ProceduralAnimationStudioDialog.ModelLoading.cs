@@ -20,7 +20,7 @@ public partial class ProceduralAnimationStudioDialog
 	{
 		_simRoot = new Node3D();
 		_simRoot.Name = "SimRoot";
-		PreviewSubViewport.AddChild(_simRoot);
+		PreviewSceneRoot.AddChild(_simRoot);
 
 		_currentModelRoot = new Node3D();
 		_currentModelRoot.Name = "ModelRoot";
@@ -60,6 +60,8 @@ public partial class ProceduralAnimationStudioDialog
 			_currentModelRoot.RemoveChild(child);
 			child.QueueFree();
 		}
+
+		PreviewViewport?.ClearPreviewAssetState();
 	}
 
 	private void LoadSampleTemplate(TemplateItemInfo template)

@@ -60,30 +60,33 @@ public partial class AnimationPreviewDialog : FloatingPreview3DDialogBase
 	public AnimationPreviewDialog(MapEditorHUD hud)
 		: base(hud, TranslationServer.Translate("Unit Animation Studio"), new Vector2(500, 720))
 	{
-		DefaultDistance = 3.0f;
-		CameraDistance = 3.0f;
-		DefaultYaw = Mathf.DegToRad(30.0f);
-		DefaultPitch = Mathf.DegToRad(15.0f);
-		CameraYaw = Mathf.DegToRad(30.0f);
-		CameraPitch = Mathf.DegToRad(15.0f);
-
 		BuildControls();
 	}
 
 	private void BuildControls()
 	{
-		Add3DPreviewViewport(BodyContainer, new Vector2(480, 220));
+		AssetPreviewViewport previewViewport = Add3DPreviewViewport(BodyContainer, new Vector2(480, 220), new AssetPreviewViewportConfig
+		{
+			DefaultYawDegrees = 30.0f,
+			DefaultPitchDegrees = 15.0f,
+			FallbackDistance = 3.0f
+		});
+
+		previewViewport.SetPlaybackCallbacks(
+			PlayCurrentPreview,
+			PauseAnimation,
+			StopAnimation,
+			setSpeed: speed =>
+			{
+				_currentSpeed = speed;
+				if (_animPlayer != null && GodotObject.IsInstanceValid(_animPlayer))
+				{
+					_animPlayer.SpeedScale = _currentSpeed;
+				}
+			},
+			initialSpeed: _currentSpeed);
 
 		var topControlsVBox = CreateTopControlsColumn();
-
-		var presetRow = AddCameraPresetToolbar(topControlsVBox, includeBack: true);
-
-		var spacer = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		presetRow.AddChild(spacer);
-
-		AddButton(presetRow, "▶ " + TranslationServer.Translate("Play"), () => PlayCurrentPreview(), "Play Animation", 10, new Vector2(0, 22));
-		AddButton(presetRow, "⏸ " + TranslationServer.Translate("Pause"), () => PauseAnimation(), "Pause Animation", 10, new Vector2(0, 22));
-		AddButton(presetRow, "⏹ " + TranslationServer.Translate("Stop"), () => StopAnimation(), "Stop Animation", 10, new Vector2(0, 22));
 
 		var animInputSection = new VBoxContainer();
 		animInputSection.Name = "AnimInputSection_VBoxContainer";

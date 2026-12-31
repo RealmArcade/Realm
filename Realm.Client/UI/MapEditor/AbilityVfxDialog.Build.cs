@@ -17,53 +17,37 @@ public partial class AbilityVfxDialog
 {
 	private void BuildControls()
 	{
-		Add3DPreviewViewport(BodyContainer, new Vector2(480, 230));
+		AssetPreviewViewport previewViewport = Add3DPreviewViewport(BodyContainer, new Vector2(480, 230), new AssetPreviewViewportConfig
+		{
+			DefaultYawDegrees = 45.0f,
+			DefaultPitchDegrees = 30.0f,
+			DefaultTargetPosition = new Vector3(0.0f, 0.5f, 0.0f),
+			FallbackDistance = 8.0f
+		});
 
 		Setup3DEnvironment();
 
-		var topControlsVBox = CreateTopControlsColumn();
-
-		var presetRow = AddCameraPresetToolbar(topControlsVBox, includeBack: false);
-
-		var spacer = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		presetRow.AddChild(spacer);
-
-		AddButton(presetRow, "🔥 " + TranslationServer.Translate("Cast Test"), () => TriggerCastTest(), "Simulate casting ability VFX & sound", 10, new Vector2(90, 22));
-
-		var playbackRow = new HBoxContainer();
-		playbackRow.Name = "PlaybackRow_HBoxContainer";
-		playbackRow.AddThemeConstantOverride("separation", 6);
-
-		AddButton(playbackRow, "▶ " + TranslationServer.Translate("Play"), () => PlayVfxAnimation(), "Play VFX", 10, new Vector2(50, 22));
-		AddButton(playbackRow, "⏸ " + TranslationServer.Translate("Pause"), () => PauseVfxAnimation(), "Pause VFX", 10, new Vector2(50, 22));
-		AddButton(playbackRow, "⏹ " + TranslationServer.Translate("Stop"), () => StopVfxAnimation(), "Stop VFX", 10, new Vector2(50, 22));
-
-		var lblSpeed = new Label();
-		lblSpeed.Name = "LblSpeed_Label";
-		lblSpeed.Text = TranslationServer.Translate("Speed:");
-		lblSpeed.AddThemeFontSizeOverride("font_size", 10);
-		lblSpeed.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
-		playbackRow.AddChild(lblSpeed);
-
-		var sldSpeed = new HSlider();
-		sldSpeed.Name = "SldSpeed_HSlider";
-		sldSpeed.MinValue = 0.25;
-		sldSpeed.MaxValue = 2.50;
-		sldSpeed.Step = 0.05;
-		sldSpeed.Value = 1.0;
-		sldSpeed.CustomMinimumSize = new Vector2(90, 0);
-		sldSpeed.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-		sldSpeed.ValueChanged += (val) =>
-		{
-			_playbackSpeed = (float)val;
-			if (_vfxInstance != null && GodotObject.IsInstanceValid(_vfxInstance))
+		previewViewport.SetPlaybackCallbacks(
+			PlayVfxAnimation,
+			PauseVfxAnimation,
+			StopVfxAnimation,
+			setSpeed: speed =>
 			{
-				_vfxInstance.SetSpeedScale(_playbackSpeed);
-			}
-		};
-		playbackRow.AddChild(sldSpeed);
+				_playbackSpeed = speed;
+				if (_vfxInstance != null && GodotObject.IsInstanceValid(_vfxInstance))
+				{
+					_vfxInstance.SetSpeedScale(_playbackSpeed);
+				}
+			},
+			initialSpeed: _playbackSpeed);
 
-		topControlsVBox.AddChild(playbackRow);
+		previewViewport.AddToolbarButton(
+			"BtnCastTest_Button",
+			$"{UnicodeIcons.FIRE} " + TranslationServer.Translate("Cast Test"),
+			TranslationServer.Translate("Simulate casting ability VFX & sound"),
+			TriggerCastTest,
+			10,
+			new Vector2(90, 22));
 
 		var scrollBody = CreateScrollBody(340);
 		var configVBox = new VBoxContainer();

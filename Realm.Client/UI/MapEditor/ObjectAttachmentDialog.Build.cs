@@ -13,11 +13,16 @@ public partial class ObjectAttachmentDialog
 {
 	private void BuildControls()
 	{
-		Add3DPreviewViewport(BodyContainer, new Vector2(530, 230));
+		Add3DPreviewViewport(BodyContainer, new Vector2(530, 230), new AssetPreviewViewportConfig
+		{
+			DefaultYawDegrees = 0.0f,
+			DefaultPitchDegrees = 11.46f,
+			DefaultTargetPosition = new Vector3(0f, 1.0f, 0f),
+			FallbackDistance = 3.5f
+		});
 
 		var topControlsVBox = CreateTopControlsColumn();
 
-		AddCameraPresetToolbar(topControlsVBox, includeBack: true);
 		BuildTopInfoRow(topControlsVBox);
 		BuildSocketRow(topControlsVBox);
 		BuildPseudoSocketAuthoringRow(topControlsVBox);

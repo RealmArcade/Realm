@@ -69,7 +69,6 @@ public partial class AiAssetWorkflowDialog
 			_genericPreviewEmpty.Visible = true;
 			_genericPreviewEmpty.Text = TranslationServer.Translate("No results yet. Generate an asset to see it here.");
 		}
-		ClearActiveCameraPreset();
 		_resultsTab = 1;
 		ApplyResultsTabSelection();
 		ApplyGenericTabSelection();

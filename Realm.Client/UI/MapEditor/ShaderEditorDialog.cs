@@ -54,6 +54,7 @@ public partial class ShaderEditorDialog : FloatingPreview3DDialogBase
 
 	private bool _isPlaying = false;
 	private bool _isPlayingForward = true;
+	private float _playbackSpeed = 1.0f;
 	private float _currentAnimTime = 0.0f;
 	private int _lastProgressHundredths = -1;
 	private Action<CustomShaderConfig>? _onSaved;
@@ -93,11 +94,25 @@ public partial class ShaderEditorDialog : FloatingPreview3DDialogBase
 		previewContainer.AddThemeStyleboxOverride("panel", UIStyle.CreateLightInnerPanel());
 		BodyContainer.AddChild(previewContainer);
 
-		Add3DPreviewViewport(previewContainer, new Vector2(0, 220));
+		AssetPreviewViewport previewViewport = Add3DPreviewViewport(previewContainer, new Vector2(0, 220));
 
 		Setup3DEnvironment();
 
-		AddCameraPresetToolbar(BodyContainer, includeBack: true, includeLightingToggle: true);
+		previewViewport.SetPlaybackCallbacks(
+			() => PlayAnimation(true),
+			() => _isPlaying = false,
+			() =>
+			{
+				_isPlaying = false;
+				_currentAnimTime = 0.0f;
+				if (_sldProgress != null) _sldProgress.SetValueNoSignal(0.0);
+				UpdateShaderParameters();
+			},
+			setSpeed: speed => _playbackSpeed = speed,
+			initialSpeed: _playbackSpeed);
+
+		previewViewport.AddToolbarButton("BtnSpawnAnim_Button", $"{UnicodeIcons.PLAY} " + TranslationServer.Translate("Spawn"), TranslationServer.Translate("Simulate Spawn animation"), () => PlayAnimation(true), 10, new Vector2(65, 22));
+		previewViewport.AddToolbarButton("BtnDeathAnim_Button", $"{UnicodeIcons.PLAY} " + TranslationServer.Translate("Death"), TranslationServer.Translate("Simulate Death animation"), () => PlayAnimation(false), 10, new Vector2(65, 22));
 
 		var modelRow = new HBoxContainer();
 		modelRow.Name = "ModelRow_HBoxContainer";
@@ -130,10 +145,6 @@ public partial class ShaderEditorDialog : FloatingPreview3DDialogBase
 		var playRow = new HBoxContainer();
 		playRow.Name = "PlayRow_HBoxContainer";
 		playRow.AddThemeConstantOverride("separation", 6);
-
-		AddButton(playRow, "▶ " + TranslationServer.Translate("Spawn"), () => PlayAnimation(true), "Simulate Spawn animation", 10, new Vector2(65, 24));
-		AddButton(playRow, "▶ " + TranslationServer.Translate("Death"), () => PlayAnimation(false), "Simulate Death animation", 10, new Vector2(65, 24));
-		AddButton(playRow, "⏸", () => _isPlaying = false, "Pause animation", 10, new Vector2(30, 24));
 
 		_chkLoop = new CheckBox();
 		_chkLoop.Name = "ChkLoop_CheckBox";
@@ -296,7 +307,7 @@ public partial class ShaderEditorDialog : FloatingPreview3DDialogBase
 
 		if (_isPlaying && Visible)
 		{
-			float speed = (float)delta;
+			float speed = (float)delta * _playbackSpeed;
 			float dur = _config.Duration > 0.05f ? _config.Duration : 1.0f;
 
 			UpdateAnimationTime(speed, dur);
@@ -457,23 +468,11 @@ public partial class ShaderEditorDialog : FloatingPreview3DDialogBase
 	{
 		_simRoot = new Node3D();
 		_simRoot.Name = "SimRoot";
-		PreviewSubViewport.AddChild(_simRoot);
+		PreviewSceneRoot.AddChild(_simRoot);
 
 		_currentModelRoot = new Node3D();
 		_currentModelRoot.Name = "ModelRoot";
 		_simRoot.AddChild(_currentModelRoot);
-
-		var floor = new MeshInstance3D();
-		floor.Name = "Floor_MeshInstance3D";
-		var planeMesh = new PlaneMesh { Size = new Vector2(10, 10) };
-		var mat = new StandardMaterial3D
-		{
-			AlbedoColor = new Color(0.12f, 0.12f, 0.14f),
-			Roughness = 0.8f
-		};
-		floor.Mesh = planeMesh;
-		floor.MaterialOverride = mat;
-		_simRoot.AddChild(floor);
 
 		UpdateCameraTransform();
 	}
@@ -486,6 +485,8 @@ public partial class ShaderEditorDialog : FloatingPreview3DDialogBase
 			_currentModelRoot.RemoveChild(child);
 			child.QueueFree();
 		}
+
+		PreviewViewport?.ClearPreviewAssetState();
 
 		if (string.IsNullOrEmpty(key)) return;
 

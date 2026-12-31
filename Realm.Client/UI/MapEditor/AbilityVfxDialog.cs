@@ -19,7 +19,6 @@ public partial class AbilityVfxDialog : FloatingPreview3DDialogBase
 	private ProceduralVfxInstance3D? _vfxInstance;
 	private MeshInstance3D _aoeRingMesh = null!;
 	private MeshInstance3D _aoeDiskMesh = null!;
-	private MeshInstance3D _groundGrid = null!;
 	private AudioStreamPlayer? _sfxPlayer;
 
 	private TextureRect _iconPreviewRect = null!;
@@ -60,35 +59,12 @@ public partial class AbilityVfxDialog : FloatingPreview3DDialogBase
 		_sfxPlayer = new AudioStreamPlayer { Name = "AbilityPreviewSfx", Bus = AudioService.PreviewBusName };
 		AddChild(_sfxPlayer);
 
-		DefaultDistance = 8.0f;
-		CameraDistance = 8.0f;
-		DefaultYaw = Mathf.DegToRad(45.0f);
-		DefaultPitch = Mathf.DegToRad(30.0f);
-		CameraYaw = Mathf.DegToRad(45.0f);
-		CameraPitch = Mathf.DegToRad(30.0f);
-		DefaultTargetPosition = new Vector3(0, 0.5f, 0);
-		TargetPosition = DefaultTargetPosition;
-
 		BuildControls();
 	}
 
 	private void Setup3DEnvironment()
 	{
 		if (PreviewSceneRoot == null) return;
-
-		_groundGrid = new MeshInstance3D();
-		_groundGrid.Name = "GroundGrid";
-		var planeMesh = new PlaneMesh { Size = new Vector2(24f, 24f), SubdivideWidth = 24, SubdivideDepth = 24 };
-		_groundGrid.Mesh = planeMesh;
-		var gridMat = new StandardMaterial3D
-		{
-			AlbedoColor = new Color(0.12f, 0.14f, 0.18f, 0.85f),
-			Roughness = 0.8f,
-			Transparency = BaseMaterial3D.TransparencyEnum.Alpha
-		};
-		_groundGrid.MaterialOverride = gridMat;
-		_groundGrid.Position = new Vector3(0, -0.01f, 0);
-		PreviewSceneRoot.AddChild(_groundGrid);
 
 		var diskMesh = new CylinderMesh
 		{

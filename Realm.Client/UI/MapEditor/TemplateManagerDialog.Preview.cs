@@ -51,8 +51,11 @@ public partial class TemplateManagerDialog
 				_currentModelRoot.RemoveChild(child);
 				child.QueueFree();
 			}
+			_currentModelRoot.Scale = Vector3.One;
+			_currentModelRoot.Position = Vector3.Zero;
 		}
 
+		_previewVfxInstance = null;
 		if (_vfxSprite != null && GodotObject.IsInstanceValid(_vfxSprite))
 		{
 			_vfxSprite.Visible = false;
@@ -64,18 +67,21 @@ public partial class TemplateManagerDialog
 			foreach (Node child in _tooltipPreviewContainer.GetChildren()) child.QueueFree();
 			_tooltipPreviewContainer.Visible = false;
 		}
+
+		PreviewViewport?.ClearPreviewAssetState();
+		PreviewViewport?.ClearPlaybackCallbacks();
 	}
 
 	private void ShowDefaultPreview()
 	{
 		_preview2DContainer.Visible = false;
 		_previewAudioContainer.Visible = false;
-		PreviewSubViewport.GetParent<Control>().Visible = true;
+		PreviewViewport.SetViewportVisible(true);
 	}
 
 	private void LoadTerrainPreview(ObjectItemInfo item)
 	{
-		PreviewSubViewport.GetParent<Control>().Visible = false;
+		PreviewViewport.SetViewportVisible(false);
 		_previewAudioContainer.Visible = false;
 		_preview2DContainer.Visible = true;
 
@@ -87,7 +93,7 @@ public partial class TemplateManagerDialog
 
 	private void LoadDecalPreview(ObjectItemInfo item)
 	{
-		PreviewSubViewport.GetParent<Control>().Visible = false;
+		PreviewViewport.SetViewportVisible(false);
 		_previewAudioContainer.Visible = false;
 		_preview2DContainer.Visible = true;
 
@@ -99,7 +105,7 @@ public partial class TemplateManagerDialog
 
 	private void LoadItemUpgradePreview(ObjectItemInfo item)
 	{
-		PreviewSubViewport.GetParent<Control>().Visible = false;
+		PreviewViewport.SetViewportVisible(false);
 		_previewAudioContainer.Visible = false;
 		_preview2DContainer.Visible = true;
 
@@ -161,7 +167,26 @@ public partial class TemplateManagerDialog
 	{
 		_preview2DContainer.Visible = false;
 		_previewAudioContainer.Visible = false;
-		PreviewSubViewport.GetParent<Control>().Visible = true;
+		PreviewViewport.SetViewportVisible(true);
+
+		PreviewViewport.SetPlaybackCallbacks(
+			() =>
+			{
+				if (_vfxSprite != null && GodotObject.IsInstanceValid(_vfxSprite)) _vfxSprite.Play("play");
+			},
+			() =>
+			{
+				if (_vfxSprite != null && GodotObject.IsInstanceValid(_vfxSprite)) _vfxSprite.Pause();
+			},
+			() =>
+			{
+				if (_vfxSprite != null && GodotObject.IsInstanceValid(_vfxSprite)) _vfxSprite.Stop();
+			},
+			setSpeed: speed =>
+			{
+				if (_vfxSprite != null && GodotObject.IsInstanceValid(_vfxSprite)) _vfxSprite.SpeedScale = speed;
+			},
+			initialSpeed: _previewPlaybackSpeed);
 
 		string wsPath = GameContext.EditorService._editingDirectory;
 
@@ -180,6 +205,7 @@ public partial class TemplateManagerDialog
 		if (frameHeight <= 0) return;
 
 		ApplySpritesheetFrames(sheetTex, columns, rows, fps, frameWidth, frameHeight);
+		CenterAndFrameNode(_vfxSprite);
 	}
 
 	private void ApplySpritesheetFrames(Texture2D sheetTex, int columns, int rows, float fps, int frameWidth, int frameHeight)
@@ -205,6 +231,7 @@ public partial class TemplateManagerDialog
 		_vfxSprite.Position = Vector3.Zero;
 		_vfxSprite.PixelSize = 2.0f / Math.Max(frameWidth, frameHeight);
 		_vfxSprite.Visible = true;
+		_vfxSprite.SpeedScale = _previewPlaybackSpeed;
 		_vfxSprite.Play("play");
 	}
 
@@ -212,7 +239,23 @@ public partial class TemplateManagerDialog
 	{
 		_preview2DContainer.Visible = false;
 		_previewAudioContainer.Visible = false;
-		PreviewSubViewport.GetParent<Control>().Visible = true;
+		PreviewViewport.SetViewportVisible(true);
+
+		PreviewViewport.SetPlaybackCallbacks(
+			() => _shaderAnimPlaying = true,
+			() => _shaderAnimPlaying = false,
+			() =>
+			{
+				_shaderAnimPlaying = false;
+				_shaderAnimTime = 0.0f;
+				_shaderAnimForward = true;
+				if (_currentModelRoot != null && GodotObject.IsInstanceValid(_currentModelRoot) && _currentShaderConfig != null)
+				{
+					SpawnDeathShaderManager.ApplyShaderPreview(_currentModelRoot, _currentShaderConfig, 0.0f);
+				}
+			},
+			setSpeed: speed => _previewPlaybackSpeed = speed,
+			initialSpeed: _previewPlaybackSpeed);
 
 		string meshKey = !string.IsNullOrEmpty(_selectedPreviewMesh) ? _selectedPreviewMesh : (_availablePreviewMeshes.Count > 0 ? _availablePreviewMeshes[0] : "");
 		Node3D? loadedNode3D = GetShaderPreviewMesh(meshKey);
@@ -226,6 +269,7 @@ public partial class TemplateManagerDialog
 			_currentShaderConfig = SpawnDeathShaderManager.GetShaderConfig(item.TemplateID);
 			_shaderAnimTime = 0.0f;
 			_shaderAnimForward = true;
+			_shaderAnimPlaying = true;
 			if (_currentShaderConfig != null)
 			{
 				SpawnDeathShaderManager.ApplyShaderPreview(loadedNode3D, _currentShaderConfig, 0.0f);
@@ -308,30 +352,52 @@ public partial class TemplateManagerDialog
 	{
 		_preview2DContainer.Visible = false;
 		_previewAudioContainer.Visible = false;
-		PreviewSubViewport.GetParent<Control>().Visible = true;
+		PreviewViewport.SetViewportVisible(true);
 
-		string wsPath = GameContext.EditorService._editingDirectory;
-		WeaponMetadata? weaponMeta = null;
-		if (GameContext.MetadataService.TryLoadMetadata(wsPath, out var meta) && meta?.Templates?.Weapons != null)
-		{
-			weaponMeta = meta.Templates.Weapons.FirstOrDefault(w => string.Equals(w.TemplateID, item.TemplateID, StringComparison.OrdinalIgnoreCase));
-		}
-
-		weaponMeta ??= new WeaponMetadata
-		{
-			TemplateID = item.TemplateID,
-			Name = item.Name,
-			ProjectileModelPath = item.ModelPath
-		};
-
-		RestartPreviewWeaponProjectile(weaponMeta);
+		PreviewViewport.SetPlaybackCallbacks(
+			() => SetTemplateProjectilePaused(false),
+			() => SetTemplateProjectilePaused(true),
+			() =>
+			{
+				RestartPreviewWeaponProjectile(GetPreviewWeaponMetadata(item));
+				SetTemplateProjectilePaused(true);
+			},
+			stepBackward: () => StepTemplateProjectile(-1f / 30f),
+			stepForward: () => StepTemplateProjectile(1f / 30f),
+			setSpeed: speed =>
+			{
+				_previewPlaybackSpeed = speed;
+				if (_previewProjectile != null && GodotObject.IsInstanceValid(_previewProjectile)) _previewProjectile.TimeScale = _previewPlaybackSpeed;
+			},
+			initialSpeed: _previewPlaybackSpeed);
+		ResetCameraDefault();
+		RestartPreviewWeaponProjectile(GetPreviewWeaponMetadata(item));
 	}
 
 	private void LoadVfxPreview(ObjectItemInfo item)
 	{
 		_preview2DContainer.Visible = false;
 		_previewAudioContainer.Visible = false;
-		PreviewSubViewport.GetParent<Control>().Visible = true;
+		PreviewViewport.SetViewportVisible(true);
+
+		PreviewViewport.SetPlaybackCallbacks(
+			() =>
+			{
+				if (_previewVfxInstance != null && GodotObject.IsInstanceValid(_previewVfxInstance)) _previewVfxInstance.Play();
+			},
+			() =>
+			{
+				if (_previewVfxInstance != null && GodotObject.IsInstanceValid(_previewVfxInstance)) _previewVfxInstance.Stop();
+			},
+			() =>
+			{
+				if (_previewVfxInstance != null && GodotObject.IsInstanceValid(_previewVfxInstance)) _previewVfxInstance.Stop();
+			},
+			setSpeed: speed =>
+			{
+				if (_previewVfxInstance != null && GodotObject.IsInstanceValid(_previewVfxInstance)) _previewVfxInstance.SetSpeedScale(speed);
+			},
+			initialSpeed: _previewPlaybackSpeed);
 
 		string wsPath = GameContext.EditorService._editingDirectory;
 		if (GameContext.MetadataService.TryLoadMetadata(wsPath, out var meta) && meta?.Templates?.Vfx != null)
@@ -342,6 +408,8 @@ public partial class TemplateManagerDialog
 				_previewVfxInstance = new ProceduralVfxInstance3D { IsPreview = true };
 				_currentModelRoot.AddChild(_previewVfxInstance);
 				_previewVfxInstance.Initialize(vfxConfig);
+				_previewVfxInstance.SetSpeedScale(_previewPlaybackSpeed);
+				CenterAndFrameNode(_previewVfxInstance);
 			}
 		}
 	}
@@ -350,7 +418,7 @@ public partial class TemplateManagerDialog
 	{
 		_preview2DContainer.Visible = false;
 		_previewAudioContainer.Visible = false;
-		PreviewSubViewport.GetParent<Control>().Visible = true;
+		PreviewViewport.SetViewportVisible(true);
 
 		Node? mesh = null;
 		try
@@ -371,11 +439,16 @@ public partial class TemplateManagerDialog
 				mesh.QueueFree();
 			}
 		}
+
+		if (mesh != null)
+		{
+			FrameCameraOnNode(_currentModelRoot);
+		}
 	}
 
 	private void LoadIconPreview(ObjectItemInfo item)
 	{
-		PreviewSubViewport.GetParent<Control>().Visible = false;
+		PreviewViewport.SetViewportVisible(false);
 		_previewAudioContainer.Visible = false;
 		_preview2DContainer.Visible = true;
 
@@ -384,26 +457,61 @@ public partial class TemplateManagerDialog
 		_lblPreview2DInfo.Text = item.Name;
 	}
 
+	private static WeaponMetadata GetPreviewWeaponMetadata(ObjectItemInfo item)
+	{
+		string wsPath = GameContext.EditorService._editingDirectory;
+		WeaponMetadata? weaponMeta = null;
+		if (GameContext.MetadataService.TryLoadMetadata(wsPath, out var meta) && meta?.Templates?.Weapons != null)
+		{
+			weaponMeta = meta.Templates.Weapons.FirstOrDefault(w => string.Equals(w.TemplateID, item.TemplateID, StringComparison.OrdinalIgnoreCase));
+		}
+
+		return weaponMeta ?? new WeaponMetadata
+		{
+			TemplateID = item.TemplateID,
+			Name = item.Name,
+			ProjectileModelPath = item.ModelPath
+		};
+	}
+
 	private void RestartPreviewWeaponProjectile(WeaponMetadata weapon)
 	{
 		ClearPreviewProjectile();
-		if (PreviewSubViewport == null) return;
+		if (PreviewSceneRoot == null) return;
 
 		_previewProjectile = new VisualProjectile3D();
 		_previewProjectile.Name = "PreviewProjectile_VisualProjectile3D";
-		PreviewSubViewport.AddChild(_previewProjectile);
+		PreviewSceneRoot.AddChild(_previewProjectile);
 
 		Vector3 startPos = new Vector3(-2.8f, 0.5f, 0f);
 		Vector3 targetPos = new Vector3(2.8f, 0.5f, 0f);
 
 		_previewProjectile.Initialize(weapon, startPos, targetPos, default, (proj) =>
 		{
-			if (Visible && PreviewSubViewport != null && _currentCategory == "weapons" && string.Equals(_currentPreviewTemplateID, weapon.TemplateID, StringComparison.OrdinalIgnoreCase))
+			if (Visible && PreviewSceneRoot != null && _currentCategory == "weapons" && string.Equals(_currentPreviewTemplateID, weapon.TemplateID, StringComparison.OrdinalIgnoreCase))
 			{
 				Callable.From(() => RestartPreviewWeaponProjectile(weapon)).CallDeferred();
 			}
 		});
 		ModelPreviewFraming.ApplyLod0Only(_previewProjectile);
+		_previewProjectile.TimeScale = _previewPlaybackSpeed;
+		_previewProjectile.IsPaused = _templateProjectilePaused;
+	}
+
+	private void SetTemplateProjectilePaused(bool paused)
+	{
+		_templateProjectilePaused = paused;
+		if (_previewProjectile != null && GodotObject.IsInstanceValid(_previewProjectile))
+		{
+			_previewProjectile.IsPaused = paused;
+		}
+	}
+
+	private void StepTemplateProjectile(float deltaSeconds)
+	{
+		SetTemplateProjectilePaused(true);
+		if (_previewProjectile == null || !GodotObject.IsInstanceValid(_previewProjectile)) return;
+		_previewProjectile.StepSimulation(deltaSeconds);
 	}
 
 	private void ClearPreviewProjectile()

@@ -607,51 +607,6 @@ public partial class FloatingDialogBase : PanelContainer
 		return btn;
 	}
 
-	public SubViewportContainer Add3DViewportContainer(
-		Control parent,
-		Vector2 minSize,
-		out SubViewport subViewport,
-		out Camera3D camera,
-		out DirectionalLight3D light)
-	{
-		var container = new SubViewportContainer();
-		container.Name = "ViewportContainer_SubViewportContainer";
-		container.CustomMinimumSize = minSize;
-		container.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-		container.Stretch = true;
-
-		subViewport = new SubViewport();
-		subViewport.Name = "SubViewport_SubViewport";
-		subViewport.Size = new Vector2I((int)minSize.X, (int)minSize.Y);
-		subViewport.TransparentBg = false;
-		subViewport.OwnWorld3D = true;
-
-		var world = new World3D();
-		var env = new Environment();
-		env.BackgroundMode = Environment.BGMode.Color;
-		env.BackgroundColor = new Color(0.11f, 0.13f, 0.17f);
-		env.AmbientLightSource = Environment.AmbientSource.Color;
-		env.AmbientLightColor = new Color(0.60f, 0.60f, 0.65f);
-		env.AmbientLightEnergy = 0.75f;
-		world.Environment = env;
-		subViewport.World3D = world;
-
-		light = new DirectionalLight3D();
-		light.Name = "Light_DirectionalLight3D";
-		light.RotationDegrees = new Vector3(-30, 30, 0);
-		light.LightEnergy = 0.75f;
-		subViewport.AddChild(light);
-
-		camera = new Camera3D();
-		camera.Name = "Camera_Camera3D";
-		camera.Position = new Vector3(0, 1.2f, 2.8f);
-		subViewport.AddChild(camera);
-
-		container.AddChild(subViewport);
-		parent.AddChild(container);
-		return container;
-	}
-
 	public VBoxContainer CreateScrollBody(int minHeight = 350)
 	{
 		var scroll = new ScrollContainer();

@@ -66,6 +66,9 @@ public partial class TemplateManagerDialog : FloatingPreview3DDialogBase
 	private CustomShaderConfig? _currentShaderConfig;
 	private float _shaderAnimTime;
 	private bool _shaderAnimForward = true;
+	private bool _shaderAnimPlaying = true;
+	private float _previewPlaybackSpeed = 1.0f;
+	private bool _templateProjectilePaused;
 
 	public TemplateManagerDialog(MapEditorHUD hud)
 		: base(hud, TranslationServer.Translate("Templates Manager"), new Vector2(720, 780))
@@ -97,15 +100,6 @@ public partial class TemplateManagerDialog : FloatingPreview3DDialogBase
 		_upgradeEditDialog.DialogClosed += ReloadCurrentPreview;
 		_audioSetDialog.DialogClosed += ReloadCurrentPreview;
 
-		DefaultDistance = 5.0f;
-		CameraDistance = 5.0f;
-		DefaultYaw = Mathf.DegToRad(45.0f);
-		DefaultPitch = Mathf.DegToRad(25.0f);
-		CameraYaw = Mathf.DegToRad(45.0f);
-		CameraPitch = Mathf.DegToRad(25.0f);
-		DefaultTargetPosition = Vector3.Zero;
-		TargetPosition = DefaultTargetPosition;
-
 		_audioPlayer = new AudioStreamPlayer { Name = "TemplatePreviewAudio", Bus = AudioService.PreviewBusName };
 		_audioPlayer.Finished += OnAudioFinished;
 		AddChild(_audioPlayer);
@@ -125,7 +119,13 @@ public partial class TemplateManagerDialog : FloatingPreview3DDialogBase
 		previewStack.AddThemeStyleboxOverride("panel", UIStyle.CreateLightInnerPanel());
 		BodyContainer.AddChild(previewStack);
 
-		Add3DPreviewViewport(previewStack, new Vector2(360, 180));
+		Add3DPreviewViewport(previewStack, new Vector2(360, 180), new AssetPreviewViewportConfig
+		{
+			DefaultYawDegrees = 45.0f,
+			DefaultPitchDegrees = 25.0f,
+			DefaultTargetPosition = Vector3.Zero,
+			FallbackDistance = 5.0f
+		});
 		Setup3DEnvironment();
 
 		_preview2DContainer = new PanelContainer();
@@ -199,8 +199,6 @@ public partial class TemplateManagerDialog : FloatingPreview3DDialogBase
 		audioVBox.AddChild(audioBtnRow);
 		_previewAudioContainer.AddChild(audioVBox);
 		previewStack.AddChild(_previewAudioContainer);
-
-		AddCameraPresetToolbar(BodyContainer, includeBack: true);
 
 		var catRow = new HBoxContainer();
 		catRow.Name = "CatRow_HBoxContainer";
@@ -321,7 +319,7 @@ public partial class TemplateManagerDialog : FloatingPreview3DDialogBase
 
 		_simRoot = new Node3D();
 		_simRoot.Name = "SimRoot_Node3D";
-		PreviewSubViewport.AddChild(_simRoot);
+		PreviewSceneRoot.AddChild(_simRoot);
 
 		_currentModelRoot = new Node3D();
 		_currentModelRoot.Name = "CurrentModelRoot_Node3D";
@@ -370,17 +368,11 @@ public partial class TemplateManagerDialog : FloatingPreview3DDialogBase
 
 		if (_currentCategory == "weapons")
 		{
-			DefaultDistance = 5.5f;
-			DefaultYaw = Mathf.DegToRad(30.0f);
-			DefaultPitch = Mathf.DegToRad(15.0f);
-			DefaultTargetPosition = new Vector3(0, 0.5f, 0);
+			PreviewViewport.SetDefaultCamera(30.0f, 15.0f, new Vector3(0, 0.5f, 0), 5.5f);
 		}
 		else
 		{
-			DefaultDistance = 5.0f;
-			DefaultYaw = Mathf.DegToRad(45.0f);
-			DefaultPitch = Mathf.DegToRad(25.0f);
-			DefaultTargetPosition = Vector3.Zero;
+			PreviewViewport.SetDefaultCamera(45.0f, 25.0f, Vector3.Zero, 5.0f);
 		}
 
 		ResetCameraDefault();
@@ -399,9 +391,9 @@ public partial class TemplateManagerDialog : FloatingPreview3DDialogBase
 	{
 		base._Process(delta);
 
-		if (Visible && (_currentCategory is "shaders" or "shader") && _currentShaderConfig != null && _currentModelRoot != null && GodotObject.IsInstanceValid(_currentModelRoot))
+		if (Visible && _shaderAnimPlaying && (_currentCategory is "shaders" or "shader") && _currentShaderConfig != null && _currentModelRoot != null && GodotObject.IsInstanceValid(_currentModelRoot))
 		{
-			float speed = (float)delta;
+			float speed = (float)delta * _previewPlaybackSpeed;
 			float dur = _currentShaderConfig.Duration > 0.05f ? _currentShaderConfig.Duration : 1.5f;
 
 			if (_shaderAnimForward)

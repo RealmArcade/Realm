@@ -14,12 +14,57 @@ public partial class WeaponVfxDialog
 {
 	private void BuildControls()
 	{
-		Add3DPreviewViewport(BodyContainer, new Vector2(460, 220));
+		AssetPreviewViewport previewViewport = Add3DPreviewViewport(BodyContainer, new Vector2(460, 220), new AssetPreviewViewportConfig
+		{
+			DefaultYawDegrees = 30.0f,
+			DefaultPitchDegrees = 15.0f,
+			DefaultTargetPosition = new Vector3(0.0f, 0.5f, 0.0f),
+			FallbackDistance = 5.5f
+		});
 
 		_sfxPlayer = new AudioStreamPlayer { Name = "WeaponPreviewSfx", Bus = AudioService.PreviewBusName };
-		PreviewSubViewport.AddChild(_sfxPlayer);
+		PreviewSceneRoot.AddChild(_sfxPlayer);
 
-		BuildTopToolbars();
+		previewViewport.SetPlaybackCallbacks(
+			() => SetPlaybackPaused(false),
+			() => SetPlaybackPaused(true),
+			() =>
+			{
+				RestartPreviewProjectile();
+				SetPlaybackPaused(true);
+			},
+			stepBackward: () => StepFrame(-1f / 30f),
+			stepForward: () => StepFrame(1f / 30f),
+			setSpeed: speed =>
+			{
+				_previewSpeed = speed;
+				if (_previewProjectile != null && GodotObject.IsInstanceValid(_previewProjectile))
+				{
+					_previewProjectile.TimeScale = _previewSpeed;
+				}
+			},
+			initialSpeed: _previewSpeed);
+
+		previewViewport.AddToolbarButton(
+			"BtnFireTest_Button",
+			$"{UnicodeIcons.PLAY} " + TranslationServer.Translate("Fire Test"),
+			TranslationServer.Translate("Restart preview projectile"),
+			RestartPreviewProjectile,
+			10,
+			new Vector2(0, 22));
+
+		previewViewport.AddToolbarButton(
+			"BtnCopyCode_Button",
+			$"{UnicodeIcons.COPY} " + TranslationServer.Translate("Copy Code"),
+			TranslationServer.Translate("Copy C# MapScript code reference to clipboard"),
+			() =>
+			{
+				string code = $"api.SpawnProjectile(\"{_weaponId}\", startPos, targetPos, {(_currentWeapon.ProjectileSpeed > 0 ? _currentWeapon.ProjectileSpeed : 25f):0.0}f);";
+				DisplayServer.ClipboardSet(code);
+				Hud?.ShowFeedback(TranslationServer.Translate("Copied script code to clipboard"));
+			},
+			10,
+			new Vector2(0, 22));
 
 		var scrollBody = (VBoxContainer)CreateScrollBody(360);
 
@@ -28,73 +73,6 @@ public partial class WeaponVfxDialog
 		BuildProjectileMovementSection(scrollBody);
 		BuildProceduralShaderSection(scrollBody);
 		BuildRibbonTrailSection(scrollBody);
-	}
-
-	private void BuildTopToolbars()
-	{
-		var topToolbar = new HBoxContainer();
-		topToolbar.Name = "TopToolbar_HBoxContainer";
-		topToolbar.AddThemeConstantOverride("separation", 4);
-
-		AddButton(topToolbar, $"{UnicodeIcons.PLAY} " + TranslationServer.Translate("Fire Test"), () => RestartPreviewProjectile(), "Restart preview projectile", 10, new Vector2(0, 22));
-		AddButton(topToolbar, $"{UnicodeIcons.COPY} " + TranslationServer.Translate("Copy Code"), () =>
-		{
-			string code = $"api.SpawnProjectile(\"{_weaponId}\", startPos, targetPos, {(_currentWeapon.ProjectileSpeed > 0 ? _currentWeapon.ProjectileSpeed : 25f):0.0}f);";
-			DisplayServer.ClipboardSet(code);
-			Hud?.ShowFeedback(TranslationServer.Translate("Copied script code to clipboard"));
-		}, "Copy C# MapScript code reference to clipboard", 10, new Vector2(0, 22));
-
-		var separator = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		topToolbar.AddChild(separator);
-
-		AddCameraPresetToolbar(topToolbar, includeBack: false);
-
-		BodyContainer.AddChild(topToolbar);
-
-		var playbackToolbar = new HBoxContainer();
-		playbackToolbar.Name = "PlaybackToolbar_HBoxContainer";
-		playbackToolbar.AddThemeConstantOverride("separation", 4);
-
-		AddButton(playbackToolbar, "▶ " + TranslationServer.Translate("Play"), () => SetPlaybackPaused(false), "Resume projectile animation", 10, new Vector2(0, 22));
-		AddButton(playbackToolbar, "⏸ " + TranslationServer.Translate("Pause"), () => SetPlaybackPaused(true), "Pause projectile animation", 10, new Vector2(0, 22));
-		AddButton(playbackToolbar, "⏮ " + TranslationServer.Translate("-1F"), () => StepFrame(-1f / 30f), "Step 1 frame backward (1/30s)", 10, new Vector2(0, 22));
-		AddButton(playbackToolbar, "⏭ " + TranslationServer.Translate("+1F"), () => StepFrame(1f / 30f), "Step 1 frame forward (1/30s)", 10, new Vector2(0, 22));
-
-		var speedLbl = new Label();
-		speedLbl.Name = "SpeedLbl_Label";
-		speedLbl.Text = TranslationServer.Translate("Speed:");
-		speedLbl.AddThemeFontSizeOverride("font_size", 10);
-		speedLbl.AddThemeColorOverride("font_color", UIStyle.ColorGoldDull);
-		playbackToolbar.AddChild(speedLbl);
-
-		var speedSlider = new HSlider();
-		speedSlider.Name = "SpeedSlider_HSlider";
-		speedSlider.MinValue = 0.1f;
-		speedSlider.MaxValue = 3.0f;
-		speedSlider.Step = 0.05f;
-		speedSlider.Value = _previewSpeed;
-		speedSlider.CustomMinimumSize = new Vector2(80, 0);
-		speedSlider.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-		playbackToolbar.AddChild(speedSlider);
-
-		var speedValLbl = new Label();
-		speedValLbl.Name = "SpeedValLbl_Label";
-		speedValLbl.Text = $"{_previewSpeed:0.00}x";
-		speedValLbl.CustomMinimumSize = new Vector2(38, 0);
-		speedValLbl.AddThemeFontSizeOverride("font_size", 10);
-		playbackToolbar.AddChild(speedValLbl);
-
-		speedSlider.ValueChanged += (double val) =>
-		{
-			_previewSpeed = (float)val;
-			speedValLbl.Text = $"{_previewSpeed:0.00}x";
-			if (_previewProjectile != null && GodotObject.IsInstanceValid(_previewProjectile))
-			{
-				_previewProjectile.TimeScale = _previewSpeed;
-			}
-		};
-
-		BodyContainer.AddChild(playbackToolbar);
 	}
 
 	private void BuildIdentitySection(VBoxContainer scrollBody)
