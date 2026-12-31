@@ -222,59 +222,63 @@ public static class TerrainHiddenDataCleaner
 						splatMap[nodeX, nodeZ] = canonical;
 						nodesReset++;
 					}
+
+					continue;
 				}
-				else
+
+				TerrainSplatWeights predominant = TerrainSplatWeights.CreateSolid(ResolvePredominantTextureIndex(splat));
+				if (!splat.Equals(predominant))
 				{
-					int resets = CleanVisibleSplatSlots(ref splat, defaultTextureIndex);
-					if (resets > 0)
-					{
-						splatMap[nodeX, nodeZ] = splat;
-						slotsReset += resets;
-					}
+					splatMap[nodeX, nodeZ] = predominant;
+					slotsReset += CountChangedSplatSlots(splat, predominant);
 				}
 			}
 		}
 	}
 
-	private static int CleanVisibleSplatSlots(ref TerrainSplatWeights splat, int defaultTextureIndex)
+	private static int ResolvePredominantTextureIndex(in TerrainSplatWeights splat)
 	{
-		bool hasAccumulatedWeight =
-			splat.Weight0 > SplatWeightVisibilityThreshold ||
-			splat.Weight1 > SplatWeightVisibilityThreshold ||
-			splat.Weight2 > SplatWeightVisibilityThreshold ||
-			splat.Weight3 > SplatWeightVisibilityThreshold;
+		int dominantSlot = 0;
+		float dominantWeight = splat.Weight0;
+		if (splat.Weight1 > dominantWeight)
+		{
+			dominantWeight = splat.Weight1;
+			dominantSlot = 1;
+		}
 
-		int resets = 0;
-		CleanSplatSlot(ref splat.Index0, ref splat.Weight0, !hasAccumulatedWeight, defaultTextureIndex, ref resets);
-		CleanSplatSlot(ref splat.Index1, ref splat.Weight1, false, defaultTextureIndex, ref resets);
-		CleanSplatSlot(ref splat.Index2, ref splat.Weight2, false, defaultTextureIndex, ref resets);
-		CleanSplatSlot(ref splat.Index3, ref splat.Weight3, false, defaultTextureIndex, ref resets);
-		return resets;
+		if (splat.Weight2 > dominantWeight)
+		{
+			dominantWeight = splat.Weight2;
+			dominantSlot = 2;
+		}
+
+		if (splat.Weight3 > dominantWeight)
+		{
+			dominantWeight = splat.Weight3;
+			dominantSlot = 3;
+		}
+
+		if (!(dominantWeight > SplatWeightVisibilityThreshold))
+		{
+			return splat.Index0;
+		}
+
+		return dominantSlot switch
+		{
+			1 => splat.Index1,
+			2 => splat.Index2,
+			3 => splat.Index3,
+			_ => splat.Index0
+		};
 	}
 
-	private static void CleanSplatSlot(ref int index, ref float weight, bool protectIndex, int defaultTextureIndex, ref int resets)
+	private static int CountChangedSplatSlots(in TerrainSplatWeights before, in TerrainSplatWeights after)
 	{
-		if (weight != 0f)
-		{
-			return;
-		}
-
-		bool changed = false;
-		if (!protectIndex && index != defaultTextureIndex)
-		{
-			index = defaultTextureIndex;
-			changed = true;
-		}
-
-		if (BitConverter.SingleToInt32Bits(weight) != 0)
-		{
-			weight = 0f;
-			changed = true;
-		}
-
-		if (changed)
-		{
-			resets++;
-		}
+		int changed = 0;
+		if (before.Index0 != after.Index0 || !before.Weight0.Equals(after.Weight0)) changed++;
+		if (before.Index1 != after.Index1 || !before.Weight1.Equals(after.Weight1)) changed++;
+		if (before.Index2 != after.Index2 || !before.Weight2.Equals(after.Weight2)) changed++;
+		if (before.Index3 != after.Index3 || !before.Weight3.Equals(after.Weight3)) changed++;
+		return changed;
 	}
 }

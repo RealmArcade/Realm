@@ -27,8 +27,10 @@ public partial class ReplayInspectionHarness : Node
 {
 	private partial class InputObserver : Node
 	{
-		public readonly List<ObservedEvent> Events = new();
+		public List<ObservedEvent> Events = new();
 		public bool Observing;
+		public InputObserver? RootObserver;
+		public Window? SourceWindow;
 
 		public override void _Ready()
 		{
@@ -37,16 +39,18 @@ public partial class ReplayInspectionHarness : Node
 
 		public override void _Input(InputEvent @event)
 		{
-			if (!Observing) return;
-			TerrainTutorialInputEvent? input = SerializeInputEvent(@event);
+			if (!(RootObserver?.Observing ?? Observing)) return;
+			TerrainTutorialInputEvent? input = SerializeInputEvent(@event, SourceWindow);
 			if (input == null) return;
 			GameHost? host = GameContext.Host;
+			TerrainTutorialToolConfig config = host != null ? CaptureConfig(host) : new TerrainTutorialToolConfig();
 			Events.Add(new ObservedEvent
 			{
 				Input = input,
 				Tool = host?.ActiveEditorTool.ToString() ?? string.Empty,
-				Hash = host != null ? CaptureConfig(host).ComputeHash() : string.Empty,
-				FullConfig = DescribeConfigValues(CaptureConfig(host)),
+				Hash = host != null ? config.ComputeHash() : string.Empty,
+				FullConfig = DescribeConfigValues(config),
+				Config = config,
 				ExtendedState = CaptureExtendedState(),
 				WallTime = Time.GetTicksMsec() / 1000.0
 			});
@@ -59,6 +63,7 @@ public partial class ReplayInspectionHarness : Node
 		public string Tool = string.Empty;
 		public string Hash = string.Empty;
 		public string FullConfig = string.Empty;
+		public TerrainTutorialToolConfig Config = new();
 		public string ExtendedState = string.Empty;
 		public double WallTime;
 	}
@@ -76,7 +81,13 @@ public partial class ReplayInspectionHarness : Node
 		public string PlaybackPath = string.Empty;
 		public string OriginalTool = string.Empty;
 		public string OriginalHash = string.Empty;
+		public string OriginalConfig = string.Empty;
+		public string OriginalCamera = string.Empty;
+		public string OriginalDigest = string.Empty;
 		public string PlaybackToolAtCapture = string.Empty;
+		public string PlaybackConfig = string.Empty;
+		public string PlaybackCamera = string.Empty;
+		public string PlaybackDigest = string.Empty;
 		public double PlaybackElapsedAtCapture;
 		public int PlaybackEventIndexAtCapture;
 		public bool PlaybackFinishedOverlay;
@@ -197,6 +208,10 @@ public partial class ReplayInspectionHarness : Node
 	private string _afterReplayListing = string.Empty;
 	private Random _random = new(20261228);
 	private InputObserver _observer = null!;
+	private readonly List<InputObserver> _windowObservers = new();
+	private SceneTree? _observerTree;
+	private string _originalFinalConfigState = string.Empty;
+	private DigestSnapshot? _originalFinalDigest;
 	private MapEditorHUD _hud = null!;
 	private GameHost _host = null!;
 	private ScrollContainer? _rightScroll;
@@ -296,6 +311,7 @@ public partial class ReplayInspectionHarness : Node
 	private static void SeedTestTemplates(string workMap)
 	{
 		MapMetadata metadata = MapFileService.LoadMetadata(workMap);
+		metadata.MapProperties.GrassVisibilityRange = 1f;
 		metadata.AddOrUpdateVfx(new VfxAttachmentConfig
 		{
 			VfxId = "vfx/arcane_surge",
@@ -355,8 +371,7 @@ public partial class ReplayInspectionHarness : Node
 		_expectedEditorState = CaptureExpectedEditorState();
 		_expectedCameraState = CaptureExpectedCameraState();
 		_observationSetup();
-		_observer = new InputObserver { Name = "ReplayTestInputObserver" };
-		GetTree().Root.AddChild(_observer);
+		AttachObservers();
 		await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 		_observer.Observing = true;
 		_recordingStartWall = Time.GetTicksMsec() / 1000.0;
@@ -374,6 +389,81 @@ public partial class ReplayInspectionHarness : Node
 
 	private void _observationSetup()
 	{
+	}
+
+	private void AttachObservers()
+	{
+		DetachObservers();
+		SceneTree tree = GetTree();
+		_observerTree = tree;
+		_observer = new InputObserver
+		{
+			Name = "ReplayTestInputObserver",
+			Events = new List<ObservedEvent>()
+		};
+		tree.Root.AddChild(_observer);
+		AttachObserversToWindows(tree.Root);
+		tree.NodeAdded += OnObserverTreeNodeAdded;
+	}
+
+	private void AttachObserversToWindows(Node node)
+	{
+		if (node != _observerTree?.Root && node is Window window)
+		{
+			AddWindowObserver(window);
+		}
+
+		foreach (Node child in node.GetChildren(true))
+		{
+			AttachObserversToWindows(child);
+		}
+	}
+
+	private void OnObserverTreeNodeAdded(Node node)
+	{
+		if (node is not Window window || window == _observerTree?.Root)
+		{
+			return;
+		}
+
+		AddWindowObserver(window);
+	}
+
+	private void AddWindowObserver(Window window)
+	{
+		InputObserver observer = new()
+		{
+			Name = "ReplayTestWindowInputObserver",
+			Events = _observer.Events,
+			RootObserver = _observer,
+			SourceWindow = window
+		};
+		window.AddChild(observer);
+		_windowObservers.Add(observer);
+	}
+
+	private void DetachObservers()
+	{
+		if (_observerTree != null)
+		{
+			_observerTree.NodeAdded -= OnObserverTreeNodeAdded;
+			_observerTree = null;
+		}
+
+		foreach (InputObserver observer in _windowObservers)
+		{
+			if (!GodotObject.IsInstanceValid(observer)) continue;
+			observer.GetParent()?.RemoveChild(observer);
+			observer.QueueFree();
+		}
+
+		_windowObservers.Clear();
+		if (_observer != null && GodotObject.IsInstanceValid(_observer))
+		{
+			_observer.Observing = false;
+			_observer.GetParent()?.RemoveChild(_observer);
+			_observer.QueueFree();
+		}
 	}
 
 	private async Task RunOperationsAsync()
@@ -844,11 +934,12 @@ public partial class ReplayInspectionHarness : Node
 			Vector2 screen = camera.UnprojectPosition(candidate.GlobalPosition);
 			if (screen.X < 360f || screen.X > 1540f || screen.Y < 120f || screen.Y > 980f) continue;
 			attempts++;
+			string candidateName = candidate.Name.ToString();
 			int totalBefore = _host.AllUnits.Count + _host.AllProps.Count + _host.AllDecals.Count + _host.AllVfx.Count + _host.AllLootItems.Count;
 			await TerrainClickAsync(screen, 3);
 			await WaitSecondsAsync(0.1);
 			int totalAfter = _host.AllUnits.Count + _host.AllProps.Count + _host.AllDecals.Count + _host.AllVfx.Count + _host.AllLootItems.Count;
-			op.Notes.Add($"delete_attempt {attempts} at {screen} target={candidate.Name} total {totalBefore}->{totalAfter}");
+			op.Notes.Add($"delete_attempt {attempts} at {screen} target={candidateName} total {totalBefore}->{totalAfter}");
 			if (totalAfter < totalBefore)
 			{
 				deletedTotal = totalBefore - totalAfter;
@@ -1079,8 +1170,27 @@ public partial class ReplayInspectionHarness : Node
 			await ClickRandomSwatchAsync();
 			bool desiredGround = _random.Next(2) == 0;
 			bool desiredCliff = _random.Next(2) == 0;
-			await SetCheckBoxExactAsync("ChkApplyGroundTexture", desiredGround);
-			await SetCheckBoxExactAsync("ChkApplyCliffTexture", desiredCliff);
+			if (!desiredGround && !desiredCliff)
+			{
+				if (_random.Next(2) == 0)
+				{
+					desiredGround = true;
+					await SetCheckBoxExactAsync("ChkApplyGroundTexture", true);
+				}
+				else
+				{
+					desiredCliff = true;
+					await SetCheckBoxExactAsync("ChkApplyCliffTexture", true);
+				}
+
+				RecordSetting("PaintChannel", $"forced non-empty ground={desiredGround} cliff={desiredCliff}");
+			}
+			else
+			{
+				await SetCheckBoxExactAsync("ChkApplyGroundTexture", desiredGround);
+				await SetCheckBoxExactAsync("ChkApplyCliffTexture", desiredCliff);
+			}
+
 			RecordSetting("ChkApplyGroundTexture", $"desired={desiredGround}");
 			RecordSetting("ChkApplyCliffTexture", $"desired={desiredCliff}");
 		}
@@ -1516,7 +1626,10 @@ public partial class ReplayInspectionHarness : Node
 			Kind = kind,
 			OperationIndex = op.Index,
 			BoundaryIndex = boundary,
-			OriginalPath = path
+			OriginalPath = path,
+			OriginalConfig = DescribeCurrentState(),
+			OriginalCamera = DescribeCameraState(),
+			OriginalDigest = ComputeDigest().ToSummary()
 		};
 		if (boundary > 0)
 		{
@@ -1963,10 +2076,23 @@ public partial class ReplayInspectionHarness : Node
 		_featurePoints.Add(point);
 	}
 
+	private string DescribeCameraState()
+	{
+		CameraControl? camera = _host.MainCamera;
+		if (camera == null)
+		{
+			return "null";
+		}
+
+		Vector3 position = camera.Position;
+		Vector3 rotation = camera.RotationDegrees;
+		return $"pos=({position.X:F4},{position.Y:F4},{position.Z:F4}) rot=({rotation.X:F4},{rotation.Y:F4},{rotation.Z:F4}) targetHeight={camera.TargetHeight:F4} currentHeight={camera.CurrentHeight:F4} pointer={EditorPointer.Position} mouse={_host.GetViewport().GetMousePosition()}";
+	}
+
 	private string DescribeCurrentState()
 	{
 		TerrainTutorialToolConfig config = CaptureConfig(_host);
-		return $"tool={config.Tool} radius={config.BrushRadius:F2} strength={config.BrushStrength:F2} block={config.BlockMode}:{config.BlockLevelHeight:F2} exact={config.ExactHeight:F2} square={config.Square} swatchG={config.GroundSwatchIndex} swatchC={config.CliffSwatchIndex} water={config.WaterProfileIndex}:{config.WaterHeight:F2} channel={config.PaintChannel} prop={config.PropTemplate} rot={config.PropRotation:F1} scale={config.PropScale:F2} hash={config.ComputeHash()} | {CaptureExtendedState()}";
+		return $"tool={config.Tool} radius={config.BrushRadius:F2} strength={config.BrushStrength:F2} block={config.BlockMode}:{config.BlockLevelHeight:F2} exact={config.ExactHeight:F2} heightFillRaises={config.HeightFillRaises} square={config.Square} swatchG={config.GroundSwatchIndex} swatchC={config.CliffSwatchIndex} water={config.WaterProfileIndex}:{config.WaterHeight:F2} channel={config.PaintChannel} prop={config.PropTemplate} rot={config.PropRotation:F1} scale={config.PropScale:F2} hash={config.ComputeHash()} | {CaptureExtendedState()}";
 	}
 
 	private static TerrainTutorialToolConfig CaptureConfig(GameHost host)
@@ -1982,7 +2108,9 @@ public partial class ReplayInspectionHarness : Node
 		return new TerrainTutorialToolConfig
 		{
 			Tool = host.ActiveEditorTool.ToString(),
+			MirrorMode = host.EditorMirrorMode.ToString(),
 			BlockMode = host.EditorBlockMode,
+			HeightFillRaises = tools?.HeightFillRaises ?? true,
 			BlockLevelHeight = host.EditorBlockLevelHeight,
 			ExactHeight = host.EditorExactHeight,
 			BrushRadius = host.EditorBrushRadius,
@@ -1992,16 +2120,36 @@ public partial class ReplayInspectionHarness : Node
 			CliffSwatchIndex = tools?.CliffPaintTextureIndex ?? 0,
 			WaterProfileIndex = host.ActiveWaterProfileIndex,
 			WaterHeight = tools?.WaterHeight ?? 0.9f,
+			WaterRemove = tools?.IsWaterRemove ?? false,
+			WaterMode = host.EditorWaterMode.ToString(),
 			PaintChannel = paintChannel,
 			PropTemplate = host.ActivePlaceId ?? string.Empty,
 			PropRotation = tools?.PlacementRotation ?? 0f,
-			PropScale = host.EditorPlacementScale
+			PropScale = host.EditorPlacementScale,
+			PlaceUnitPlayerIndex = tools?.PlaceUnitPlayerIndex ?? 0,
+			ClumpMode = host.EditorClumpMode,
+			ClumpCount = host.EditorClumpCount,
+			ClumpScale = host.EditorClumpScale,
+			RandomRotation = tools?.RandomRotation ?? false,
+			RandomScale = tools?.RandomScale ?? false,
+			SnapToGrid = host.EditorSnapToGrid,
+			EyedropperMode = GameContext.MapEditorHud?.GetEyedropperMode() ?? "all",
+			PathingMask = GameContext.MapEditorHud?.GetSelectedPathingMask() ?? 1,
+			PathingAdd = GameContext.MapEditorHud?.IsPathingAddMode() ?? true,
+			PasteHeights = tools?.PasteHeights ?? true,
+			PasteWater = tools?.PasteWater ?? true,
+			PasteTextures = tools?.PasteTextures ?? true,
+			PasteEntities = tools?.PasteEntities ?? true,
+			PastePathing = host.PasteOptionPathing,
+			PasteRotation = tools?.PasteRotation ?? 0f,
+			PasteReflection = tools?.PasteReflectionMode.ToString() ?? "None",
+			PasteAnchorIndex = GameContext.EditorService?.Clipboard.PasteAnchorIndex ?? 0
 		};
 	}
 
 	private static string DescribeConfigValues(TerrainTutorialToolConfig config)
 	{
-		return $"tool={config.Tool};radius={config.BrushRadius:F3};strength={config.BrushStrength:F3};block={config.BlockMode};blockLevel={config.BlockLevelHeight:F3};exact={config.ExactHeight:F3};square={config.Square};g={config.GroundSwatchIndex};c={config.CliffSwatchIndex};waterP={config.WaterProfileIndex};waterH={config.WaterHeight:F3};channel={config.PaintChannel};prop={config.PropTemplate};rot={config.PropRotation:F2};scale={config.PropScale:F2}";
+		return $"tool={config.Tool};mirror={config.MirrorMode};radius={config.BrushRadius:F3};strength={config.BrushStrength:F3};block={config.BlockMode};blockLevel={config.BlockLevelHeight:F3};exact={config.ExactHeight:F3};heightFillRaises={config.HeightFillRaises};square={config.Square};g={config.GroundSwatchIndex};c={config.CliffSwatchIndex};waterP={config.WaterProfileIndex};waterH={config.WaterHeight:F3};waterRemove={config.WaterRemove};waterMode={config.WaterMode};channel={config.PaintChannel};prop={config.PropTemplate};rot={config.PropRotation:F2};scale={config.PropScale:F2};player={config.PlaceUnitPlayerIndex};clump={config.ClumpMode}:{config.ClumpCount:F2}:{config.ClumpScale:F2};randRot={config.RandomRotation};randScale={config.RandomScale};snap={config.SnapToGrid};eye={config.EyedropperMode};pathMask={config.PathingMask};pathAdd={config.PathingAdd};pasteH={config.PasteHeights};pasteW={config.PasteWater};pasteT={config.PasteTextures};pasteE={config.PasteEntities};pasteP={config.PastePathing};pasteRot={config.PasteRotation:F2};reflection={config.PasteReflection};anchor={config.PasteAnchorIndex}";
 	}
 
 	private static string CaptureExtendedState()
@@ -2036,7 +2184,8 @@ public partial class ReplayInspectionHarness : Node
 			PropRotation = config.PropRotation,
 			PropScale = config.PropScale,
 			MouseMode = (int)Input.MouseMode,
-			ToolConfigHash = config.ComputeHash()
+			ToolConfigHash = config.ComputeHash(),
+			Config = config
 		};
 	}
 
@@ -2067,18 +2216,24 @@ public partial class ReplayInspectionHarness : Node
 		return state;
 	}
 
-	private static TerrainTutorialInputEvent? SerializeInputEvent(InputEvent @event)
+	private static TerrainTutorialInputEvent? SerializeInputEvent(InputEvent @event, Window? sourceWindow)
 	{
+		Vector2 windowOffset = Vector2.Zero;
+		if (sourceWindow != null && sourceWindow.GetTree()?.Root != sourceWindow)
+		{
+			windowOffset = new Vector2(sourceWindow.Position.X, sourceWindow.Position.Y);
+		}
+
 		switch (@event)
 		{
 			case InputEventMouseMotion mouseMotion:
 				return new TerrainTutorialInputEvent
 				{
 					Kind = "mouse_motion",
-					PositionX = mouseMotion.Position.X,
-					PositionY = mouseMotion.Position.Y,
-					GlobalPositionX = mouseMotion.GlobalPosition.X,
-					GlobalPositionY = mouseMotion.GlobalPosition.Y,
+					PositionX = mouseMotion.Position.X + windowOffset.X,
+					PositionY = mouseMotion.Position.Y + windowOffset.Y,
+					GlobalPositionX = mouseMotion.GlobalPosition.X + windowOffset.X,
+					GlobalPositionY = mouseMotion.GlobalPosition.Y + windowOffset.Y,
 					RelativeX = mouseMotion.Relative.X,
 					RelativeY = mouseMotion.Relative.Y,
 					ButtonMask = (int)mouseMotion.ButtonMask,
@@ -2092,10 +2247,10 @@ public partial class ReplayInspectionHarness : Node
 				return new TerrainTutorialInputEvent
 				{
 					Kind = "mouse_button",
-					PositionX = mouseButton.Position.X,
-					PositionY = mouseButton.Position.Y,
-					GlobalPositionX = mouseButton.GlobalPosition.X,
-					GlobalPositionY = mouseButton.GlobalPosition.Y,
+					PositionX = mouseButton.Position.X + windowOffset.X,
+					PositionY = mouseButton.Position.Y + windowOffset.Y,
+					GlobalPositionX = mouseButton.GlobalPosition.X + windowOffset.X,
+					GlobalPositionY = mouseButton.GlobalPosition.Y + windowOffset.Y,
 					ButtonIndex = (int)mouseButton.ButtonIndex,
 					ButtonMask = (int)mouseButton.ButtonMask,
 					Pressed = mouseButton.Pressed,
@@ -2133,6 +2288,11 @@ public partial class ReplayInspectionHarness : Node
 		AddLine($"=== STOP RECORDING observerEvents={_observer.Events.Count} ===");
 		string expectedPath = _replayPath;
 		GameContext.MapEditorReplayService.StopRecording();
+		DetachObservers();
+		_originalFinalDigest = ComputeDigest();
+		_originalFinalConfigState = DescribeCurrentState();
+		AddLine($"FINAL_ORIGINAL_DIGEST {_originalFinalDigest.ToSummary()}");
+		AddLine($"FINAL_ORIGINAL_CONFIG {_originalFinalConfigState}");
 		if (!File.Exists(expectedPath))
 		{
 			throw new InvalidOperationException($"Replay file '{expectedPath}' was not written.");
@@ -2200,6 +2360,8 @@ public partial class ReplayInspectionHarness : Node
 			Check("editorState.propScale", Near(actual.PropScale, expected.PropScale), $"{actual.PropScale} vs {expected.PropScale}");
 			Check("editorState.mouseMode", actual.MouseMode == expected.MouseMode, $"{actual.MouseMode} vs {expected.MouseMode}");
 			Check("editorState.toolConfigHash", actual.ToolConfigHash == expected.ToolConfigHash, $"{actual.ToolConfigHash} vs {expected.ToolConfigHash}");
+			Check("editorState.config.values", DescribeConfigValues(actual.Config) == DescribeConfigValues(expected.Config), $"{DescribeConfigValues(actual.Config)} vs {DescribeConfigValues(expected.Config)}");
+			Check("editorState.config.hashMatchesValues", actual.Config.ComputeHash() == actual.ToolConfigHash, $"{actual.Config.ComputeHash()} vs {actual.ToolConfigHash}");
 		}
 
 		TerrainTutorialCameraState? actualCamera = _replay.Camera;
@@ -2248,6 +2410,26 @@ public partial class ReplayInspectionHarness : Node
 			{
 				hashMismatches++;
 				issues.Add($"hash '{replayEvent.ToolConfigHash}' != '{observed.Hash}'");
+			}
+
+			string replayConfigValues = DescribeConfigValues(replayEvent.Config);
+			if (replayConfigValues != observed.FullConfig)
+			{
+				hashMismatches++;
+				issues.Add($"eventConfig '{replayConfigValues}' != '{observed.FullConfig}'");
+			}
+
+			if (replayEvent.Config.ComputeHash() != replayEvent.ToolConfigHash)
+			{
+				hashMismatches++;
+				issues.Add($"eventStoredHash '{replayEvent.ToolConfigHash}' != '{replayEvent.Config.ComputeHash()}'");
+			}
+
+			List<string> historyConfigIssues = CompareEventHistoryFields(replayEvent, observed.Config);
+			if (historyConfigIssues.Count > 0)
+			{
+				fieldMismatches++;
+				issues.AddRange(historyConfigIssues);
 			}
 
 			if (replayEvent.Input == null)
@@ -2320,6 +2502,12 @@ public partial class ReplayInspectionHarness : Node
 		Check("events.configHashMatchesHostState", hashMismatches == 0, $"mismatches={hashMismatches}");
 		Check("events.inputFieldsMatchCapturedInput", fieldMismatches == 0, $"mismatches={fieldMismatches}");
 		Check("events.timingMatchesExpectedGaps", timingIssues == 0, $"issues={timingIssues} maxDelta={maxTimingDelta:F4}s");
+		int popupDownPresses = _replay.Events.Count(e => e.Input != null && e.Input.Kind == "key" && e.Input.Pressed && e.Input.Keycode == (long)Key.Down);
+		int leftPresses = _replay.Events.Count(e => e.Input != null && e.Input.Kind == "mouse_button" && e.Input.ButtonIndex == (int)MouseButton.Left && e.Input.Pressed);
+		int leftReleases = _replay.Events.Count(e => e.Input != null && e.Input.Kind == "mouse_button" && e.Input.ButtonIndex == (int)MouseButton.Left && !e.Input.Pressed);
+		AddLine($"VERIFY popupControls popupDownPresses={popupDownPresses} leftPresses={leftPresses} leftReleases={leftReleases}");
+		Check("events.popupKeyNavigationRecorded", popupDownPresses > 0, $"popupDownPresses={popupDownPresses}");
+		Check("events.mousePressReleaseBalanced", leftPresses == leftReleases, $"leftPresses={leftPresses} leftReleases={leftReleases}");
 		Check("events.noFieldMismatch", mismatches == 0, $"mismatches={mismatches}");
 		if (mismatches > 0)
 		{
@@ -2361,6 +2549,41 @@ public partial class ReplayInspectionHarness : Node
 				phase.BoundaryTime = 0.0;
 			}
 		}
+	}
+
+	private static List<string> CompareEventHistoryFields(TerrainTutorialEvent replayEvent, TerrainTutorialToolConfig config)
+	{
+		List<string> issues = new();
+		if (replayEvent.Tool != config.Tool) issues.Add($"history.Tool {replayEvent.Tool} != {config.Tool}");
+		if (replayEvent.BrushRadius != config.BrushRadius) issues.Add($"history.BrushRadius {replayEvent.BrushRadius} != {config.BrushRadius}");
+		if (replayEvent.BrushStrength != config.BrushStrength) issues.Add($"history.BrushStrength {replayEvent.BrushStrength} != {config.BrushStrength}");
+		if (replayEvent.Square != config.Square) issues.Add($"history.Square {replayEvent.Square} != {config.Square}");
+		if (replayEvent.BlockMode != config.BlockMode) issues.Add($"history.BlockMode {replayEvent.BlockMode} != {config.BlockMode}");
+		if (replayEvent.HeightFillRaises != config.HeightFillRaises) issues.Add($"history.HeightFillRaises {replayEvent.HeightFillRaises} != {config.HeightFillRaises}");
+		if (replayEvent.BlockLevelHeight != config.BlockLevelHeight) issues.Add($"history.BlockLevelHeight {replayEvent.BlockLevelHeight} != {config.BlockLevelHeight}");
+		if (replayEvent.ExactHeight != config.ExactHeight) issues.Add($"history.ExactHeight {replayEvent.ExactHeight} != {config.ExactHeight}");
+		if (replayEvent.GroundSwatchIndex != config.GroundSwatchIndex) issues.Add($"history.GroundSwatchIndex {replayEvent.GroundSwatchIndex} != {config.GroundSwatchIndex}");
+		if (replayEvent.CliffSwatchIndex != config.CliffSwatchIndex) issues.Add($"history.CliffSwatchIndex {replayEvent.CliffSwatchIndex} != {config.CliffSwatchIndex}");
+		if (replayEvent.WaterProfileIndex != config.WaterProfileIndex) issues.Add($"history.WaterProfileIndex {replayEvent.WaterProfileIndex} != {config.WaterProfileIndex}");
+		if (replayEvent.WaterHeight != config.WaterHeight) issues.Add($"history.WaterHeight {replayEvent.WaterHeight} != {config.WaterHeight}");
+		if (replayEvent.PaintChannel != config.PaintChannel) issues.Add($"history.PaintChannel {replayEvent.PaintChannel} != {config.PaintChannel}");
+		if (replayEvent.PropTemplate != config.PropTemplate) issues.Add($"history.PropTemplate {replayEvent.PropTemplate} != {config.PropTemplate}");
+		if (replayEvent.PropRotation != config.PropRotation) issues.Add($"history.PropRotation {replayEvent.PropRotation} != {config.PropRotation}");
+		if (replayEvent.PropScale != config.PropScale) issues.Add($"history.PropScale {replayEvent.PropScale} != {config.PropScale}");
+		if (replayEvent.PathingMask != config.PathingMask) issues.Add($"history.PathingMask {replayEvent.PathingMask} != {config.PathingMask}");
+		if (replayEvent.PathingAdd != config.PathingAdd) issues.Add($"history.PathingAdd {replayEvent.PathingAdd} != {config.PathingAdd}");
+		string layers = string.Join(",", new[]
+		{
+			config.PasteHeights ? "Heights" : null,
+			config.PasteTextures ? "Textures" : null,
+			config.PasteWater ? "Water" : null,
+			config.PastePathing ? "Pathing" : null,
+			config.PasteEntities ? "Entities" : null
+		}.Where(value => value != null));
+		if (replayEvent.PasteLayers != layers) issues.Add($"history.PasteLayers '{replayEvent.PasteLayers}' != '{layers}'");
+		if (replayEvent.PasteRotation != config.PasteRotation) issues.Add($"history.PasteRotation {replayEvent.PasteRotation} != {config.PasteRotation}");
+		if (replayEvent.PasteReflection != config.PasteReflection) issues.Add($"history.PasteReflection {replayEvent.PasteReflection} != {config.PasteReflection}");
+		return issues;
 	}
 
 	private static List<string> CompareInputFields(TerrainTutorialInputEvent expected, TerrainTutorialInputEvent actual)
@@ -2575,10 +2798,22 @@ public partial class ReplayInspectionHarness : Node
 			phase.PlaybackEventIndexAtCapture = capturedIndex;
 			phase.PlaybackFinishedOverlay = finishedAtCapture;
 			phase.PlaybackToolAtCapture = _host.ActiveEditorTool.ToString();
+			phase.PlaybackConfig = DescribeCurrentState();
+			phase.PlaybackCamera = DescribeCameraState();
+			phase.PlaybackDigest = ComputeDigest().ToSummary();
 			phase.PlaybackPath = Path.Combine(_outputDirectory, "playback", phase.Name + ".png");
 			SaveScreenshot(phase.PlaybackPath);
 			phase.PlaybackCaptured = true;
 			AddLine($"PLAYBACK_SHOT {phase.Name} boundaryIndex={phase.BoundaryIndex} boundaryTime={phase.BoundaryTime:F3} target={targetTime:F3} elapsed={capturedElapsed:F3} eventIndex={capturedIndex} finishedOverlay={finishedAtCapture} tool={phase.PlaybackToolAtCapture}");
+			AddLine($"PLAYBACK_CAMERA {phase.Name} orig={phase.OriginalCamera} play={phase.PlaybackCamera}");
+			if (phase.PlaybackDigest != phase.OriginalDigest)
+			{
+				AddLine($"PLAYBACK_DIGEST_DIFF {phase.Name} orig={phase.OriginalDigest} play={phase.PlaybackDigest}");
+			}
+			if (phase.PlaybackConfig != phase.OriginalConfig)
+			{
+				AddLine($"PLAYBACK_CONFIG_DIFF {phase.Name} orig={phase.OriginalConfig} play={phase.PlaybackConfig}");
+			}
 		}
 
 		bool finished = await WaitUntilAsync(() => FindNamedDescendant<Control>(playback, "MapEditorReplayReturnPanel") != null, 20.0);
@@ -2587,6 +2822,12 @@ public partial class ReplayInspectionHarness : Node
 		Check("playback.finishedLabel.text", finishedLabel != null && finishedLabel.Text.Contains("finished", StringComparison.OrdinalIgnoreCase), finishedLabel?.Text ?? "null");
 		Check("playback.eventIndexAtEnd", GetPlaybackInt(_playbackEventIndexField) == _replay.Events.Count, $"{GetPlaybackInt(_playbackEventIndexField)}/{_replay.Events.Count}");
 		Check("playback.playingFalseAtEnd", !GetPlaybackBool(_playbackPlayingField), $"{GetPlaybackBool(_playbackPlayingField)}");
+		DigestSnapshot playbackFinalDigest = ComputeDigest();
+		string playbackFinalConfigState = DescribeCurrentState();
+		AddLine($"FINAL_PLAYBACK_DIGEST {playbackFinalDigest.ToSummary()}");
+		AddLine($"FINAL_PLAYBACK_CONFIG {playbackFinalConfigState}");
+		Check("playback.finalMapDigestMatchesOriginal", playbackFinalDigest.ToSummary() == _originalFinalDigest?.ToSummary(), $"playback={playbackFinalDigest.ToSummary()} original={_originalFinalDigest?.ToSummary()}");
+		Check("playback.finalConfigMatchesOriginal", playbackFinalConfigState == _originalFinalConfigState, $"playback={playbackFinalConfigState} original={_originalFinalConfigState}");
 		SaveScreenshot(Path.Combine(_outputDirectory, "playback_finished_full.png"));
 		Control? returnPanel = FindNamedDescendant<Control>(playback, "MapEditorReplayReturnPanel");
 		if (returnPanel != null)
@@ -2946,6 +3187,21 @@ public partial class ReplayInspectionHarness : Node
 		foreach (string file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
 		{
 			string relative = Path.GetRelativePath(directory, file).Replace('\\', '/');
+			string[] segments = relative.Split('/');
+			bool ignored = Path.GetFileName(file).EndsWith(".tmp", StringComparison.OrdinalIgnoreCase);
+			if (segments.Length > 1)
+			{
+				foreach (string segment in segments[..^1])
+				{
+					if (segment is ".git" or ".godot" or ".vscode" or "obj" || segment.StartsWith(".build-", StringComparison.OrdinalIgnoreCase))
+					{
+						ignored = true;
+						break;
+					}
+				}
+			}
+
+			if (ignored) continue;
 			FileInfo info = new(file);
 			entries.Add($"{relative}:{info.Length}:{File.GetLastWriteTimeUtc(file).Ticks}");
 		}

@@ -86,6 +86,15 @@ public partial class TerrainTutorialReplay : Node
 	private float _cameraZoomTargetHeight;
 	private float _cameraZoomElapsed;
 	private float _cameraZoomDuration;
+	private bool _cameraRotationAnimating;
+	private float _cameraRotationStartYaw;
+	private float _cameraRotationTargetYaw;
+	private float _cameraRotationElapsed;
+	private float _cameraRotationDuration;
+	private float _cameraRotationRadius;
+	private float _cameraRotationStartAzimuth;
+	private float _cameraRotationTargetAzimuth;
+	private Vector3 _cameraRotationPivot;
 	private CameraPanPhase _cameraPanPhase;
 	private float _labelRemaining;
 	private float _lastProcessDelta;
@@ -99,6 +108,8 @@ public partial class TerrainTutorialReplay : Node
 	private double _measuredPointerGlideSeconds;
 	private double _measuredCameraPanSeconds;
 	private double _measuredCameraZoomSeconds;
+	private double _measuredCameraRotationSeconds;
+	private int _appliedCameraRotations;
 	private int _appliedUxAdjustments;
 	private int _appliedHotkeyAdjustments;
 	private int _appliedModuleSwitches;
@@ -438,6 +449,10 @@ public partial class TerrainTutorialReplay : Node
 		_cameraZoomTargetHeight = _cursorZoomHeight;
 		_cameraZoomElapsed = 0f;
 		_cameraZoomDuration = 0f;
+		_cameraRotationAnimating = false;
+		_cameraRotationElapsed = 0f;
+		_cameraRotationDuration = 0f;
+		camera.SetScriptCameraYawImmediate(0f);
 		camera.ZoomSpeed = ReplayCameraZoomSpeed;
 		camera.MaxZoom = Math.Max(camera.MaxZoom, _baseCameraHeight);
 		camera.TargetHeight = _cursorZoomHeight;
@@ -481,11 +496,40 @@ public partial class TerrainTutorialReplay : Node
 		if (camera != null)
 		{
 			AdvanceReplayCameraZoom(camera, deltaSeconds);
+			if (_cameraRotationAnimating)
+			{
+				_measuredCameraRotationSeconds += realDeltaSeconds;
+				AdvanceReplayCameraRotation(camera, deltaSeconds);
+				if (_dragCursorActive)
+				{
+					GameContext.Host?.ShowEditorPaintCursorAtScreenPosition(_pointerScreen);
+				}
+			}
+		}
+
+		if (_cameraRotationAnimating)
+		{
+			UpdateClickPulse(realDeltaSeconds);
+			_labelRemaining = Math.Max(0f, _labelRemaining - deltaSeconds);
+			if (_overlay != null)
+			{
+				_overlay.ClickPulse = _clickPulse;
+				_overlay.LabelRemaining = _labelRemaining;
+				_overlay.LabelText = _labelText;
+				_overlay.QueueRedraw();
+			}
+
+			return;
 		}
 
 		if (_eventIndex < _replay.Events.Count)
 		{
 			TerrainTutorialEvent nextEvent = _replay.Events[_eventIndex];
+			if (nextEvent.Kind == "camera_rotate")
+			{
+				UpdateCursorCameraZoom(nextEvent.BrushRadius);
+			}
+
 			bool waitingForCamera = IsWorldTargetEvent(nextEvent)
 				&& !EnsureWorldTargetVisible(nextEvent, deltaSeconds, allowPan: true);
 			if (waitingForCamera)
@@ -520,6 +564,11 @@ public partial class TerrainTutorialReplay : Node
 				while (_eventIndex < _replay.Events.Count && _elapsed >= _replay.Events[_eventIndex].Time)
 				{
 					TerrainTutorialEvent currentEvent = _replay.Events[_eventIndex];
+					if (currentEvent.Kind == "camera_rotate")
+					{
+						UpdateCursorCameraZoom(currentEvent.BrushRadius);
+					}
+
 					if (IsWorldTargetEvent(currentEvent)
 					    && !EnsureWorldTargetVisible(currentEvent, deltaSeconds, allowPan: false))
 					{
@@ -534,6 +583,13 @@ public partial class TerrainTutorialReplay : Node
 
 					ApplyEvent(currentEvent);
 					_eventIndex++;
+					if (_cameraRotationAnimating)
+					{
+						_dragCursorActive = false;
+						dragCursorAppliedThisFrame = false;
+						break;
+					}
+
 					if (IsHeightDragCursorEvent(currentEvent))
 					{
 						_dragCursorActive = !string.Equals(currentEvent.DragPhase, "end", StringComparison.Ordinal);
@@ -552,6 +608,11 @@ public partial class TerrainTutorialReplay : Node
 					}
 
 					TerrainTutorialEvent followingEvent = _replay.Events[_eventIndex];
+					if (followingEvent.Kind == "camera_rotate")
+					{
+						UpdateCursorCameraZoom(followingEvent.BrushRadius);
+					}
+
 					if (IsWorldTargetEvent(followingEvent)
 					    && !EnsureWorldTargetVisible(followingEvent, deltaSeconds, allowPan: false))
 					{
@@ -600,7 +661,7 @@ public partial class TerrainTutorialReplay : Node
 
 	private static bool IsWorldTargetEvent(TerrainTutorialEvent tutorialEvent)
 	{
-		return tutorialEvent.Kind == "patch" || tutorialEvent.Kind == "prop";
+		return tutorialEvent.Kind == "patch" || tutorialEvent.Kind == "prop" || tutorialEvent.Kind == "camera_rotate";
 	}
 
 	private async Task GlidePointerToAsync(Vector2 target)
@@ -772,6 +833,76 @@ public partial class TerrainTutorialReplay : Node
 		camera.Position = position;
 	}
 
+	private void StartReplayCameraRotation(TerrainTutorialEvent tutorialEvent)
+	{
+		CameraControl? camera = GameContext.Host?.MainCamera;
+		if (camera == null)
+		{
+			return;
+		}
+
+		_cameraZoomAnimating = false;
+		_cameraPanPhase = CameraPanPhase.None;
+		float startYaw = camera.GetScriptCameraYaw();
+		float targetYaw = tutorialEvent.CameraYaw;
+		float angle = Mathf.Abs(Mathf.AngleDifference(Mathf.DegToRad(startYaw), Mathf.DegToRad(targetYaw))) * 180f / Mathf.Pi;
+		if (angle <= 0.05f)
+		{
+			camera.SetScriptCameraYawImmediate(targetYaw);
+			_cameraRotationAnimating = false;
+			return;
+		}
+
+		_cameraRotationStartYaw = startYaw;
+		_cameraRotationTargetYaw = targetYaw;
+		_cameraRotationElapsed = 0f;
+		_cameraRotationDuration = tutorialEvent.CameraRotationDuration > 0f
+			? tutorialEvent.CameraRotationDuration
+			: Mathf.Max(0.35f, angle / 90f);
+		_cameraRotationPivot = new Vector3(tutorialEvent.CameraPivotX, tutorialEvent.CameraPivotY, tutorialEvent.CameraPivotZ);
+		Vector3 position = camera.Position;
+		float offsetX = position.X - _cameraRotationPivot.X;
+		float offsetZ = position.Z - _cameraRotationPivot.Z;
+		_cameraRotationRadius = Mathf.Sqrt(offsetX * offsetX + offsetZ * offsetZ);
+		float startYawRadians = Mathf.DegToRad(startYaw);
+		float targetYawRadians = Mathf.DegToRad(targetYaw);
+		float currentAzimuth = _cameraRotationRadius > 0.001f ? Mathf.Atan2(offsetX, offsetZ) : startYawRadians;
+		float azimuthOffset = currentAzimuth - startYawRadians;
+		_cameraRotationStartAzimuth = currentAzimuth;
+		_cameraRotationTargetAzimuth = targetYawRadians + azimuthOffset;
+		_cameraRotationAnimating = true;
+	}
+
+	private void AdvanceReplayCameraRotation(CameraControl camera, float deltaSeconds)
+	{
+		if (!_cameraRotationAnimating)
+		{
+			return;
+		}
+
+		_cameraRotationElapsed += deltaSeconds;
+		float progress = _cameraRotationDuration > 0.0001f
+			? Mathf.Clamp(_cameraRotationElapsed / _cameraRotationDuration, 0f, 1f)
+			: 1f;
+		float eased = progress * progress * (3f - 2f * progress);
+		float yaw = Mathf.RadToDeg(Mathf.LerpAngle(Mathf.DegToRad(_cameraRotationStartYaw), Mathf.DegToRad(_cameraRotationTargetYaw), eased));
+		camera.SetScriptCameraYawImmediate(yaw);
+		if (_cameraRotationRadius > 0.001f)
+		{
+			float azimuth = Mathf.LerpAngle(_cameraRotationStartAzimuth, _cameraRotationTargetAzimuth, eased);
+			Vector3 position = camera.Position;
+			position.X = _cameraRotationPivot.X + Mathf.Sin(azimuth) * _cameraRotationRadius;
+			position.Z = _cameraRotationPivot.Z + Mathf.Cos(azimuth) * _cameraRotationRadius;
+			camera.Position = position;
+		}
+
+		if (progress >= 1f)
+		{
+			camera.SetScriptCameraYawImmediate(_cameraRotationTargetYaw);
+			_cameraRotationAnimating = false;
+		}
+	}
+
 	private bool IsWorldTargetInsideSafeView(CameraControl camera, Vector3 targetWorld, Vector2 viewportSize, out Vector2 targetScreen)
 	{
 		float marginX = Mathf.Min(viewportSize.X * CameraPanMarginFraction, CameraPanMaxMarginX);
@@ -798,6 +929,11 @@ public partial class TerrainTutorialReplay : Node
 
 	private bool EnsureWorldTargetVisible(TerrainTutorialEvent tutorialEvent, float deltaSeconds, bool allowPan)
 	{
+		if (_cameraRotationAnimating)
+		{
+			return false;
+		}
+
 		CameraControl? camera = GameContext.Host?.MainCamera;
 		if (camera == null)
 		{
@@ -948,6 +1084,11 @@ public partial class TerrainTutorialReplay : Node
 
 	private Vector2 ResolveEventTargetScreen(TerrainTutorialEvent tutorialEvent)
 	{
+		if (tutorialEvent.Kind == "camera_rotate")
+		{
+			return _pointerScreen;
+		}
+
 		if (tutorialEvent.Kind == "module")
 		{
 			return ResolveUxControlCenter(tutorialEvent.UxControlName);
@@ -1058,6 +1199,14 @@ public partial class TerrainTutorialReplay : Node
 		else if (tutorialEvent.Kind == "prop")
 		{
 			_appliedPropEvents++;
+		}
+
+		if (tutorialEvent.Kind == "camera_rotate")
+		{
+			StartReplayCameraRotation(tutorialEvent);
+			_appliedCameraRotations++;
+			_appliedEvents++;
+			return;
 		}
 
 		if (tutorialEvent.Kind == "module")
@@ -1662,6 +1811,8 @@ public partial class TerrainTutorialReplay : Node
 				$"measured_pointer_glide_seconds={_measuredPointerGlideSeconds.ToString("0.###", CultureInfo.InvariantCulture)}",
 				$"measured_camera_pan_seconds={_measuredCameraPanSeconds.ToString("0.###", CultureInfo.InvariantCulture)}",
 				$"measured_camera_zoom_wait_seconds={_measuredCameraZoomSeconds.ToString("0.###", CultureInfo.InvariantCulture)}",
+				$"measured_camera_rotation_seconds={_measuredCameraRotationSeconds.ToString("0.###", CultureInfo.InvariantCulture)}",
+				$"applied_camera_rotations={_appliedCameraRotations}",
 				$"applied_ux_adjustments={_appliedUxAdjustments}",
 				$"applied_hotkey_adjustments={_appliedHotkeyAdjustments}",
 				$"applied_module_switches={_appliedModuleSwitches}",
@@ -1674,6 +1825,7 @@ public partial class TerrainTutorialReplay : Node
 				$"planned_estimated_ux_pointer_seconds={(_replay?.EstimatedUxPointerSeconds ?? 0.0).ToString("0.###", CultureInfo.InvariantCulture)}",
 				$"planned_estimated_camera_pan_seconds={(_replay?.EstimatedCameraPanSeconds ?? 0.0).ToString("0.###", CultureInfo.InvariantCulture)}",
 				$"planned_estimated_camera_zoom_seconds={(_replay?.EstimatedCameraZoomSeconds ?? 0.0).ToString("0.###", CultureInfo.InvariantCulture)}",
+				$"planned_estimated_camera_rotation_seconds={(_replay?.EstimatedCameraRotationSeconds ?? 0.0).ToString("0.###", CultureInfo.InvariantCulture)}",
 				$"planned_ux_adjustments={(_replay?.PlannedUxAdjustmentCount ?? 0)}",
 				$"planned_hotkey_adjustments={(_replay?.PlannedHotkeyAdjustmentCount ?? 0)}",
 				passed ? "result=PASS" : $"result=FAIL error={error}"

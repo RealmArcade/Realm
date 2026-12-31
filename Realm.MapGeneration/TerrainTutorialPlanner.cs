@@ -31,6 +31,13 @@ public static partial class TerrainTutorialPlanner
 	private const float CameraPanMaxMarginY = 140f;
 	private const float CameraMoveSpeed = 35f;
 	private const float ReplayCameraPanSpeedMultiplier = 8f;
+	private const float ReplayCameraRotationDegreesPerSecond = 90f;
+	private const double CameraRotationThrottleSeconds = 15.0;
+	private const double CameraRotationThrottlePenaltySeconds = 60.0;
+	private const float CameraRaycastMaximumStepWorld = 0.75f;
+	private const int CameraRaycastMaximumSteps = 128;
+	private const int CameraVisibilitySampleLimit = 64;
+	private const float CameraRotationMinimumSeconds = 0.35f;
 
 	private enum EditKind
 	{
@@ -85,6 +92,11 @@ public static partial class TerrainTutorialPlanner
 		public int Sequence;
 		public string DragPhase = string.Empty;
 		public string PseudoTool = string.Empty;
+		public int[]? AffectedVertices;
+		public int[]? AffectedCells;
+		public int VisibilityTerrainVersion = -1;
+		public int[]? VisibilityVisibleCounts;
+		public int[]? VisibilityTotalCounts;
 	}
 
 	private class CursorState
@@ -181,8 +193,11 @@ public static partial class TerrainTutorialPlanner
 		public ToolConfigState Config;
 		public string CurrentModule;
 		public double Time;
+		public double WallTime;
 		public double LastHotkeyTime;
 		public double LastConfigAdjustmentTime;
+		public float CameraYaw;
+		public double LastCameraRotationWallTime;
 	}
 
 	private struct TransitionMetrics
@@ -199,10 +214,12 @@ public static partial class TerrainTutorialPlanner
 		public double UxPointerSeconds;
 		public double CameraPanSeconds;
 		public double CameraZoomSeconds;
+		public double CameraRotationSeconds;
+		public bool CameraRotationBlocked;
 		public int UxAdjustments;
 		public int HotkeyAdjustments;
 
-		public double TotalSeconds => Math.Max(ScheduleSeconds, CursorGlideSeconds + UxPointerSeconds) + CameraPanSeconds + CameraZoomSeconds;
+		public double TotalSeconds => Math.Max(ScheduleSeconds, CursorGlideSeconds + UxPointerSeconds) + CameraPanSeconds + CameraZoomSeconds + CameraRotationSeconds;
 	}
 
 	private struct ToolAccess
@@ -410,10 +427,13 @@ public static partial class TerrainTutorialPlanner
 		public double EstimatedUxPointerSeconds;
 		public double EstimatedCameraPanSeconds;
 		public double EstimatedCameraZoomSeconds;
+		public double EstimatedCameraRotationSeconds;
 		public int PlannedUxAdjustmentCount;
 		public int PlannedHotkeyAdjustmentCount;
 		public int GroundMatchCount;
 		public int CliffMatchCount;
+		public int TerrainGeometryVersion;
+		public List<PendingActionToken> PendingVisibleWitnesses = new();
 
 		public BuildContext(
 			MapFolderTerrain start,
@@ -488,8 +508,11 @@ public static partial class TerrainTutorialPlanner
 					Config = ToolConfigState.CreateInitial(DefaultGround, DefaultCliff),
 					CurrentModule = "Terrain",
 					Time = actionDuration,
+					WallTime = actionDuration,
 					LastHotkeyTime = double.NegativeInfinity,
-					LastConfigAdjustmentTime = double.NegativeInfinity
+					LastConfigAdjustmentTime = double.NegativeInfinity,
+					CameraYaw = 0f,
+					LastCameraRotationWallTime = double.NegativeInfinity
 				};
 			}
 		}
@@ -539,7 +562,17 @@ public static partial class TerrainTutorialPlanner
 				return false;
 			}
 
-			return !ChannelTargetIsUniform(channel);
+			int[] currentMaterials = channel == PaintChannel.Ground ? CurrentGround : CurrentCliff;
+			int[] targetMaterials = channel == PaintChannel.Ground ? TargetGround : TargetCliff;
+			for (int vertex = 0; vertex < VertexCount; vertex++)
+			{
+				if (IsTextureVertexVisible(channel, vertex) && currentMaterials[vertex] != targetMaterials[vertex])
+				{
+					return true;
+				}
+			}
+
+			return false;
 		}
 	}
 
@@ -608,6 +641,7 @@ public static partial class TerrainTutorialPlanner
 		context.Replay.EstimatedUxPointerSeconds = context.EstimatedUxPointerSeconds;
 		context.Replay.EstimatedCameraPanSeconds = context.EstimatedCameraPanSeconds;
 		context.Replay.EstimatedCameraZoomSeconds = context.EstimatedCameraZoomSeconds;
+		context.Replay.EstimatedCameraRotationSeconds = context.EstimatedCameraRotationSeconds;
 		context.Replay.EstimatedVideoSeconds = context.EstimatedVideoSeconds;
 		context.Replay.PlannedUxAdjustmentCount = context.PlannedUxAdjustmentCount;
 		context.Replay.PlannedHotkeyAdjustmentCount = context.PlannedHotkeyAdjustmentCount;
@@ -952,9 +986,17 @@ public static partial class TerrainTutorialPlanner
 
 	private static void EmitRawEvent(BuildContext context, TerrainTutorialEvent rawEvent, PlannedEdit? edit)
 	{
+		TimelineSimulation simulatedTimeline = context.Timeline;
 		if (edit != null)
 		{
-			EstimateActionCostSeconds(context, context.Cursor, context.Timeline, edit, out _, out ActionCostBreakdown breakdown);
+			EvaluateActionCostSeconds(
+				context,
+				context.Cursor,
+				context.Timeline,
+				edit,
+				out simulatedTimeline,
+				out ActionCostBreakdown breakdown,
+				out CameraRotationDecision rotationDecision);
 			double playbackScale = 1.0 / context.PlaybackSpeed;
 			context.EstimatedVideoSeconds += breakdown.TotalSeconds * playbackScale;
 			context.EstimatedScheduleSeconds += breakdown.ScheduleSeconds * playbackScale;
@@ -962,8 +1004,13 @@ public static partial class TerrainTutorialPlanner
 			context.EstimatedUxPointerSeconds += breakdown.UxPointerSeconds * playbackScale;
 			context.EstimatedCameraPanSeconds += breakdown.CameraPanSeconds * playbackScale;
 			context.EstimatedCameraZoomSeconds += breakdown.CameraZoomSeconds * playbackScale;
+			context.EstimatedCameraRotationSeconds += breakdown.CameraRotationSeconds * playbackScale;
 			context.PlannedUxAdjustmentCount += breakdown.UxAdjustments;
 			context.PlannedHotkeyAdjustmentCount += breakdown.HotkeyAdjustments;
+			if (rotationDecision.ShouldRotate)
+			{
+				EmitCameraRotationEvent(context, edit, rotationDecision);
+			}
 		}
 
 		if (rawEvent.Kind == "mode")
@@ -987,6 +1034,22 @@ public static partial class TerrainTutorialPlanner
 		else
 		{
 			context.Timeline.Time = eventTime + context.ActionDuration;
+		}
+
+		if (edit != null)
+		{
+			context.Timeline.WallTime = simulatedTimeline.WallTime;
+			context.Timeline.CameraYaw = simulatedTimeline.CameraYaw;
+			context.Timeline.LastCameraRotationWallTime = simulatedTimeline.LastCameraRotationWallTime;
+			if (edit.Kind == EditKind.HeightUniform
+			    || edit.Kind == EditKind.HeightMacroExact
+			    || edit.Kind == EditKind.HeightExact
+			    || edit.Kind == EditKind.HeightFill
+			    || edit.Kind == EditKind.Prop
+			    || edit.Tool == "PasteArea")
+			{
+				context.TerrainGeometryVersion++;
+			}
 		}
 	}
 
@@ -1870,7 +1933,27 @@ public static partial class TerrainTutorialPlanner
 		out TimelineSimulation timelineAfter,
 		out ActionCostBreakdown breakdown)
 	{
+		return EvaluateActionCostSeconds(context, cursor, timelineBefore, edit, out timelineAfter, out breakdown, out _);
+	}
+
+	private static double EvaluateActionCostSeconds(
+		BuildContext context,
+		CursorState cursor,
+		in TimelineSimulation timelineBefore,
+		PlannedEdit edit,
+		out TimelineSimulation timelineAfter,
+		out ActionCostBreakdown breakdown,
+		out CameraRotationDecision rotationDecision)
+	{
 		TimelineSimulation simulation = timelineBefore;
+		rotationDecision = PlanCameraRotation(context, timelineBefore, edit);
+		double rotationSeconds = rotationDecision.ShouldRotate ? rotationDecision.Seconds : 0.0;
+		if (rotationDecision.ShouldRotate)
+		{
+			simulation.CameraYaw = rotationDecision.TargetYaw;
+			simulation.LastCameraRotationWallTime = timelineBefore.WallTime + rotationSeconds;
+		}
+
 		ToolConfigState targetConfig = BuildTargetConfigStateForEdit(simulation.Config, edit);
 		double transitionStartTime = simulation.Time;
 		RunConfigTransition(context, ref simulation, targetConfig, null, out TransitionMetrics transitionMetrics);
@@ -1900,10 +1983,19 @@ public static partial class TerrainTutorialPlanner
 			UxPointerSeconds = uxPointerSeconds,
 			CameraPanSeconds = panSeconds,
 			CameraZoomSeconds = zoomSeconds,
+			CameraRotationSeconds = rotationSeconds,
+			CameraRotationBlocked = rotationDecision.BlockedByThrottle,
 			UxAdjustments = transitionMetrics.UxAdjustmentCount,
 			HotkeyAdjustments = transitionMetrics.HotkeyAdjustmentCount
 		};
-		return breakdown.TotalSeconds;
+		timelineAfter.WallTime = timelineBefore.WallTime + breakdown.TotalSeconds;
+		double heuristicCost = breakdown.TotalSeconds;
+		if (rotationDecision.BlockedByThrottle)
+		{
+			heuristicCost += CameraRotationThrottlePenaltySeconds;
+		}
+
+		return heuristicCost;
 	}
 
 	private static double EstimateActionComplexity(PlannedEdit edit)

@@ -136,6 +136,7 @@ public static class TerrainTutorialPreparer
 			estimatedUxPointerSeconds = replay.EstimatedUxPointerSeconds,
 			estimatedCameraPanSeconds = replay.EstimatedCameraPanSeconds,
 			estimatedCameraZoomSeconds = replay.EstimatedCameraZoomSeconds,
+			estimatedCameraRotationSeconds = replay.EstimatedCameraRotationSeconds,
 			plannedUxAdjustmentCount = replay.PlannedUxAdjustmentCount,
 			plannedHotkeyAdjustmentCount = replay.PlannedHotkeyAdjustmentCount,
 			replay = Path.Combine(harnessFolder, "replay.json"),

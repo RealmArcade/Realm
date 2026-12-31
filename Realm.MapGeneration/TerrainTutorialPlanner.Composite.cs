@@ -75,6 +75,7 @@ public static partial class TerrainTutorialPlanner
 		replay.EstimatedUxPointerSeconds += secondReplay.EstimatedUxPointerSeconds;
 		replay.EstimatedCameraPanSeconds += secondReplay.EstimatedCameraPanSeconds;
 		replay.EstimatedCameraZoomSeconds += secondReplay.EstimatedCameraZoomSeconds;
+		replay.EstimatedCameraRotationSeconds += secondReplay.EstimatedCameraRotationSeconds;
 		replay.EstimatedVideoSeconds += secondReplay.EstimatedVideoSeconds;
 		replay.PlannedUxAdjustmentCount += secondReplay.PlannedUxAdjustmentCount;
 		replay.PlannedHotkeyAdjustmentCount += secondReplay.PlannedHotkeyAdjustmentCount;

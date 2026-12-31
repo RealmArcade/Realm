@@ -999,8 +999,8 @@ public static partial class TerrainTutorialPlanner
 				float deltaZ = routeEdits[index].WorldZ - workingCursorZ;
 				double distance = deltaX * deltaX + deltaZ * deltaZ * 0.67f;
 				if (bestIndex < 0
-				    || distance < bestDistance - 0.0001
-				    || (Math.Abs(distance - bestDistance) <= 0.0001 && cost < bestCost - 0.0001))
+				    || cost < bestCost - 0.0001
+				    || (Math.Abs(cost - bestCost) <= 0.0001 && distance < bestDistance - 0.0001))
 				{
 					bestDistance = distance;
 					bestCost = cost;
@@ -1385,7 +1385,7 @@ public static partial class TerrainTutorialPlanner
 		int minimumVertexZ = Math.Min(groundMinimumZ, cliffMinimumZ);
 		int maximumVertexX = Math.Max(groundMaximumX, cliffMaximumX);
 		int maximumVertexZ = Math.Max(groundMaximumZ, cliffMaximumZ);
-		TerrainTutorialPatch patch = BuildNodePatch(context, minimumVertexX, minimumVertexZ, maximumVertexX, maximumVertexZ, includeHeights: true, includeGround: true, includeCliff: true);
+		TerrainTutorialPatch patch = BuildNodePatch(context, minimumVertexX, minimumVertexZ, maximumVertexX, maximumVertexZ, includeHeights: true, includeGround: applyGroundTexture, includeCliff: applyCliffTexture);
 		return patch;
 	}
 
@@ -1421,20 +1421,17 @@ public static partial class TerrainTutorialPlanner
 			}
 		}
 
-		if (targetCounts.Count == 0)
+		if (targetCounts.Count != 1)
 		{
 			return fallbackSwatch;
 		}
 
-		int bestSwatch = fallbackSwatch;
+		int bestSwatch = 0;
 		int bestCount = 0;
 		foreach (KeyValuePair<int, int> entry in targetCounts)
 		{
-			if (entry.Value > bestCount || (entry.Value == bestCount && entry.Key < bestSwatch))
-			{
-				bestSwatch = entry.Key;
-				bestCount = entry.Value;
-			}
+			bestSwatch = entry.Key;
+			bestCount = entry.Value;
 		}
 
 		if (bestCount > currentMatchCount)
@@ -1874,7 +1871,8 @@ public static partial class TerrainTutorialPlanner
 				WorldX = preview.WorldX,
 				WorldY = preview.ClickY,
 				WorldZ = preview.WorldZ,
-				Sequence = NextSequence(context)
+				Sequence = NextSequence(context),
+				AffectedCells = preview.FilledCells.ToArray()
 			};
 			EmitPatch(context, edit, patch);
 			UpdateCursor(context.Cursor, edit);
@@ -2785,7 +2783,7 @@ public static partial class TerrainTutorialPlanner
 			}
 
 			PaintBlockCandidate nearest = candidates[nearestCandidateIndex];
-			EstimateActionCostSeconds(
+			double cost = EstimateActionCostSeconds(
 				context,
 				cursor,
 				timeline,
@@ -2793,12 +2791,12 @@ public static partial class TerrainTutorialPlanner
 				out TimelineSimulation timelineAfter,
 				out ActionCostBreakdown breakdown);
 			double distanceSquared = nearestDistance;
-			double cost = breakdown.TotalSeconds;
 			int sequence = nearest.CostEdit.Sequence;
 			if (best.CandidateIndex < 0
-			    || distanceSquared < bestDistance - 0.0001
-			    || (Math.Abs(distanceSquared - bestDistance) <= 0.0001
-			        && (cost < best.Cost - 0.0001 || (Math.Abs(cost - best.Cost) <= 0.0001 && sequence < bestSequence))))
+			    || cost < best.Cost - 0.0001
+			    || (Math.Abs(cost - best.Cost) <= 0.0001
+			        && (distanceSquared < bestDistance - 0.0001
+			            || (Math.Abs(distanceSquared - bestDistance) <= 0.0001 && sequence < bestSequence))))
 			{
 				best.CandidateIndex = nearestCandidateIndex;
 				best.BucketIndex = bucketIndex;
@@ -2949,7 +2947,8 @@ public static partial class TerrainTutorialPlanner
 			GroundSwatchIndex = channel == PaintChannel.Ground ? plan.Swatch : -1,
 			CliffSwatchIndex = channel == PaintChannel.Cliff ? plan.Swatch : -1,
 			WorldX = worldX,
-			WorldZ = worldZ
+			WorldZ = worldZ,
+			AffectedVertices = plan.Vertices
 		};
 	}
 

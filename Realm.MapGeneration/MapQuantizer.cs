@@ -240,7 +240,18 @@ public static class MapQuantizer
 
 	public static float[] QuantizeHeight(float[] inputHeights, int width, int depth)
 	{
-		return Quantize(inputHeights, width, depth, TryEvaluateHeight);
+		if (inputHeights == null)
+		{
+			throw new ArgumentNullException(nameof(inputHeights));
+		}
+
+		var roundedHeights = new float[inputHeights.Length];
+		for (int index = 0; index < inputHeights.Length; index++)
+		{
+			roundedHeights[index] = MathF.Round(inputHeights[index] / HeightRoundingStep, MidpointRounding.AwayFromZero) * HeightRoundingStep;
+		}
+
+		return Quantize(roundedHeights, width, depth, TryEvaluateHeight);
 	}
 
 	public static int[] QuantizeGroundTextures(int[] inputSplatIndices, int width, int depth)

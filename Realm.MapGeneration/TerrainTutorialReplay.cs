@@ -38,6 +38,8 @@ public class TerrainTutorialReplay
 
 	public double EstimatedCameraZoomSeconds { get; set; }
 
+	public double EstimatedCameraRotationSeconds { get; set; }
+
 	public int PlannedUxAdjustmentCount { get; set; }
 
 	public int PlannedHotkeyAdjustmentCount { get; set; }
@@ -112,6 +114,16 @@ public class TerrainTutorialEvent
 	public float WorldY { get; set; }
 
 	public float WorldZ { get; set; }
+
+	public float CameraYaw { get; set; }
+
+	public float CameraRotationDuration { get; set; }
+
+	public float CameraPivotX { get; set; }
+
+	public float CameraPivotY { get; set; }
+
+	public float CameraPivotZ { get; set; }
 
 	public int SelectionMinX { get; set; }
 
