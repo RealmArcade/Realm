@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -256,15 +256,16 @@ public class MapEditorEntityPaletteController
 
 	public void RefreshCurrentCategoryItems()
 	{
-		SelectCategory(_currentCategory, triggerAddObject: false);
+		string? activePlaceId = GameContext.Host?.ActivePlaceId;
+		SelectCategory(_currentCategory, triggerAddObject: false, updateActivePlace: false, preferredSelectionId: activePlaceId);
 	}
 
-	public void SelectCategory(string category, bool triggerAddObject = true)
+	public void SelectCategory(string category, bool triggerAddObject = true, bool updateActivePlace = true, string? preferredSelectionId = null)
 	{
 		_currentCategory = category;
 		SyncCategorySelection(category);
 
-		string? previousSelectedId = GetPreviousSelectedId();
+		string? previousSelectedId = preferredSelectionId ?? GetPreviousSelectedId();
 
 		_categoryFiles.Clear();
 		_idToDisplayName.Clear();
@@ -280,7 +281,7 @@ public class MapEditorEntityPaletteController
 			_optCategoryItems.AddItem(TranslationServer.Translate(displayName));
 		}
 
-		RestorePreviousSelection(previousSelectedId);
+		RestorePreviousSelection(previousSelectedId, updateActivePlace);
 
 		if (triggerAddObject)
 		{
@@ -316,11 +317,11 @@ public class MapEditorEntityPaletteController
 		return null;
 	}
 
-	private void RestorePreviousSelection(string? previousSelectedId)
+	private void RestorePreviousSelection(string? previousSelectedId, bool updateActivePlace)
 	{
 		if (_optCategoryItems.ItemCount == 0)
 		{
-			if (GameContext.Host != null)
+			if (updateActivePlace && GameContext.Host != null)
 			{
 				GameContext.Host.ActivePlaceId = "";
 			}
@@ -336,7 +337,10 @@ public class MapEditorEntityPaletteController
 		}
 
 		_optCategoryItems.Selected = targetIndex;
-		SelectCategoryItem(targetIndex);
+		if (updateActivePlace)
+		{
+			SelectCategoryItem(targetIndex);
+		}
 	}
 
 	private void LoadCategoryMetadata(string category)

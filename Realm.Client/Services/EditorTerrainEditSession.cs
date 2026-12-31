@@ -5,6 +5,7 @@ using Godot;
 using Realm.Client.Core;
 using Realm.Ecs.Components.Core;
 using Realm.Ecs.Components.Terrain;
+using Realm.Shared.Terrain;
 using Realm.Shared.Textures;
 
 namespace Realm.Client.Services;
@@ -60,7 +61,7 @@ public sealed class EditorTerrainEditSession
 			return;
 		}
 
-		int cellSpan = Mathf.Max(1, (int)Mathf.Round(ctx.BrushRadius));
+		int cellSpan = TerrainToolMath.BlockCellSpan(ctx.BrushRadius);
 		float brushCellX = ctx.WorldPos.X / ctx.QuadSize + ctx.Width / 2.0f;
 		float brushCellZ = ctx.WorldPos.Z / ctx.QuadSize + ctx.Depth / 2.0f;
 		int quadMinX = Mathf.FloorToInt((brushCellX - (cellSpan * 0.5f)) + 0.5f);
@@ -79,7 +80,7 @@ public sealed class EditorTerrainEditSession
 			{
 				if (x >= 0 && x < ctx.Width && z >= 0 && z < ctx.Depth)
 				{
-					if (IsBlockCellInBrush(x, z, brushCellX, brushCellZ, cellSpan, ctx.BrushIsSquare))
+					if (TerrainToolMath.IsCellInBlockBrush(x, z, ctx.WorldPos.X, ctx.WorldPos.Z, ctx.Width, ctx.Depth, ctx.QuadSize, cellSpan, ctx.BrushIsSquare))
 					{
 						ProcessBlockCell(ref terrain, ref ctx, x, z, targetHeight, targetMacroTier);
 					}
@@ -504,14 +505,6 @@ public sealed class EditorTerrainEditSession
 		_hasBlockTargetHeight = true;
 	}
 
-	private static bool IsBlockCellInBrush(int x, int z, float brushCellX, float brushCellZ, int cellSpan, bool brushIsSquare)
-	{
-		if (brushIsSquare) return true;
-		float dx = (x + 0.5f) - brushCellX;
-		float dz = (z + 0.5f) - brushCellZ;
-		float radius = cellSpan * 0.5f;
-		return (dx * dx + dz * dz) <= (radius * radius);
-	}
 
 	private void ProcessBlockCell(ref TerrainState terrain, ref ContinuousEditContext ctx, int x, int z, float targetHeight, sbyte targetMacroTier)
 	{
@@ -664,11 +657,7 @@ public sealed class EditorTerrainEditSession
 
 	private static bool IsPaintPointInBrush(int px, int pz, ref ContinuousEditContext ctx)
 	{
-		float vx = (px - ctx.Width / 2.0f) * ctx.QuadSize;
-		float vz = (pz - ctx.Depth / 2.0f) * ctx.QuadSize;
-		float reach = ctx.BrushRadius + PaintBoundaryTolerance;
-		if (ctx.BrushIsSquare) return Mathf.Abs(vx - ctx.WorldPos.X) <= reach && Mathf.Abs(vz - ctx.WorldPos.Z) <= reach;
-		return new Vector2(vx - ctx.WorldPos.X, vz - ctx.WorldPos.Z).Length() <= reach;
+		return TerrainToolMath.IsPaintPointInBrush(px, pz, ctx.WorldPos.X, ctx.WorldPos.Z, ctx.Width, ctx.Depth, ctx.QuadSize, ctx.BrushRadius, ctx.BrushIsSquare);
 	}
 
 	private void ApplyPaintToCell(ref TerrainState terrain, ref ContinuousEditContext ctx, int x, int z, int intensityLevel)
@@ -725,10 +714,7 @@ public sealed class EditorTerrainEditSession
 
 	private static float CalculateBrushDistance(int x, int z, ref ContinuousEditContext ctx)
 	{
-		float vx = (x - ctx.Width / 2.0f) * ctx.QuadSize;
-		float vz = (z - ctx.Depth / 2.0f) * ctx.QuadSize;
-		if (ctx.BrushIsSquare) return Mathf.Max(Mathf.Abs(vx - ctx.WorldPos.X), Mathf.Abs(vz - ctx.WorldPos.Z));
-		return new Vector2(vx - ctx.WorldPos.X, vz - ctx.WorldPos.Z).Length();
+		return TerrainToolMath.BrushDistance(x, z, ctx.WorldPos.X, ctx.WorldPos.Z, ctx.Width, ctx.Depth, ctx.QuadSize, ctx.BrushIsSquare);
 	}
 
 	private void ProcessContinuousCell(ref TerrainState terrain, ref ContinuousEditContext ctx, int x, int z, float dist)

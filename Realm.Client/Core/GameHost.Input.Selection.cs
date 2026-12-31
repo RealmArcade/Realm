@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using Realm.Ecs;
@@ -607,7 +607,7 @@ public partial class GameHost
 		if (startPosition == null) return;
 		if (!dragIntent && startedNewRamp) return;
 
-		var releaseHit = RaycastTerrainFromMouse(releaseScreenPosition);
+		var releaseHit = RaycastTerrainFromMouse(EditorPointer.Position);
 		if (releaseHit == null || !releaseHit.ContainsKey("position")) return;
 
 		Vector3 endPosition = SnapEditorHitToGrid(releaseHit["position"].AsVector3());

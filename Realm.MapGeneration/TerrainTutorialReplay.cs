@@ -99,6 +99,8 @@ public class TerrainTutorialEvent
 
 	public float BrushStrength { get; set; } = 1f;
 
+	public int Ticks { get; set; } = 1;
+
 	public bool Square { get; set; } = true;
 
 	public bool BlockMode { get; set; }
@@ -147,7 +149,17 @@ public class TerrainTutorialEvent
 
 	public bool PathingAdd { get; set; }
 
+	public TerrainTutorialCameraState? Camera { get; set; }
+
 	public TerrainTutorialToolConfig? Config { get; set; }
+
+	public ulong PlacementRandomState { get; set; }
+
+	public float CachedPlacementRandomRotation { get; set; }
+
+	public float CachedPlacementRandomScale { get; set; } = 1f;
+
+	public bool HasCachedPlacementRandom { get; set; }
 
 	public TerrainTutorialPatch? Patch { get; set; }
 

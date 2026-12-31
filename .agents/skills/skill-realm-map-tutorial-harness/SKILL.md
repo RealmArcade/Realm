@@ -1,6 +1,6 @@
 ---
 name: skill-realm-map-tutorial-harness
-description: Generates a replay-file terrain tutorial from an existing Realm map folder. The CLI prepares a blank start-map plus target terrain data and authors a human-like replay file with multi-step terrain and texture tool passes, cursor targets, tool changes and prop patches ordered by an estimated-action-cost heuristic. A test-only Godot scene replays the file in the real editor with a virtual mouse cursor for movie-maker recording, without tutorial-specific hooks in the editor HUD or game logic.
+description: Generates a replay-file terrain tutorial from an existing Realm map folder. The CLI prepares a blank start-map plus target terrain data and authors a human-like replay file region by region with shared terrain tool simulation, cursor targets, tool changes and prop patches. A test-only Godot scene replays the file in the real editor with a virtual mouse cursor for movie-maker recording, without tutorial-specific hooks in the editor HUD or game logic.
 ---
 
 # Realm Map Tutorial Harness
@@ -14,12 +14,13 @@ Turn any existing Realm map folder into a replayable, recordable terrain tutoria
 
 ## Architecture
 
-- `Realm.MapGeneration/TerrainTutorialPreparer.cs`: prepares the blank `start-map`, copies target data into `target`, and delegates replay authoring to `TerrainTutorialPlanner`. Runs in the CLI with no Godot rendering.
-- `Realm.MapGeneration/TerrainTutorialPlanner.cs`: pure authoring logic. It morphs the blank start toward the target with tool-like intermediate passes instead of assigning the final terrain in one pass:
-  - Heights are authored only through real editor tools: `Height` block stamps with slider-valid radii (1-20), brush shape, exact height in 0.5 m increments and the active ground/cliff solid swatches, plus continuous `Raise`/`Lower` ticks (brush strength and radius from the UI sliders, 1/60 s delta) for residual error. Each simulated `Height` operation follows the real `ApplyBlock`/`ProcessBlockHeights`/`ApplyBlockTextures` rules, including corner height updates, texture writes on the exact footprint and water clearing; each emitted height patch is copied from that simulated state. No operation stamps an arbitrary per-vertex target shape behind a different tool.
-  - Ground and cliff paint runs as a separate phase after terrain shaping. An exact `FloodFill` simulation pass can fill connected current-material components that have a positive net target gain, using real click geometry so ground flood height blocking and cliff detection match manual clicks. Remaining mismatch is painted with real block `PaintTexture` stamps: brush radii 1-20, strength 10, square or circular footprint, snapped to the editor brush grid, and the exact `ProcessBlockPaint` node footprint. Each channel stops once its match ratio reaches 98.5%, leaving a safety margin above the verifier's 97% threshold.
-  - Water basins are filled per connected basin with a 1 second delay between basin clicks, props are placed individually, and pathing is painted after terrain.
-  - The heuristic's per-edit cost estimates actual video seconds: authored configuration and action schedule divided by playback speed, plus cursor glide time, UX control travel overhead, camera zoom animation time and camera pan time. It simulates the candidate configuration transition, including module switches, debounce, hotkey throttling and the resulting camera zoom height. Cursor and tool state carry across passes.
+- `Realm.MapGeneration/TerrainTutorialPreparer.cs`: prepares the blank `start-map`, copies target data into `target`, and delegates replay authoring to `TerrainTutorialRegionPlanner`. Runs in the CLI with no Godot rendering.
+- `Realm.MapGeneration/TerrainTutorialRegionPlanner*.cs`: pure region-first authoring logic. It morphs the blank start toward the target chapter by chapter (height, texture, water, props, pathing) and region by region inside each chapter, without row-major whole-map fallback or a second quantized target:
+  - Heights use level-band monotone block cover (`TerrainTutorialRegionPlanner.HeightMonotone.cs`): blocks are emitted in ascending height bands and grouped by active tool configuration, with the 0.5 m band grid split slightly around macro-tier boundaries when the target has water so water macro tiers stay correct. `TerrainTutorialRegionPlanner.Height.cs` also prepares a valid-region block cover candidate, chooses the plan with fewer blocks, and fixes residual vertices with simulated continuous `Raise`/`Lower` ticks ordered with a scan-run guard. Each simulated operation follows the real editor rules including corner updates, solid texture writes on the exact footprint and water clearing; each emitted patch comes from that simulated state.
+  - Ground and cliff paint runs as a separate phase after terrain shaping (`TerrainTutorialRegionPlanner.Texture.cs`). An exact `FloodFill` simulation pass fills connected current-material components that have a positive net target gain, using real click geometry. Remaining mismatch is painted with block `PaintTexture` stamps (brush radii up to 20 world units): ground stops at 98% match and visible cliff stops at 99%, above the verifier's 97% ground threshold. Blocks that would change only hidden vertices are not emitted.
+  - Water basins are filled with real `Water` clicks (basins with a 1 second delay between clicks), props are placed individually, and pathing is painted after terrain (`TerrainTutorialRegionPlanner.WaterPropsPathing.cs`).
+  - `TerrainTutorialTimeline.cs` owns tool configurations, events and schedule/predicted-video timing. `Realm.Shared/Terrain/TerrainToolKernel.cs` is the shared tool simulator and math used by the client editor session and the planner. Patch emission tracks scan runs so consecutive patch centers never form an eight-step monotone scan line, and all event order and timing are deterministic.
+  - `TerrainTutorialAnalyzer.cs` simulates a replay from prepare's blank/harness start, applies patches, and reports events, tools, travel, scan runs, hidden/visible writes, verifier-equivalent checks, and predicted/recorded MP4 duration (`mapgen tutorial-analyze`).
   - Each emitted tool configuration still records a composite hash key over its sub-fields: tool, non-slider settings (brush shape, swatches, paint channel, water profile, object template), and a collapsed active/default marker per numerical slider field. Setting changes are authored as `tool_adjust` events with either an instant hotkey route or a multi-step mouse-glide UX-click route. Routing uses a global 10-second configuration debounce: the first adjustment after any configuration-adjustment gap longer than 10 seconds uses UX when the field lacks a hotkey (or when no hotkey applies), while any following adjustment within 10 seconds of the previous configuration adjustment uses hotkey when the field has one. Slider changes therefore reuse hotkeys while values keep changing; fields without hotkeys (ground/cliff swatches, water profile, prop template) always travel to their UX controls. Cross-mode UX tool changes emit a `module` event targeting `OptModule` before the tool control event. Hotkey labels are throttled to at most one change per 1 second (inserting idle time) and stay visible for 5 seconds after the last hotkey.
   - Each emitted event records the resulting before/after patch from the simulated tool step, plus the cursor target and the exact tool settings used for that step. The manifest stores the planner's estimated cost breakdown and adjustment counts.
 - `Realm.MapGeneration/TerrainTutorialToolConfig.cs`: composite tool configuration model and deterministic hash key shared by replay authoring and MapEditor replay recording.
@@ -80,13 +81,19 @@ For an automated smoke test only, set environment variable `REALM_TUTORIAL_SPEED
 
 ## Step 4: Verify
 
+Analyze the authored replay without playing it back:
+
+```bash
+"$CLI" mapgen tutorial-analyze "<harness folder>"
+```
+
 Run after playback:
 
 ```bash
 "$CLI" mapgen tutorial-verify "<harness>/start-map" "<harness>/target"
 ```
 
-Checks: vertex heights max diff <= 0.35; ground texture match >= 97%; water cells match (mode + surface height within 0.06, treating a zero raw target water height as the runtime 0.9 m minimum depth) >= 95%; target props matched by TemplateId within 1.25 m X/Z/Y and 0.06 scale; spawn anchors and `Spawn*` coordinates must be absent (`PASS spawn locations none anchors=0 spawnCoordinates=0`). Exit code 0 means PASS.
+Checks: vertex heights max diff <= 0.35; ground texture match >= 97%; water cells match (mode + surface height within 0.06, treating a zero raw target water height as the runtime 0.9 m minimum depth) >= 95%; target props matched by TemplateId within 1.25 m X/Z/Y and 0.06 scale; spawn anchors and `Spawn*` coordinates must be absent (`PASS spawn locations none anchors=0 spawnCoordinates=0`). Exit code 0 means PASS. `tutorial-analyze` applies the replay patches in memory and reports the same height, ground, water and prop checks, plus event/time/scan/hidden-write gates.
 
 If verification fails, read the FAIL lines and the saved `start-map` terrain data. Re-run `tutorial-prepare` if the target map changed.
 
@@ -97,7 +104,7 @@ Run only Step 2 with the new map folder, then Step 3 and Step 4. No source frame
 ## Limits
 
 - Playback renders recorded before/after terrain patches; it does not re-run the editor's flood-fill, brush, mirror or prop-collision logic at recording time. The authoring step simulates those real tools and computes their exact resulting patches into the replay file, so every emitted operation is one a user could perform manually with the editor tools.
-- Replay authoring uses only real tool behavior: `Height` block stamps, continuous `Raise`/`Lower` ticks, block `PaintTexture` stamps, `FloodFill` clicks with current-material/height/click-geometry rules, and `Water` clicks with basin flood/fit/trim rules. No Smooth, HeightFill, water or paint residual pass writes target arrays directly outside a simulated tool result. Ground texture output stops at 98.5% match, above the verifier's 97% threshold; water output depends on real basin clicks and may leave a small fraction of unmatchable target cells within the verifier's 95% tolerance.
+- Replay authoring uses only real tool behavior: `Height` block stamps, continuous `Raise`/`Lower` ticks, block `PaintTexture` stamps, `FloodFill` clicks with current-material/height/click-geometry rules, and `Water` clicks with basin flood/fit/trim rules. No Smooth, HeightFill, water or paint residual pass writes target arrays directly outside a simulated tool result. Ground texture output stops at 98% match and visible cliff at 99%, above the verifier's 97% ground threshold; water output depends on real basin clicks and may leave a small fraction of unmatchable target cells within the verifier's 95% tolerance.
 - Recreated axes: terrain heights, ground and cliff splat textures, water, props and pathing. Units, decals, VFX, items and non-spawn coordinates are not replayed.
 - The engine needs a visible Godot window (not headless) so the editor renders and can be recorded.
 - Live playback requires Godot .NET; without it only build, prepare and verify can be checked.

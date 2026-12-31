@@ -9,7 +9,7 @@ namespace Realm.Tools.Cli;
 
 public static class MapGenerationCommands
 {
-	private static readonly string[] Commands = { "render", "reconstruct", "compare", "benchmark", "inspect", "correlate", "generate", "styles", "tutorial-prepare", "tutorial-verify" };
+	private static readonly string[] Commands = { "render", "reconstruct", "compare", "benchmark", "inspect", "correlate", "generate", "styles", "tutorial-prepare", "tutorial-verify", "tutorial-analyze" };
 
 	public static bool IsMapGenerationInvocation(string[] arguments)
 	{
@@ -174,8 +174,10 @@ public static class MapGenerationCommands
 					return ExecuteTutorialPrepare(options);
 				case "tutorial-verify":
 					return ExecuteTutorialVerify(options);
+				case "tutorial-analyze":
+					return ExecuteTutorialAnalyze(options);
 				default:
-					Console.Error.WriteLine($"Unknown mapgen command '{options.Command}'. Expected render, reconstruct, compare, benchmark, inspect, correlate, generate, styles, tutorial-prepare or tutorial-verify.");
+					Console.Error.WriteLine($"Unknown mapgen command '{options.Command}'. Expected render, reconstruct, compare, benchmark, inspect, correlate, generate, styles, tutorial-prepare, tutorial-verify or tutorial-analyze.");
 					return 1;
 			}
 		}
@@ -303,6 +305,23 @@ public static class MapGenerationCommands
 		}
 
 		return result.Passed ? 0 : 1;
+	}
+
+	private static int ExecuteTutorialAnalyze(MapGenerationOptions options)
+	{
+		if (string.IsNullOrWhiteSpace(options.Input) || (!Directory.Exists(options.Input) && !File.Exists(options.Input)))
+		{
+			Console.Error.WriteLine($"The map or harness folder '{options.Input}' does not exist.");
+			return 1;
+		}
+
+		TerrainTutorialAnalysisReport report = TerrainTutorialAnalyzer.Analyze(options.Input, options.TargetMap);
+		foreach (string line in report.Lines)
+		{
+			Console.WriteLine(line);
+		}
+
+		return report.Passed ? 0 : 1;
 	}
 
 	private static int ExecuteBenchmark(MapGenerationOptions options)

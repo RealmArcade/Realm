@@ -132,6 +132,7 @@ public class MapEditorReplayService : IDisposable
 		_lastInputRealTime = now;
 		GameHost? host = GameContext.Host;
 		TerrainTutorialToolConfig config = host != null ? CaptureToolConfig(host) : new TerrainTutorialToolConfig();
+		EditorInteractionState? interaction = GameContext.EditorService?.Interaction;
 		var replayEvent = new TerrainTutorialEvent
 		{
 			Kind = "input",
@@ -160,6 +161,11 @@ public class MapEditorReplayService : IDisposable
 			PasteRotation = config.PasteRotation,
 			PasteReflection = config.PasteReflection,
 			Config = config,
+			Camera = CaptureCameraState(),
+			PlacementRandomState = interaction?.PlacementRandomState ?? 0UL,
+			CachedPlacementRandomRotation = interaction?.CachedRandomRotation ?? 0f,
+			CachedPlacementRandomScale = interaction?.CachedRandomScale ?? 1f,
+			HasCachedPlacementRandom = interaction?.HasCachedRandom ?? false,
 			Input = inputEvent
 		};
 		CaptureSelectionIntoEvent(replayEvent);

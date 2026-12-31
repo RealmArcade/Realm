@@ -26,7 +26,8 @@ public static class EditorClumpPlacement
 		float assetBaseCollisionRadius,
 		IReadOnlyList<(Vector3 Position, float Radius)> separationPoints,
 		Vector2 symmetryPivot,
-		int symmetryFolds)
+		int symmetryFolds,
+		EditorInteractionState interactionState)
 	{
 		if (string.IsNullOrEmpty(activePlaceId)) return new List<EntitySpawnRequest>();
 
@@ -54,13 +55,13 @@ public static class EditorClumpPlacement
 				float dz = 0.0f;
 				if (brushIsSquare)
 				{
-					dx = (float)(GD.Randf() * 2.0 - 1.0) * brushRadius;
-					dz = (float)(GD.Randf() * 2.0 - 1.0) * brushRadius;
+					dx = (interactionState.NextPlacementRandomFloat() * 2.0f - 1.0f) * brushRadius;
+					dz = (interactionState.NextPlacementRandomFloat() * 2.0f - 1.0f) * brushRadius;
 				}
 				else
 				{
-					float r = Mathf.Sqrt((float)GD.Randf()) * brushRadius;
-					float theta = (float)(GD.Randf() * Mathf.Pi * 2.0);
+					float r = Mathf.Sqrt(interactionState.NextPlacementRandomFloat()) * brushRadius;
+					float theta = interactionState.NextPlacementRandomFloat() * Mathf.Pi * 2.0f;
 					dx = r * Mathf.Cos(theta);
 					dz = r * Mathf.Sin(theta);
 				}
@@ -76,7 +77,7 @@ public static class EditorClumpPlacement
 				float offsetRange = clumpScale * placementScale;
 				float minScale = Mathf.Max(0.01f, placementScale - offsetRange);
 				float maxScale = placementScale + offsetRange;
-				float scaleVal = minScale + (float)GD.Randf() * (maxScale - minScale);
+				float scaleVal = minScale + interactionState.NextPlacementRandomFloat() * (maxScale - minScale);
 
 				float candidateRadius = baseRadius * scaleVal;
 
@@ -110,7 +111,7 @@ public static class EditorClumpPlacement
 
 				if (collision) continue;
 
-				float rotY = randomRotation ? (float)(GD.Randf() * 360.0) : placementRotation;
+				float rotY = randomRotation ? interactionState.NextPlacementRandomFloat() * 360.0f : placementRotation;
 				string spawnType = activeTool == EditorTool.PlaceUnit ? "unit"
 					: activeTool == EditorTool.PlaceProp ? "prop"
 					: "decal";

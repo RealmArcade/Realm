@@ -114,7 +114,7 @@ public partial class MapEditorReplayPlayback : Node
 			}
 
 			PositionMouseAtFirstRecordedEvent();
-			RestoreCameraState();
+			RestoreCameraState(_replay.Camera, lockCamera: true);
 			RestoreEditorState(hud);
 			CreateOverlay();
 			_elapsed = 0.0;
@@ -245,9 +245,8 @@ public partial class MapEditorReplayPlayback : Node
 		}
 	}
 
-	private void RestoreCameraState()
+	private void RestoreCameraState(TerrainTutorialCameraState? cameraState, bool lockCamera)
 	{
-		TerrainTutorialCameraState? cameraState = _replay?.Camera;
 		CameraControl? camera = GameContext.Host?.MainCamera;
 		if (cameraState == null || camera == null)
 		{
@@ -259,16 +258,16 @@ public partial class MapEditorReplayPlayback : Node
 		{
 			ref CameraState state = ref world.Get<CameraState>(GameContext.Simulation.WorldEntity);
 			state.IsFreeCamera = cameraState.IsFreeCamera;
-			state.TargetHeight = cameraState.TargetHeight;
-			state.CurrentHeight = cameraState.CurrentHeight;
-			state.TargetYaw = cameraState.TargetYaw;
+			state.TargetHeight = lockCamera ? cameraState.PositionY : cameraState.TargetHeight;
+			state.CurrentHeight = lockCamera ? cameraState.PositionY : cameraState.CurrentHeight;
+			state.TargetYaw = lockCamera ? cameraState.CurrentYaw : cameraState.TargetYaw;
 			state.CurrentYaw = cameraState.CurrentYaw;
-			state.TargetPitch = cameraState.TargetPitch;
+			state.TargetPitch = lockCamera ? cameraState.CurrentPitch : cameraState.TargetPitch;
 			state.CurrentPitch = cameraState.CurrentPitch;
 			state.IsTopDown = cameraState.IsTopDown;
 			state.YawSwing = cameraState.YawSwing;
 			state.PitchSwing = cameraState.PitchSwing;
-			state.IsLocked = false;
+			state.IsLocked = lockCamera;
 			state.IsDraggingMouse = false;
 		}
 
@@ -501,6 +500,13 @@ public partial class MapEditorReplayPlayback : Node
 		{
 			TerrainTutorialEvent replayEvent = _replay.Events[_eventIndex];
 			_eventIndex++;
+			if (replayEvent.Camera != null)
+			{
+				RestoreCameraState(replayEvent.Camera, lockCamera: true);
+			}
+
+			RestorePlacementRandomState(replayEvent);
+
 			if (replayEvent.Input != null)
 			{
 				InjectInput(replayEvent.Input);
@@ -517,6 +523,16 @@ public partial class MapEditorReplayPlayback : Node
 			_playing = false;
 			ShowFinishedOverlay();
 		}
+	}
+
+	private static void RestorePlacementRandomState(TerrainTutorialEvent replayEvent)
+	{
+		EditorInteractionState? interaction = GameContext.EditorService?.Interaction;
+		interaction?.RestorePlacementRandomState(
+			replayEvent.PlacementRandomState,
+			replayEvent.CachedPlacementRandomRotation,
+			replayEvent.CachedPlacementRandomScale,
+			replayEvent.HasCachedPlacementRandom);
 	}
 
 	private void InjectInput(TerrainTutorialInputEvent inputEvent)
@@ -653,6 +669,11 @@ public partial class MapEditorReplayPlayback : Node
 		GameContext.SessionState.PendingNewMapOnEditorOpen = false;
 		RestoreAccumulatedInput();
 		RestoreSaveFolders();
+		if (GameContext.Host?.MainCamera is { } camera)
+		{
+			camera.IsLocked = false;
+		}
+
 		Input.MouseMode = Input.MouseModeEnum.Visible;
 		_cleanupDelay = 1.2;
 		GameContext.UserInterface?.TransitionTo(GameScreen.ReplayList);

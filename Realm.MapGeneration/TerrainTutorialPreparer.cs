@@ -51,7 +51,7 @@ public static class TerrainTutorialPreparer
 
 	public static TerrainTutorialReplay BuildReplay(MapFolderTerrain target, string mapName, int apm, double playbackSpeed = 1.0)
 	{
-		return TerrainTutorialPlanner.BuildCompositeReplay(target, mapName, apm, playbackSpeed);
+		return TerrainTutorialRegionPlanner.BuildReplay(target, mapName, apm, playbackSpeed);
 	}
 
 	private static void WriteBlankTerrainFiles(string startMapFolder, MapFolderTerrain target)
@@ -183,9 +183,20 @@ public static class TerrainTutorialPreparer
 
 	private static void DeleteDirectoryIfExists(string path)
 	{
-		if (Directory.Exists(path))
+		if (!Directory.Exists(path))
 		{
-			Directory.Delete(path, true);
+			return;
 		}
+
+		foreach (string file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+		{
+			FileAttributes attributes = File.GetAttributes(file);
+			if ((attributes & FileAttributes.ReadOnly) != 0)
+			{
+				File.SetAttributes(file, attributes & ~FileAttributes.ReadOnly);
+			}
+		}
+
+		Directory.Delete(path, true);
 	}
 }

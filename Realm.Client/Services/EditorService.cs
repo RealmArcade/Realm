@@ -1,4 +1,4 @@
-﻿using Realm.Shared.Maps;
+using Realm.Shared.Maps;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -577,7 +577,7 @@ public partial class EditorService : IEditorAPI
 		float placementRotation,
 		MirrorMode mirrorMode,
 		float assetBaseCollisionRadius = 0.5f) =>
-		EditorClumpPlacement.BuildSpawnRequests(centerPos, activeTool, activePlaceId, placeUnitPlayerIndex, placementScale, clumpCount, clumpScale, brushRadius, brushIsSquare, randomRotation, randomScale, placementRotation, mirrorMode, assetBaseCollisionRadius, _clump.Points, Symmetry.Pivot, Symmetry.Folds);
+		EditorClumpPlacement.BuildSpawnRequests(centerPos, activeTool, activePlaceId, placeUnitPlayerIndex, placementScale, clumpCount, clumpScale, brushRadius, brushIsSquare, randomRotation, randomScale, placementRotation, mirrorMode, assetBaseCollisionRadius, _clump.Points, Symmetry.Pivot, Symmetry.Folds, Interaction);
 
 	public bool ApplyRamp(Godot.Vector3 start, Godot.Vector3 end, float brushRadius, bool blockMode, float blockLevelHeight) =>
 		_ramp.Apply(start, end, brushRadius, blockMode, blockLevelHeight);

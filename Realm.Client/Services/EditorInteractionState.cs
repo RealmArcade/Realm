@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Godot;
 
 namespace Realm.Client.Services;
@@ -17,11 +17,31 @@ public sealed class EditorInteractionState
 	private float _cachedRandomScale = 1.0f;
 	private bool _hasCachedRandom;
 	private bool _isPastingObject;
+	private ulong _placementRandomState = (ulong)Random.Shared.NextInt64();
 
 	public bool IsPastingObject => _isPastingObject;
 	public bool HasCachedRandom => _hasCachedRandom;
 	public float CachedRandomRotation => _cachedRandomRotation;
 	public float CachedRandomScale => _cachedRandomScale;
+	public ulong PlacementRandomState => _placementRandomState;
+
+	public void RestorePlacementRandomState(ulong placementRandomState, float cachedRandomRotation, float cachedRandomScale, bool hasCachedRandom)
+	{
+		_placementRandomState = placementRandomState;
+		_cachedRandomRotation = cachedRandomRotation;
+		_cachedRandomScale = cachedRandomScale;
+		_hasCachedRandom = hasCachedRandom;
+	}
+
+	public float NextPlacementRandomFloat()
+	{
+		_placementRandomState += 0x9E3779B97F4A7C15UL;
+		ulong value = _placementRandomState;
+		value = (value ^ (value >> 30)) * 0xBF58476D1CE4E5B9UL;
+		value = (value ^ (value >> 27)) * 0x94D049BB133111EBUL;
+		value ^= value >> 31;
+		return (value >> 40) / 16777216.0f;
+	}
 	public Vector2I? SelectionStart => _selectionStart;
 	public Vector2I? SelectionEnd => _selectionEnd;
 	public bool IsSelectingArea => _isSelectingArea;
@@ -72,8 +92,8 @@ public sealed class EditorInteractionState
 
 	public void GenerateNewRandomPlacementRotationAndScale()
 	{
-		_cachedRandomRotation = (float)(GD.Randf() * 360.0);
-		_cachedRandomScale = 0.2f + (float)(GD.Randf() * 2.8);
+		_cachedRandomRotation = NextPlacementRandomFloat() * 360.0f;
+		_cachedRandomScale = 0.2f + NextPlacementRandomFloat() * 2.8f;
 		_hasCachedRandom = true;
 	}
 

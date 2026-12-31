@@ -137,6 +137,7 @@ public partial class WasmScriptHost : IWasmRuntime, IWasmEvaluationEngine, IDisp
 			InitializeManualBindings();
 			ValidateModuleImports();
 
+			_store.SetEpochDeadline(1);
 			_instance = _linker.Instantiate(_store, _module);
 			InitializeAutoEvents();
 

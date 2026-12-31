@@ -189,20 +189,7 @@ public partial class GameHost
 		}
 	}
 
-	private string _activePlaceId = "";
-
-	public string ActivePlaceId
-	{
-		get => _activePlaceId;
-		set
-		{
-			if (_activePlaceId != value)
-			{
-				Console.WriteLine($"[TRACE_ACTIVE_PLACE] '{_activePlaceId}' -> '{value}'\n{new StackTrace(true)}");
-				_activePlaceId = value;
-			}
-		}
-	}
+	public string ActivePlaceId { get; set; } = "";
 
 	public string GetTerrainStatusString(Vector3 hitPos)
 	{

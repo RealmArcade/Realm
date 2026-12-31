@@ -209,7 +209,7 @@ public partial class CameraControl : Camera3D
 		);
 
 		bool isTyping = GetViewport()?.GuiGetFocusOwner() is LineEdit or TextEdit;
-		if (!isTyping)
+		if (!isTyping && !IsArrowNavigationPopupOpen())
 		{
 			velocity += GetKeyboardVelocity(forwardXZ, rightXZ, forward3D);
 		}
@@ -262,6 +262,35 @@ public partial class CameraControl : Camera3D
 	private static bool IsRightPressedFree() => Input.IsKeyPressed(Key.Right) || Input.IsKeyPressed(Key.D);
 	private static bool IsUpPressedFree() => Input.IsKeyPressed(Key.Pageup) || Input.IsKeyPressed(Key.E) || Input.IsKeyPressed(Key.Space);
 	private static bool IsDownPressedFree() => Input.IsKeyPressed(Key.Pagedown) || Input.IsKeyPressed(Key.Q) || Input.IsKeyPressed(Key.C);
+
+	private bool IsArrowNavigationPopupOpen()
+	{
+		if (!Input.IsKeyPressed(Key.Up) && !Input.IsKeyPressed(Key.Down) && !Input.IsKeyPressed(Key.Left) && !Input.IsKeyPressed(Key.Right))
+		{
+			return false;
+		}
+
+		SceneTree? tree = GetTree();
+		return tree?.Root != null && ContainsVisiblePopupMenu(tree.Root);
+	}
+
+	private static bool ContainsVisiblePopupMenu(Node node)
+	{
+		foreach (Node child in node.GetChildren(true))
+		{
+			if (child is PopupMenu popupMenu && popupMenu.Visible)
+			{
+				return true;
+			}
+
+			if (ContainsVisiblePopupMenu(child))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
 
 	private bool ShouldApplyEdgePanning(ref CameraState state, bool isEditor)
 	{

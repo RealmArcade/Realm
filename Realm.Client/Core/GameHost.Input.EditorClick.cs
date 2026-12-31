@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using Realm.Ecs;
@@ -31,8 +31,8 @@ public partial class GameHost
 			return;
 		}
 
-		var terrainHit = RaycastTerrainFromMouse(editorMouseBtn.Position);
-		var hit = RaycastFromMouse(editorMouseBtn.Position);
+		var terrainHit = RaycastTerrainFromMouse(EditorPointer.Position);
+		var hit = RaycastFromMouse(EditorPointer.Position);
 		Vector3? hitPosOrNull = null;
 		if (terrainHit != null && terrainHit.ContainsKey("position")) hitPosOrNull = terrainHit["position"].AsVector3();
 		else if (hit != null && hit.ContainsKey("position")) hitPosOrNull = hit["position"].AsVector3();
@@ -615,7 +615,7 @@ public partial class GameHost
 
 					if (IsEditorObjectSelected(clickedNode))
 					{
-						BeginEditorObjectDrag(terrainHitPos, editorMouseBtn.Position);
+						BeginEditorObjectDrag(terrainHitPos, EditorPointer.Position);
 					}
 				}
 				else
@@ -637,7 +637,7 @@ public partial class GameHost
 			}
 			else if (ActiveEditorTool == EditorTool.Ramp)
 			{
-				BeginRampInteraction(hitPos, editorMouseBtn.Position);
+				BeginRampInteraction(hitPos, EditorPointer.Position);
 				GetViewport().SetInputAsHandled();
 			}
 			else if (ActiveEditorTool == EditorTool.FloodFill)
